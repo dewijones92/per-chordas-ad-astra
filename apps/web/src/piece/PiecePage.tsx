@@ -10,6 +10,7 @@ import {
   type PieceView,
   type Piece,
   type PiecePatch,
+  type NewPracticeSession,
   type PracticeSession,
 } from '@pcaa/shared';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -27,6 +28,7 @@ import { usePdfMarks } from '../annotate/use-pdf-marks.ts';
 import { Looper } from '../looper/Looper.tsx';
 import { MetronomePanel } from '../metronome/MetronomePanel.tsx';
 import { PlayAlong } from '../music/PlayAlong.tsx';
+import { PlayAlongPractice } from '../music/practice-session.ts';
 import { useMetronome, useSpaceForMetronome } from '../metronome/MetronomeProvider.tsx';
 import { BpmChart } from '../practice/BpmChart.tsx';
 import { PracticeTimer } from '../practice/PracticeTimer.tsx';
@@ -479,6 +481,40 @@ export function PiecePage({ id }: { id: string }) {
     return bit && file ? { bit, file } : null;
   });
   const metronome = useMetronome();
+  const [playAlongPractice] = useState(() => new PlayAlongPractice());
+  const { setData: setSessionsData } = sessions;
+  const recordPlayAlongSession = useCallback(
+    (session: NewPracticeSession, keepalive = false) => {
+      console.info('dewidebug play-along practice logged', session);
+      api.addSession(session, keepalive).then(
+        (saved) => {
+          if (!keepalive) setSessionsData((list) => [...(list ?? []), saved]);
+        },
+        (error: unknown) => {
+          console.warn('dewidebug play-along practice log failed', { error: String(error) });
+        },
+      );
+    },
+    [setSessionsData],
+  );
+  useEffect(() => {
+    const flush = (keepalive: boolean) => {
+      const session = playAlongPractice.flush(Date.now());
+      if (session) recordPlayAlongSession(session, keepalive);
+    };
+    const timer = window.setInterval(() => {
+      if (playAlongPractice.due(Date.now())) flush(false);
+    }, 15_000);
+    const onHide = () => {
+      flush(true);
+    };
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('pagehide', onHide);
+      flush(true);
+    };
+  }, [playAlongPractice, recordPlayAlongSession]);
   const current = piece.data;
 
   const { setData, reload } = piece;
@@ -678,6 +714,8 @@ export function PiecePage({ id }: { id: string }) {
               key={musicRef.file}
               pieceId={current.id}
               music={musicRef}
+              practice={playAlongPractice}
+              onPracticeFlushed={recordPlayAlongSession}
               onTranspose={(semitones) => {
                 transposeMusic(musicRef.file, semitones);
               }}

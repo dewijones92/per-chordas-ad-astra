@@ -72,3 +72,44 @@ export class PlayAlongLog {
     };
   }
 }
+
+export interface PracticeTarget {
+  pieceId: string;
+  file: string;
+  name: string;
+  baseBpm: number | null;
+}
+
+export class PlayAlongPractice {
+  private readonly log = new PlayAlongLog();
+  private target: PracticeTarget | null = null;
+
+  attach(next: PracticeTarget, now: number): NewPracticeSession | null {
+    const switched = this.target !== null && this.target.file !== next.file;
+    const flushed = switched ? this.flush(now) : null;
+    this.target = next;
+    return flushed;
+  }
+
+  play(now: number, speed: number): void {
+    this.log.play(now, speed);
+  }
+
+  pause(now: number): void {
+    this.log.pause(now);
+  }
+
+  noteLoop(label: string): void {
+    this.log.noteLoop(label);
+  }
+
+  due(now: number): boolean {
+    return this.target !== null && this.log.due(now);
+  }
+
+  flush(now: number): NewPracticeSession | null {
+    this.log.pause(now);
+    if (!this.target) return null;
+    return this.log.take(now, this.target);
+  }
+}

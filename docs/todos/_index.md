@@ -1,6 +1,6 @@
 ---
 title: Backlog
-updated: 2026-11-04
+updated: 2026-11-29
 ---
 
 # Backlog
@@ -8,7 +8,6 @@ updated: 2026-11-04
 | Item                                                                        | Why                                                                                                                                                                        | Size |
 | --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- |
 | **Distraction-free mode** (Dewi, 7 Oct 2026: to discuss)                    | hide the chrome, score full-screen; the one binding map, ⌨️ Keys help and an e2e per binding shipped 4 Nov 2026 (ADR 0020)                                                 | M    |
-| Play-along: one practice logged once across view switches                   | switching Score / Both / Notes remounts Play-along, so one practice can log as two sessions (batch review, 24 Oct 2026)                                                    | S    |
 | Hard bits keyed by bar number as well as play order                         | they store unrolled bar indexes; a change to the repeat unroller would move them silently. Check `fromBar`/`toBar` on use and log a mismatch (batch review, 24 Oct 2026)   | S    |
 | Offline / PWA with a local queue                                            | practise away from home                                                                                                                                                    | L    |
 | Export a flattened PDF (score + drawings)                                   | print or share                                                                                                                                                             | M    |

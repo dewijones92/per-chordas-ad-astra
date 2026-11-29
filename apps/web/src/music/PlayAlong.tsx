@@ -20,6 +20,7 @@ import {
   type HardBit,
   type LoopRange,
   type MusicRef,
+  type NewPracticeSession,
   type PlayAlongPrefs,
 } from '@pcaa/shared';
 import { createPortal } from 'react-dom';
@@ -116,7 +117,7 @@ import { PianoPlayer, type PlayerEvent } from './player.ts';
 import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
-import { PlayAlongLog } from './practice-session.ts';
+import type { PlayAlongPractice } from './practice-session.ts';
 import { clampSpeed, rampNextPercent } from './transport.ts';
 import './music.css';
 
@@ -612,6 +613,8 @@ export function PlayAlong({
   pieceId,
   music,
   onTranspose,
+  practice,
+  onPracticeFlushed,
   openBit = null,
   onBitOpened,
   controlsSlot = null,
@@ -620,6 +623,8 @@ export function PlayAlong({
   pieceId: string;
   music: MusicRef;
   onTranspose: (semitones: number) => void;
+  practice: PlayAlongPractice;
+  onPracticeFlushed?: (session: NewPracticeSession) => void;
   openBit?: string | null;
   onBitOpened?: () => void;
   controlsSlot?: HTMLElement | null;
@@ -931,22 +936,14 @@ export function PlayAlong({
     player?.setClick(prefs.click || prefs.drums, perBeat, prefs.drums);
   }, [player, prefs.click, perBeat, prefs.drums]);
 
-  const [practice] = useState(() => new PlayAlongLog());
-  const logTarget = useMemo(
-    () => ({ pieceId, name: music.name, baseBpm: perf?.baseBpm ?? null }),
-    [pieceId, music.name, perf],
-  );
-  const submitPractice = useCallback(
-    (keepalive: boolean) => {
-      const session = practice.take(Date.now(), logTarget);
-      if (!session) return;
-      console.info('dewidebug play-along practice logged', session);
-      api.addSession(session, keepalive).catch((error: unknown) => {
-        console.warn('dewidebug play-along practice log failed', { error: String(error) });
-      });
-    },
-    [practice, logTarget],
-  );
+  const baseBpm = perf?.baseBpm ?? null;
+  useEffect(() => {
+    const flushed = practice.attach(
+      { pieceId, file: music.file, name: music.name, baseBpm },
+      Date.now(),
+    );
+    if (flushed) onPracticeFlushed?.(flushed);
+  }, [practice, pieceId, music.file, music.name, baseBpm, onPracticeFlushed]);
 
   useEffect(() => {
     if (playing) practice.play(Date.now(), prefs.speed);
@@ -958,22 +955,12 @@ export function PlayAlong({
     if (playing && loopText) practice.noteLoop(loopText);
   }, [practice, playing, loopText]);
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (practice.due(Date.now())) submitPractice(false);
-    }, 15_000);
-    const onHide = () => {
+  useEffect(
+    () => () => {
       practice.pause(Date.now());
-      submitPractice(true);
-    };
-    window.addEventListener('pagehide', onHide);
-    return () => {
-      window.clearInterval(timer);
-      window.removeEventListener('pagehide', onHide);
-      practice.pause(Date.now());
-      submitPractice(true);
-    };
-  }, [practice, submitPractice]);
+    },
+    [practice],
+  );
 
   const loopNow = activeLoop(prefs);
   useEffect(() => {

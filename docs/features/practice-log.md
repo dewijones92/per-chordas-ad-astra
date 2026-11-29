@@ -1,7 +1,7 @@
 ---
 title: Practice timer and log
 status: shipped
-updated: 2026-10-30
+updated: 2026-11-29
 ---
 
 # Practice timer and log
@@ -11,7 +11,9 @@ updated: 2026-10-30
 - Per piece: session count, total time, a target tempo, and a **BPM-over-time chart** (best tempo per
   day against the target line).
 - **Play-along logs itself** (Dewi, 24 Oct 2026): after at least a minute of playing along, a session is
-  logged when you leave the piece or stay paused for two minutes. Only time actually playing counts. The
+  logged when you leave the piece or stay paused for two minutes. Only time actually playing counts. Switching between
+  Score, Both and Notes views on the same piece pauses timing without splitting the session (`PlayAlongPractice` lives
+  on the piece page, 29 Nov 2026). The
   note names the file, the bars looped and the top speed ("Play-along: Gran Vals, looped bars 12–16, up to
   75% speed"), and the tempo is the file's tempo × that speed, so the chart shows the hard bits getting
   faster. Delete it from the log like any other session.

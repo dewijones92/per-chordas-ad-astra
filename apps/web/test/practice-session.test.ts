@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { LOG_IDLE_MS, LOG_MIN_MS, PlayAlongLog } from '../src/music/practice-session.ts';
+import {
+  LOG_IDLE_MS,
+  LOG_MIN_MS,
+  PlayAlongLog,
+  PlayAlongPractice,
+} from '../src/music/practice-session.ts';
 
 const target = { pieceId: 'gran-vals', name: 'Gran Vals', baseBpm: 190 };
 const T0 = Date.parse('2026-10-24T10:00:00.000Z');
@@ -50,5 +55,30 @@ describe('PlayAlongLog', () => {
     log.play(T0, 1);
     log.pause(T0 + 70_000);
     expect(log.take(T0 + 70_000, { ...target, baseBpm: null })?.bpm).toBeNull();
+  });
+});
+
+describe('PlayAlongPractice', () => {
+  it('keeps one session across re-attaching the same file and flushes when switching files', () => {
+    const practice = new PlayAlongPractice();
+    const fileA = { pieceId: 'gran-vals', file: 'gv.mscz', name: 'Gran Vals', baseBpm: 190 };
+    const fileB = { pieceId: 'gran-vals', file: 'alt.mscz', name: 'Alt', baseBpm: 120 };
+
+    expect(practice.attach(fileA, T0)).toBeNull();
+    practice.play(T0, 0.5);
+    practice.pause(T0 + 40_000);
+
+    expect(practice.attach(fileA, T0 + 45_000)).toBeNull();
+    practice.play(T0 + 50_000, 0.75);
+    practice.noteLoop('bars 1–2');
+    practice.pause(T0 + 80_000);
+
+    expect(practice.due(T0 + 80_000 + LOG_IDLE_MS)).toBe(true);
+    expect(practice.attach(fileB, T0 + 90_000)).toMatchObject({
+      pieceId: 'gran-vals',
+      durationSec: 70,
+      bpm: 143,
+    });
+    expect(practice.flush(T0 + 91_000)).toBeNull();
   });
 });
