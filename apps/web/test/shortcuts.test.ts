@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ownsKey, shortcutOf } from '../src/ui/shortcuts.ts';
+import { fingerKeyOf, ownsKey, shortcutOf } from '../src/ui/shortcuts.ts';
 
 function press(key: string, target: EventTarget | null, mods: KeyboardEventInit = {}) {
   const e = new KeyboardEvent('keydown', { key, ...mods });
@@ -73,5 +73,22 @@ describe('the shortcut table', () => {
     expect(shortcutOf(press(' ', document.body, { ctrlKey: true }))).toBeNull();
     expect(shortcutOf(press('m', document.body, { metaKey: true }))).toBeNull();
     expect(shortcutOf(press('k', document.body, { altKey: true }))).toBeNull();
+  });
+});
+
+describe('fingerKeyOf', () => {
+  it('maps 1-5 to fingers, 0/Backspace/Delete to clear, and Enter/Escape to done', () => {
+    const body = document.body;
+    expect(fingerKeyOf(press('1', body))).toBe('1');
+    expect(fingerKeyOf(press('5', body))).toBe('5');
+    expect(fingerKeyOf(press('0', body))).toBe('clear');
+    expect(fingerKeyOf(press('Backspace', body))).toBe('clear');
+    expect(fingerKeyOf(press('Delete', body))).toBe('clear');
+    expect(fingerKeyOf(press('Enter', body))).toBe('done');
+    expect(fingerKeyOf(press('Escape', body))).toBe('done');
+    expect(fingerKeyOf(press('Enter', document.createElement('button')))).toBe('done');
+    expect(fingerKeyOf(press('Enter', input('text')))).toBeNull();
+    expect(fingerKeyOf(press('Enter', input('number')))).toBeNull();
+    expect(fingerKeyOf(press('Enter', body, { ctrlKey: true }))).toBeNull();
   });
 });

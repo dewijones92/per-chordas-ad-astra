@@ -60,8 +60,9 @@ export function shortcutOf(e: KeyboardEvent): Shortcut | null {
   return BINDINGS[e.key.length === 1 ? e.key.toLowerCase() : e.key] ?? null;
 }
 
-export function fingerKeyOf(e: KeyboardEvent): FingerText | 'clear' | null {
+export function fingerKeyOf(e: KeyboardEvent): FingerText | 'clear' | 'done' | null {
   if (e.ctrlKey || e.metaKey || e.altKey || ownsKey(e.target, e.key)) return null;
+  if (e.key === 'Enter' || e.key === 'Escape') return 'done';
   if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') return 'clear';
   return (FINGERS as readonly string[]).includes(e.key) ? (e.key as FingerText) : null;
 }

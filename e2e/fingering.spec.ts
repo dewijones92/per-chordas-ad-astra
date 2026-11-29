@@ -78,6 +78,12 @@ test('click a falling note and press a number to finger it; the finger is saved,
   ).toEqual(['3']);
   expect(remoteLog('%B').join('\n')).toContain(`Finger 3 on ${label} of 'Fingering Etude'`);
 
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('finger-picked')).toHaveCount(0);
+  await expect(canvas).toHaveAttribute('data-selected', '0');
+
+  await clickNote(page, 71);
+  await expect(page.getByTestId('finger-picked')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('finger-picked')).toHaveCount(0);
   await expect(canvas).toHaveAttribute('data-selected', '0');

@@ -156,7 +156,10 @@ function SourceForm({
       data-testid="source-form"
       onSubmit={submit}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') onClose();
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          onClose();
+        }
       }}
     >
       {files.length > 0 && (

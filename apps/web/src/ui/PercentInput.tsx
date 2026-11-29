@@ -58,8 +58,10 @@ export function PercentInput({
           }
           e.stopPropagation();
           if (e.key === 'Enter') commit();
-          else if (e.key === 'Escape') setText(null);
-          else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+          else if (e.key === 'Escape') {
+            e.preventDefault();
+            setText(null);
+          } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             setText(null);
             apply(value + (e.key === 'ArrowUp' ? step : -step));

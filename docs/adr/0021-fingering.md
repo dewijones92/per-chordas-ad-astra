@@ -2,7 +2,7 @@
 title: Fingering, read from the file and shown in red
 status: accepted
 date: 2026-11-04
-updated: 2026-11-04
+updated: 2026-11-29
 ---
 
 # 0021 · Fingering, read from the file and shown in red; a file check says what the file is for
@@ -32,7 +32,7 @@ red numbers on the notes. The readers dropped fingering entirely.
   a pianist.
 
 - **Your own fingering** (Dewi: click a note, press 1–5, red; shared between the people, like drawings): click a
-  falling note (a click, not a drag, which still scrubs), press **1–5**; Backspace, Delete or 0 clears it and Esc lets
+  falling note (a click, not a drag, which still scrubs), press **1–5**; Backspace, Delete or 0 clears it and Enter (or Esc outside fullscreen, both with `preventDefault`) lets
   go. It replaces the file's mark on that note. It is stored per music file in `fingering.json` in the data repo,
   keyed by the **written** note (`s<staff>m<measure>t<tick>p<pitch>`), so it follows the note through transposing,
   speed, ✂️ thinning and hiding a hand. A grace note before the first beat has a negative tick, so the key allows a

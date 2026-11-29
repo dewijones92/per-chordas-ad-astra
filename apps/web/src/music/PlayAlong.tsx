@@ -1182,13 +1182,15 @@ export function PlayAlong({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const finger = picked && !drawMode ? fingerKeyOf(e) : null;
+      if (finger === 'done') {
+        e.preventDefault();
+        console.info('dewidebug finger pick cleared', { key: e.key, picked: picked?.label });
+        setPicked(null);
+        return;
+      }
       if (finger) {
         e.preventDefault();
         setFinger(finger === 'clear' ? null : finger);
-        return;
-      }
-      if (picked && e.key === 'Escape') {
-        setPicked(null);
         return;
       }
       const shortcut = shortcutOf(e);

@@ -67,7 +67,7 @@ export const strings = {
     piano:
       '🎹 With Wait for me on: A W S E D F T G Y H U J play C to B (K stays play and pause); Z and X move the octave. After a click on the score they pick its drawing tools until you click the falling notes or press Play',
     fingers:
-      '✋ Click a falling note or a note on the stave, then 1 to 5: its finger; Backspace clears it, Esc lets go',
+      '✋ Click a falling note or a note on the stave, then 1 to 5: its finger; Backspace clears it, Enter lets go',
     pages: '📄 ← and →, Page Up and Page Down: turn the page',
     tempo: '⏱️ + and −: metronome tempo, on a score page',
     zoom: '🔍 Ctrl + and Ctrl −, or Ctrl + scroll: zoom',
@@ -295,7 +295,7 @@ export const strings = {
     lookAhead: '🔭 Look ahead',
     learnKey: '🎵 Start in C major or A minor',
     fingerFor: (note: string) =>
-      `✋ ${note}: press 1 to 5 for its finger, Backspace to clear, Esc when done`,
+      `✋ ${note}: press 1 to 5 for its finger, Backspace to clear, Enter when done`,
     fewerControls: '🔼 Fewer controls',
     moreControls: '🔽 More controls',
     handNames: { right: '🫱 Right hand', left: '🫲 Left hand' },
@@ -372,7 +372,7 @@ export const strings = {
     showHands: '🖐️ Show hands',
     suggestHelp: [
       "🤖 The grey numbers are the app's guess. Click a falling note and press 1 to 5 to put your own there; yours are red and always win over the guess.",
-      '🧹 With a note picked, 0, Backspace or Delete takes your number off again, and Esc lets go of the note.',
+      '🧹 With a note picked, 0, Backspace or Delete takes your number off again, and Enter lets go of the note.',
     ],
     hardBits: '📌 Hard bits',
     hardBitsFailed: '❌ Saved hard bits could not be loaded:',

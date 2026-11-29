@@ -99,7 +99,8 @@ export function useDrawing(
       if ((e.key === 'Delete' || e.key === 'Backspace') && deleteSelected) {
         e.preventDefault();
         deleteSelected();
-      } else if (e.key === 'Escape') {
+      } else if (e.key === 'Escape' && selected !== null) {
+        e.preventDefault();
         setSelected(null);
       } else if (TOOL_KEYS[key]) {
         const tool = TOOL_KEYS[key];
@@ -111,7 +112,7 @@ export function useDrawing(
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [surface, enabled, dispatch, deleteSelected, setTools]);
+  }, [surface, enabled, dispatch, deleteSelected, selected, setTools]);
 
   const toolbar = {
     tools,

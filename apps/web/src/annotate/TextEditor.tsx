@@ -68,7 +68,10 @@ export function useTextEditing(
         onBlur={commit}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Escape') setEditing(null);
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            setEditing(null);
+          }
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) commit();
         }}
       />

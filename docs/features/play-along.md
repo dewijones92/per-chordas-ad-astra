@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-11-22
+updated: 2026-11-29
 ---
 
 # Play-along
@@ -70,7 +70,7 @@ keyboard from above, like the bird's-eye piano videos.
   clearly piano (⚠️), from the three clues a file carries: the instrument it names, its layout (one part on two joined
   staves, single staves, guitar tab) and its fingering marks by kind; ❓ explains. Piano fingering in the file shows
   as red numbers on the stave and on the falling notes ([ADR 0021](../adr/0021-fingering.md)).
-- **✋ Your fingering**: click a falling note, or a note on the stave, and press 1–5 (Backspace clears, Esc lets go).
+- **✋ Your fingering**: click a falling note, or a note on the stave, and press 1–5 (Backspace clears, Enter or Esc lets go; hints nudge Enter so fullscreen users on Firefox never exit fullscreen by mistake).
   It shows as a red number on the falling note and on the stave, replaces the file's own mark on both, follows a
   transposition and the Split-for-piano grand staff, and is saved to GitHub for everyone who opens the piece (if a save
   fails the number goes back to the last saved one). Draw mode lets go of the picked note and does not read 1–5 or
