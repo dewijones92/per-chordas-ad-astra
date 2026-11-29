@@ -1,4 +1,4 @@
-import { PLAY_ALONG_MAX_SPEED, PLAY_ALONG_MIN_SPEED } from '@pcaa/shared';
+import { PLAY_ALONG_MAX_SPEED, PLAY_ALONG_MIN_SPEED, speedPercent } from '@pcaa/shared';
 export interface Timed {
   start: number;
   end: number;
@@ -32,6 +32,12 @@ const PASS_SPEED_GRAIN = 100_000;
 export function nextPassSpeed(speed: number, ramp: Ramp): number {
   const faster = Math.round(speed * (1 + ramp.step) * PASS_SPEED_GRAIN) / PASS_SPEED_GRAIN;
   return Math.max(speed, Math.min(ramp.target, faster));
+}
+export function rampNextPercent(speed: number, ramp: Ramp): number | null {
+  if (speed >= ramp.target - 1e-9) return null;
+  const next = nextPassSpeed(speed, ramp);
+  if (next <= speed + 1e-9) return null;
+  return speedPercent(next);
 }
 export function clampSpeed(speed: number): number {
   return Math.min(PLAY_ALONG_MAX_SPEED, Math.max(PLAY_ALONG_MIN_SPEED, speed));

@@ -117,7 +117,7 @@ import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
 import { PlayAlongLog } from './practice-session.ts';
-import { clampSpeed } from './transport.ts';
+import { clampSpeed, rampNextPercent } from './transport.ts';
 import './music.css';
 
 const CLICK_SLOP = 4;
@@ -1375,6 +1375,9 @@ export function PlayAlong({
   const playOn = prefs.playOn ?? instrumentFor(perf.staves);
   const capo = playOn === 'guitar' ? capoFor(transpose) : null;
   const loopLabel = loopLabelText(perf, prefs.loop);
+  const nextRamp = prefs.ramp
+    ? rampNextPercent(prefs.speed, { step: prefs.rampStep, target: prefs.rampTarget })
+    : null;
   const playBar = (
     <>
       <div className="playalong-bar">
@@ -1565,6 +1568,15 @@ export function PlayAlong({
                   }}
                 />
               </span>
+              {nextRamp !== null && (
+                <span
+                  className="muted playalong-ramp-next"
+                  data-testid="playalong-ramp-next"
+                  title={tips.playAlong.rampNext(nextRamp)}
+                >
+                  {units.nextPass(nextRamp)}
+                </span>
+              )}
             </>
           )}
         </span>

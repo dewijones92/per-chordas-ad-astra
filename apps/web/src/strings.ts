@@ -636,6 +636,7 @@ export const tips = {
     exactSpeed: 'Exact speed in percent; press Enter to apply',
     rampStep: 'How much faster each time round, in percent',
     rampTarget: 'Stop speeding up at this speed, in percent',
+    rampNext: (percent: number) => `Next loop pass will play at ${String(percent)}%`,
     down: 'Transpose down a semitone',
     up: 'Transpose up a semitone',
     capo: (fret: number, key: string) =>
@@ -866,6 +867,7 @@ export const units = {
   },
   by: 'by',
   percent: '%',
+  nextPass: (percent: number) => `→ ${String(percent)}%`,
   rhythmPop: {
     perfect: 'Perfect',
     early: 'Early',

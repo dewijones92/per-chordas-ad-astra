@@ -166,10 +166,12 @@ test('speed goes down to 5% in half-percent steps, takes a typed speed, and spee
   await page.getByTestId('playalong-ramp-step').press('Enter');
   await page.getByTestId('playalong-ramp-target').fill('55');
   await page.getByTestId('playalong-ramp-target').press('Enter');
+  await expect(page.getByTestId('playalong-ramp-next')).toHaveText('→ 52.5%');
   await page.getByTestId('playalong-countin').uncheck();
   await page.getByTestId('playalong-play').click();
   await expect(speed).toHaveValue('52.5', { timeout: 10_000 });
   await expect(speed).toHaveValue('55', { timeout: 10_000 });
+  await expect(page.getByTestId('playalong-ramp-next')).toHaveCount(0);
   await page.waitForTimeout(4000);
   await expect(speed).toHaveValue('55');
   await page.getByTestId('playalong-play').click();

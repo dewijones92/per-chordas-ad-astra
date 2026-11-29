@@ -198,7 +198,7 @@ keyboard from above, like the bird's-eye piano videos.
   the right of the bar edge, so the lowest notes can still be clicked for fingering; dragging the notes themselves
   still scrolls. **Speed up each loop** plays each pass a chosen percent
   faster than the one before (0.5–20%, 5% to start with), exactly (the speed box rounds it to a tenth),
-  until a chosen speed (100% to start with), both typed in beside the switch. Until 10 Nov 2026 it added the step as
+  until a chosen speed (100% to start with), both typed in beside the switch, with a live next-pass speed hint (`→ 10.1%`, hidden once at the target) right next to them. Until 10 Nov 2026 it added the step as
   points on the speed dial, so "1%" at 15% speed played about 7% faster; Dewi read it as "1% faster", and it now
   means that; the change happens exactly at the loop point, so no note is cut. **🔁 Loop** switches the loop off
   and on without losing it: off, the music plays straight through and the bars stay marked (paler) on the strip;

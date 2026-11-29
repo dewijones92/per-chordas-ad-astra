@@ -22,6 +22,7 @@ import { chooseSample, gainFor, sampleFile, SampleManifest } from '../src/music/
 import {
   clampSpeed,
   nextPassSpeed,
+  rampNextPercent,
   START_LEAD_SECONDS,
   Transport,
 } from '../src/music/transport.ts';
@@ -531,5 +532,13 @@ describe('notation follow-along', () => {
     } as unknown as Performance;
     expect(scoreQuarter(perf, measures, [0, 3], 4.5)).toEqual({ measure: 1, q: 4.5 });
     expect(scoreQuarter(perf, measures, [0, 3], 7.5)).toEqual({ measure: 0, q: 1.5 });
+  });
+
+  it('computes the next-pass speed percent hint and hides it once at or above target', () => {
+    expect(rampNextPercent(0.1, { step: 0.01, target: 1 })).toBe(10.1);
+    expect(rampNextPercent(0.5, { step: 0.05, target: 0.55 })).toBe(52.5);
+    expect(rampNextPercent(0.54, { step: 0.05, target: 0.55 })).toBe(55);
+    expect(rampNextPercent(0.55, { step: 0.05, target: 0.55 })).toBeNull();
+    expect(rampNextPercent(0.8, { step: 0.05, target: 0.55 })).toBeNull();
   });
 });

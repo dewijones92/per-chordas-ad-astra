@@ -317,6 +317,11 @@
   white-space: nowrap;
 }
 
+.playalong-ramp-next {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .notation g.fing,
 .notation g.fing text,
 .notation g.fing tspan {
