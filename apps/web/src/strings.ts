@@ -64,6 +64,8 @@ export const strings = {
     metronome: '⏱️ M: start or stop the metronome, anywhere',
     speed: '🐢 [ and ]: play-along slower or faster',
     bars: '⏮️ , and .: previous or next bar',
+    loop: '🔁 I and N: loop from here / to here; B: loop on or off',
+    compact: '🔼 C: fewer or more controls',
     piano:
       '🎹 With Wait for me on: A W S E D F T G Y H U J play C to B (K stays play and pause); Z and X move the octave. After a click on the score they pick its drawing tools until you click the falling notes or press Play',
     fingers:
@@ -565,7 +567,7 @@ export const tips = {
   },
   piece: {
     layoutGroup: 'Page layout',
-    scoreCompact: 'Hide or show the top menu and the title bar, to give the score more room',
+    scoreCompact: 'Hide or show the top menu and the title bar, to give the score more room (C)',
     turnPage: 'Turn this page a quarter turn clockwise, for everyone who opens this score',
     layouts: {
       page: 'Fit one whole page',
@@ -615,7 +617,7 @@ export const tips = {
       'Grey finger numbers worked out by the app wherever neither the file nor you has given one; red numbers always win',
     learnKey:
       'When music is added, set its key to C major (or A minor for a minor key) by the nearest way; the file is not changed and the Key control can put it back',
-    compact: 'Hide or show the settings rows, to give the falling notes more room',
+    compact: 'Hide or show the settings rows, to give the falling notes more room (C)',
     barStrip: 'Bars: click to jump, drag across bars to loop them',
     play: 'Play or pause (K)',
     toStart: 'Back to the start',
@@ -638,8 +640,8 @@ export const tips = {
     exportMidi: (key: string) => `MIDI in ${key}, repeats played out`,
     barEdge:
       'Drag up or down along the bar numbers to loop from one beat to another; click a bar number to go to that bar',
-    fromHere: 'Start the loop at the current beat',
-    toHere: 'End the loop at the beat line nearest to here',
+    fromHere: 'Start the loop at the current beat (I)',
+    toHere: 'End the loop at the beat line nearest to here (N)',
     clearLoop: 'Clear the loop',
     ramp: (step: number, target: number) =>
       `Each time the loop comes round, play it ${String(step)}% faster until ${String(target)}%`,
@@ -802,7 +804,7 @@ export const tips = {
     point: (day: string, bpm: number) => `${day}: ${String(bpm)} bpm`,
   },
   loop: {
-    switch: 'Loop on or off; switching it off keeps the loop for later',
+    switch: 'Loop on or off (B); switching it off keeps the loop for later',
   },
   notation: {
     draw: 'Draw on the notation and the falling notes (pauses playback)',

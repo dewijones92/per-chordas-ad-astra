@@ -2,7 +2,7 @@
 title: One shortcut table; Space plays whatever is on screen
 status: accepted
 date: 2026-11-04
-updated: 2026-11-07
+updated: 2026-11-29
 ---
 
 # 0020 · One shortcut table; Space plays whatever is on screen
@@ -43,3 +43,11 @@ speed % box stopped every key from reaching the page, and number boxes were trea
 be typed into a number, so a number box now keeps every key but Space; the speed box applies what was typed, then
 lets Space play. Holding Space down used to flip play and pause with every key repeat; a repeat is now ignored by
 the play-along and the metronome. Text boxes (names, links, the hard-bit name) still type a space.
+
+## Update, 29 Nov 2026: Loop and fewer-controls shortcuts (`I`, `N`, `B`, `C`)
+
+Added `I` (loop from here), `N` (loop to here), `B` (toggle loop on/off) and `C` (toggle 🔼 Fewer controls / 🔽 More
+controls in Play-along and Score views) to the single shortcut table and ⌨️ Keys help. `F` (computer piano F4),
+`O` (drawing ellipse) and `L` (drawing line) were intentionally avoided so the shortcut table stays completely disjoint
+from both the computer-keyboard piano (`computer-keys.ts`) and the drawing tool keys (`annotate/tools.ts`); unit tests
+enforce both disjointness invariants.

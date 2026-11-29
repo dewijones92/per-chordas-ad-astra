@@ -158,13 +158,16 @@ function ScoreArea({
         metronome.setBpm(metronome.settings.bpm + 1);
       } else if (shortcut === 'tempoDown') {
         metronome.setBpm(metronome.settings.bpm - 1);
+      } else if (shortcut === 'toggleCompact' && focus !== null) {
+        if (e.repeat) return;
+        onFocus(!focus);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => {
       window.removeEventListener('keydown', onKey);
     };
-  }, [metronome, setZoom]);
+  }, [metronome, setZoom, focus, onFocus]);
 
   useWheelZoom(window, setZoom, 'score');
 

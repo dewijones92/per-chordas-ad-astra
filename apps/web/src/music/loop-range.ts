@@ -62,6 +62,24 @@ export function loopEndPoint(perf: Performance, loop: LoopRange): BeatPoint {
   return { bar: loop.to, beat: (loop.toBeat ?? (bar ? beatsIn(bar) : 1)) - 1 };
 }
 
+export function loopFromPoint(
+  perf: Performance,
+  existing: LoopRange | null,
+  at: BeatPoint,
+): LoopRange {
+  const end = existing ? loopEndPoint(perf, existing) : at;
+  return loopBetween(perf, at, order(end, at) >= 0 ? end : at);
+}
+
+export function loopToPoint(
+  perf: Performance,
+  existing: LoopRange | null,
+  at: BeatPoint,
+): LoopRange {
+  const start = existing ? loopStartPoint(existing) : at;
+  return loopBetween(perf, order(start, at) <= 0 ? start : at, at);
+}
+
 export function loopSpan(
   perf: Performance,
   loop: LoopRange | null,

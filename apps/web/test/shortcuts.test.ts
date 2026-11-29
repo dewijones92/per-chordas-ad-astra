@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TOOL_KEYS } from '../src/annotate/tools.ts';
 import { fingerKeyOf, ownsKey, shortcutOf } from '../src/ui/shortcuts.ts';
 
 function press(key: string, target: EventTarget | null, mods: KeyboardEventInit = {}) {
@@ -66,7 +67,18 @@ describe('the shortcut table', () => {
     expect(shortcutOf(press('+', body))).toBe('tempoUp');
     expect(shortcutOf(press('=', body))).toBe('tempoUp');
     expect(shortcutOf(press('-', body))).toBe('tempoDown');
+    expect(shortcutOf(press('i', body))).toBe('loopFromHere');
+    expect(shortcutOf(press('I', body))).toBe('loopFromHere');
+    expect(shortcutOf(press('n', body))).toBe('loopToHere');
+    expect(shortcutOf(press('b', body))).toBe('toggleLoop');
+    expect(shortcutOf(press('c', body))).toBe('toggleCompact');
     expect(shortcutOf(press('x', body))).toBeNull();
+  });
+
+  it('never clashes with any drawing tool key', () => {
+    for (const key of Object.keys(TOOL_KEYS)) {
+      expect(shortcutOf(press(key, document.body))).toBeNull();
+    }
   });
 
   it('leaves Ctrl, Cmd and Alt combinations to the browser', () => {

@@ -1,6 +1,6 @@
 import { makeMusicXml, PIANO_WALTZ } from '../packages/fixtures/src/index.ts';
 import { expect, test, type Page } from '@playwright/test';
-import { createPiece } from './support/helpers.ts';
+import { createPiece, switchSaved } from './support/helpers.ts';
 import { strings, tips } from '../apps/web/src/strings.ts';
 
 const waltzXml = () => ({
@@ -77,6 +77,8 @@ test('Space plays and pauses the play-along whatever has focus, and M runs the m
   const list = page.getByTestId('keys-help');
   await expect(list).toContainText(strings.keys.playPause);
   await expect(list).toContainText(strings.keys.metronome);
+  await expect(list).toContainText(strings.keys.loop);
+  await expect(list).toContainText(strings.keys.compact);
 });
 
 test('Space and M run the metronome on the metronome page, and a text box still types a space', async ({
@@ -124,4 +126,44 @@ test('Space plays after typing a speed, taking the typed speed, and holding it d
   await expect(playAlong(page)).toHaveAttribute('aria-pressed', 'true');
   await page.keyboard.press('Space');
   await expect(playAlong(page)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('I, N and B set and toggle the loop, and C toggles Fewer controls in Notes and Score views', async ({
+  page,
+}) => {
+  await createPiece(page, 'Loop Keys Etude');
+  await page.getByTestId('upload-music').setInputFiles(waltzXml());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+
+  await page.locator('[data-piece-view="notes"]').click();
+  await page.getByTestId('playalong-canvas').click();
+
+  await page.keyboard.press('i');
+  await page.keyboard.press('.');
+  await page.keyboard.press('.');
+  await page.keyboard.press('n');
+  await expect(page.getByTestId('playalong-loop')).toContainText(
+    strings.playAlong.loopBars('1', '2'),
+  );
+  await expect(page.getByTestId('playalong-loop-on')).toBeChecked();
+
+  await page.keyboard.press('b');
+  await expect(page.getByTestId('playalong-loop-on')).not.toBeChecked();
+  await page.keyboard.press('b');
+  await expect(page.getByTestId('playalong-loop-on')).toBeChecked();
+
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('playalong-compact')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('dock-head')).toBeVisible();
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('playalong-compact')).toHaveAttribute('aria-pressed', 'false');
+
+  await page.locator('[data-piece-view="score"]').click();
+  await expect(page.getByTestId('score-compact')).toBeVisible();
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('score-compact')).toHaveAttribute('aria-pressed', 'true');
+  await switchSaved(page, 'scoreFocus', true);
+  await page.keyboard.press('c');
+  await expect(page.getByTestId('score-compact')).toHaveAttribute('aria-pressed', 'false');
+  await switchSaved(page, 'scoreFocus', false);
 });

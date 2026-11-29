@@ -75,11 +75,11 @@ import { BarStrip } from './BarStrip.tsx';
 import {
   beatPoint,
   loopBetween,
-  loopEndPoint,
   loopEnds,
+  loopFromPoint,
   loopOf,
   loopSpan,
-  loopStartPoint,
+  loopToPoint,
   lastBeatBefore,
   sameLoop,
   type BeatPoint,
@@ -1106,6 +1106,56 @@ export function PlayAlong({
     [perf, player, seekTo, updatePrefs],
   );
 
+  const setLoopFrom = useCallback(
+    (at: BeatPoint, source: string) => {
+      if (!perf) return;
+      updatePrefs((p) => {
+        const loop = loopFromPoint(perf, p.loop, at);
+        console.info('dewidebug play-along loop from here', { at, loop, source });
+        return { ...p, loop, loopOn: true };
+      });
+    },
+    [perf, updatePrefs],
+  );
+
+  const setLoopTo = useCallback(
+    (at: BeatPoint, source: string) => {
+      if (!perf) return;
+      updatePrefs((p) => {
+        const loop = loopToPoint(perf, p.loop, at);
+        console.info('dewidebug play-along loop to here', { at, loop, source });
+        return { ...p, loop, loopOn: true };
+      });
+    },
+    [perf, updatePrefs],
+  );
+
+  const toggleLoopOn = useCallback(
+    (source: string) => {
+      updatePrefs((p) => {
+        if (!p.loop) {
+          console.info('dewidebug play-along loop toggle ignored: no loop set', { source });
+          return p;
+        }
+        const loopOn = !p.loopOn;
+        console.info('dewidebug play-along loop toggled', { loopOn, source });
+        return { ...p, loopOn };
+      });
+    },
+    [updatePrefs],
+  );
+
+  const toggleCompact = useCallback(
+    (source: string) => {
+      updatePrefs((p) => {
+        const compact = !p.compact;
+        console.info('dewidebug play-along controls', { compact, source });
+        return { ...p, compact };
+      });
+    },
+    [updatePrefs],
+  );
+
   const setSpeed = useCallback(
     (speed: number) => {
       const clamped = roundSpeed(clampSpeed(speed));
@@ -1210,13 +1260,46 @@ export function PlayAlong({
         stepBar(-1);
       } else if (shortcut === 'nextBar') {
         stepBar(1);
+      } else if (shortcut === 'loopFromHere' && perf) {
+        if (e.repeat) return;
+        const at = beatPoint(perf, (player?.position() ?? prefs.position) + 0.001) ?? {
+          bar: 0,
+          beat: 0,
+        };
+        setLoopFrom(at, 'key');
+      } else if (shortcut === 'loopToHere' && perf) {
+        if (e.repeat) return;
+        const pos = player?.position() ?? prefs.position;
+        const at = lastBeatBefore(perf, pos) ?? beatPoint(perf, pos + 0.001) ?? { bar: 0, beat: 0 };
+        setLoopTo(at, 'key');
+      } else if (shortcut === 'toggleLoop') {
+        if (e.repeat) return;
+        toggleLoopOn('key');
+      } else if (shortcut === 'toggleCompact') {
+        if (e.repeat) return;
+        toggleCompact('key');
       }
     };
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
     };
-  }, [toggle, setSpeed, stepBar, prefs.speed, picked, setFinger, drawMode]);
+  }, [
+    toggle,
+    setSpeed,
+    stepBar,
+    setLoopFrom,
+    setLoopTo,
+    toggleLoopOn,
+    toggleCompact,
+    perf,
+    player,
+    prefs.position,
+    prefs.speed,
+    picked,
+    setFinger,
+    drawMode,
+  ]);
 
   if (loaded.error) {
     return (
@@ -1442,8 +1525,7 @@ export function PlayAlong({
           title={tips.playAlong.compact}
           data-testid="playalong-compact"
           onClick={() => {
-            console.info('dewidebug play-along controls', { compact: !prefs.compact });
-            updatePrefs((p) => ({ ...p, compact: !p.compact }));
+            toggleCompact('button');
           }}
         >
           {prefs.compact ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
@@ -1506,14 +1588,7 @@ export function PlayAlong({
             className="btn small ghost"
             title={tips.playAlong.fromHere}
             onClick={() => {
-              const at = currentBeat();
-              updatePrefs((p) => {
-                const end = p.loop ? loopEndPoint(perf, p.loop) : at;
-                const keep = end.bar > at.bar || (end.bar === at.bar && end.beat >= at.beat);
-                const loop = loopBetween(perf, at, keep ? end : at);
-                console.info('dewidebug play-along loop from here', { at, loop });
-                return { ...p, loop, loopOn: true };
-              });
+              setLoopFrom(currentBeat(), 'button');
             }}
           >
             {strings.playAlong.fromHere}
@@ -1525,13 +1600,7 @@ export function PlayAlong({
             onClick={() => {
               const at =
                 lastBeatBefore(perf, player?.position() ?? prefs.position) ?? currentBeat();
-              updatePrefs((p) => {
-                const start = p.loop ? loopStartPoint(p.loop) : at;
-                const keep = start.bar < at.bar || (start.bar === at.bar && start.beat <= at.beat);
-                const loop = loopBetween(perf, keep ? start : at, at);
-                console.info('dewidebug play-along loop to here', { at, loop });
-                return { ...p, loop, loopOn: true };
-              });
+              setLoopTo(at, 'button');
             }}
           >
             {strings.playAlong.toHere}

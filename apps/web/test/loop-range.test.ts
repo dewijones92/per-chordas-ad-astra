@@ -6,7 +6,9 @@ import {
   lastBeatBefore,
   loopBetween,
   loopEnds,
+  loopFromPoint,
   loopSpan,
+  loopToPoint,
   sameLoop,
   wholeBars,
 } from '../src/music/loop-range.ts';
@@ -73,6 +75,33 @@ describe('loops by the beat', () => {
       fromBeat: 2,
       toBeat: 2,
       whole: false,
+    });
+  });
+
+  it('updates a loop start or end from a single beat point', () => {
+    expect(loopFromPoint(perf, null, { bar: 1, beat: 0 })).toEqual({
+      from: 1,
+      to: 1,
+      toBeat: 1,
+    });
+    expect(loopFromPoint(perf, { from: 0, to: 2 }, { bar: 1, beat: 0 })).toEqual({
+      from: 1,
+      to: 2,
+    });
+    expect(loopFromPoint(perf, { from: 0, to: 1 }, { bar: 2, beat: 1 })).toEqual({
+      from: 2,
+      to: 2,
+      fromBeat: 1,
+      toBeat: 2,
+    });
+    expect(loopToPoint(perf, { from: 1, to: 1, toBeat: 1 }, { bar: 2, beat: 2 })).toEqual({
+      from: 1,
+      to: 2,
+    });
+    expect(loopToPoint(perf, { from: 2, to: 3 }, { bar: 0, beat: 2 })).toEqual({
+      from: 0,
+      to: 0,
+      fromBeat: 2,
     });
   });
 });
