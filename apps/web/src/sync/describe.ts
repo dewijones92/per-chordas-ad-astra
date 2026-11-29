@@ -2,7 +2,7 @@ import type { SyncStatus } from '@pcaa/shared';
 import { strings, tips } from '../strings.ts';
 import type { SavesSnapshot } from './saves.ts';
 
-export type Tone = 'busy' | 'pi' | 'github' | 'error' | 'offline';
+export type Tone = 'busy' | 'pi' | 'github' | 'error' | 'offline' | 'auth';
 
 export interface SyncLabel {
   tone: Tone;
@@ -18,7 +18,15 @@ export function describeSync(
   local: SavesSnapshot,
   server: SyncStatus | null,
   reachable: boolean,
+  authExpired = false,
 ): SyncLabel {
+  if (authExpired || local.authExpired) {
+    return {
+      tone: 'auth',
+      text: strings.sync.authExpired,
+      detail: tips.sync.authExpired,
+    };
+  }
   if (local.lastError)
     return { tone: 'error', text: strings.sync.notSaved, detail: local.lastError };
   if (!reachable) {

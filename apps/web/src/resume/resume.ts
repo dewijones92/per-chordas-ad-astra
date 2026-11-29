@@ -10,6 +10,7 @@ import {
   SortChoice,
   ViewMode,
 } from '@pcaa/shared';
+import { checkAuthResponse } from '../api/client.ts';
 
 export type { ResumeState };
 export { emptyResume };
@@ -96,6 +97,8 @@ async function push(keepalive: boolean): Promise<void> {
     const person = cachedPerson();
     const res = await fetch('/api/resume', {
       method: 'PUT',
+      credentials: 'same-origin',
+      redirect: 'manual',
       headers: {
         'content-type': 'application/json',
         ...(person === null ? {} : { 'x-resume-person': person }),
@@ -103,6 +106,7 @@ async function push(keepalive: boolean): Promise<void> {
       body: JSON.stringify(readResume()),
       keepalive,
     });
+    checkAuthResponse('/api/resume', res);
     if (res.status === 409) {
       adoptPerson(res);
       console.info('dewidebug resume push refused: cache belonged to someone else; pulling');
@@ -135,7 +139,12 @@ export async function pullResume(timeoutMs = 1500): Promise<void> {
     controller.abort();
   }, timeoutMs);
   try {
-    const res = await fetch('/api/resume', { signal: controller.signal });
+    const res = await fetch('/api/resume', {
+      credentials: 'same-origin',
+      redirect: 'manual',
+      signal: controller.signal,
+    });
+    checkAuthResponse('/api/resume', res);
     if (!res.ok) throw new Error(`${String(res.status)} ${res.statusText}`);
     adoptPerson(res);
     const remote = ResumeState.safeParse(await res.json());

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { saves } from '../src/sync/saves.ts';
 import {
   emptyResume,
   flushResume,
@@ -120,6 +121,25 @@ describe('resume store', () => {
     await pullResume();
     flushResume();
     expect(readResume().lastPath?.path).toBe('/tools');
+  });
+
+  it('marks sign-in expired when /api/resume returns the sign-in HTML page', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response('<!doctype html><a href="/oauth2/start">Sign in</a>', {
+            status: 200,
+            headers: { 'content-type': 'text/html' },
+          }),
+        ),
+      ),
+    );
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    saves.setAuthExpired(false);
+    await pullResume();
+    expect(saves.getSnapshot().authExpired).toBe(true);
+    saves.setAuthExpired(false);
   });
 
   it('pushes the local state to the server after a pause', async () => {

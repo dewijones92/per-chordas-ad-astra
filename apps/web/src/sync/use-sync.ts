@@ -1,6 +1,6 @@
 import type { SyncStatus } from '@pcaa/shared';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { api } from '../api/client.ts';
+import { api, AuthExpiredError } from '../api/client.ts';
 import { saves } from './saves.ts';
 
 const FAST_MS = 2_000;
@@ -10,9 +10,14 @@ export function useSaves() {
   return useSyncExternalStore(saves.subscribe, saves.getSnapshot);
 }
 
-export function useServerSync(): { status: SyncStatus | null; reachable: boolean } {
+export function useServerSync(): {
+  status: SyncStatus | null;
+  reachable: boolean;
+  authExpired: boolean;
+} {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [reachable, setReachable] = useState(true);
+  const [authExpired, setAuthExpired] = useState(false);
   const local = useSaves();
 
   useEffect(() => {
@@ -25,9 +30,17 @@ export function useServerSync(): { status: SyncStatus | null; reachable: boolean
         if (!cancelled) {
           setStatus(next);
           setReachable(true);
+          setAuthExpired(false);
         }
-      } catch {
-        if (!cancelled) setReachable(false);
+      } catch (error) {
+        if (!cancelled) {
+          if (error instanceof AuthExpiredError) {
+            console.info('dewidebug sync poll auth expired');
+            setAuthExpired(true);
+          } else {
+            setReachable(false);
+          }
+        }
       }
       if (cancelled) return;
       const settled = next?.phase === 'clean';
@@ -40,5 +53,5 @@ export function useServerSync(): { status: SyncStatus | null; reachable: boolean
     };
   }, [local.lastSettledAt]);
 
-  return { status, reachable };
+  return { status, reachable, authExpired };
 }

@@ -1,17 +1,18 @@
 ---
 title: GitHub sync and the status pill
 status: shipped
-updated: 2026-10-07
+updated: 2026-11-29
 ---
 
 # Sync
 
-See [ADR 0001](../adr/0001-data-in-a-private-github-repo.md) and [ADR 0002](../adr/0002-batched-autosave-commits.md).
+See [ADR 0001](../adr/0001-data-in-a-private-github-repo.md), [ADR 0002](../adr/0002-batched-autosave-commits.md) and [ADR 0006](../adr/0006-google-gate-is-the-auth.md).
 
 The pill in the header:
 
 | Pill                           | Meaning                                                                                                   |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| Sign-in expired                | the Google gate's cookie expired (`401`, redirect or HTML sign-in page on `/api/*`); click to reload      |
 | Saving…                        | a request is in flight from this browser                                                                  |
 | Saved on Pi                    | on disk, commit or push pending; click to push now                                                        |
 | In GitHub                      | everything is pushed                                                                                      |

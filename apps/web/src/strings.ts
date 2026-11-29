@@ -389,6 +389,7 @@ export const strings = {
       `📍 Bar ${String(bar)} · ${now} / ${total}`,
   },
   sync: {
+    authExpired: '🔒 Sign-in expired',
     notSaved: '❌ Not saved',
     offline: '📡 Server unreachable',
     saving: '⏳ Saving…',
@@ -690,6 +691,7 @@ export const tips = {
     unmute: (part: string) => `Unmute ${part}`,
   },
   sync: {
+    authExpired: 'Your Google sign-in has expired. Click to reload and sign in again.',
     offline: 'Changes cannot be saved until it is back.',
     saving: 'Sending your change to the Pi.',
     github: (lastPush: string) =>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, ApiError } from '../src/api/client.ts';
+import { api, ApiError, AuthExpiredError } from '../src/api/client.ts';
 import { saves } from '../src/sync/saves.ts';
 
 const piece = {
@@ -66,6 +66,71 @@ describe('api client', () => {
     await api.createPiece({ title: 'Romanza' });
     const call = vi.mocked(fetch).mock.calls[0];
     expect(call?.[0]).toBe('/api/pieces');
-    expect(call?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify({ title: 'Romanza' }) });
+    expect(call?.[1]).toMatchObject({
+      method: 'POST',
+      redirect: 'manual',
+      body: JSON.stringify({ title: 'Romanza' }),
+    });
+  });
+
+  it('detects expired sign-in from 401, opaque redirect, 302, or HTML sign-in page', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+    respond(401, { error: 'unauthorized' });
+    await expect(api.listPieces()).rejects.toBeInstanceOf(AuthExpiredError);
+    expect(saves.getSnapshot().authExpired).toBe(true);
+
+    respond(200, [piece]);
+    await api.listPieces();
+    expect(saves.getSnapshot().authExpired).toBe(false);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve({
+          type: 'opaqueredirect',
+          status: 0,
+          ok: false,
+          redirected: false,
+          url: '',
+          headers: new Headers(),
+        } as unknown as Response),
+      ),
+    );
+    await expect(api.syncStatus()).rejects.toBeInstanceOf(AuthExpiredError);
+    expect(saves.getSnapshot().authExpired).toBe(true);
+
+    respond(200, [piece]);
+    await api.listPieces();
+    expect(saves.getSnapshot().authExpired).toBe(false);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://accounts.google.com/' },
+          }),
+        ),
+      ),
+    );
+    await expect(api.listPieces()).rejects.toBeInstanceOf(AuthExpiredError);
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response('<!doctype html><a href="/oauth2/start">Sign in</a>', {
+            status: 200,
+            headers: { 'content-type': 'text/html; charset=utf-8' },
+          }),
+        ),
+      ),
+    );
+    await expect(api.listPieces()).rejects.toBeInstanceOf(AuthExpiredError);
+    await expect(api.findMusic('https://example.com/a.mscz')).rejects.toBeInstanceOf(
+      AuthExpiredError,
+    );
   });
 });

@@ -5,9 +5,10 @@ import './sync.css';
 
 export function SyncPill({ testId = 'sync-pill' }: { testId?: string } = {}) {
   const local = useSaves();
-  const { status, reachable } = useServerSync();
-  const label = describeSync(local, status, reachable);
-  const canFlush = status !== null && status.phase !== 'clean' && local.inFlight === 0;
+  const { status, reachable, authExpired } = useServerSync();
+  const label = describeSync(local, status, reachable, authExpired);
+  const isAuth = label.tone === 'auth';
+  const canFlush = !isAuth && status !== null && status.phase !== 'clean' && local.inFlight === 0;
   return (
     <button
       type="button"
@@ -15,8 +16,15 @@ export function SyncPill({ testId = 'sync-pill' }: { testId?: string } = {}) {
       title={label.detail}
       data-testid={testId}
       data-tone={label.tone}
-      disabled={!canFlush}
-      onClick={() => void api.flush('button')}
+      disabled={!isAuth && !canFlush}
+      onClick={() => {
+        if (isAuth) {
+          console.info('dewidebug auth expired reload');
+          window.location.reload();
+        } else {
+          void api.flush('button');
+        }
+      }}
     >
       <span className="dot" aria-hidden="true" />
       <span>{label.text}</span>

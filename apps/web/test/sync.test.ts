@@ -1,7 +1,8 @@
 import type { SyncStatus } from '@pcaa/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { AuthExpiredError } from '../src/api/client.ts';
 import { describeSync } from '../src/sync/describe.ts';
-import { strings } from '../src/strings.ts';
+import { strings, tips } from '../src/strings.ts';
 import { saves } from '../src/sync/saves.ts';
 
 const status = (over: Partial<SyncStatus> = {}): SyncStatus => ({
@@ -14,10 +15,20 @@ const status = (over: Partial<SyncStatus> = {}): SyncStatus => ({
   nextRetryAt: null,
   ...over,
 });
-const idle = { inFlight: 0, lastError: null, lastSettledAt: 0 };
+const idle = { inFlight: 0, lastError: null, lastSettledAt: 0, authExpired: false };
 
 describe('describeSync', () => {
   it('reports the strongest problem first', () => {
+    expect(describeSync({ ...idle, lastError: 'boom' }, status(), false, true)).toEqual({
+      tone: 'auth',
+      text: strings.sync.authExpired,
+      detail: tips.sync.authExpired,
+    });
+    expect(describeSync({ ...idle, authExpired: true }, status(), true)).toEqual({
+      tone: 'auth',
+      text: strings.sync.authExpired,
+      detail: tips.sync.authExpired,
+    });
     expect(describeSync({ ...idle, lastError: 'boom' }, status(), true).tone).toBe('error');
     expect(describeSync(idle, status(), false).tone).toBe('offline');
     expect(describeSync({ ...idle, inFlight: 1 }, status(), true).text).toBe(strings.sync.saving);
@@ -80,5 +91,15 @@ describe('saves tracker', () => {
     expect(saves.getSnapshot().lastError).toBeNull();
     expect(seen).toEqual([1, 0, 1, 0, 1, 0]);
     unsubscribe();
+  });
+
+  it('marks authExpired instead of a generic save error on AuthExpiredError', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await expect(saves.track('piece', Promise.reject(new AuthExpiredError()))).rejects.toThrow(
+      AuthExpiredError,
+    );
+    expect(saves.getSnapshot()).toMatchObject({ authExpired: true, lastError: null });
+    await saves.track('piece', Promise.resolve(1));
+    expect(saves.getSnapshot()).toMatchObject({ authExpired: false, lastError: null });
   });
 });

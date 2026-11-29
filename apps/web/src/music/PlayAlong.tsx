@@ -34,7 +34,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from 'react';
-import { api } from '../api/client.ts';
+import { api, checkAuthResponse } from '../api/client.ts';
 import { FingerSaves } from './finger-saves.ts';
 import { DrawingStatus } from '../annotate/DrawingStatus.tsx';
 import { Toolbar } from '../annotate/Toolbar.tsx';
@@ -147,7 +147,9 @@ function loopLabelText(perf: Performance, loop: LoopRange | null): string {
 
 function usePerformance(pieceId: string, file: string) {
   return useAsync(async () => {
-    const res = await fetch(api.fileUrl(pieceId, file), { credentials: 'same-origin' });
+    const path = api.fileUrl(pieceId, file);
+    const res = await fetch(path, { credentials: 'same-origin', redirect: 'manual' });
+    checkAuthResponse(path, res);
     if (!res.ok) throw new Error(`Could not fetch ${file}: ${String(res.status)}`);
     const bytes = new Uint8Array(await res.arrayBuffer());
     const started = window.performance.now();

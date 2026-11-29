@@ -49,8 +49,14 @@
 }
 
 .tone-error .dot,
-.tone-offline .dot {
+.tone-offline .dot,
+.tone-auth .dot {
   background: var(--danger);
+}
+
+.tone-auth {
+  background: var(--sun-wash);
+  box-shadow: 2px 2px 0 var(--ink);
 }
 
 @keyframes pulse {

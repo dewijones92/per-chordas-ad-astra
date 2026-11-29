@@ -41,6 +41,36 @@ export class ApiError extends Error {
   }
 }
 
+export class AuthExpiredError extends Error {
+  constructor(message = 'Sign-in expired') {
+    super(message);
+    this.name = 'AuthExpiredError';
+  }
+}
+
+export function checkAuthResponse(path: string, res: Response): void {
+  const contentType = res.headers.get('content-type')?.toLowerCase() ?? '';
+  const isRedirect =
+    res.type === 'opaqueredirect' ||
+    (res.status >= 300 && res.status < 400) ||
+    (res.redirected &&
+      typeof location !== 'undefined' &&
+      res.url !== '' &&
+      !res.url.startsWith(location.origin));
+  const isHtml = res.ok && res.status !== 204 && contentType.includes('text/html');
+  if (res.status === 401 || isRedirect || isHtml) {
+    console.info('dewidebug auth expired', {
+      path,
+      status: res.status,
+      type: res.type,
+      contentType,
+      redirected: res.redirected,
+    });
+    saves.setAuthExpired(true);
+    throw new AuthExpiredError();
+  }
+}
+
 const ErrorBody = z.object({ error: z.string() });
 
 async function failure(path: string, res: Response): Promise<ApiError> {
@@ -55,8 +85,10 @@ async function request<S extends z.ZodType>(
   schema: S,
   init: RequestInit = {},
 ): Promise<z.output<S>> {
-  const res = await fetch(path, { credentials: 'same-origin', ...init });
+  const res = await fetch(path, { credentials: 'same-origin', redirect: 'manual', ...init });
+  checkAuthResponse(path, res);
   if (!res.ok) throw await failure(path, res);
+  saves.setAuthExpired(false);
   if (res.status === 204) return schema.parse(undefined);
   return schema.parse(await res.json());
 }
@@ -199,8 +231,10 @@ export const api = {
   findScores: (query: string) => request(`/api/find?q=${enc(query)}`, FindSearchResponse),
   findMusic: async (url: string): Promise<Uint8Array> => {
     const path = `/api/find/file?url=${enc(url)}`;
-    const res = await fetch(path, { credentials: 'same-origin' });
+    const res = await fetch(path, { credentials: 'same-origin', redirect: 'manual' });
+    checkAuthResponse(path, res);
     if (!res.ok) throw await failure(path, res);
+    saves.setAuthExpired(false);
     return new Uint8Array(await res.arrayBuffer());
   },
   importFound: (result: FoundScore) =>
