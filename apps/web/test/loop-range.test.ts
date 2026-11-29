@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parseScoreText } from '../src/music/load.ts';
 import {
   beatPoint,
+  clampMenuPosition,
   lastBeatBefore,
   loopBetween,
   loopEnds,
@@ -103,5 +104,11 @@ describe('loops by the beat', () => {
       to: 0,
       fromBeat: 2,
     });
+  });
+
+  it('clamps the loop context menu inside viewport bounds', () => {
+    expect(clampMenuPosition(100, 120, 200, 140, 1000, 800)).toEqual({ left: 100, top: 120 });
+    expect(clampMenuPosition(950, 760, 200, 140, 1000, 800)).toEqual({ left: 792, top: 652 });
+    expect(clampMenuPosition(-10, -20, 200, 140, 1000, 800)).toEqual({ left: 8, top: 8 });
   });
 });

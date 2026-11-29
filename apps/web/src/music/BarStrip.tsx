@@ -27,6 +27,7 @@ export function BarStrip({
   loopOff = false,
   onSeek,
   onLoop,
+  onContextMenu,
 }: {
   bars: readonly PerfBar[];
   current: number;
@@ -34,6 +35,7 @@ export function BarStrip({
   loopOff?: boolean;
   onSeek: (index: number) => void;
   onLoop: (range: BarRange) => void;
+  onContextMenu?: (index: number, x: number, y: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -114,6 +116,7 @@ export function BarStrip({
         aria-label={tips.playAlong.barStrip}
         style={{ width: `${String(width)}px`, height: `${String(HEIGHT)}px` }}
         onPointerDown={(e) => {
+          if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const at = indexAt(e.clientX);
           if (e.shiftKey && loop) {
@@ -121,6 +124,17 @@ export function BarStrip({
             return;
           }
           setDrag({ anchor: at, to: at, moved: false });
+        }}
+        onContextMenu={(e) => {
+          if (!onContextMenu) return;
+          e.preventDefault();
+          const at = indexAt(e.clientX);
+          console.info('dewidebug bar strip context menu', {
+            bar: at,
+            x: Math.round(e.clientX),
+            y: Math.round(e.clientY),
+          });
+          onContextMenu(at, e.clientX, e.clientY);
         }}
         onPointerMove={(e) => {
           if (!drag) return;

@@ -131,3 +131,17 @@ export function loopEnds(perf: Performance, loop: LoopRange): LoopEnds | null {
     whole: wholeBars(loop),
   };
 }
+
+export function clampMenuPosition(
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  viewportWidth: number,
+  viewportHeight: number,
+  margin = 8,
+): { left: number; top: number } {
+  const left = Math.max(margin, Math.min(x, viewportWidth - width - margin));
+  const top = Math.max(margin, Math.min(y, viewportHeight - height - margin));
+  return { left, top };
+}

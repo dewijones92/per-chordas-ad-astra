@@ -83,3 +83,50 @@ test('dragging along the bar numbers at the edge of the falling notes loops from
     strings.playAlong.loopBeats(1, 2, 2, 2),
   );
 });
+
+test('right-clicking the bar strip and bar edge opens the shared loop context menu, including saving a hard bit in Fewer controls', async ({
+  page,
+}) => {
+  await createPiece(page, 'Context Loop', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles({
+    name: 'Fixture Waltz.musicxml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(makeMusicXml(PIANO_WALTZ)),
+  });
+  const strip = page.getByTestId('playalong-bars');
+  await expect(strip).toBeVisible();
+  const cell = Number(await strip.getAttribute('data-cell-width'));
+
+  await strip.click({ button: 'right', position: { x: cell * 0.5, y: 12 } });
+  const menu = page.getByTestId('loop-context-menu');
+  await expect(menu).toBeVisible();
+  await expect(page.getByTestId('loop-menu-clear')).toHaveCount(0);
+  await page.getByTestId('loop-menu-from').click();
+  await expect(menu).toHaveCount(0);
+
+  await strip.click({ button: 'right', position: { x: cell * 1.5, y: 12 } });
+  await expect(menu).toBeVisible();
+  await page.getByTestId('loop-menu-to').click();
+  await expect(page.getByTestId('playalong-loop')).toContainText(
+    strings.playAlong.loopBars('1', '2'),
+  );
+
+  await page.getByTestId('playalong-compact').click();
+  await expect(page.getByTestId('hard-bits')).toBeHidden();
+
+  const canvas = page.getByTestId('playalong-canvas');
+  const ys = await barYs(page);
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('no canvas');
+  await page.mouse.click(box.x + 10, box.y + (ys.get(0) ?? 10), { button: 'right' });
+  await expect(menu).toBeVisible();
+  page.once('dialog', (d) => void d.accept('Tricky turn'));
+  await page.getByTestId('loop-menu-save-bit').click();
+
+  await page.getByTestId('playalong-compact').click();
+  await expect(page.getByTestId('hard-bit')).toContainText('Tricky turn');
+
+  await strip.click({ button: 'right', position: { x: cell * 0.5, y: 12 } });
+  await page.getByTestId('loop-menu-clear').click();
+  await expect(page.getByTestId('playalong-loop')).toContainText(strings.playAlong.loopOff);
+});

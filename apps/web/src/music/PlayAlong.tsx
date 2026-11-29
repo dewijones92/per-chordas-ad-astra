@@ -72,8 +72,10 @@ import {
 } from './falling.ts';
 import { capoFor, fitRange, keyName, noteName, signedSemitones, transposeFifths } from './keys.ts';
 import { BarStrip } from './BarStrip.tsx';
+import { LoopContextMenu } from './LoopContextMenu.tsx';
 import {
   beatPoint,
+  beatsIn,
   loopBetween,
   loopEnds,
   loopFromPoint,
@@ -204,6 +206,7 @@ function FallingCanvas({
   marks,
   onLoop,
   onSeekBar,
+  onEdgeContextMenu,
 }: {
   perf: Performance;
   player: PianoPlayer | null;
@@ -237,6 +240,7 @@ function FallingCanvas({
   marks: FallingMarksState;
   onLoop: (range: LoopRange) => void;
   onSeekBar: (index: number) => void;
+  onEdgeContextMenu: (beat: BeatPoint, x: number, y: number) => void;
 }) {
   const lastView = useRef<FallingView | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -488,6 +492,7 @@ function FallingCanvas({
           onScrub(position - e.deltaY / Math.max(1, pxPerSecond));
         }}
         onPointerDown={(e) => {
+          if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const bar = edgeBar(e);
           const beat = bar === null ? null : edgeBeatAt(e);
@@ -571,6 +576,19 @@ function FallingCanvas({
             bar: hit?.bar ?? null,
           });
           onPick(hit);
+        }}
+        onContextMenu={(e) => {
+          const bar = edgeBar(e);
+          const beat = bar === null ? null : edgeBeatAt(e);
+          if (bar === null || !beat) return;
+          e.preventDefault();
+          console.info('dewidebug bar edge context menu', {
+            bar,
+            beat,
+            x: Math.round(e.clientX),
+            y: Math.round(e.clientY),
+          });
+          onEdgeContextMenu(beat, e.clientX, e.clientY);
         }}
       />
       <FallingMarks
@@ -1165,6 +1183,38 @@ export function PlayAlong({
   );
 
   const [picked, setPicked] = useState<{ key: string; label: string } | null>(null);
+  const [loopMenu, setLoopMenu] = useState<{
+    x: number;
+    y: number;
+    from: BeatPoint;
+    to: BeatPoint;
+    source: string;
+  } | null>(null);
+  const closeLoopMenu = useCallback(() => {
+    setLoopMenu(null);
+  }, []);
+  const saveCurrentLoopAsHardBit = useCallback(() => {
+    const loop = prefs.loop;
+    if (!loop || !perf || !bitsLoaded) return;
+    const fromBar = perf.bars[loop.from]?.number ?? 0;
+    const toBar = perf.bars[loop.to]?.number ?? 0;
+    const name = window.prompt(
+      strings.playAlong.hardBitPrompt,
+      loopRangeText(perf, loop) ?? units.loopBars(fromBar, toBar),
+    );
+    if (!name?.trim()) return;
+    saveBits([
+      ...bits,
+      {
+        id: newId(),
+        name: name.trim(),
+        ...loop,
+        fromBar,
+        toBar,
+        bestSpeed: 0,
+      },
+    ]);
+  }, [prefs.loop, perf, bitsLoaded, bits, saveBits]);
   const pickWritten = useCallback(
     (source: ScoreNote | null) => {
       if (!source || !perf) {
@@ -1766,28 +1816,7 @@ export function PlayAlong({
             type="button"
             className="btn small sun"
             data-testid="save-hard-bit"
-            onClick={() => {
-              const loop = prefs.loop;
-              if (!loop) return;
-              const fromBar = perf.bars[loop.from]?.number ?? 0;
-              const toBar = perf.bars[loop.to]?.number ?? 0;
-              const name = window.prompt(
-                strings.playAlong.hardBitPrompt,
-                loopRangeText(perf, loop) ?? units.loopBars(fromBar, toBar),
-              );
-              if (!name?.trim()) return;
-              saveBits([
-                ...bits,
-                {
-                  id: newId(),
-                  name: name.trim(),
-                  ...loop,
-                  fromBar,
-                  toBar,
-                  bestSpeed: 0,
-                },
-              ]);
-            }}
+            onClick={saveCurrentLoopAsHardBit}
           >
             {strings.playAlong.saveHardBit}
           </button>
@@ -2232,11 +2261,25 @@ export function PlayAlong({
         onLoop={(range) => {
           chooseLoop(range, 'bar strip');
         }}
+        onContextMenu={(index, x, y) => {
+          const bar = perf.bars[index];
+          if (!bar) return;
+          setLoopMenu({
+            x,
+            y,
+            from: { bar: index, beat: 0 },
+            to: { bar: index, beat: beatsIn(bar) - 1 },
+            source: 'bar strip menu',
+          });
+        }}
       />
       <FallingCanvas
         onSeekBar={seekBar}
         onLoop={(range) => {
           chooseLoop(range, 'falling notes bar edge');
+        }}
+        onEdgeContextMenu={(beat, x, y) => {
+          setLoopMenu({ x, y, from: beat, to: beat, source: 'bar edge menu' });
         }}
         perf={perf}
         player={player}
@@ -2290,6 +2333,28 @@ export function PlayAlong({
           },
         }}
       />
+      {loopMenu && (
+        <LoopContextMenu
+          x={loopMenu.x}
+          y={loopMenu.y}
+          hasLoop={prefs.loop !== null}
+          canSaveHardBit={
+            bitsLoaded && prefs.loop !== null && !bits.some((b) => sameLoop(b, prefs.loop))
+          }
+          onLoopFrom={() => {
+            setLoopFrom(loopMenu.from, loopMenu.source);
+          }}
+          onLoopTo={() => {
+            setLoopTo(loopMenu.to, loopMenu.source);
+          }}
+          onSaveHardBit={saveCurrentLoopAsHardBit}
+          onClearLoop={() => {
+            console.info('dewidebug play-along loop cleared', { source: loopMenu.source });
+            updatePrefs((p) => ({ ...p, loop: null }));
+          }}
+          onClose={closeLoopMenu}
+        />
+      )}
     </section>
   );
 }
