@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#6d3df2" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <title>Privacy policy - Per chordas ad astra</title>
+    <style>
+      :root {
+        --ink: #1d1533;
+        --ink-soft: #5c5470;
+        --line: #e4def7;
+        --panel: #f6f3ff;
+        --violet: #6d3df2;
+        --violet-deep: #4b22c9;
+        --sun: #ffc53d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #ffffff;
+        color: var(--ink);
+        font:
+          17px/1.6 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      header {
+        border-bottom: 3px solid var(--ink);
+        background: var(--panel);
+      }
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 0 20px;
+      }
+      header .wrap {
+        padding-top: 22px;
+        padding-bottom: 22px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 18px;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .brand svg {
+        width: 32px;
+        height: 32px;
+      }
+      main {
+        padding-top: 28px;
+        padding-bottom: 56px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 32px;
+        line-height: 1.2;
+      }
+      h2 {
+        margin: 32px 0 8px;
+        font-size: 21px;
+        line-height: 1.25;
+      }
+      p,
+      ul {
+        margin: 0 0 12px;
+      }
+      ul {
+        padding-left: 22px;
+      }
+      li {
+        margin-bottom: 6px;
+      }
+      a {
+        color: var(--violet-deep);
+        text-underline-offset: 2px;
+      }
+      .updated {
+        color: var(--ink-soft);
+        margin-bottom: 20px;
+      }
+      .summary {
+        border: 2px solid var(--ink);
+        border-radius: 12px;
+        background: #fff3cf;
+        padding: 14px 18px;
+        box-shadow: 3px 3px 0 var(--ink);
+      }
+      .summary p {
+        margin: 0;
+      }
+      code {
+        background: var(--panel);
+        border-radius: 6px;
+        padding: 1px 6px;
+        font-size: 0.92em;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <a class="brand" href="./">
+          <svg viewBox="0 0 64 64" aria-hidden="true">
+            <rect width="64" height="64" rx="14" fill="#6d3df2" />
+            <path
+              d="M32 9l6.6 14.2 15.4 1.8-11.4 10.6 3.1 15.3L32 43.2l-13.7 7.7 3.1-15.3L10 25l15.4-1.8z"
+              fill="#ffc53d"
+              stroke="#1d1533"
+              stroke-width="3"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <span>Per chordas ad astra</span>
+        </a>
+      </div>
+    </header>
+    <main class="wrap">
+      <h1>Privacy policy</h1>
+      <p class="updated">Last updated 2 December 2026</p>
+
+      <div class="summary">
+        <p>
+          Per chordas ad astra is a guitar practice app. Your library stays on your device, or in
+          your own Google Drive if you choose that. I do not run a server that receives your data,
+          and I do not track you.
+        </p>
+      </div>
+
+      <h2>Who runs this</h2>
+      <p>
+        Per chordas ad astra is a personal hobby project run by Dewi Jones. This page covers the
+        public version of the app at
+        <a href="https://dewijones92.github.io/per-chordas-ad-astra/"
+          >dewijones92.github.io/per-chordas-ad-astra</a
+        >, which runs entirely in your web browser.
+      </p>
+
+      <h2>What the app stores, and where</h2>
+      <p>
+        Everything you make in the app is kept as files: the pieces you add, your scores and audio,
+        drawings, loops, fingering, practice log and settings. There are two places they can live:
+      </p>
+      <ul>
+        <li>
+          <strong>In your browser.</strong> From the first visit, your library is saved in your
+          browser's storage (IndexedDB) on your own device. It does not leave the device.
+        </li>
+        <li>
+          <strong>In your own Google Drive, if you choose.</strong> If you press "Sign in with
+          Google Drive", the app saves the same files in a folder called
+          <code>Per Chordas Ad Astra</code> in your Drive. The first time you sign in to an empty
+          folder, anything already in your browser is copied across.
+        </li>
+      </ul>
+
+      <h2>What Google access the app asks for</h2>
+      <p>
+        Signing in asks for one permission:
+        <code>https://www.googleapis.com/auth/drive.file</code>. This lets the app see and change
+        only files and folders that the app itself created. It cannot see the rest of your Drive.
+      </p>
+      <p>
+        The app also asks Drive for your Google account's display name and email address, only so it
+        can show who is signed in. They are kept in your browser and are not sent anywhere else.
+      </p>
+      <p>
+        The sign-in token Google gives the app is kept in your browser (in that tab's session
+        storage, so it is cleared when you close the tab). It is sent only to Google, to read and
+        write your files. The app's Google sign-in code is loaded from Google (accounts.google.com)
+        only when you press the sign-in or reconnect button. The token expires after about an hour,
+        and the app then asks you to reconnect.
+      </p>
+
+      <h2>What I collect</h2>
+      <p>
+        Nothing. On this public version there is no server of mine that receives your files, your
+        Google token or anything else about you. There is no analytics, no tracking, no advertising,
+        and nothing is sold or shared.
+      </p>
+      <p>Some things still go to other services, and you should know about them:</p>
+      <ul>
+        <li>
+          <strong>GitHub</strong> hosts the site. GitHub may keep ordinary web server records, such
+          as your IP address, under its own privacy statement. I do not receive them.
+        </li>
+        <li>
+          <strong>Google</strong> handles your sign-in and your Drive files under its own privacy
+          policy, if you use Drive.
+        </li>
+        <li>
+          <strong>Wikimedia Commons.</strong> If you use "Find a score", the words you search for
+          are sent from your browser to Wikimedia Commons, and a score you pick is downloaded from
+          the address it gives. This happens only when you use that feature.
+        </li>
+        <li>
+          <strong>Ko-fi.</strong> The "Support" button is an ordinary link that opens Ko-fi in a new
+          tab. Nothing is sent to Ko-fi unless you click it.
+        </li>
+      </ul>
+
+      <h2>Google API Services User Data Policy</h2>
+      <p>
+        Per chordas ad astra's use and transfer to any other app of information received from Google
+        APIs will adhere to the
+        <a href="https://developers.google.com/terms/api-services-user-data-policy"
+          >Google API Services User Data Policy</a
+        >, including the Limited Use requirements. The app uses Google Drive data only to provide
+        the storage feature you asked for. It is not used for advertising, is not sold or shared,
+        and is not read by any person.
+      </p>
+
+      <h2>Stop it, or delete your data</h2>
+      <ul>
+        <li>
+          <strong>Sign out of the app:</strong> open the Google Drive menu in the app and choose
+          "Switch to browser storage". This signs you out and asks Google to revoke the token.
+        </li>
+        <li>
+          <strong>Remove the app's access to Google:</strong> go to
+          <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>
+          and remove Per chordas ad astra.
+        </li>
+        <li>
+          <strong>Delete your files in Drive:</strong> delete the
+          <code>Per Chordas Ad Astra</code> folder in your Google Drive. Removing the app's access
+          does not delete the files.
+        </li>
+        <li>
+          <strong>Delete your files in the browser:</strong> clear this site's data in your
+          browser's settings.
+        </li>
+      </ul>
+
+      <h2>Changes to this policy</h2>
+      <p>If this changes, I will update this page and the date at the top.</p>
+
+      <h2>Contact</h2>
+      <p>
+        Questions or requests:
+        <a href="https://github.com/dewijones92/per-chordas-ad-astra/issues"
+          >open an issue on the project's GitHub page</a
+        >. Please do not put private information in an issue, as it is public.
+      </p>
+    </main>
+  </body>
+</html>

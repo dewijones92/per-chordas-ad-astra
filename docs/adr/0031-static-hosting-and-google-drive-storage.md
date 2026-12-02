@@ -43,6 +43,17 @@ branch or duplicate client-side data layer would cause drift.
    and SSH deploy untouched, and adds a `pages` job deploying the static build to GitHub Pages
    (`https://dewijones92.github.io/per-chordas-ad-astra/`) using the repository variable
    `GOOGLE_CLIENT_ID`.
+6. **A public privacy policy ships with the static build.** `apps/web/public/privacy.html` is a
+   self-contained, light-theme page that Vite copies into every build, so the Pages site serves it at
+   `https://dewijones92.github.io/per-chordas-ad-astra/privacy.html` (the Pi image carries the same file,
+   unused). It states what the static app stores and where, the `drive.file` scope, that no server of ours
+   receives data, how to revoke and delete, the Google API Services User Data Policy Limited Use
+   statement, and a contact via the GitHub issues page (no email address). The static build links to it
+   from the top bar (`strings.nav.privacy`). It is the privacy policy URL on the Google OAuth consent
+   screen, which is published "In production" (not "Testing") with the app home page
+   `https://dewijones92.github.io/per-chordas-ad-astra/` and that privacy URL set. Anything that changes
+   what the static app stores, sends or asks Google for must update the page and its "Last updated" date
+   in the same commit.
 
 ## Consequences
 

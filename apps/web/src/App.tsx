@@ -126,6 +126,18 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
           >
             {strings.nav.support}
           </a>
+          {IS_STATIC_MODE && (
+            <a
+              href={`${import.meta.env.BASE_URL}privacy.html`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn small ghost topbar-privacy"
+              data-testid="topbar-privacy"
+              title={tips.nav.privacy}
+            >
+              {strings.nav.privacy}
+            </a>
+          )}
           <KeysHelp />
           <MiniMetronome />
           <SyncPill />

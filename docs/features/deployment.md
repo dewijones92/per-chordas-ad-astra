@@ -13,6 +13,7 @@ See [ADR 0005](../adr/0005-ci-cd-to-the-pi.md), [ADR 0006](../adr/0006-google-ga
 - URL: `https://dewijones92.github.io/per-chordas-ad-astra/` (built with `VITE_STORAGE_MODE=static` and `VITE_BASE_PATH=/per-chordas-ad-astra/`).
 - Storage: IndexedDB in the browser immediately; optional sign-in with Google Drive (`drive.file` scope, `Per Chordas Ad Astra/` folder) when repository variable `GOOGLE_CLIENT_ID` is configured in GitHub Actions.
 - Deployed by the `pages` job in `.github/workflows/ci.yml` on every push to `main` after the gate passes.
+- Privacy policy: `apps/web/public/privacy.html` is copied into the build by Vite, so it is served at `https://dewijones92.github.io/per-chordas-ad-astra/privacy.html` (the Pi build carries it too, unused). The static top bar links to it. Google's OAuth consent screen is published "In production" with the home page `https://dewijones92.github.io/per-chordas-ad-astra/` and that privacy URL. Change what the static app stores, sends or asks Google for and you change the page and its "Last updated" date in the same commit. `e2e/static-mode.spec.ts` checks the link and the page.
 
 ## Personal Pi container
 

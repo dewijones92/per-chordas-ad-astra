@@ -127,7 +127,8 @@
   margin: 3px 0;
 }
 
-.topbar-sponsor {
+.topbar-sponsor,
+.topbar-privacy {
   text-decoration: none;
   white-space: nowrap;
 }

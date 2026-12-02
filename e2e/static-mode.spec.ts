@@ -82,6 +82,15 @@ test('static build runs with zero backend under a GitHub Pages subpath and persi
     await page.goto(url);
     await expect(page.getByTestId('sync-pill')).toContainText('Saved in browser');
     await expect(page.getByTestId('topbar-sponsor')).toBeVisible();
+    await expect(page.getByTestId('topbar-privacy')).toHaveAttribute(
+      'href',
+      `${BASE_PATH}privacy.html`,
+    );
+    const privacy = await page.request.get(`${url}privacy.html`);
+    expect(privacy.status()).toBe(200);
+    const privacyText = await privacy.text();
+    expect(privacyText).toContain('Last updated 2 December 2026');
+    expect(privacyText).toContain('Limited Use');
 
     await page.getByTestId('new-piece').click();
     const dialog = page.getByTestId('new-piece-dialog');
