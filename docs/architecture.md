@@ -1,19 +1,24 @@
 ---
 title: Architecture
-updated: 2026-11-04
+updated: 2026-12-02
 ---
 
 # Architecture
 
 ```
+Pi mode (default):
 browser (React SPA) ──/api──▶ nginx_dewi (Google gate) ──▶ app container (Hono)
-                                                              │ DataRepo: files
+                                                              │ DataRepo → CoreRepo (NodeFileStore)
                                                               │ SyncEngine: git add/commit/push
                                                               ▼
                                          /var/lib/per-chordas-ad-astra/data (clone)
                                                               │ deploy key, ssh
                                                               ▼
                                          github.com/dewijones92/per-chordas-ad-astra-data (private)
+
+Static mode (GitHub Pages, ADR 0031):
+browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
+                                └──▶ GoogleDriveFileStore (Drive REST v3, Per Chordas Ad Astra/)
 ```
 
 ## Where each fact lives (DRY)

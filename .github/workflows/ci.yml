@@ -35,6 +35,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test:coverage
       - run: pnpm build
+      - name: Verify static web build
+        env:
+          VITE_STORAGE_MODE: static
+          VITE_BASE_PATH: /per-chordas-ad-astra/
+          VITE_OUT_DIR: dist-static
+        run: pnpm --filter @pcaa/web build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
       - if: failure()
@@ -169,3 +175,40 @@ jobs:
             -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=20 -o ServerAliveInterval=15 \
             "pi@${PI_HOST}" "deploy ${DIGEST} ${GITHUB_SHA}"
+
+  pages:
+    name: Deploy static app to GitHub Pages
+    needs: gate
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build static web app
+        env:
+          VITE_STORAGE_MODE: static
+          VITE_BASE_PATH: /per-chordas-ad-astra/
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+        run: pnpm --filter @pcaa/web build
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: apps/web/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4

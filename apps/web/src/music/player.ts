@@ -7,7 +7,7 @@ import { clickIsHeard, hitsForClick, levelAt, timeHits, type TimedHit } from './
 import { playDrum } from '../drums/voices.ts';
 import { START_LEAD_SECONDS, Transport, type Loop, type Ramp } from './transport.ts';
 
-const SAMPLE_BASE = '/piano/';
+const SAMPLE_BASE = `${import.meta.env.BASE_URL}piano/`;
 const PUMP_MS = 25;
 const HORIZON_SECONDS = 0.15;
 const RELEASE_TIME_CONSTANT = 0.09;

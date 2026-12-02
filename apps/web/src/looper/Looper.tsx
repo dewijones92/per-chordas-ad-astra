@@ -1,6 +1,6 @@
 import { newId, type Loop, type TrackRef } from '@pcaa/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { api } from '../api/client.ts';
+import { api, useFileUrl } from '../api/client.ts';
 import { readResume, rememberLooper } from '../resume/resume.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { useAsync } from '../ui/use-async.ts';
@@ -143,7 +143,7 @@ export function Looper({ pieceId, tracks }: Props) {
   const loops = loopsState.data;
   const [loopError, setLoopError] = useState<string | null>(null);
   const [mark, setMark] = useState<number | null>(null);
-  const url = trackFile ? api.fileUrl(pieceId, trackFile) : null;
+  const url = useFileUrl(pieceId, trackFile);
   const peaks = usePeaks(url);
   const wraps = useRef(0);
   const restored = useRef(false);

@@ -10,7 +10,8 @@ import {
   SortChoice,
   ViewMode,
 } from '@pcaa/shared';
-import { checkAuthResponse } from '../api/client.ts';
+import { checkAuthResponse, IS_STATIC_MODE } from '../api/client.ts';
+import { staticStorage } from '../storage/static-backend.ts';
 
 export type { ResumeState };
 export { emptyResume };
@@ -93,6 +94,15 @@ function adoptPerson(res: Response): void {
 let pushTimer: number | undefined;
 
 async function push(keepalive: boolean): Promise<void> {
+  if (IS_STATIC_MODE) {
+    try {
+      const merged = await staticStorage.mergeResumeState(readResume());
+      writeLocal(mergeResume(readResume(), merged));
+    } catch (error) {
+      console.info('dewidebug resume push failed; kept locally', { error: String(error) });
+    }
+    return;
+  }
   try {
     const person = cachedPerson();
     const res = await fetch('/api/resume', {
@@ -134,6 +144,17 @@ export function updateResume(update: (state: ResumeState) => ResumeState): void 
 }
 
 export async function pullResume(timeoutMs = 1500): Promise<void> {
+  if (IS_STATIC_MODE) {
+    try {
+      const remote = await staticStorage.getResume();
+      writeLocal(mergeResume(readResume(), remote));
+    } catch (error) {
+      console.info('dewidebug resume pull failed; using this browser only', {
+        error: String(error),
+      });
+    }
+    return;
+  }
   const controller = new AbortController();
   const timer = window.setTimeout(() => {
     controller.abort();

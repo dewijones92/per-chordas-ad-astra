@@ -43,6 +43,9 @@ vi.mock('../src/api/client.ts', () => ({
       Promise.resolve({ version: 1, pages: {}, turns: {}, importedPdf: false }),
     ),
     fileUrl: (_id: string, file: string) => `/api/pieces/waltz/files/${file}`,
+    readFile: vi.fn(() => Promise.resolve(waltzBytes)),
+    resolveFileUrl: (_id: string, file: string) =>
+      Promise.resolve(`/api/pieces/waltz/files/${file}`),
     addSession: (session: NewPracticeSession, keepalive?: boolean) =>
       addSessionMock(session, keepalive),
     syncStatus: vi.fn(() =>
@@ -57,6 +60,9 @@ vi.mock('../src/api/client.ts', () => ({
       }),
     ),
   },
+  IS_STATIC_MODE: false,
+  useFileUrl: (id: string | null, file: string | null) =>
+    id && file ? `/api/pieces/${id}/files/${file}` : null,
   checkAuthResponse: vi.fn(),
   AuthExpiredError: class AuthExpiredError extends Error {},
 }));

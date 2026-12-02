@@ -8,6 +8,8 @@
     "dev": "vite",
     "prebuild": "node scripts/copy-pdfjs-assets.mjs",
     "build": "vite build",
+    "prebuild:static": "node scripts/copy-pdfjs-assets.mjs",
+    "build:static": "VITE_STORAGE_MODE=static vite build",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {

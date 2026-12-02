@@ -1,0 +1,159 @@
+import { emptyResume } from '@pcaa/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../src/api/errors.ts';
+import { createStaticApi, staticStorage } from '../src/storage/static-backend.ts';
+
+const SIMPLE_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure></part></score-partwise>`;
+
+describe('static backend', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  afterEach(async () => {
+    const api = createStaticApi();
+    for (const p of await api.listPieces()) {
+      await api.deletePiece(p.id);
+    }
+  });
+
+  it('implements the full ApiClient contract locally without a server', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'Nocturne', artist: 'Chopin', tags: ['piano'] });
+    expect(created.id).toBe('nocturne');
+
+    const patched = await api.patchPiece(created.id, { pinned: true, targetBpm: 96 });
+    expect(patched.pinned).toBe(true);
+
+    const pdf = new File([new TextEncoder().encode('%PDF-1.4\nbody')], 'nocturne.pdf', {
+      type: 'application/pdf',
+    });
+    const score = await api.uploadScore(created.id, pdf);
+    expect(score.file).toBe('nocturne.pdf');
+
+    const xml = new File([SIMPLE_XML], 'nocturne.musicxml', { type: 'application/xml' });
+    const music = await api.uploadMusic(created.id, xml);
+    expect(music.file).toBe('nocturne.musicxml');
+
+    const bytes = await api.readFile(created.id, music.file);
+    expect(new TextDecoder().decode(bytes)).toContain('<score-partwise');
+
+    const turned = await api.turnPage(created.id, score.file, 1, 90);
+    expect(turned.turns?.['1']).toBe(90);
+
+    const finger = await api.putFinger(created.id, music.file, {
+      note: 's0m1t0p60',
+      finger: '1',
+      label: 'C4 in bar 1',
+    });
+    expect(finger.notes['s0m1t0p60']).toBe('1');
+
+    const bits = await api.putHardBits(created.id, music.file, [
+      { id: 'hb1', name: 'Trill', from: 0, to: 1, fromBar: 1, toBar: 1, bestSpeed: 0.7 },
+    ]);
+    expect(bits.files[music.file]).toHaveLength(1);
+    const faster = await api.putHardBitBest(created.id, music.file, 'hb1', 0.9);
+    expect(faster.files[music.file]?.[0]?.bestSpeed).toBe(0.9);
+
+    const settings = await api.putMetronome({
+      at: Date.now(),
+      settings: {
+        bpm: 100,
+        beatsPerBar: 4,
+        subdivision: 1,
+        accentFirstBeat: true,
+        sound: 'click',
+        groove: 'rock',
+        trainer: { enabled: false, stepBpm: 5, everyBars: 4, maxBpm: 140 },
+      },
+    });
+    expect(settings?.metronome.bpm).toBe(100);
+
+    const lists = await api.putSetlists({
+      setlists: [{ id: 's1', name: 'Recital', pieceIds: [created.id] }],
+    });
+    expect(lists.setlists).toHaveLength(1);
+
+    const session = await api.addSession({
+      pieceId: created.id,
+      startedAt: '2026-12-02T11:00:00.000Z',
+      durationSec: 300,
+      bpm: 84,
+      note: 'steady',
+    });
+    expect(session.bpm).toBe(84);
+
+    const today = await api.getToday();
+    expect(today.pieces).toHaveLength(1);
+    expect(today.pieces[0]?.bestBpm).toBe(84);
+
+    const resume = await staticStorage.mergeResumeState({
+      ...emptyResume(),
+      lastPath: { path: `/piece/${created.id}`, at: 5000 },
+    });
+    expect(resume.lastPath?.path).toBe(`/piece/${created.id}`);
+    expect((await staticStorage.getResume()).lastPath?.path).toBe(`/piece/${created.id}`);
+
+    const health = await api.health();
+    expect(health.ok).toBe(true);
+    expect(health.version).toBe('static');
+    expect(health.sync.phase).toBe('clean');
+    expect((await api.syncStatus()).phase).toBe('clean');
+    expect((await api.flush('test')).phase).toBe('clean');
+
+    await expect(api.getPiece('does-not-exist')).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('searches Wikimedia Commons and imports a score directly in the browser', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      if (url.includes('commons.wikimedia.org')) {
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              query: {
+                pages: [
+                  {
+                    title: 'File:Gymnopedie_No_1.pdf',
+                    index: 1,
+                    imageinfo: [
+                      {
+                        size: 1024,
+                        pagecount: 3,
+                        url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Gymnopedie_No_1.pdf',
+                        descriptionurl:
+                          'https://commons.wikimedia.org/wiki/File:Gymnopedie_No_1.pdf',
+                        mime: 'application/pdf',
+                        extmetadata: {
+                          LicenseShortName: { value: 'Public domain' },
+                        },
+                      },
+                    ],
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          ),
+        );
+      }
+      return Promise.resolve(
+        new Response(new TextEncoder().encode('%PDF-1.4\nsatie'), { status: 200 }),
+      );
+    });
+
+    const api = createStaticApi();
+    const search = await api.findScores('satie');
+    expect(fetchSpy).toHaveBeenCalled();
+    expect(search.results).toHaveLength(1);
+    const first = search.results[0];
+    expect(first?.title).toBe('Gymnopedie No 1');
+
+    if (first) {
+      const imported = await api.importFound(first);
+      expect(imported.piece.scores).toHaveLength(1);
+      expect(imported.skipped).toHaveLength(0);
+    }
+  });
+});

@@ -44,13 +44,14 @@ export async function openPdf(
 ): Promise<{ doc: PDFDocumentProxy; pages: PDFPageProxy[] }> {
   const started = performance.now();
   const { getDocument } = await pdfLibrary();
+  const base = import.meta.env.BASE_URL;
   const doc = await getDocument({
     url,
-    wasmUrl: '/pdfjs/wasm/',
-    standardFontDataUrl: '/pdfjs/standard_fonts/',
-    cMapUrl: '/pdfjs/cmaps/',
+    wasmUrl: `${base}pdfjs/wasm/`,
+    standardFontDataUrl: `${base}pdfjs/standard_fonts/`,
+    cMapUrl: `${base}pdfjs/cmaps/`,
     cMapPacked: true,
-    iccUrl: '/pdfjs/iccs/',
+    iccUrl: `${base}pdfjs/iccs/`,
   }).promise;
   const pages = await Promise.all(
     Array.from({ length: doc.numPages }, (_, i) => doc.getPage(i + 1)),

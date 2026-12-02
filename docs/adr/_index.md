@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-11-04
+updated: 2026-12-02
 ---
 
 # ADRs
@@ -37,6 +37,7 @@ updated: 2026-11-04
 | [0030](0030-drawing-saves-send-changes.md)                  | Drawing saves send what changed, applied to what the server holds                         | accepted           |
 | [0029](0029-hands-over-the-keyboard.md)                     | Two see-through hands over the keyboard, driven by the fingering the notes already show   | accepted           |
 | [0027](0027-drawing-on-the-falling-notes.md)                | Drawing on the falling notes: pinned to a written pitch and a bar, falling with it        | accepted           |
+| [0031](0031-static-hosting-and-google-drive-storage.md)     | Static hosting on GitHub Pages with browser (IndexedDB) and Google Drive storage          | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

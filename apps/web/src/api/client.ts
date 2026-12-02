@@ -28,25 +28,15 @@ import {
   type PiecePatch,
   type AnnotationChanges,
 } from '@pcaa/shared';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
+import { createStaticApi } from '../storage/static-backend.ts';
 import { saves } from '../sync/saves.ts';
+import { ApiError, AuthExpiredError } from './errors.ts';
 
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
+export { ApiError, AuthExpiredError };
 
-export class AuthExpiredError extends Error {
-  constructor(message = 'Sign-in expired') {
-    super(message);
-    this.name = 'AuthExpiredError';
-  }
-}
+export const IS_STATIC_MODE = import.meta.env['VITE_STORAGE_MODE'] === 'static';
 
 export function checkAuthResponse(path: string, res: Response): void {
   const contentType = res.headers.get('content-type')?.toLowerCase() ?? '';
@@ -122,7 +112,9 @@ export type AnnotationLayer = 'notation' | 'falling';
 const annotationsUrl = (id: string, file: string, layer: AnnotationLayer): string =>
   `/api/pieces/${enc(id)}/annotations/${enc(file)}${layer === 'falling' ? '/falling' : ''}`;
 
-export const api = {
+const httpFileUrl = (id: string, file: string) => `/api/pieces/${enc(id)}/files/${enc(file)}`;
+
+const httpApi = {
   listPieces: () => request('/api/pieces', z.array(Piece)),
   getPiece: (id: string) => request(`/api/pieces/${enc(id)}`, Piece),
   createPiece: (draft: PieceDraft) =>
@@ -142,7 +134,16 @@ export const api = {
       'remove file',
       request(`/api/pieces/${enc(id)}/files/${enc(file)}`, Piece, { method: 'DELETE' }),
     ),
-  fileUrl: (id: string, file: string) => `/api/pieces/${enc(id)}/files/${enc(file)}`,
+  fileUrl: httpFileUrl,
+  readFile: async (id: string, file: string): Promise<Uint8Array> => {
+    const path = httpFileUrl(id, file);
+    const res = await fetch(path, { credentials: 'same-origin', redirect: 'manual' });
+    checkAuthResponse(path, res);
+    if (!res.ok) throw new Error(`Could not fetch ${file}: ${String(res.status)}`);
+    return new Uint8Array(await res.arrayBuffer());
+  },
+  resolveFileUrl: (id: string, file: string): Promise<string> =>
+    Promise.resolve(httpFileUrl(id, file)),
   getAnnotations: (id: string, file: string, layer: AnnotationLayer = 'notation') =>
     request(annotationsUrl(id, file, layer), Annotations),
   changeAnnotations: (
@@ -244,3 +245,32 @@ export const api = {
     ),
   health: () => request('/healthz', Health),
 };
+
+export type ApiClient = typeof httpApi;
+
+export const api: ApiClient = IS_STATIC_MODE ? createStaticApi() : httpApi;
+
+export function useFileUrl(pieceId: string | null, file: string | null): string | null {
+  const syncUrl = !IS_STATIC_MODE && pieceId && file ? api.fileUrl(pieceId, file) : null;
+  const [resolved, setResolved] = useState<{ key: string; url: string } | null>(null);
+  const key = pieceId && file ? `${pieceId}/${file}` : null;
+
+  useEffect(() => {
+    if (!IS_STATIC_MODE || !pieceId || !file || !key) return;
+    let cancelled = false;
+    void api
+      .resolveFileUrl(pieceId, file)
+      .then((url) => {
+        if (!cancelled) setResolved({ key, url });
+      })
+      .catch(() => {
+        if (!cancelled) setResolved(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pieceId, file, key]);
+
+  if (!IS_STATIC_MODE) return syncUrl;
+  return key && resolved?.key === key ? resolved.url : null;
+}

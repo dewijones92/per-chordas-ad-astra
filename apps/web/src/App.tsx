@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, Route, Switch, useLocation, useRoute } from 'wouter';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { Link, Route, Router, Switch, useLocation, useRoute } from 'wouter';
+import { useHashLocation } from 'wouter/use-hash-location';
+import { IS_STATIC_MODE } from './api/client.ts';
 import { LibraryPage } from './library/LibraryPage.tsx';
 import { KeysHelp } from './ui/KeysHelp.tsx';
 import { MetronomeProvider, useMetronome } from './metronome/MetronomeProvider.tsx';
@@ -12,6 +14,7 @@ import {
   rememberPath,
   shouldResumeTo,
 } from './resume/resume.ts';
+import { staticStorage } from './storage/static-backend.ts';
 import { SyncPill } from './sync/SyncPill.tsx';
 import { ToolsPage } from './ui/ToolsPage.tsx';
 import './ui/shell.css';
@@ -49,21 +52,23 @@ function MiniMetronome() {
   );
 }
 
-function useResumeReady(): boolean {
-  const [ready, setReady] = useState(false);
+function useResumeReady(storageVersion: number): boolean {
+  const [readyVersion, setReadyVersion] = useState<number | null>(null);
   useEffect(() => {
+    let cancelled = false;
     void pullResume().finally(() => {
-      setReady(true);
+      if (!cancelled) setReadyVersion(storageVersion);
     });
     const onHide = () => {
       flushResume();
     };
     window.addEventListener('pagehide', onHide);
     return () => {
+      cancelled = true;
       window.removeEventListener('pagehide', onHide);
     };
-  }, []);
-  return ready;
+  }, [storageVersion]);
+  return readyVersion === storageVersion;
 }
 
 function ResumeTracker() {
@@ -84,10 +89,10 @@ function ResumeTracker() {
   return null;
 }
 
-export function App() {
-  const ready = useResumeReady();
+function AppShell({ storageVersion }: { storageVersion: number }) {
+  const ready = useResumeReady(storageVersion);
   return (
-    <MetronomeProvider>
+    <MetronomeProvider key={storageVersion}>
       <div className="shell">
         <header className="topbar">
           <Link href="/" className="brand" aria-label={tips.nav.brand}>
@@ -125,7 +130,7 @@ export function App() {
           <MiniMetronome />
           <SyncPill />
         </header>
-        <main className="content">
+        <main className="content" key={storageVersion}>
           {!ready && <p className="muted boot">{strings.nav.finding}</p>}
           {ready && <ResumeTracker />}
           {ready && (
@@ -154,4 +159,17 @@ export function App() {
       </div>
     </MetronomeProvider>
   );
+}
+
+export function App() {
+  const staticSnap = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
+  const storageVersion = IS_STATIC_MODE ? staticSnap.version : 0;
+  if (IS_STATIC_MODE) {
+    return (
+      <Router hook={useHashLocation}>
+        <AppShell storageVersion={storageVersion} />
+      </Router>
+    );
+  }
+  return <AppShell storageVersion={0} />;
 }

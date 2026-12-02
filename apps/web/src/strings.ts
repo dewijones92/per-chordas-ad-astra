@@ -94,6 +94,8 @@ export const strings = {
     summary: '🔍 Find a score (free, public domain or openly licensed)',
     intro:
       '💡 Searches Mutopia and Wikimedia Commons for scores you may legally use. Nothing is paid for, and nothing is imported until you press Import.',
+    introStatic:
+      '💡 Searches Wikimedia Commons for scores you may legally use. Nothing is paid for, and nothing is imported until you press Import.',
     search: '🔍 Search',
     searching: '⏳ Searching…',
     found: (n: number) => `✅ ${String(n)} found`,
@@ -515,6 +517,18 @@ export const strings = {
     barsDiffer:
       '⚠️ The drawing layer is off for this file: the notation and the music disagree on its bars.',
   },
+  storage: {
+    localOnly: '💾 Saved in browser',
+    connectDrive: '☁️ Sign in with Google Drive',
+    connecting: '⏳ Connecting Drive…',
+    reconnectDrive: '🔑 Reconnect Google Drive',
+    driveConnected: '☁️ Google Drive',
+    driveAccount: (who: string) => `👤 ${who}`,
+    driveFolder: '📁 Stored in Drive: Per Chordas Ad Astra',
+    refreshDrive: '🔄 Refresh from Drive',
+    disconnectDrive: '🚪 Switch to browser storage',
+    error: (message: string) => `⚠️ ${message}`,
+  },
 } as const;
 
 export const tips = {
@@ -817,6 +831,15 @@ export const tips = {
   notation: {
     draw: 'Draw on the notation and the falling notes (pauses playback)',
     zoom: 'Zoom the notation (Ctrl+scroll or pinch over it)',
+  },
+  storage: {
+    localOnly: 'Your library is saved in this browser using IndexedDB',
+    connectDrive:
+      'Your library is saved in this browser right now. Click to sign in with Google Drive and store it in your own Drive folder across devices.',
+    reconnectDrive: 'Your Google Drive sign-in expired. Click to reconnect.',
+    driveConnected: 'Saved in your Google Drive folder (Per Chordas Ad Astra). Click for options.',
+    refreshDrive: 'Reload your library from Google Drive',
+    disconnectDrive: 'Sign out of Google Drive and switch back to browser-only storage',
   },
 } as const;
 

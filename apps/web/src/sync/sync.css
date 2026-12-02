@@ -64,3 +64,29 @@
     opacity: 0.3;
   }
 }
+
+.drive-menu {
+  position: relative;
+}
+
+.drive-menu > summary {
+  list-style: none;
+  cursor: pointer;
+}
+
+.drive-menu > summary::-webkit-details-marker {
+  display: none;
+}
+
+.drive-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 40;
+  min-width: 280px;
+  padding: 12px 14px;
+}
+
+.drive-popover p {
+  margin: 0;
+}

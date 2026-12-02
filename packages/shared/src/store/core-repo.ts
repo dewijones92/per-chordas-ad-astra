@@ -1,0 +1,1042 @@
+import { applyAnnotationChanges } from '../annotation-changes.ts';
+import {
+  AUDIO_EXTENSIONS,
+  extensionOf,
+  isMidi,
+  isMidiFile,
+  isZip,
+  kindOfFile,
+  MUSIC_EXTENSIONS,
+  ZIPPED_MUSIC_EXTENSIONS,
+  type FileKind,
+} from '../files.ts';
+import { newId } from '../ids.ts';
+import { MetronomeSave, SettingsFile, speedPercent, type MetronomeSettings } from '../prefs.ts';
+import {
+  AnnotationChanges,
+  Annotations,
+  emptyAnnotations,
+  FingerChange,
+  Fingering,
+  HardBit,
+  HardBitBest,
+  HardBits,
+  Loop,
+  Loops,
+  MAX_MUSIC_BYTES,
+  MAX_SCORE_BYTES,
+  MAX_TRACK_BYTES,
+  PageTurnRequest,
+  PdfImportRequest,
+  Piece,
+  PieceDraft,
+  PiecePatch,
+  PracticeSession,
+  Setlists,
+  Slug,
+  type FileFingering,
+  type FileName,
+  type FileSourceEdit,
+  type MusicRef,
+  type NewPracticeSession,
+  type PieceSource,
+  type ScoreRef,
+  type TrackRef,
+} from '../schemas.ts';
+import { safeFileName, uniqueSlug } from '../slug.ts';
+import { applySourceEdit, formatStars } from '../source.ts';
+import type { TodayFacts, TodayPiece } from '../today.ts';
+import {
+  NOOP_CHANGES,
+  NotFoundError,
+  PASSTHROUGH_GATE,
+  readJsonFromStore,
+  RejectedError,
+  writeJsonToStore,
+  type ChangeRecorder,
+  type FileStore,
+  type RepoGateLike,
+  type RepoLogger,
+  type UploadRules,
+  type UploadSource,
+} from './file-store.ts';
+import {
+  bestFor,
+  hardBitsFor,
+  mergeHardBitsFrom,
+  SOLE_USER,
+  withBest,
+  type Person,
+} from './person.ts';
+
+export interface CoreRepoOptions {
+  store: FileStore;
+  changes?: ChangeRecorder;
+  log?: RepoLogger;
+  now?: () => Date;
+  gate?: RepoGateLike;
+}
+
+const NOOP_LOGGER: RepoLogger = {
+  debug() {
+    return undefined;
+  },
+  info() {
+    return undefined;
+  },
+  warn() {
+    return undefined;
+  },
+  error() {
+    return undefined;
+  },
+};
+
+export function musicHeadProblem(name: string, head: Uint8Array): RejectedError | null {
+  const ext = extensionOf(name);
+  if ((ZIPPED_MUSIC_EXTENSIONS as readonly string[]).includes(ext)) {
+    return isZip(head) ? null : new RejectedError(`That .${ext} file is not a zip archive`);
+  }
+  if (isMidiFile(name)) {
+    return isMidi(head) ? null : new RejectedError(`That .${ext} file is not a MIDI file`);
+  }
+  const text = new TextDecoder()
+    .decode(head.subarray(0, 64))
+    .replace(/^\uFEFF/, '')
+    .trimStart();
+  return text.startsWith('<') ? null : new RejectedError(`That .${ext} file is not XML`);
+}
+
+export function scoreHeadProblem(head: Uint8Array): RejectedError | null {
+  return new TextDecoder().decode(head.subarray(0, 5)) === '%PDF-'
+    ? null
+    : new RejectedError('That file is not a PDF');
+}
+
+export function kindOf(file: FileName): FileKind {
+  return kindOfFile(file) ?? 'tracks';
+}
+
+const LoopList = Loop.array();
+const HardBitList = HardBit.array().max(100);
+
+export function describeHardBits(before: readonly HardBit[], after: readonly HardBit[]): string {
+  const old = new Map(before.map((b) => [b.id, b]));
+  const added = after.filter((b) => !old.has(b.id));
+  const removed = before.filter((b) => !after.some((a) => a.id === b.id));
+  const faster = after.filter((b) => (old.get(b.id)?.bestSpeed ?? b.bestSpeed) < b.bestSpeed);
+  const percent = (s: number) => `${String(speedPercent(s))}%`;
+  if (added.length === 1 && removed.length === 0 && added[0])
+    return `Mark hard bit '${added[0].name}'`;
+  if (removed.length === 1 && added.length === 0 && removed[0])
+    return `Remove hard bit '${removed[0].name}'`;
+  if (faster.length === 1 && added.length === 0 && removed.length === 0 && faster[0]) {
+    return `Hard bit '${faster[0].name}' up to ${percent(faster[0].bestSpeed)}`;
+  }
+  return 'Update hard bits';
+}
+
+const audioList = AUDIO_EXTENSIONS.join(', ');
+
+function quote(title: string): string {
+  return `'${title}'`;
+}
+
+function describeSource(title: string, source: PieceSource | undefined, file?: FileName): string {
+  const what = file === undefined ? quote(title) : `${quote(title)} (${file})`;
+  if (!source) return `Remove the source of ${what}`;
+  const stars = source.rating?.stars;
+  const rated = stars === null || stars === undefined ? '' : ` ⭐ ${formatStars(stars)}`;
+  return `Source for ${what}: ${source.name}${rated}`;
+}
+
+interface Sourced {
+  file: FileName;
+  source?: PieceSource | undefined;
+}
+
+function keepFileSources<T extends Sourced>(
+  list: readonly T[],
+  stored: readonly Sourced[],
+  edit: FileSourceEdit | undefined,
+  today: string,
+): T[] {
+  return list.map((ref) => {
+    const { source: _sent, ...rest } = ref;
+    const kept = stored.find((s) => s.file === ref.file)?.source;
+    const source =
+      edit?.file !== ref.file
+        ? kept
+        : edit.source === null
+          ? undefined
+          : applySourceEdit(kept, edit.source, today);
+    return (source ? { ...rest, source } : rest) as T;
+  });
+}
+
+function fileSourceOf(piece: Piece, file: FileName): PieceSource | undefined {
+  return [...piece.scores, ...piece.tracks, ...piece.music].find((r) => r.file === file)?.source;
+}
+
+export function changedPages(before: Annotations, after: Annotations): number[] {
+  const keys = new Set([...Object.keys(before.pages), ...Object.keys(after.pages)]);
+  return [...keys]
+    .filter((k) => JSON.stringify(before.pages[k] ?? []) !== JSON.stringify(after.pages[k] ?? []))
+    .map(Number)
+    .sort((a, b) => a - b);
+}
+
+function flatten(value: unknown, prefix = ''): Map<string, string> {
+  const out = new Map<string, string>();
+  if (value !== null && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      for (const [path, text] of flatten(v, prefix ? `${prefix}.${k}` : k)) out.set(path, text);
+    }
+  } else {
+    out.set(prefix, String(value));
+  }
+  return out;
+}
+
+export function describeMetronomeChange(
+  before: MetronomeSettings | null,
+  after: MetronomeSettings,
+): string | null {
+  if (before === null) return null;
+  const old = flatten(before);
+  const changes = [...flatten(after)]
+    .filter(([path, text]) => old.get(path) !== text)
+    .map(([path, text]) => `${path} ${old.get(path) ?? '?'} → ${text}`);
+  return changes.length > 0 ? changes.join(', ') : null;
+}
+
+const KIND_NOUN: Record<FileKind, string> = { scores: 'score', tracks: 'track', music: 'music' };
+const KIND_RULES: Record<FileKind, string> = {
+  scores: 'A score must be a .pdf file',
+  tracks: `Audio must be one of: ${audioList}`,
+  music: `Music must be one of: ${MUSIC_EXTENSIONS.join(', ')}`,
+};
+
+function signed(n: number): string {
+  return n > 0 ? `+${String(n)}` : String(n);
+}
+
+export function describeTransposition(
+  before: readonly MusicRef[],
+  patch: { music?: readonly { file: string; transpose?: number | undefined }[] | undefined },
+): string | null {
+  if (!patch.music || Object.keys(patch).length !== 1) return null;
+  const old = new Map(before.map((m) => [m.file as string, m.transpose]));
+  const changed = patch.music.filter((m) => (m.transpose ?? 0) !== (old.get(m.file) ?? 0));
+  if (changed.length === 0) return null;
+  return changed
+    .map((m) => `Transpose ${m.file} to ${m.transpose ? signed(m.transpose) : 'the written key'}`)
+    .join('; ');
+}
+
+export class CoreRepo {
+  private readonly store: FileStore;
+  private readonly changes: ChangeRecorder;
+  private readonly log: RepoLogger;
+  private readonly now: () => Date;
+  private readonly locks = new Map<string, Promise<unknown>>();
+  private readonly gate: RepoGateLike;
+
+  constructor(opts: CoreRepoOptions) {
+    this.store = opts.store;
+    this.gate = opts.gate ?? PASSTHROUGH_GATE;
+    this.changes = opts.changes ?? NOOP_CHANGES;
+    this.log = opts.log ?? NOOP_LOGGER;
+    this.now = opts.now ?? (() => new Date());
+  }
+
+  async listPieces(): Promise<Piece[]> {
+    const entries = await this.store.list(['pieces']);
+    const pieces: Piece[] = [];
+    for (const entry of entries) {
+      const id = Slug.safeParse(entry);
+      if (!id.success) {
+        this.log.warn({ entry }, 'dewidebug repo listPieces: skipping non-slug directory');
+        continue;
+      }
+      try {
+        pieces.push(await this.getPiece(id.data));
+      } catch (error) {
+        this.log.error(
+          { err: error, entry },
+          'dewidebug repo listPieces: unreadable piece skipped',
+        );
+      }
+    }
+    return pieces.sort((a, b) => a.title.localeCompare(b.title));
+  }
+
+  async getPiece(id: Slug): Promise<Piece> {
+    return readJsonFromStore(this.store, ['pieces', id, 'piece.json'], Piece);
+  }
+
+  async createPiece(input: unknown): Promise<Piece> {
+    const draft = PieceDraft.parse(input);
+    return this.locked('pieces', async () => {
+      const existing = await this.listPieceIds();
+      const at = this.now().toISOString();
+      const piece = Piece.parse({
+        ...draft,
+        id: uniqueSlug(draft.title, existing),
+        createdAt: at,
+        updatedAt: at,
+      });
+      await writeJsonToStore(this.store, ['pieces', piece.id, 'piece.json'], piece);
+      this.changes.markDirty(`Add piece ${quote(piece.title)}`);
+      return piece;
+    });
+  }
+
+  async updatePiece(id: Slug, input: unknown): Promise<Piece> {
+    const patch = PiecePatch.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const current = await this.getPiece(id);
+      for (const [key, list] of [
+        ['scores', patch.scores],
+        ['tracks', patch.tracks],
+        ['music', patch.music],
+      ] as const) {
+        if (list === undefined) continue;
+        const before = new Set(current[key].map((r) => r.file));
+        const after = new Set(list.map((r) => r.file));
+        if (before.size !== after.size || [...after].some((f) => !before.has(f))) {
+          throw new RejectedError(`${key} may only be renamed or reordered here`);
+        }
+      }
+      const pinOnly = patch.pinned !== undefined && Object.keys(patch).length === 1;
+      const { source: sourceEdit, transposeFile, fileSource, ...rest } = patch;
+      if (
+        fileSource &&
+        ![...current.scores, ...current.tracks, ...current.music].some(
+          (r) => r.file === fileSource.file,
+        )
+      ) {
+        throw new RejectedError(`Unknown file: ${fileSource.file}`);
+      }
+      const music = transposeFile
+        ? (patch.music ?? current.music).map((m) =>
+            m.file === transposeFile.file ? { ...m, transpose: transposeFile.transpose } : m,
+          )
+        : patch.music;
+      if (transposeFile && !current.music.some((m) => m.file === transposeFile.file)) {
+        throw new RejectedError(`Unknown music file: ${transposeFile.file}`);
+      }
+      const transposed = transposeFile
+        ? Object.keys(patch).length === 1
+          ? describeTransposition(current.music, { music })
+          : null
+        : describeTransposition(current.music, patch);
+      const now = this.now().toISOString();
+      const source =
+        sourceEdit === undefined
+          ? current.source
+          : sourceEdit === null
+            ? undefined
+            : applySourceEdit(current.source, sourceEdit, now.slice(0, 10));
+      const today = now.slice(0, 10);
+      const merged = Piece.parse({
+        ...current,
+        ...rest,
+        ...(transposeFile ? { music } : {}),
+        source,
+        updatedAt: pinOnly ? current.updatedAt : now,
+      });
+      const next = Piece.parse({
+        ...merged,
+        scores: keepFileSources(merged.scores, current.scores, fileSource, today),
+        tracks: keepFileSources(merged.tracks, current.tracks, fileSource, today),
+        music: keepFileSources(merged.music, current.music, fileSource, today),
+      });
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.log.info(
+        {
+          id,
+          fields: Object.keys(patch),
+          pinOnly,
+          pinned: next.pinned,
+          source: next.source
+            ? { name: next.source.name, rated: next.source.rating !== null }
+            : null,
+          fileSource: fileSource
+            ? { file: fileSource.file, name: fileSourceOf(next, fileSource.file)?.name ?? null }
+            : undefined,
+        },
+        'dewidebug repo piece patched',
+      );
+      this.changes.markDirty(
+        pinOnly
+          ? `${next.pinned ? 'Pin' : 'Unpin'} ${quote(next.title)}`
+          : sourceEdit !== undefined && Object.keys(patch).length === 1
+            ? describeSource(next.title, next.source)
+            : fileSource !== undefined && Object.keys(patch).length === 1
+              ? describeSource(next.title, fileSourceOf(next, fileSource.file), fileSource.file)
+              : transposed
+                ? `${transposed} in ${quote(next.title)}`
+                : `Edit ${quote(next.title)}`,
+      );
+      return next;
+    });
+  }
+
+  private async touch(piece: Piece, reason: string): Promise<void> {
+    const updatedAt = this.now().toISOString();
+    await writeJsonToStore(this.store, ['pieces', piece.id, 'piece.json'], {
+      ...piece,
+      updatedAt,
+    });
+    this.log.debug({ id: piece.id, reason, updatedAt }, 'dewidebug repo piece marked edited');
+  }
+
+  async deletePiece(id: Slug): Promise<void> {
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      await this.store.removeTree(['pieces', id]);
+      await this.locked('setlists', async () => {
+        const lists = await this.getSetlists();
+        const pruned = {
+          setlists: lists.setlists.map((s) => ({
+            ...s,
+            pieceIds: s.pieceIds.filter((p) => p !== id),
+          })),
+        };
+        await writeJsonToStore(this.store, ['setlists.json'], pruned);
+      });
+      this.log.info({ id }, 'dewidebug repo piece deleted and removed from setlists');
+      this.changes.markDirty(`Delete piece ${quote(piece.title)}`);
+    });
+  }
+
+  async addScore(id: Slug, originalName: string, source: UploadSource): Promise<ScoreRef> {
+    const tooLarge = () =>
+      new RejectedError(`PDF is over ${String(MAX_SCORE_BYTES / 1024 / 1024)} MB`);
+    if (source instanceof Blob && source.size > MAX_SCORE_BYTES) throw tooLarge();
+    if (ArrayBuffer.isView(source) && source.byteLength > MAX_SCORE_BYTES) throw tooLarge();
+    return this.addFile(id, originalName, source, 'scores', {
+      maxBytes: MAX_SCORE_BYTES,
+      tooLarge,
+      checkHead: scoreHeadProblem,
+    });
+  }
+
+  async addTrack(id: Slug, originalName: string, source: UploadSource): Promise<TrackRef> {
+    const tooLarge = () =>
+      new RejectedError(
+        `Audio is over ${String(MAX_TRACK_BYTES / 1024 / 1024)} MB (GitHub rejects files over 100 MB)`,
+      );
+    if (source instanceof Blob && source.size > MAX_TRACK_BYTES) throw tooLarge();
+    if (ArrayBuffer.isView(source) && source.byteLength > MAX_TRACK_BYTES) throw tooLarge();
+    if (kindOfFile(originalName) !== 'tracks') {
+      throw new RejectedError(`Audio must be one of: ${audioList}`);
+    }
+    return this.addFile(id, originalName, source, 'tracks', {
+      maxBytes: MAX_TRACK_BYTES,
+      tooLarge,
+    });
+  }
+
+  async addMusic(id: Slug, originalName: string, source: UploadSource): Promise<MusicRef> {
+    const tooLarge = () =>
+      new RejectedError(`Music file is over ${String(MAX_MUSIC_BYTES / 1024 / 1024)} MB`);
+    if (source instanceof Blob && source.size > MAX_MUSIC_BYTES) throw tooLarge();
+    if (ArrayBuffer.isView(source) && source.byteLength > MAX_MUSIC_BYTES) throw tooLarge();
+    if (kindOfFile(originalName) !== 'music') throw new RejectedError(KIND_RULES.music);
+    const ref = await this.addFile(id, originalName, source, 'music', {
+      maxBytes: MAX_MUSIC_BYTES,
+      tooLarge,
+      checkHead: (head) => musicHeadProblem(originalName, head),
+    });
+    return { ...ref, transpose: 0 };
+  }
+
+  async removeFile(id: Slug, file: FileName): Promise<Piece> {
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const kind = kindOf(file);
+      if (!piece[kind].some((r) => r.file === file)) throw new NotFoundError(file);
+      await this.store.remove(['pieces', id, kind, file]);
+      if (kind === 'scores' || kind === 'music') {
+        await this.store.remove(['pieces', id, 'annotations', `${file}.json`]);
+      }
+      if (kind === 'music') {
+        await this.store.remove(['pieces', id, 'annotations', `${file}.falling.json`]);
+      }
+      if (kind === 'music') {
+        const fingering = await this.readFingering(id);
+        if (fingering.files[file]) {
+          const { [file]: _gone, ...kept } = fingering.files;
+          await writeJsonToStore(this.store, ['pieces', id, 'fingering.json'], { files: kept });
+        }
+        const bits = await this.readHardBits(id);
+        if (bits.files[file]) {
+          const { [file]: _removed, ...rest } = bits.files;
+          await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], { files: rest });
+        }
+      } else if (kind === 'tracks') {
+        const loops = await this.getLoops(id);
+        const { [file]: _removed, ...rest } = loops.tracks;
+        await writeJsonToStore(this.store, ['pieces', id, 'loops.json'], { tracks: rest });
+      }
+      const next = Piece.parse({
+        ...piece,
+        scores: piece.scores.filter((r) => r.file !== file),
+        tracks: piece.tracks.filter((r) => r.file !== file),
+        music: piece.music.filter((r) => r.file !== file),
+        bookmarks: piece.bookmarks.filter((b) => b.score !== file),
+        updatedAt: this.now().toISOString(),
+      });
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.changes.markDirty(`Remove ${file} from ${quote(piece.title)}`);
+      return next;
+    });
+  }
+
+  async fileParts(id: Slug, file: FileName): Promise<readonly string[]> {
+    const piece = await this.getPiece(id);
+    const kind = kindOf(file);
+    if (!piece[kind].some((r) => r.file === file)) throw new NotFoundError(file);
+    return ['pieces', id, kind, file];
+  }
+
+  async readFileBytes(id: Slug, file: FileName): Promise<Uint8Array> {
+    const parts = await this.fileParts(id, file);
+    const bytes = await this.store.readBytes(parts);
+    if (bytes === null) throw new NotFoundError(file);
+    return bytes;
+  }
+
+  async getAnnotations(id: Slug, file: FileName): Promise<Annotations> {
+    await this.fileParts(id, file);
+    return readJsonFromStore(
+      this.store,
+      ['pieces', id, 'annotations', `${file}.json`],
+      Annotations,
+      emptyAnnotations,
+    );
+  }
+
+  async changeAnnotations(id: Slug, file: FileName, input: unknown): Promise<Annotations> {
+    const changes = AnnotationChanges.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const before = await this.getAnnotations(id, file);
+      const next = applyAnnotationChanges(before, changes);
+      const pages = changedPages(before, next);
+      this.logDrawingChange(id, file, 'notation', changes, pages);
+      if (pages.length === 0) return next;
+      await writeJsonToStore(this.store, ['pieces', id, 'annotations', `${file}.json`], next);
+      await this.touch(piece, 'drawing');
+      const where =
+        kindOf(file) === 'music'
+          ? `bar${pages.length > 1 ? 's' : ''} ${pages.join(', ')}`
+          : pages.map((p) => `p.${String(p)}`).join(', ');
+      this.changes.markDirty(`Annotate ${quote(piece.title)} (${file} ${where})`);
+      return next;
+    });
+  }
+
+  private logDrawingChange(
+    id: Slug,
+    file: FileName,
+    layer: 'notation' | 'falling',
+    changes: AnnotationChanges,
+    pages: readonly number[],
+  ): void {
+    this.log.info(
+      {
+        id,
+        file,
+        layer,
+        put: Object.values(changes.put).reduce((n, items) => n + items.length, 0),
+        remove: changes.remove.length,
+        pages,
+        written: pages.length > 0,
+      },
+      pages.length > 0
+        ? 'dewidebug drawing changes applied'
+        : 'dewidebug drawing changes left the file as it was',
+    );
+  }
+
+  private async fallingParts(id: Slug, file: FileName): Promise<readonly string[]> {
+    await this.fileParts(id, file);
+    if (kindOf(file) !== 'music')
+      throw new RejectedError('Only music has falling notes to draw on');
+    return ['pieces', id, 'annotations', `${file}.falling.json`];
+  }
+
+  async getFallingDrawings(id: Slug, file: FileName): Promise<Annotations> {
+    return readJsonFromStore(
+      this.store,
+      await this.fallingParts(id, file),
+      Annotations,
+      emptyAnnotations,
+    );
+  }
+
+  async changeFallingDrawings(id: Slug, file: FileName, input: unknown): Promise<Annotations> {
+    const changes = AnnotationChanges.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const parts = await this.fallingParts(id, file);
+      const before = await readJsonFromStore(this.store, parts, Annotations, emptyAnnotations);
+      const { pdfImport: _none, ...next } = applyAnnotationChanges(before, changes);
+      const bars = changedPages(before, next);
+      this.logDrawingChange(id, file, 'falling', changes, bars);
+      if (bars.length === 0) return next;
+      await writeJsonToStore(this.store, parts, next);
+      await this.touch(piece, 'falling drawing');
+      const where = `bar${bars.length > 1 ? 's' : ''} ${bars.join(', ')}`;
+      this.changes.markDirty(
+        `Draw on the falling notes in ${quote(piece.title)} (${file} ${where})`,
+      );
+      return next;
+    });
+  }
+
+  async turnPage(id: Slug, file: FileName, input: unknown): Promise<Annotations> {
+    const { page, turn } = PageTurnRequest.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const before = await this.getAnnotations(id, file);
+      const key = String(page);
+      const was = before.turns?.[key] ?? 0;
+      if (was === turn) {
+        this.log.info(
+          { id, file, page, turn },
+          'dewidebug repo page already at that turn; nothing written',
+        );
+        return before;
+      }
+      const turns = Object.fromEntries(
+        Object.entries({ ...before.turns, [key]: turn }).filter(([, t]) => t !== 0),
+      );
+      const { turns: _old, ...rest } = before;
+      const next = Annotations.parse(Object.keys(turns).length > 0 ? { ...rest, turns } : rest);
+      await writeJsonToStore(this.store, ['pieces', id, 'annotations', `${file}.json`], next);
+      await this.touch(piece, 'page turn');
+      this.log.info({ id, file, page, from: was, to: turn }, 'dewidebug repo page turned');
+      this.changes.markDirty(`Turn ${quote(piece.title)} (${file} p.${key} to ${String(turn)}°)`);
+      return next;
+    });
+  }
+
+  async importPdfMarks(id: Slug, file: FileName, input: unknown): Promise<Annotations> {
+    const { pages: imported, ...result } = PdfImportRequest.parse(input);
+    if (result.hidePdfAnnotations && result.converted === 0) {
+      throw new RejectedError('Cannot hide the PDF marks without importing them');
+    }
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const before = await this.getAnnotations(id, file);
+      if (before.pdfImport) {
+        this.log.info(
+          { id, file, earlier: before.pdfImport.at },
+          'dewidebug repo pdf marks already imported; keeping the earlier import',
+        );
+        return before;
+      }
+      const pages = { ...before.pages };
+      for (const [page, items] of Object.entries(imported)) {
+        pages[page] = [...items, ...(before.pages[page] ?? [])];
+      }
+      const next = Annotations.parse({
+        version: 1,
+        pages,
+        pdfImport: { ...result, at: this.now().toISOString() },
+        ...(before.turns ? { turns: before.turns } : {}),
+      });
+      await writeJsonToStore(this.store, ['pieces', id, 'annotations', `${file}.json`], next);
+      if (result.converted > 0) await this.touch(piece, 'pdf marks');
+      const items = Object.values(imported).reduce((n, list) => n + list.length, 0);
+      this.log.info(
+        {
+          id,
+          file,
+          converted: result.converted,
+          items,
+          hidden: result.hidePdfAnnotations,
+          skipped: result.skipped,
+        },
+        'dewidebug repo pdf marks imported',
+      );
+      this.changes.markDirty(
+        result.converted > 0
+          ? `Import ${String(result.converted)} PDF marks into ${quote(piece.title)} (${file})`
+          : `Check ${quote(piece.title)} (${file}) for PDF marks: ${
+              result.skipped.length > 0
+                ? `left as they are (${result.skipped.join(', ')})`
+                : 'none to import'
+            }`,
+      );
+      return next;
+    });
+  }
+
+  async getLoops(id: Slug): Promise<Loops> {
+    await this.getPiece(id);
+    return readJsonFromStore(this.store, ['pieces', id, 'loops.json'], Loops, () => ({
+      tracks: {},
+    }));
+  }
+
+  async putTrackLoops(id: Slug, track: FileName, input: unknown): Promise<Loops> {
+    const loops = LoopList.parse(input);
+    if (loops.some((l) => l.endSec <= l.startSec)) {
+      throw new RejectedError('A loop must end after it starts');
+    }
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      if (!piece.tracks.some((t) => t.file === track)) {
+        throw new RejectedError(`Unknown track: ${track}`);
+      }
+      const current = await this.getLoops(id);
+      const { [track]: _previous, ...others } = current.tracks;
+      const next: Loops = { tracks: loops.length > 0 ? { ...others, [track]: loops } : others };
+      await writeJsonToStore(this.store, ['pieces', id, 'loops.json'], next);
+      await this.touch(piece, 'loops');
+      this.changes.markDirty(`Save loops for ${quote(piece.title)} (${track})`);
+      return next;
+    });
+  }
+
+  private async readFingering(id: Slug): Promise<Fingering> {
+    await this.getPiece(id);
+    return readJsonFromStore(this.store, ['pieces', id, 'fingering.json'], Fingering, () => ({
+      files: {},
+    }));
+  }
+
+  async getFingering(id: Slug): Promise<Fingering> {
+    return this.readFingering(id);
+  }
+
+  async putFinger(id: Slug, file: FileName, input: unknown): Promise<FileFingering> {
+    const change = FingerChange.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      if (!piece.music.some((m) => m.file === file)) {
+        throw new RejectedError(`Unknown music file: ${file}`);
+      }
+      const current = await this.readFingering(id);
+      const { [file]: previous = {}, ...others } = current.files;
+      const { [change.note]: was, ...rest } = previous;
+      const notes = change.finger === null ? rest : { ...rest, [change.note]: change.finger };
+      const next: Fingering = {
+        files: Object.keys(notes).length > 0 ? { ...others, [file]: notes } : others,
+      };
+      await writeJsonToStore(this.store, ['pieces', id, 'fingering.json'], next);
+      this.log.debug(
+        {
+          file,
+          note: change.note,
+          from: was ?? null,
+          to: change.finger,
+          count: Object.keys(notes).length,
+        },
+        'dewidebug repo finger saved',
+      );
+      this.changes.markDirty(
+        `${change.finger === null ? 'Clear finger' : `Finger ${change.finger}`} on ${change.label} of ${quote(piece.title)} (${file})`,
+      );
+      return { notes };
+    });
+  }
+
+  private async readHardBits(id: Slug): Promise<HardBits> {
+    await this.getPiece(id);
+    return readJsonFromStore(this.store, ['pieces', id, 'hard-bits.json'], HardBits, () => ({
+      files: {},
+    }));
+  }
+
+  async getHardBits(id: Slug, person: Person = SOLE_USER): Promise<HardBits> {
+    const stored = await this.readHardBits(id);
+    return {
+      files: Object.fromEntries(
+        Object.entries(stored.files).map(([f, bits]) => [f, hardBitsFor(person, bits)]),
+      ),
+    };
+  }
+
+  async putFileHardBits(
+    id: Slug,
+    file: FileName,
+    input: unknown,
+    person: Person = SOLE_USER,
+  ): Promise<HardBits> {
+    const incoming = HardBitList.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      if (!piece.music.some((m) => m.file === file)) {
+        throw new RejectedError(`Unknown music file: ${file}`);
+      }
+      const current = await this.readHardBits(id);
+      const { [file]: previous = [], ...others } = current.files;
+      const bits = mergeHardBitsFrom(person, incoming, previous);
+      const next: HardBits = { files: bits.length > 0 ? { ...others, [file]: bits } : others };
+      await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], next);
+      this.log.debug(
+        { person: person.key, owner: person.owner, file, bits: bits.length },
+        'dewidebug repo hard bits saved',
+      );
+      this.changes.markDirty(
+        `${describeHardBits(hardBitsFor(person, previous), incoming)} in ${quote(piece.title)} (${file})`,
+      );
+      return {
+        files: Object.fromEntries(
+          Object.entries(next.files).map(([f, list]) => [f, hardBitsFor(person, list)]),
+        ),
+      };
+    });
+  }
+
+  async putHardBitBest(
+    id: Slug,
+    file: FileName,
+    bitId: string,
+    input: unknown,
+    person: Person = SOLE_USER,
+  ): Promise<HardBits> {
+    const { bestSpeed } = HardBitBest.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const current = await this.readHardBits(id);
+      const list = current.files[file] ?? [];
+      const bit = list.find((b) => b.id === bitId);
+      if (!bit) throw new NotFoundError(`hard bit ${bitId}`);
+      const before = bestFor(person, bit);
+      if (bestSpeed <= before) {
+        this.log.debug(
+          { person: person.key, bit: bitId, before, offered: bestSpeed },
+          'dewidebug repo hard bit best not raised: not faster',
+        );
+      } else {
+        const next: HardBits = {
+          files: {
+            ...current.files,
+            [file]: list.map((b) => (b.id === bitId ? withBest(person, b, bestSpeed) : b)),
+          },
+        };
+        await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], next);
+        this.log.info(
+          { person: person.key, owner: person.owner, bit: bitId, before, after: bestSpeed },
+          'dewidebug repo hard bit best raised',
+        );
+        this.changes.markDirty(
+          `Hard bit '${bit.name}' up to ${String(speedPercent(bestSpeed))}%${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)} (${file})`,
+        );
+      }
+      return this.getHardBits(id, person);
+    });
+  }
+
+  async getSetlists(): Promise<Setlists> {
+    return readJsonFromStore(this.store, ['setlists.json'], Setlists, () => ({ setlists: [] }));
+  }
+
+  async putSetlists(input: unknown): Promise<Setlists> {
+    const next = Setlists.parse(input);
+    return this.locked('setlists', async () => {
+      const ids = await this.listPieceIds();
+      this.log.debug({ setlists: next.setlists.length }, 'dewidebug repo setlists validated');
+      const missing = next.setlists.flatMap((s) => s.pieceIds).filter((p) => !ids.has(p));
+      if (missing.length > 0) throw new RejectedError(`Unknown piece(s): ${missing.join(', ')}`);
+      await writeJsonToStore(this.store, ['setlists.json'], next);
+      this.changes.markDirty('Update setlists');
+      return next;
+    });
+  }
+
+  async getSettings(): Promise<SettingsFile | null> {
+    return readJsonFromStore(this.store, ['settings.json'], SettingsFile.nullable(), () => null);
+  }
+
+  async putMetronome(input: unknown): Promise<SettingsFile | null> {
+    const save = MetronomeSave.parse(input);
+    return this.locked('settings', async () => {
+      const current = await this.getSettings();
+      const currentAt = current ? Date.parse(current.updatedAt) : -1;
+      if (current && currentAt > save.at) {
+        this.log.info(
+          { incomingAt: save.at, storedAt: current.updatedAt },
+          'dewidebug repo metronome save is older than the stored one; keeping the stored settings',
+        );
+        return current;
+      }
+      const change = describeMetronomeChange(current?.metronome ?? null, save.settings);
+      if (current && change === null) {
+        this.log.debug(
+          { at: save.at },
+          'dewidebug repo metronome save changed nothing; not written',
+        );
+        return current;
+      }
+      const next: SettingsFile = {
+        metronome: save.settings,
+        updatedAt: new Date(save.at).toISOString(),
+      };
+      await writeJsonToStore(this.store, ['settings.json'], next);
+      this.log.info({ change, at: next.updatedAt }, 'dewidebug repo metronome settings saved');
+      this.changes.markDirty(change === null ? 'Save metronome settings' : `Metronome: ${change}`);
+      return next;
+    });
+  }
+
+  async listSessions(
+    filter: { pieceId?: Slug } = {},
+    person: Person = SOLE_USER,
+  ): Promise<PracticeSession[]> {
+    const years = await this.store.list(['log']);
+    const sessions: PracticeSession[] = [];
+    for (const year of years.filter((y) => /^\d{4}$/.test(y))) {
+      for (const month of (await this.store.list(['log', year])).filter((m) =>
+        /^\d{2}\.jsonl$/.test(m),
+      )) {
+        const text = await this.store.readText(['log', year, month]);
+        if (text === null) continue;
+        text.split('\n').forEach((line, index) => {
+          if (line.trim() === '') return;
+          let json: unknown;
+          try {
+            json = JSON.parse(line);
+          } catch {
+            json = undefined;
+          }
+          const parsed = PracticeSession.safeParse(json);
+          if (!parsed.success) {
+            this.log.error(
+              { file: `log/${year}/${month}`, line: index + 1 },
+              'dewidebug repo listSessions: invalid line skipped',
+            );
+            return;
+          }
+          if (
+            (filter.pieceId === undefined || parsed.data.pieceId === filter.pieceId) &&
+            person.owns(parsed.data.who)
+          ) {
+            sessions.push(parsed.data);
+          }
+        });
+      }
+    }
+    return sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  }
+
+  async getTodayFacts(person: Person = SOLE_USER): Promise<TodayFacts> {
+    const sessions = await this.listSessions({}, person);
+    const pieces: TodayPiece[] = [];
+    for (const piece of await this.listPieces()) {
+      const stored = await this.readHardBits(piece.id);
+      const bits = piece.music.flatMap((m) =>
+        hardBitsFor(person, stored.files[m.file] ?? []).map((b) => ({
+          file: m.file,
+          id: b.id,
+          name: b.name,
+          fromBar: b.fromBar,
+          toBar: b.toBar,
+          bestSpeed: b.bestSpeed,
+        })),
+      );
+      if (!piece.pinned && bits.length === 0) continue;
+      const mine = sessions.filter((s) => s.pieceId === piece.id);
+      const bpms = mine.flatMap((s) => (s.bpm === null ? [] : [s.bpm]));
+      pieces.push({
+        id: piece.id,
+        title: piece.title,
+        pinned: piece.pinned,
+        targetBpm: piece.targetBpm,
+        lastPractisedAt:
+          mine.length === 0 ? null : Math.max(...mine.map((s) => Date.parse(s.startedAt))),
+        bestBpm: bpms.length === 0 ? null : Math.max(...bpms),
+        bits,
+      });
+    }
+    this.log.debug(
+      { person: person.key, pieces: pieces.length, bits: pieces.flatMap((p) => p.bits).length },
+      'dewidebug repo practise-today facts read',
+    );
+    return { pieces };
+  }
+
+  async addSession(
+    input: NewPracticeSession,
+    person: Person = SOLE_USER,
+  ): Promise<PracticeSession> {
+    return this.locked('log', async () => {
+      const piece = await this.getPiece(input.pieceId);
+      const session = PracticeSession.parse({
+        ...input,
+        id: newId(),
+        ...(person.stamp ? { who: person.stamp } : {}),
+      });
+      const at = new Date(session.startedAt);
+      const parts = [
+        'log',
+        String(at.getUTCFullYear()),
+        `${String(at.getUTCMonth() + 1).padStart(2, '0')}.jsonl`,
+      ];
+      await this.store.appendLine(parts, JSON.stringify(session));
+      const minutes = Math.max(1, Math.round(session.durationSec / 60));
+      this.changes.markDirty(
+        `Practise ${quote(piece.title)} for ${String(minutes)} min${session.bpm ? ` at ${String(session.bpm)} bpm` : ''}`,
+      );
+      return session;
+    });
+  }
+
+  private addFile(
+    id: Slug,
+    originalName: string,
+    source: UploadSource,
+    kind: FileKind,
+    rules: UploadRules,
+  ): Promise<ScoreRef> {
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const taken = new Set(
+        [...piece.scores, ...piece.tracks, ...piece.music].map((r) => r.file as string),
+      );
+      let file: FileName;
+      try {
+        file = safeFileName(originalName, taken);
+      } catch {
+        throw new RejectedError(`Unsupported file name: ${originalName}`);
+      }
+      if (kindOfFile(file) !== kind) {
+        throw new RejectedError(KIND_RULES[kind]);
+      }
+      const size = await this.store.writeUpload(['pieces', id, kind, file], source, rules);
+      const ref = { file, name: originalName.replace(/\.[^.]+$/, '') || file };
+      const next = Piece.parse({
+        ...piece,
+        [kind]: [...piece[kind], ref],
+        updatedAt: this.now().toISOString(),
+      });
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.log.info({ id, file, kind, bytes: size }, 'dewidebug repo file stored');
+      this.changes.markDirty(`Add ${KIND_NOUN[kind]} ${file} to ${quote(piece.title)}`);
+      return ref;
+    });
+  }
+
+  private async listPieceIds(): Promise<Set<string>> {
+    return new Set(await this.store.list(['pieces']));
+  }
+
+  private locked<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const previous = this.locks.get(key) ?? Promise.resolve();
+    const guarded = () => this.gate.write(fn);
+    const run = previous.then(guarded, guarded);
+    const settled = run.catch(() => undefined);
+    this.locks.set(key, settled);
+    void settled.then(() => {
+      if (this.locks.get(key) === settled) this.locks.delete(key);
+    });
+    return run;
+  }
+}

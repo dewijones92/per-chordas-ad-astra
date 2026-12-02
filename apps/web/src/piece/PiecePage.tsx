@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { SyncPill } from '../sync/SyncPill.tsx';
-import { api } from '../api/client.ts';
+import { api, useFileUrl } from '../api/client.ts';
 import { Toolbar } from '../annotate/Toolbar.tsx';
 import { DrawingStatus } from '../annotate/DrawingStatus.tsx';
 import { shortcutOf } from '../ui/shortcuts.ts';
@@ -118,12 +118,12 @@ function ScoreArea({
     piece.id,
     file,
   );
-  const scoreUrl = api.fileUrl(piece.id, file);
+  const scoreUrl = useFileUrl(piece.id, file);
   const [opened, setOpened] = useState<{ url: string; pages: PDFPageProxy[] } | null>(null);
   const pdfMarks = usePdfMarks({
     pieceId: piece.id,
     file,
-    pages: opened?.url === scoreUrl ? opened.pages : null,
+    pages: scoreUrl !== null && opened?.url === scoreUrl ? opened.pages : null,
     load,
     doc: history.present,
     adopt,
@@ -221,26 +221,30 @@ function ScoreArea({
       />
       <DrawingStatus load={load} error={error} reload={reload} />
       <div className="score-frame" data-pdf-marks={pdfMarks.importing ? 'checking' : 'checked'}>
-        <ScoreViewer
-          readOnly={load !== 'ready'}
-          hidePdfAnnotations={pdfMarks.hidePdfAnnotations}
-          turns={turns}
-          {...(load === 'ready' ? { onTurn: turnPage } : {})}
-          onPages={setOpened}
-          url={scoreUrl}
-          history={history}
-          dispatch={dispatch}
-          tools={tools}
-          zoom={zoom}
-          mode={mode}
-          selected={selected}
-          onSelect={setSelected}
-          handleRef={viewer}
-          initialPosition={initialPosition}
-          onPositionChange={(position) => {
-            rememberScore(scoreKey(piece.id, file), position);
-          }}
-        />
+        {scoreUrl === null ? (
+          <p className="muted">{strings.score.opening}</p>
+        ) : (
+          <ScoreViewer
+            readOnly={load !== 'ready'}
+            hidePdfAnnotations={pdfMarks.hidePdfAnnotations}
+            turns={turns}
+            {...(load === 'ready' ? { onTurn: turnPage } : {})}
+            onPages={setOpened}
+            url={scoreUrl}
+            history={history}
+            dispatch={dispatch}
+            tools={tools}
+            zoom={zoom}
+            mode={mode}
+            selected={selected}
+            onSelect={setSelected}
+            handleRef={viewer}
+            initialPosition={initialPosition}
+            onPositionChange={(position) => {
+              rememberScore(scoreKey(piece.id, file), position);
+            }}
+          />
+        )}
       </div>
       <JumpTargets
         piece={piece}
@@ -250,6 +254,16 @@ function ScoreArea({
         getPosition={() => viewer.current?.position() ?? null}
       />
     </div>
+  );
+}
+
+function PieceFileLink({ pieceId, file, name }: { pieceId: string; file: string; name: string }) {
+  const url = useFileUrl(pieceId, file);
+  if (url === null) return <span>{name}</span>;
+  return (
+    <a href={url} download={file} target="_blank" rel="noreferrer">
+      {name}
+    </a>
   );
 }
 
@@ -898,9 +912,7 @@ export function PiecePage({ id }: { id: string }) {
               {[...current.scores, ...current.tracks, ...current.music].map((f) => (
                 <li key={f.file} className="row">
                   <span>{fileIcons[kindOfFile(f.file) ?? 'tracks']}</span>
-                  <a href={api.fileUrl(current.id, f.file)} target="_blank" rel="noreferrer">
-                    {f.name}
-                  </a>
+                  <PieceFileLink pieceId={current.id} file={f.file} name={f.name} />
                   <span className="spacer" />
                   <button
                     type="button"

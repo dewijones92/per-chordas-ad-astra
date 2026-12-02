@@ -1,12 +1,14 @@
 ---
-title: GitHub sync and the status pill
+title: GitHub sync, Google Drive storage and the status pill
 status: shipped
-updated: 2026-11-29
+updated: 2026-12-02
 ---
 
 # Sync
 
-See [ADR 0001](../adr/0001-data-in-a-private-github-repo.md), [ADR 0002](../adr/0002-batched-autosave-commits.md) and [ADR 0006](../adr/0006-google-gate-is-the-auth.md).
+See [ADR 0001](../adr/0001-data-in-a-private-github-repo.md), [ADR 0002](../adr/0002-batched-autosave-commits.md), [ADR 0006](../adr/0006-google-gate-is-the-auth.md) and [ADR 0031](../adr/0031-static-hosting-and-google-drive-storage.md).
+
+In static GitHub Pages builds (`VITE_STORAGE_MODE=static`), the same header pill manages browser IndexedDB storage and optional Google Drive sign-in (`Saved in browser`, `Sign in with Google Drive`, `Google Drive`, `Reconnect Google Drive`).
 
 The pill in the header:
 

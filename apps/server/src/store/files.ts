@@ -1,20 +1,9 @@
 import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
+import { InvalidDataError, NotFoundError, stringifyForGit } from '@pcaa/shared';
 import type { z } from 'zod';
 
-export class NotFoundError extends Error {
-  constructor(what: string) {
-    super(`${what} not found`);
-    this.name = 'NotFoundError';
-  }
-}
-
-export class InvalidDataError extends Error {
-  constructor(path: string, detail: string) {
-    super(`${path} is not valid: ${detail}`);
-    this.name = 'InvalidDataError';
-  }
-}
+export { InvalidDataError, NotFoundError, stringifyForGit };
 
 export function resolveInside(root: string, ...parts: string[]): string {
   const base = resolve(root);
@@ -39,13 +28,6 @@ export async function atomicWrite(
   const tmp = tempIn(tmpDir, 'tmp');
   await writeFile(tmp, data);
   await rename(tmp, path);
-}
-
-export function stringifyForGit(value: unknown): string {
-  return JSON.stringify(value, null, 2).replace(
-    /\[\s*(-?[\d.e+-]+(?:,\s*-?[\d.e+-]+)*)\s*\]/g,
-    (_match, inner: string) => `[${inner.split(/,\s*/).join(', ')}]`,
-  );
 }
 
 export async function writeJson(path: string, value: unknown, tmpDir: string): Promise<void> {

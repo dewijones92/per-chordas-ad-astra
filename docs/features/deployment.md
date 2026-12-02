@@ -1,12 +1,20 @@
 ---
-title: Deployment to the Pi
+title: Deployment to the Pi and GitHub Pages
 status: shipped
-updated: 2026-10-30
+updated: 2026-12-02
 ---
 
 # Deployment
 
-See [ADR 0005](../adr/0005-ci-cd-to-the-pi.md) and [ADR 0006](../adr/0006-google-gate-is-the-auth.md).
+See [ADR 0005](../adr/0005-ci-cd-to-the-pi.md), [ADR 0006](../adr/0006-google-gate-is-the-auth.md) and [ADR 0031](../adr/0031-static-hosting-and-google-drive-storage.md).
+
+## Static public site (GitHub Pages)
+
+- URL: `https://dewijones92.github.io/per-chordas-ad-astra/` (built with `VITE_STORAGE_MODE=static` and `VITE_BASE_PATH=/per-chordas-ad-astra/`).
+- Storage: IndexedDB in the browser immediately; optional sign-in with Google Drive (`drive.file` scope, `Per Chordas Ad Astra/` folder) when repository variable `GOOGLE_CLIENT_ID` is configured in GitHub Actions.
+- Deployed by the `pages` job in `.github/workflows/ci.yml` on every push to `main` after the gate passes.
+
+## Personal Pi container
 
 - Image: `ghcr.io/dewijones92/per-chordas-ad-astra` (amd64 + arm64), non-root uid 1000, tini, a healthcheck.
   It used 83 MiB of memory in a smoke test.

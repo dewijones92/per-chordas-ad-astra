@@ -1,9 +1,12 @@
-import { api } from '../api/client.ts';
+import { useSyncExternalStore } from 'react';
+import { api, IS_STATIC_MODE } from '../api/client.ts';
+import { staticStorage } from '../storage/static-backend.ts';
+import { strings, tips } from '../strings.ts';
 import { describeSync } from './describe.ts';
 import { useSaves, useServerSync } from './use-sync.ts';
 import './sync.css';
 
-export function SyncPill({ testId = 'sync-pill' }: { testId?: string } = {}) {
+function ServerSyncPill({ testId }: { testId: string }) {
   const local = useSaves();
   const { status, reachable, authExpired } = useServerSync();
   const label = describeSync(local, status, reachable, authExpired);
@@ -30,5 +33,135 @@ export function SyncPill({ testId = 'sync-pill' }: { testId?: string } = {}) {
       <span>{label.text}</span>
       <span className="visually-hidden">{label.detail}</span>
     </button>
+  );
+}
+
+function StaticStoragePill({ testId }: { testId: string }) {
+  const local = useSaves();
+  const snap = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
+
+  if (snap.connecting || local.inFlight > 0) {
+    const text = snap.connecting ? strings.storage.connecting : strings.sync.saving;
+    return (
+      <span
+        className="sync-pill tone-busy"
+        data-testid={testId}
+        data-tone="busy"
+        title={tips.sync.saving}
+      >
+        <span className="dot" aria-hidden="true" />
+        <span>{text}</span>
+      </span>
+    );
+  }
+
+  if (
+    snap.authExpired ||
+    local.authExpired ||
+    (snap.backend === 'local' && snap.rememberedAccount)
+  ) {
+    return (
+      <button
+        type="button"
+        className="sync-pill tone-auth"
+        data-testid={testId}
+        data-tone="auth"
+        title={tips.storage.reconnectDrive}
+        onClick={() => {
+          void staticStorage.connectDrive();
+        }}
+      >
+        <span className="dot" aria-hidden="true" />
+        <span>{strings.storage.reconnectDrive}</span>
+      </button>
+    );
+  }
+
+  if (snap.backend === 'drive') {
+    const who = snap.account?.email ?? snap.account?.displayName ?? null;
+    return (
+      <details className="drive-menu" data-testid="drive-menu">
+        <summary
+          className={`sync-pill ${local.lastError || snap.error ? 'tone-error' : 'tone-github'}`}
+          data-testid={testId}
+          data-tone={local.lastError || snap.error ? 'error' : 'github'}
+          title={local.lastError ?? snap.error ?? tips.storage.driveConnected}
+        >
+          <span className="dot" aria-hidden="true" />
+          <span>{strings.storage.driveConnected}</span>
+        </summary>
+        <div className="drive-popover card stack">
+          {who && <p className="small-print">{strings.storage.driveAccount(who)}</p>}
+          <p className="muted small-print">{strings.storage.driveFolder}</p>
+          {(local.lastError ?? snap.error) && (
+            <p className="error small-print">
+              {strings.storage.error(local.lastError ?? snap.error ?? '')}
+            </p>
+          )}
+          <div className="row">
+            <button
+              type="button"
+              className="btn small"
+              data-testid="drive-refresh"
+              title={tips.storage.refreshDrive}
+              onClick={() => {
+                staticStorage.refresh();
+              }}
+            >
+              {strings.storage.refreshDrive}
+            </button>
+            <button
+              type="button"
+              className="btn small ghost"
+              data-testid="drive-disconnect"
+              title={tips.storage.disconnectDrive}
+              onClick={() => {
+                staticStorage.disconnectDrive();
+              }}
+            >
+              {strings.storage.disconnectDrive}
+            </button>
+          </div>
+        </div>
+      </details>
+    );
+  }
+
+  if (snap.driveConfigured) {
+    return (
+      <button
+        type="button"
+        className={`sync-pill ${snap.error || local.lastError ? 'tone-error' : 'tone-pi'}`}
+        data-testid={testId}
+        data-tone={snap.error || local.lastError ? 'error' : 'pi'}
+        title={snap.error ?? local.lastError ?? tips.storage.connectDrive}
+        onClick={() => {
+          void staticStorage.connectDrive();
+        }}
+      >
+        <span className="dot" aria-hidden="true" />
+        <span>{strings.storage.connectDrive}</span>
+      </button>
+    );
+  }
+
+  return (
+    <span
+      className={`sync-pill ${local.lastError ? 'tone-error' : 'tone-pi'}`}
+      data-testid={testId}
+      data-tone={local.lastError ? 'error' : 'pi'}
+      title={local.lastError ?? tips.storage.localOnly}
+    >
+      <span className="dot" aria-hidden="true" />
+      <span>{strings.storage.localOnly}</span>
+    </span>
+  );
+}
+
+export function SyncPill({ testId = 'sync-pill' }: { testId?: string } = {}) {
+  return IS_STATIC_MODE ? (
+    <StaticStoragePill testId={testId} />
+  ) : (
+    <ServerSyncPill testId={testId} />
   );
 }

@@ -1,0 +1,54 @@
+---
+status: accepted
+date: 2026-12-02
+updated: 2026-12-02
+---
+
+# 0031 — Static hosting on GitHub Pages with browser and Google Drive storage
+
+## Context
+
+The app runs on a personal Raspberry Pi where `apps/server` stores pieces, scores, audio, drawings,
+loops, fingering, hard bits and practice logs in a private GitHub repository (`ADR 0001`). We also
+want anyone on the web to use the same app without running a server: hosted as a static site on
+GitHub Pages, storing each visitor's own library in their browser (IndexedDB) immediately and
+optionally in their own Google Drive folder for cross-device persistence. Maintaining a separate
+branch or duplicate client-side data layer would cause drift.
+
+## Decision
+
+1. **One shared storage brain (`packages/shared/src/store/`).** Extract all domain repository logic
+   from `apps/server/src/store/data-repo.ts` into `CoreRepo` over a minimal async `FileStore`
+   interface (`readText`, `writeText`, `appendLine`, `readBytes`, `writeUpload`, `remove`,
+   `removeTree`, `list`). `apps/server` wraps `CoreRepo` with `NodeFileStore` (preserving atomic
+   `.state/tmp` writes, streaming uploads, `RepoGate`, `SyncEngine`, and multi-person support).
+2. **Swappable browser `FileStore` backends (`apps/web/src/storage/`).**
+   - `IndexedDbFileStore` (with `MemoryFileStore` fallback) is active immediately in static mode so
+     visitors can try the app with zero sign-in.
+   - `GoogleDriveFileStore` mirrors the exact same directory tree inside a visible
+     `Per Chordas Ad Astra/` folder in the signed-in user's Google Drive via Drive REST v3 and
+     Google Identity Services OAuth2 (`https://www.googleapis.com/auth/drive.file`, no backend, no
+     client secret, no restricted-scope review). On first sign-in into an empty Drive folder, any
+     local IndexedDB entries are copied across automatically.
+3. **One `ApiClient` seam.** `apps/web/src/api/client.ts` switches between the HTTP client (default
+   Pi build) and `createStaticApi()` (`VITE_STORAGE_MODE=static`). Binary files resolve via
+   `api.readFile` / `useFileUrl` (instant HTTP URL on Pi, cached Blob ObjectURL in static mode).
+   Resume state reads and merges `resume.json` through the active `FileStore` in static mode.
+   Wikimedia Commons search runs directly from the browser (`origin=*`) using the shared parser in
+   `packages/shared/src/find-commons.ts`.
+4. **GitHub Pages subpath and routing.** Static builds set `VITE_BASE_PATH=/per-chordas-ad-astra/`,
+   resolve public assets (`pdfjs/`, `piano/`, `favicon.svg`) via `import.meta.env.BASE_URL`, and use
+   `wouter`'s hash router (`useHashLocation`) so deep links never 404 on GitHub Pages.
+5. **Dual deploy in one CI pipeline.** `.github/workflows/ci.yml` keeps the Pi multi-arch GHCR image
+   and SSH deploy untouched, and adds a `pages` job deploying the static build to GitHub Pages
+   (`https://dewijones92.github.io/per-chordas-ad-astra/`) using the repository variable
+   `GOOGLE_CLIENT_ID`.
+
+## Consequences
+
+- Zero duplicated domain code between the Pi server and the public static app.
+- Visitors can practise immediately in browser storage or sign in with their own Google Drive with
+  zero server cost and zero user data ever touching a third-party server.
+- Mutopia search remains Pi-only (no CORS headers); Wikimedia Commons search works in both modes.
+- Google Drive OAuth requires a Google Cloud Web OAuth Client ID (`GOOGLE_CLIENT_ID` repo variable)
+  allowing origin `https://dewijones92.github.io`.

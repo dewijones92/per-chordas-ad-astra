@@ -1,0 +1,587 @@
+import {
+  chooseImportFiles,
+  COMMONS_NAME,
+  commonsSearchUrl,
+  CoreRepo,
+  emptyResume,
+  FIND_QUERY_MAX,
+  FIND_QUERY_MIN,
+  FindImportResponse,
+  FindSearchResponse,
+  importFilename,
+  kindOfFile,
+  MAX_SCORE_BYTES,
+  mergeResume,
+  NotFoundError,
+  parseCommons,
+  readJsonFromStore,
+  RejectedError,
+  ResumeState,
+  sourceOf,
+  writeJsonToStore,
+  type AnnotationChanges,
+  type FileName,
+  type FileStore,
+  type FingerChange,
+  type FindImported,
+  type FindSkipped,
+  type FoundScore,
+  type HardBit,
+  type Loop,
+  type MetronomeSave,
+  type NewPracticeSession,
+  type PdfImportRequest,
+  type PieceDraft,
+  type PiecePatch,
+  type QuarterTurn,
+  type Setlists,
+  type Slug,
+  type SyncStatus,
+} from '@pcaa/shared';
+import { ApiError, AuthExpiredError } from '../api/errors.ts';
+import { saves } from '../sync/saves.ts';
+import {
+  fetchDriveAccount,
+  readCachedDriveAccount,
+  readCachedToken,
+  requestDriveToken,
+  revokeDriveToken,
+  writeCachedDriveAccount,
+  writeCachedToken,
+  type DriveAccount,
+} from './drive-auth.ts';
+import { GoogleDriveFileStore } from './drive-store.ts';
+import { createBrowserLocalStore, type StoredEntry } from './idb-store.ts';
+
+const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
+
+export interface StaticStorageSnapshot {
+  backend: 'local' | 'drive';
+  driveConfigured: boolean;
+  account: DriveAccount | null;
+  rememberedAccount: DriveAccount | null;
+  connecting: boolean;
+  authExpired: boolean;
+  error: string | null;
+  version: number;
+}
+
+function configuredClientId(): string {
+  const raw: unknown = import.meta.env['VITE_GOOGLE_CLIENT_ID'];
+  return typeof raw === 'string' ? raw.trim() : '';
+}
+
+function mimeFor(file: string): string {
+  const lower = file.toLowerCase();
+  if (lower.endsWith('.pdf')) return 'application/pdf';
+  if (lower.endsWith('.mp3')) return 'audio/mpeg';
+  if (lower.endsWith('.wav')) return 'audio/wav';
+  if (lower.endsWith('.ogg')) return 'audio/ogg';
+  if (lower.endsWith('.m4a')) return 'audio/mp4';
+  if (lower.endsWith('.flac')) return 'audio/flac';
+  if (lower.endsWith('.mid') || lower.endsWith('.midi')) return 'audio/midi';
+  return 'application/octet-stream';
+}
+
+function wrapRepoError(error: unknown): never {
+  if (error instanceof AuthExpiredError || error instanceof ApiError) throw error;
+  if (error instanceof NotFoundError) throw new ApiError(404, error.message);
+  if (error instanceof RejectedError) throw new ApiError(400, error.message);
+  throw error instanceof Error ? error : new Error(String(error));
+}
+
+function browserLogger() {
+  return {
+    debug(_obj: Record<string, unknown>, _msg: string) {
+      return undefined;
+    },
+    info(obj: Record<string, unknown>, msg: string) {
+      console.info(msg, obj);
+    },
+    warn(obj: Record<string, unknown>, msg: string) {
+      console.warn(msg, obj);
+    },
+    error(obj: Record<string, unknown>, msg: string) {
+      console.error(msg, obj);
+    },
+  };
+}
+
+async function copyEntriesToStore(entries: readonly StoredEntry[], dest: FileStore): Promise<void> {
+  for (const entry of entries) {
+    const parts = entry.path.split('/');
+    if (entry.kind === 'text') {
+      await dest.writeText(parts, entry.text);
+    } else {
+      await dest.writeUpload(parts, entry.bytes, {
+        maxBytes: Number.MAX_SAFE_INTEGER,
+        tooLarge: () => new Error('File too large'),
+      });
+    }
+  }
+}
+
+export class StaticStorageManager {
+  private readonly localStore = createBrowserLocalStore();
+  private driveStore: GoogleDriveFileStore | null = null;
+  private activeStore: FileStore;
+  private repo: CoreRepo;
+  private readonly blobUrls = new Map<string, string>();
+  private readonly listeners = new Set<() => void>();
+  private accessToken: string | null = null;
+  private state: StaticStorageSnapshot;
+
+  constructor(private readonly clientId: string = configuredClientId()) {
+    const remembered = readCachedDriveAccount();
+    const cachedToken = this.clientId !== '' ? readCachedToken() : null;
+    if (cachedToken && remembered) {
+      this.accessToken = cachedToken;
+      this.driveStore = this.createDriveStore();
+      this.activeStore = this.driveStore;
+      this.state = {
+        backend: 'drive',
+        driveConfigured: true,
+        account: remembered,
+        rememberedAccount: remembered,
+        connecting: false,
+        authExpired: false,
+        error: null,
+        version: 0,
+      };
+    } else {
+      this.activeStore = this.localStore;
+      this.state = {
+        backend: 'local',
+        driveConfigured: this.clientId !== '',
+        account: null,
+        rememberedAccount: this.clientId !== '' ? remembered : null,
+        connecting: false,
+        authExpired: false,
+        error: null,
+        version: 0,
+      };
+    }
+    this.repo = this.makeRepo(this.activeStore);
+  }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  getSnapshot = (): StaticStorageSnapshot => this.state;
+
+  getRepo(): CoreRepo {
+    return this.repo;
+  }
+
+  getStore(): FileStore {
+    return this.activeStore;
+  }
+
+  async connectDrive(): Promise<void> {
+    if (this.clientId === '') {
+      this.update({ error: 'Google Drive client ID is not configured for this build' });
+      return;
+    }
+    this.update({ connecting: true, error: null });
+    try {
+      const { accessToken, expiresInSec } = await requestDriveToken(this.clientId, true);
+      this.accessToken = accessToken;
+      writeCachedToken(accessToken, expiresInSec);
+      const account = await fetchDriveAccount(accessToken);
+      writeCachedDriveAccount(account);
+      const drive = this.createDriveStore();
+      const [drivePieces, localPieces] = await Promise.all([
+        drive.list(['pieces']),
+        this.localStore.list(['pieces']),
+      ]);
+      if (drivePieces.length === 0 && localPieces.length > 0) {
+        const entries = await this.localStore.exportEntries();
+        await copyEntriesToStore(entries, drive);
+      }
+      this.driveStore = drive;
+      this.activeStore = drive;
+      this.repo = this.makeRepo(drive);
+      this.revokeBlobUrls();
+      saves.setAuthExpired(false);
+      this.update({
+        backend: 'drive',
+        account,
+        rememberedAccount: account,
+        connecting: false,
+        authExpired: false,
+        error: null,
+        version: this.state.version + 1,
+      });
+    } catch (error) {
+      this.update({
+        connecting: false,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  disconnectDrive(): void {
+    revokeDriveToken(this.accessToken);
+    this.accessToken = null;
+    this.driveStore?.clearCache();
+    this.driveStore = null;
+    this.activeStore = this.localStore;
+    this.repo = this.makeRepo(this.localStore);
+    this.revokeBlobUrls();
+    saves.setAuthExpired(false);
+    this.update({
+      backend: 'local',
+      account: null,
+      rememberedAccount: null,
+      connecting: false,
+      authExpired: false,
+      error: null,
+      version: this.state.version + 1,
+    });
+  }
+
+  refresh(): void {
+    this.driveStore?.clearCache();
+    this.revokeBlobUrls();
+    this.update({ error: null, version: this.state.version + 1 });
+  }
+
+  async resolveFileUrl(id: string, file: string): Promise<string> {
+    const key = `${String(this.state.version)}:${id}:${file}`;
+    const cached = this.blobUrls.get(key);
+    if (cached) return cached;
+    const bytes = await this.readFileBytes(id, file);
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mimeFor(file) }));
+    this.blobUrls.set(key, url);
+    return url;
+  }
+
+  async readFileBytes(id: string, file: string): Promise<Uint8Array> {
+    try {
+      return await this.repo.readFileBytes(id as Slug, file as FileName);
+    } catch (error) {
+      wrapRepoError(error);
+    }
+  }
+
+  evictFileUrl(id: string, file?: string): void {
+    const prefix =
+      file === undefined
+        ? `${String(this.state.version)}:${id}:`
+        : `${String(this.state.version)}:${id}:${file}`;
+    for (const [key, url] of [...this.blobUrls.entries()]) {
+      if (file === undefined ? key.startsWith(prefix) : key === prefix) {
+        URL.revokeObjectURL(url);
+        this.blobUrls.delete(key);
+      }
+    }
+  }
+
+  async getResume(): Promise<ResumeState> {
+    try {
+      return await readJsonFromStore(this.activeStore, ['resume.json'], ResumeState, emptyResume);
+    } catch {
+      return emptyResume();
+    }
+  }
+
+  async mergeResumeState(incoming: ResumeState): Promise<ResumeState> {
+    const merged = mergeResume(await this.getResume(), incoming);
+    await writeJsonToStore(this.activeStore, ['resume.json'], merged);
+    return merged;
+  }
+
+  private createDriveStore(): GoogleDriveFileStore {
+    return new GoogleDriveFileStore({
+      getToken: () => {
+        const token = this.accessToken ?? readCachedToken();
+        if (!token) {
+          this.markAuthExpired();
+          return Promise.reject(new AuthExpiredError('Google Drive sign-in expired'));
+        }
+        return Promise.resolve(token);
+      },
+      onUnauthorized: () => {
+        this.markAuthExpired();
+      },
+    });
+  }
+
+  private markAuthExpired(): void {
+    this.accessToken = null;
+    writeCachedToken(null);
+    saves.setAuthExpired(true);
+    this.update({ authExpired: true });
+  }
+
+  private makeRepo(store: FileStore): CoreRepo {
+    return new CoreRepo({ store, log: browserLogger() });
+  }
+
+  private revokeBlobUrls(): void {
+    for (const url of this.blobUrls.values()) URL.revokeObjectURL(url);
+    this.blobUrls.clear();
+  }
+
+  private update(patch: Partial<StaticStorageSnapshot>): void {
+    this.state = { ...this.state, ...patch };
+    for (const listener of this.listeners) listener();
+  }
+}
+
+export const staticStorage = new StaticStorageManager();
+
+async function runRepo<T>(fn: (repo: CoreRepo) => Promise<T>): Promise<T> {
+  try {
+    return await fn(staticStorage.getRepo());
+  } catch (error) {
+    wrapRepoError(error);
+  }
+}
+
+function tracked<T>(label: string, fn: () => Promise<T>): Promise<T> {
+  return saves.track(label, fn());
+}
+
+async function searchCommonsBrowser(rawQuery: string): Promise<FindSearchResponse> {
+  const query = rawQuery.replace(/\s+/g, ' ').trim();
+  if (query.length < FIND_QUERY_MIN || query.length > FIND_QUERY_MAX) {
+    throw new ApiError(
+      400,
+      `Search for between ${String(FIND_QUERY_MIN)} and ${String(FIND_QUERY_MAX)} characters`,
+    );
+  }
+  try {
+    const res = await fetch(commonsSearchUrl(COMMONS_API, query, true), {
+      headers: { accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`${String(res.status)} ${res.statusText}`);
+    const parsed = parseCommons(await res.json());
+    return FindSearchResponse.parse({
+      query,
+      results: parsed.results,
+      sources: [
+        {
+          source: 'commons',
+          name: COMMONS_NAME,
+          ok: true,
+          count: parsed.results.length,
+          hidden: parsed.hidden,
+          error: null,
+        },
+      ],
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return FindSearchResponse.parse({
+      query,
+      results: [],
+      sources: [
+        {
+          source: 'commons',
+          name: COMMONS_NAME,
+          ok: false,
+          count: 0,
+          hidden: 0,
+          error: message,
+        },
+      ],
+    });
+  }
+}
+
+async function importFoundBrowser(result: FoundScore): Promise<FindImportResponse> {
+  const choice = chooseImportFiles(result.files);
+  const skipped: FindSkipped[] = [];
+  const ready: {
+    file: NonNullable<typeof choice.score>;
+    kind: 'score' | 'music';
+    bytes: Uint8Array;
+  }[] = [];
+  for (const [kind, file] of [
+    ['score', choice.score],
+    ['music', choice.music],
+  ] as const) {
+    if (!file) continue;
+    try {
+      const res = await fetch(file.url);
+      if (!res.ok) throw new Error(`${String(res.status)} ${res.statusText}`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (kind === 'score' && bytes.byteLength > MAX_SCORE_BYTES) {
+        throw new Error('File is too large');
+      }
+      ready.push({ file, kind, bytes });
+    } catch (error) {
+      skipped.push({
+        label: file.label,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  if (ready.length === 0) {
+    throw new ApiError(502, skipped[0]?.reason ?? 'This result has no file the app can import');
+  }
+  const repo = staticStorage.getRepo();
+  const piece = await repo.createPiece({
+    title: result.title,
+    artist: result.composer,
+    source: sourceOf(result),
+  });
+  const imported: FindImported[] = [];
+  for (const item of ready) {
+    const name = importFilename(result, item.file);
+    try {
+      if (item.kind === 'score') await repo.addScore(piece.id, name, item.bytes);
+      else await repo.addMusic(piece.id, name, item.bytes);
+      imported.push({ ext: item.file.ext, label: item.file.label });
+    } catch (error) {
+      skipped.push({
+        label: item.file.label,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  if (imported.length === 0) {
+    await repo.deletePiece(piece.id);
+    throw new ApiError(502, skipped[0]?.reason ?? 'Could not store any downloaded file');
+  }
+  const updated = await repo.getPiece(piece.id);
+  return FindImportResponse.parse({ piece: updated, imported, skipped });
+}
+
+export function createStaticApi() {
+  return {
+    listPieces: () => runRepo((r) => r.listPieces()),
+    getPiece: (id: string) => runRepo((r) => r.getPiece(id as Slug)),
+    createPiece: (draft: PieceDraft) =>
+      tracked('new piece', () => runRepo((r) => r.createPiece(draft))),
+    patchPiece: (id: string, patch: PiecePatch, _keepalive = false) =>
+      tracked('piece', () => runRepo((r) => r.updatePiece(id as Slug, patch))),
+    deletePiece: (id: string) =>
+      tracked('delete', async () => {
+        await runRepo((r) => r.deletePiece(id as Slug));
+        staticStorage.evictFileUrl(id);
+        return undefined;
+      }),
+    uploadScore: (id: string, file: File) =>
+      tracked('upload', () => runRepo((r) => r.addScore(id as Slug, file.name, file))),
+    uploadTrack: (id: string, file: File) =>
+      tracked('upload', () => runRepo((r) => r.addTrack(id as Slug, file.name, file))),
+    uploadMusic: (id: string, file: File) =>
+      tracked('upload', () => runRepo((r) => r.addMusic(id as Slug, file.name, file))),
+    removeFile: (id: string, file: string) =>
+      tracked('remove file', async () => {
+        const piece = await runRepo((r) => r.removeFile(id as Slug, file as FileName));
+        staticStorage.evictFileUrl(id, file);
+        return piece;
+      }),
+    fileUrl: (_id: string, _file: string) => '',
+    readFile: (id: string, file: string) => staticStorage.readFileBytes(id, file),
+    resolveFileUrl: (id: string, file: string) => staticStorage.resolveFileUrl(id, file),
+    getAnnotations: (id: string, file: string, layer: 'notation' | 'falling' = 'notation') =>
+      runRepo((r) =>
+        layer === 'falling'
+          ? r.getFallingDrawings(id as Slug, file as FileName)
+          : r.getAnnotations(id as Slug, file as FileName),
+      ),
+    changeAnnotations: (
+      id: string,
+      file: string,
+      changes: AnnotationChanges,
+      _keepalive = false,
+      layer: 'notation' | 'falling' = 'notation',
+    ) =>
+      tracked('drawing', () =>
+        runRepo((r) =>
+          layer === 'falling'
+            ? r.changeFallingDrawings(id as Slug, file as FileName, changes)
+            : r.changeAnnotations(id as Slug, file as FileName, changes),
+        ),
+      ),
+    turnPage: (id: string, file: string, page: number, turn: QuarterTurn) =>
+      tracked('page turn', () =>
+        runRepo((r) => r.turnPage(id as Slug, file as FileName, { page, turn })),
+      ),
+    importPdfMarks: (id: string, file: string, marks: PdfImportRequest) =>
+      tracked('drawing', () =>
+        runRepo((r) => r.importPdfMarks(id as Slug, file as FileName, marks)),
+      ),
+    getLoops: (id: string) => runRepo((r) => r.getLoops(id as Slug)),
+    putTrackLoops: (id: string, track: string, loops: readonly Loop[]) =>
+      tracked('loops', () => runRepo((r) => r.putTrackLoops(id as Slug, track as FileName, loops))),
+    getSettings: () => runRepo((r) => r.getSettings()),
+    putMetronome: (save: MetronomeSave, _keepalive = false) =>
+      tracked('metronome', () => runRepo((r) => r.putMetronome(save))),
+    getHardBits: (id: string) => runRepo((r) => r.getHardBits(id as Slug)),
+    putHardBits: (id: string, file: string, bits: readonly HardBit[]) =>
+      tracked('hard bits', () =>
+        runRepo((r) => r.putFileHardBits(id as Slug, file as FileName, bits)),
+      ),
+    putHardBitBest: (id: string, file: string, bit: string, bestSpeed: number) =>
+      tracked('hard bits', () =>
+        runRepo((r) => r.putHardBitBest(id as Slug, file as FileName, bit, { bestSpeed })),
+      ),
+    getFingering: (id: string) => runRepo((r) => r.getFingering(id as Slug)),
+    putFinger: (id: string, file: string, change: FingerChange) =>
+      tracked('fingering', () => runRepo((r) => r.putFinger(id as Slug, file as FileName, change))),
+    getSetlists: () => runRepo((r) => r.getSetlists()),
+    putSetlists: (setlists: Setlists) =>
+      tracked('setlists', () => runRepo((r) => r.putSetlists(setlists))),
+    getToday: () => runRepo((r) => r.getTodayFacts()),
+    listSessions: (pieceId?: string) =>
+      runRepo((r) => r.listSessions(pieceId === undefined ? {} : { pieceId: pieceId as Slug })),
+    addSession: (session: NewPracticeSession, _keepalive = false) =>
+      tracked('practice log', () => runRepo((r) => r.addSession(session))),
+    syncStatus: (): Promise<SyncStatus> =>
+      Promise.resolve({
+        phase: 'clean',
+        pendingChanges: 0,
+        unpushedCommits: 0,
+        lastCommitAt: null,
+        lastPushAt: null,
+        lastError: null,
+        nextRetryAt: null,
+      }),
+    flush: (_reason: string, _keepalive = false): Promise<SyncStatus> => {
+      staticStorage.refresh();
+      return Promise.resolve({
+        phase: 'clean',
+        pendingChanges: 0,
+        unpushedCommits: 0,
+        lastCommitAt: null,
+        lastPushAt: null,
+        lastError: null,
+        nextRetryAt: null,
+      });
+    },
+    findScores: (query: string) => searchCommonsBrowser(query),
+    findMusic: async (url: string): Promise<Uint8Array> => {
+      const res = await fetch(url);
+      if (!res.ok) throw new ApiError(res.status, `${String(res.status)} ${res.statusText}`);
+      return new Uint8Array(await res.arrayBuffer());
+    },
+    importFound: (result: FoundScore) => tracked('import', () => importFoundBrowser(result)),
+    health: () =>
+      Promise.resolve({
+        ok: true as const,
+        version: 'static',
+        sync: {
+          phase: 'clean' as const,
+          pendingChanges: 0,
+          unpushedCommits: 0,
+          lastCommitAt: null,
+          lastPushAt: null,
+          lastError: null,
+          nextRetryAt: null,
+        },
+      }),
+  };
+}
+
+export function isKnownMediaFile(file: string): boolean {
+  return kindOfFile(file) !== null;
+}

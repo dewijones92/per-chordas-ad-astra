@@ -6,7 +6,7 @@ import {
   type FoundScore,
 } from '@pcaa/shared';
 import { useRef, useState } from 'react';
-import { api } from '../api/client.ts';
+import { api, IS_STATIC_MODE } from '../api/client.ts';
 import { checkFile } from '../music/file-check.ts';
 import { FileCheckLine } from '../music/FileCheckLine.tsx';
 import '../music/music.css';
@@ -196,7 +196,9 @@ export function FindScore({
     <details className="find-panel" data-testid="find-panel">
       <summary>{strings.find.summary}</summary>
       <div className="stack">
-        <p className="muted small-print">{strings.find.intro}</p>
+        <p className="muted small-print">
+          {IS_STATIC_MODE ? strings.find.introStatic : strings.find.intro}
+        </p>
         <div className="stack find-cannot-search" data-testid="find-cannot-search">
           <strong>{strings.find.cannotSearch}</strong>
           <p className="small-print">{strings.find.cannotSearchIntro}</p>
