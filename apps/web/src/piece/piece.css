@@ -251,7 +251,8 @@
   min-width: 40px;
 }
 
-.dock-playbar .playalong-ramp {
+.dock-playbar .playalong-ramp,
+.dock-playbar .playalong-loop {
   flex: 1 1 100%;
   flex-wrap: wrap;
 }

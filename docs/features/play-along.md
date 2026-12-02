@@ -185,7 +185,7 @@ keyboard from above, like the bird's-eye piano videos.
 - **Loop**: drag across bars on the **bar strip** above the notes, drag up or down the **bar edge** (the narrow
   column of bar numbers down the left of the falling notes, Dewi 7 Nov 2026: "select to loop any range I select"),
   right-click either the bar strip (whole bars) or the bar edge (beat-snapped) for a shared context menu (**⏮️ Loop from here**, **⏭️ Loop to here**, **📌 Save as hard bit** even in 🔼 Fewer controls mode, and **❌ Clear loop**),
-  or use From here / To here (or `I` / `N`). The bar strip snaps to whole bars; the bar edge and From here / To here snap to the
+  or use **⏮️ From here** / **⏭️ To here** (or `I` / `N`) — the shared loop controls (**🔁 Loop**, bar label, **⏮️ From here**, **⏭️ To here**, and **✕** clear) also dock onto the compact play bar in **🔼 Fewer controls** mode so you never have to expand all controls to set loop markers. The bar strip snaps to whole bars; the bar edge and From here / To here snap to the
   **beat** (9 Nov 2026, Dewi: "bars are too restrictive"; he chose beats over anywhere so the count-in still lines up):
   the edge drag runs from the beat you press on to the beat you let go on, From here starts at the beat under the
   playhead, and To here ends at the beat line nearest the playhead (at least one beat), so pressing it just after a

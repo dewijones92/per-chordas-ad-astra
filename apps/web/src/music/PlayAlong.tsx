@@ -1365,6 +1365,56 @@ export function PlayAlong({
   const nextRamp = prefs.ramp
     ? rampNextPercent(prefs.speed, { step: prefs.rampStep, target: prefs.rampTarget })
     : null;
+  const loopControls = (
+    <span className="playalong-field playalong-loop" data-testid="playalong-loop">
+      <LoopSwitch
+        on={prefs.loopOn && prefs.loop !== null}
+        disabled={!prefs.loop}
+        onChange={(loopOn) => {
+          updatePrefs((p) => ({ ...p, loopOn }));
+        }}
+        testId="playalong-loop-on"
+      />
+      <strong className={prefs.loopOn ? '' : 'muted'}>{loopLabel}</strong>
+      <button
+        type="button"
+        className="btn small ghost"
+        title={tips.playAlong.fromHere}
+        data-testid="playalong-from-here"
+        onClick={() => {
+          setLoopFrom(currentBeat(), 'button');
+        }}
+      >
+        {strings.playAlong.fromHere}
+      </button>
+      <button
+        type="button"
+        className="btn small ghost"
+        title={tips.playAlong.toHere}
+        data-testid="playalong-to-here"
+        onClick={() => {
+          const at = lastBeatBefore(perf, player?.position() ?? prefs.position) ?? currentBeat();
+          setLoopTo(at, 'button');
+        }}
+      >
+        {strings.playAlong.toHere}
+      </button>
+      {prefs.loop && (
+        <button
+          type="button"
+          className="btn small ghost"
+          aria-label={tips.playAlong.clearLoop}
+          data-testid="playalong-clear-loop"
+          onClick={() => {
+            updatePrefs((p) => ({ ...p, loop: null }));
+          }}
+        >
+          ✕
+        </button>
+      )}
+    </span>
+  );
+
   const playBar = (
     <>
       <div className="playalong-bar">
@@ -1567,6 +1617,7 @@ export function PlayAlong({
             </>
           )}
         </span>
+        {prefs.compact && loopControls}
         <button
           type="button"
           className="btn small ghost"
@@ -1622,51 +1673,7 @@ export function PlayAlong({
     >
       {barDocked ? createPortal(playBar, controlsSlot) : playBar}
       <div className="playalong-bar playalong-settings" data-testid="playalong-loop-row">
-        <span className="playalong-field" data-testid="playalong-loop">
-          <LoopSwitch
-            on={prefs.loopOn && prefs.loop !== null}
-            disabled={!prefs.loop}
-            onChange={(loopOn) => {
-              updatePrefs((p) => ({ ...p, loopOn }));
-            }}
-            testId="playalong-loop-on"
-          />
-          <strong className={prefs.loopOn ? '' : 'muted'}>{loopLabel}</strong>
-          <button
-            type="button"
-            className="btn small ghost"
-            title={tips.playAlong.fromHere}
-            onClick={() => {
-              setLoopFrom(currentBeat(), 'button');
-            }}
-          >
-            {strings.playAlong.fromHere}
-          </button>
-          <button
-            type="button"
-            className="btn small ghost"
-            title={tips.playAlong.toHere}
-            onClick={() => {
-              const at =
-                lastBeatBefore(perf, player?.position() ?? prefs.position) ?? currentBeat();
-              setLoopTo(at, 'button');
-            }}
-          >
-            {strings.playAlong.toHere}
-          </button>
-          {prefs.loop && (
-            <button
-              type="button"
-              className="btn small ghost"
-              aria-label={tips.playAlong.clearLoop}
-              onClick={() => {
-                updatePrefs((p) => ({ ...p, loop: null }));
-              }}
-            >
-              ✕
-            </button>
-          )}
-        </span>
+        {!prefs.compact && loopControls}
         <label className="playalong-field" title={tips.playAlong.countIn}>
           <input
             type="checkbox"

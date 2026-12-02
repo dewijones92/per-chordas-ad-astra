@@ -43,8 +43,14 @@ test('the falling notes zoom out to show more, the stave resizes, the settings f
     page.getByTestId('playalong-piece-row').getByTestId('playalong-transpose'),
   ).toBeVisible();
   await expect(page.getByTestId('playalong-show-row').getByTestId('playalong-names')).toBeVisible();
+  await expect(page.getByTestId('topbar-sponsor')).toBeVisible();
+  await expect(page.getByTestId('topbar-sponsor')).toHaveAttribute(
+    'href',
+    'https://ko-fi.com/totum',
+  );
   await page.getByTestId('playalong-compact').click();
   await expect(page.getByTestId('playalong-transpose')).toBeHidden();
+  await expect(page.getByTestId('topbar-sponsor')).toBeHidden();
   await expect(page.getByTestId('playalong-compact')).toHaveText(strings.playAlong.moreControls);
   await expect(page.getByTestId('playalong-look-ahead')).toBeVisible();
   await expect(canvas).toBeInViewport({ ratio: 0.5 });
@@ -55,8 +61,15 @@ test('the falling notes zoom out to show more, the stave resizes, the settings f
     'playalong-compact',
     'playalong-speed',
     'playalong-ramp',
+    'playalong-loop',
+    'playalong-from-here',
+    'playalong-to-here',
   ])
     await expect(docked.getByTestId(id)).toBeVisible();
+  await docked.getByTestId('playalong-from-here').click();
+  await expect(docked.getByTestId('playalong-clear-loop')).toBeVisible();
+  await docked.getByTestId('playalong-clear-loop').click();
+  await expect(docked.getByTestId('playalong-clear-loop')).toHaveCount(0);
   await expect(docked.getByTestId('playalong-position')).toContainText('📍 Bar 1 ·');
   const bar = await docked.boundingBox();
   const notes = await canvas.boundingBox();

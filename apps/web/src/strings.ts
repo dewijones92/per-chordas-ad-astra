@@ -460,6 +460,7 @@ export const strings = {
   nav: {
     library: '📚 Library',
     tools: '⏱️ Metronome & tuner',
+    support: '💖 Support',
     metronomeRunning: (bpm: number) => `⏱️ ${String(bpm)} bpm ■`,
     finding: '⏳ Finding your place…',
     lost: '🌌 Lost in space',
@@ -772,6 +773,7 @@ export const tips = {
   nav: {
     brand: 'Per chordas ad astra: library',
     stopMetronome: 'Stop metronome',
+    support: 'Support Per chordas ad astra on Ko-fi (opens in a new tab)',
   },
   tuner: {
     panel: 'Tuner',

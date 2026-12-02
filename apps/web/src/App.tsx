@@ -17,6 +17,13 @@ import { ToolsPage } from './ui/ToolsPage.tsx';
 import './ui/shell.css';
 import { names, strings, tips } from './strings.ts';
 
+const DEFAULT_SPONSOR_URL = 'https://ko-fi.com/totum';
+const configuredSponsorUrl: unknown = import.meta.env['VITE_SPONSOR_URL'];
+const SPONSOR_URL =
+  typeof configuredSponsorUrl === 'string' && configuredSponsorUrl !== ''
+    ? configuredSponsorUrl
+    : DEFAULT_SPONSOR_URL;
+
 function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
   const [active] = useRoute(href === '/' ? '/' : `${href}/*?`);
   return (
@@ -104,6 +111,16 @@ export function App() {
             <NavLink href="/tools">{strings.nav.tools}</NavLink>
           </nav>
           <span className="spacer" />
+          <a
+            href={SPONSOR_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn small sun topbar-sponsor"
+            data-testid="topbar-sponsor"
+            title={tips.nav.support}
+          >
+            {strings.nav.support}
+          </a>
           <KeysHelp />
           <MiniMetronome />
           <SyncPill />

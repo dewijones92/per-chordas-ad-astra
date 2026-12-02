@@ -127,6 +127,11 @@
   margin: 3px 0;
 }
 
+.topbar-sponsor {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
 body.notes-focus .topbar {
   display: none;
 }
