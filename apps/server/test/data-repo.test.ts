@@ -1304,6 +1304,20 @@ describe('DataRepo practise-today facts', () => {
     });
   });
 
+  it('carries each hand’s best for the asker, as the play-along chip reads it', async () => {
+    const vals = await repo.createPiece({ title: 'Gran Vals' });
+    const music = await repo.addMusic(vals.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(vals.id, music.file, [{ ...bit, bestSpeed: 0.55 }], dewi);
+    await repo.putHardBitBest(vals.id, music.file, 'b1', { bestSpeed: 0.85, hand: 'right' }, dewi);
+    await repo.putHardBitBest(vals.id, music.file, 'b1', { bestSpeed: 0.4, hand: 'left' }, wife);
+
+    const mine = await repo.getTodayFacts(dewi);
+    expect(mine.pieces[0]?.bits[0]).toMatchObject({ bestSpeed: 0.55, bestHand: { right: 0.85 } });
+    const hers = await repo.getTodayFacts(wife);
+    expect(hers.pieces[0]?.bits[0]).toMatchObject({ bestHand: { left: 0.4 } });
+    expect(hers.pieces[0]?.bits[0]?.bestHand).not.toHaveProperty('right');
+  });
+
   it('is empty for an empty library', async () => {
     expect(await repo.getTodayFacts(dewi)).toEqual({ pieces: [] });
   });

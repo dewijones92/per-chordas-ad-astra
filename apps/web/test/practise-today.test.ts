@@ -77,6 +77,34 @@ describe('rankToday: hard bits', () => {
     expect(describeSuggestion(out[0]!, NOW)).toBe('📌 ‘never-got-a-best’ in p: no best speed yet');
   });
 
+  it('says the same bests as the play-along chip: a hand with a best of its own is not "no best speed yet"', () => {
+    const withHands = (
+      id: string,
+      bestSpeed: number,
+      bestHand: { right?: number; left?: number },
+    ): TodayBit => ({ ...bit(id, bestSpeed), bestHand }) as TodayBit;
+    const f = facts(
+      piece('p', { bits: [withHands('right-only', 0, { right: 1 })] }),
+      piece('q', { bits: [withHands('left-and-both', 0.6, { left: 0.4 })] }),
+      piece('r', { bits: [withHands('all-three', 0.5, { right: 1, left: 0.85 })] }),
+    );
+    const said = rankToday(
+      f,
+      stamps({
+        [keyOf('p', 'right-only')]: daysAgo(3),
+        [keyOf('q', 'left-and-both')]: daysAgo(3),
+        [keyOf('r', 'all-three')]: daysAgo(3),
+      }),
+      stamps(),
+      NOW,
+    ).map((s) => [s.bit?.id, describeSuggestion(s, NOW)]);
+    expect(Object.fromEntries(said as [string, string][])).toEqual({
+      'right-only': '📌 ‘right-only’ in p: Right 100%, last tried 3 days ago',
+      'left-and-both': '📌 ‘left-and-both’ in q: Left 40% · Both 60%, last tried 3 days ago',
+      'all-three': '📌 ‘all-three’ in r: Right 100% · Left 85% · Both 50%, last tried 3 days ago',
+    });
+  });
+
   it('treats best above 100% as full speed', () => {
     const f = facts(piece('p', { bits: [bit('fast', 1.2)] }));
     expect(rankToday(f, stamps(), stamps(), NOW)).toEqual([]);
