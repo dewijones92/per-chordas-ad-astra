@@ -24,10 +24,10 @@ const note = (start: number): PerfNote => ({
   grace: false,
 });
 
-const perf: Performance = {
+const perfOf = (starts: readonly number[], bars: Performance['bars'] = []): Performance => ({
   title: '',
-  notes: [...TARGETS, 3].map(note),
-  bars: [],
+  notes: starts.map(note),
+  bars,
   clicks: [],
   staves: [{ index: 0, part: 0, name: 'Piano', role: 'single' }],
   duration: 4,
@@ -37,7 +37,15 @@ const perf: Performance = {
   keyMinor: false,
   baseBpm: null,
   warnings: [],
-};
+});
+
+const perf = perfOf([...TARGETS, 3]);
+const DOWNBEAT_TARGETS = [0, ...TARGETS];
+const downbeatPerf = perfOf([...DOWNBEAT_TARGETS, 3]);
+const countInPerf = perfOf(
+  [...DOWNBEAT_TARGETS, 3],
+  [{ measure: 0, number: 1, start: 0, end: 2, beats: 4 }],
+);
 
 const lanes: Lanes = {
   byHand: false,
@@ -58,14 +66,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderRhythm = (player: PianoPlayer, onPass?: (pass: PassRecord) => void, anyKey = false) =>
+const renderRhythm = (
+  player: PianoPlayer,
+  onPass?: (pass: PassRecord) => void,
+  anyKey = false,
+  forPerf: Performance = perf,
+) =>
   renderHook(() =>
     useWaitForMe({
       mode: 'rhythm',
       midiSound: false,
       midiDevice: null,
       player,
-      perf,
+      perf: forPerf,
       lanes,
       hiddenLanes: NO_LANES,
       mutedLanes: NO_LANES,
@@ -237,5 +250,100 @@ it('sounds a key as itself on any key while nothing is playing', () => {
     result.current.releaseScreen(100);
   });
   expect(keyUp).toHaveBeenCalledWith(100);
+  player.dispose();
+});
+
+const roundMs = (seconds: number): number => Math.round(seconds * 1000) / 1000;
+
+it('credits a press just before the played wrap to the first note of the next pass, not as a wrong press and then a missed note', async () => {
+  const player = new PianoPlayer(downbeatPerf, vi.fn<(event: PlayerEvent) => void>());
+  player.setLoop(LOOP);
+  const { result } = renderRhythm(player, undefined, false, downbeatPerf);
+  await act(async () => {
+    await player.play();
+  });
+
+  const passEndsAt = START_AT + (LOOP.end - LOOP.start);
+  let nextTarget = 0;
+  let waitingForWrap = false;
+  let lastPosition = 0;
+  const tick = (to: number): void => {
+    clock.now = roundMs(to);
+    act(() => {
+      audio.handle.pump?.();
+      const position = player.position();
+      if (position + 0.05 < lastPosition) waitingForWrap = false;
+      lastPosition = position;
+      result.current.advanceRhythm(position, clock.now * 1000);
+      const due = DOWNBEAT_TARGETS[nextTarget];
+      if (!waitingForWrap && due !== undefined && position >= due) {
+        result.current.pressScreen(60);
+        result.current.releaseScreen(60);
+        nextTarget += 1;
+      }
+    });
+  };
+
+  while (clock.now < passEndsAt - 0.05) tick(clock.now + STEP_SECONDS);
+  expect(nextTarget).toBe(DOWNBEAT_TARGETS.length);
+
+  clock.now = roundMs(passEndsAt - 0.03);
+  act(() => {
+    audio.handle.pump?.();
+    result.current.pressScreen(60);
+    result.current.releaseScreen(60);
+  });
+  expect(['perfect', 'early']).toContain(result.current.lastGrade);
+  nextTarget = 1;
+  waitingForWrap = true;
+
+  while (clock.now < passEndsAt + Math.max(...DOWNBEAT_TARGETS) + 0.1) tick(clock.now + STEP_SECONDS);
+  const stats = result.current.rhythmStats;
+  expect({
+    missed: stats.missed,
+    wrong: stats.wrong,
+    hits: stats.perfect + stats.good,
+  }).toEqual({ missed: 0, wrong: 0, hits: DOWNBEAT_TARGETS.length * 2 });
+  player.dispose();
+});
+
+it('credits a press just before the count-in ends to the first note of the pass', async () => {
+  const player = new PianoPlayer(countInPerf, vi.fn<(event: PlayerEvent) => void>());
+  player.setCountIn('bar');
+  const { result } = renderRhythm(player, undefined, false, countInPerf);
+  await act(async () => {
+    await player.play();
+  });
+
+  const startsAt = FIRST_PLAY_AT + 2 + 0.06;
+  clock.now = roundMs(startsAt - 0.03);
+  act(() => {
+    audio.handle.pump?.();
+    result.current.pressScreen(60);
+    result.current.releaseScreen(60);
+  });
+  expect(['perfect', 'early']).toContain(result.current.lastGrade);
+
+  let nextTarget = 1;
+  while (clock.now < startsAt + Math.max(...DOWNBEAT_TARGETS) + 0.1) {
+    clock.now = roundMs(clock.now + STEP_SECONDS);
+    act(() => {
+      audio.handle.pump?.();
+      const position = player.position();
+      result.current.advanceRhythm(position, clock.now * 1000);
+      const due = DOWNBEAT_TARGETS[nextTarget];
+      if (due !== undefined && position >= due) {
+        result.current.pressScreen(60);
+        result.current.releaseScreen(60);
+        nextTarget += 1;
+      }
+    });
+  }
+  const stats = result.current.rhythmStats;
+  expect({
+    missed: stats.missed,
+    wrong: stats.wrong,
+    hits: stats.perfect + stats.good,
+  }).toEqual({ missed: 0, wrong: 0, hits: DOWNBEAT_TARGETS.length });
   player.dispose();
 });
