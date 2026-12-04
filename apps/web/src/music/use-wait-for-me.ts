@@ -90,7 +90,7 @@ export function useWaitForMe(options: {
     onPass,
     playing,
   } = options;
-  const speedRef = useRef(() => 1);
+  const speedRef = useRef<() => number>(() => 1);
   useEffect(() => {
     speedRef.current = () => player?.speedNow() ?? 1;
   }, [player]);
