@@ -143,6 +143,11 @@ describe('UI strings', () => {
     expect(leaves(names).length).toBeGreaterThan(0);
   });
 
+  it('name the gap click the same on the metronome and in the play-along', () => {
+    expect(strings.playAlong.gap).toBe('🤫 Gap click');
+    expect(strings.playAlong.gap).toBe(strings.metronome.gap);
+  });
+
   it('come from strings.ts, never typed inline in a component', () => {
     expect(tsxFiles(SRC).flatMap(inlineText)).toEqual([]);
   });
