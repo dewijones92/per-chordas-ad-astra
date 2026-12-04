@@ -111,6 +111,27 @@ describe('static backend', () => {
     await expect(api.getPiece('does-not-exist')).rejects.toBeInstanceOf(ApiError);
   });
 
+  it('keeps a best speed for each hand of a hard bit, and a save with no hand is the hands-together best', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'Hands' });
+    const xml = new File([SIMPLE_XML], 'hands.musicxml', { type: 'application/xml' });
+    const music = await api.uploadMusic(created.id, xml);
+    await api.putHardBits(created.id, music.file, [
+      { id: 'hb1', name: 'Trill', from: 0, to: 1, fromBar: 1, toBar: 1, bestSpeed: 0 },
+    ]);
+    const right = await api.putHardBitBest(created.id, music.file, 'hb1', 0.8, 'right');
+    expect(right.files[music.file]?.[0]).toMatchObject({ bestSpeed: 0, bestHand: { right: 0.8 } });
+    const slower = await api.putHardBitBest(created.id, music.file, 'hb1', 0.7, 'right');
+    expect(slower.files[music.file]?.[0]?.bestHand).toEqual({ right: 0.8 });
+    const left = await api.putHardBitBest(created.id, music.file, 'hb1', 0.6, 'left');
+    expect(left.files[music.file]?.[0]?.bestHand).toEqual({ right: 0.8, left: 0.6 });
+    const both = await api.putHardBitBest(created.id, music.file, 'hb1', 0.5);
+    expect(both.files[music.file]?.[0]).toMatchObject({
+      bestSpeed: 0.5,
+      bestHand: { right: 0.8, left: 0.6 },
+    });
+  });
+
   it('flushing on a page hide leaves the storage version alone, so the app is not remounted', async () => {
     const api = createStaticApi();
     const listener = vi.fn();

@@ -663,6 +663,21 @@ describe('HTTP API with two people', () => {
     expect((await bests(id, 'a.mscz', WIFE))[0]?.bestSpeed).toBe(0.4);
   });
 
+  it('records a best speed for a named hand, serves each person their own, and treats a body with no hand as both', async () => {
+    const id = await pieceWithTwoFiles();
+    await app.request(`/api/pieces/${id}/hard-bits/a.mscz`, as(DEWI, send('PUT', [bit('a1')])));
+    const put = (email: string, body: unknown) =>
+      app.request(`/api/pieces/${id}/hard-bits/a.mscz/a1/best`, as(email, send('PUT', body)));
+    expect((await put(DEWI, { bestSpeed: 0.9, hand: 'right' })).status).toBe(200);
+    expect((await put(WIFE, { bestSpeed: 0.4, hand: 'right' })).status).toBe(200);
+    expect((await put(WIFE, { bestSpeed: 0.3 })).status).toBe(200);
+    expect((await put(WIFE, { bestSpeed: 0.3, hand: 'feet' })).status).toBe(400);
+    const view = async (email: string) =>
+      (await bests(id, 'a.mscz', email)) as { bestSpeed: number; bestHand?: unknown }[];
+    expect(await view(DEWI)).toMatchObject([{ bestSpeed: 0, bestHand: { right: 0.9 } }]);
+    expect(await view(WIFE)).toMatchObject([{ bestSpeed: 0.3, bestHand: { right: 0.4 } }]);
+  });
+
   it('forgets one hard bit with DELETE, keeps a bit another device added, and ignores a bit that is gone', async () => {
     const id = await pieceWithTwoFiles();
     await app.request(`/api/pieces/${id}/hard-bits/a.mscz`, as(DEWI, send('PUT', [bit('a1')])));

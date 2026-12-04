@@ -1036,6 +1036,47 @@ describe('DataRepo hard bits', () => {
     ]);
   });
 
+  it('keeps a best speed for each hand, raises each only when faster, and counts a save with no hand as both', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0 })]);
+    await repo.putHardBitBest(piece.id, a.file, 'a1', { bestSpeed: 0.85, hand: 'right' });
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard bit 'The run' right hand up to 85% in 'Gran Vals' (a.mscz)",
+    );
+    const writes = changes.descriptions.length;
+    await repo.putHardBitBest(piece.id, a.file, 'a1', { bestSpeed: 0.8, hand: 'right' });
+    expect(changes.descriptions).toHaveLength(writes);
+    await repo.putHardBitBest(piece.id, a.file, 'a1', { bestSpeed: 0.7, hand: 'left' });
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard bit 'The run' left hand up to 70% in 'Gran Vals' (a.mscz)",
+    );
+    await repo.putHardBitBest(piece.id, a.file, 'a1', { bestSpeed: 0.6 });
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard bit 'The run' up to 60% in 'Gran Vals' (a.mscz)",
+    );
+    const [stored] = (await repo.getHardBits(piece.id)).files['a.mscz'] ?? [];
+    expect(stored).toMatchObject({ bestSpeed: 0.6, bestHand: { right: 0.85, left: 0.7 } });
+  });
+
+  it('keeps a second person’s hand bests apart from the owner’s', async () => {
+    const dewi = personOf('dewi@example.com', 'dewi');
+    const wife = personOf('wife@example.com', 'dewi');
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0 })], dewi);
+    await repo.putHardBitBest(piece.id, a.file, 'a1', { bestSpeed: 0.9, hand: 'right' }, dewi);
+    await repo.putHardBitBest(piece.id, a.file, 'a1', { bestSpeed: 0.4, hand: 'right' }, wife);
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard bit 'The run' right hand up to 40% for wife in 'Gran Vals' (a.mscz)",
+    );
+    const his = (await repo.getHardBits(piece.id, dewi)).files['a.mscz']?.[0];
+    const hers = (await repo.getHardBits(piece.id, wife)).files['a.mscz']?.[0];
+    expect(his?.bestHand).toEqual({ right: 0.9 });
+    expect(hers?.bestHand).toEqual({ right: 0.4 });
+    expect(hers?.bestHandBy).toBeUndefined();
+  });
+
   it('keeps a hard bit another device added when a stale list from this one arrives', async () => {
     const piece = await repo.createPiece({ title: 'Gran Vals' });
     const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));

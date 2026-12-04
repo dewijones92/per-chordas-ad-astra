@@ -73,6 +73,22 @@ describe('api client', () => {
     });
   });
 
+  it('sends the hand with a hard bit best speed, and the hands-together best when none is named', async () => {
+    respond(200, { files: {} });
+    await api.putHardBitBest('romanza', 'a b.mscz', 'b1', 0.8, 'right');
+    await api.putHardBitBest('romanza', 'a b.mscz', 'b1', 0.7);
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls[0]?.[0]).toBe('/api/pieces/romanza/hard-bits/a%20b.mscz/b1/best');
+    expect(calls[0]?.[1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ bestSpeed: 0.8, hand: 'right' }),
+    });
+    expect(calls[1]?.[1]).toMatchObject({
+      method: 'PUT',
+      body: JSON.stringify({ bestSpeed: 0.7, hand: 'both' }),
+    });
+  });
+
   it('detects expired sign-in from 401, opaque redirect, 302, or HTML sign-in page', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
 
