@@ -405,7 +405,7 @@ export const strings = {
       drag: (ms: number) => `🐢 You drag by about ${String(ms)} ms`,
       onBeat: '🎯 Right on the beat',
       handBias: (right: string, left: string) => `🫱 Right hand: ${right} · 🫲 Left hand: ${left}`,
-      anyKey: '👆 Any key',
+      anyKey: '👆 Any key counts',
       timingOnly: '👆 Timing only',
     },
     showHands: '🖐️ Show hands',

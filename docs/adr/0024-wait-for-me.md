@@ -118,6 +118,5 @@ be driveable from a virtual piano.
   - A `PassRecord` carries `anyKey` (true when any tap in the pass was judged on any key, or the mode was on when it
     closed), and `raisesBest(pass)` is false for it. `PlayAlong` keeps the verdict of the last wrap in a ref set by
     `onPass` (before the pass listener runs, as for the clean gate) and the listener skips the best-speed write.
-  - The checkbox uses the short label "👆 Any key" with the full name in its tooltip: the Rhythm bar is a wrapping row
-    that may already be nearly full, and a second row would push the falling notes down (the width was not measured; the
-    short label is the cautious choice).
+  - The checkbox reads "👆 Any key counts". It sits at the end of the Rhythm status line, which at 1440 px still has
+    about half its width free with it (screenshot, 4 Dec 2026), so it adds no row above the falling notes.
