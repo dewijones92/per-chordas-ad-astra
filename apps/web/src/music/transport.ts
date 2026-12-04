@@ -32,13 +32,38 @@ export interface Scheduled<T extends Timed = Timed> {
   duration: number;
 }
 
+export interface WrapDecision {
+  speed: number;
+  loop: Loop;
+}
+
+export type WrapPlan = (wrapCtx: number, speed: number, loop: Loop) => WrapDecision;
+
+export interface PassTaken {
+  speed: number;
+  loop: Loop;
+}
+
 export const START_LEAD_SECONDS = 0.06;
 const PASS_SPEED_GRAIN = 100_000;
+const SAME_LOOP_EPSILON = 1e-9;
+const MAX_PENDING_WRAPS = 16;
 
 export function nextPassSpeed(speed: number, ramp: Ramp): number {
   const raw = ramp.mode === 'fixed' ? speed + ramp.step : speed * (1 + ramp.step);
   const faster = Math.round(raw * PASS_SPEED_GRAIN) / PASS_SPEED_GRAIN;
   return Math.max(speed, Math.min(ramp.target, faster));
+}
+export function previousPassSpeed(speed: number, ramp: Ramp, floor: number): number {
+  const raw = ramp.mode === 'fixed' ? speed - ramp.step : speed / (1 + ramp.step);
+  const slower = Math.round(raw * PASS_SPEED_GRAIN) / PASS_SPEED_GRAIN;
+  return Math.min(speed, Math.max(floor, slower));
+}
+export function sameLoopSpan(a: Loop | null, b: Loop | null): boolean {
+  if (a === null || b === null) return a === b;
+  return (
+    Math.abs(a.start - b.start) < SAME_LOOP_EPSILON && Math.abs(a.end - b.end) < SAME_LOOP_EPSILON
+  );
 }
 export function rampNextPercent(speed: number, ramp: Ramp): number | null {
   if (speed >= ramp.target - 1e-9) return null;
@@ -68,11 +93,13 @@ export class Transport<T extends Timed = Timed> {
   private scheduledUntil = 0;
   private startsAt = 0;
   private wholePass: number | null = null;
-  private passes: { ctx: number; speed: number }[] = [];
+  private passes: { ctx: number; speed: number; loop: Loop }[] = [];
+  private wraps: { ctx: number; loop: Loop }[] = [];
   playing = false;
   speed = 1;
   loop: Loop | null = null;
   ramp: Ramp | null = null;
+  wrapPlan: WrapPlan | null = null;
   limit: (() => number | null) | null = null;
   onWrap: ((at: number, lead: number) => void) | null = null;
   loopLead: ((song: number, speed: number) => number) | null = null;
@@ -115,6 +142,7 @@ export class Transport<T extends Timed = Timed> {
     this.playing = false;
     this.anchors = [];
     this.passes = [];
+    this.wraps = [];
     this.wholePass = null;
   }
 
@@ -159,17 +187,33 @@ export class Transport<T extends Timed = Timed> {
     return true;
   }
 
-  setLoop(loop: Loop | null, ctx: number): void {
-    this.loop = loop && loop.end > loop.start ? loop : null;
+  defaultWrapPlan(speed: number, loop: Loop): WrapDecision {
+    const next = this.ramp ? nextPassSpeed(speed, this.ramp) : speed;
+    if (this.ramp)
+      console.info('dewidebug ramp next pass', {
+        from: speed,
+        to: next,
+        mode: this.ramp.mode,
+        step: this.ramp.step,
+        target: this.ramp.target,
+      });
+    return { speed: next, loop };
+  }
+
+  setLoop(loop: Loop | null, ctx: number): boolean {
+    const next = loop && loop.end > loop.start ? loop : null;
+    if (sameLoopSpan(next, this.loop)) return false;
+    this.loop = next;
     if (!this.playing) {
       if (this.loop && (this.paused < this.loop.start || this.paused >= this.loop.end)) {
         this.paused = this.loop.start;
       }
-      return;
+      return true;
     }
     const now = this.songAt(ctx);
     const inside = this.loop ? now >= this.loop.start && now < this.loop.end : true;
     this.restartAt(inside ? now : (this.loop?.start ?? now), this.resumesAt(ctx), ctx);
+    return true;
   }
 
   finished(ctx: number): boolean {
@@ -206,23 +250,22 @@ export class Transport<T extends Timed = Timed> {
       }
       if (wraps) {
         const wrapCtx = anchor.ctx + (loop.end - anchor.song) / anchor.speed;
-        const speed = this.ramp ? nextPassSpeed(anchor.speed, this.ramp) : anchor.speed;
-        if (this.ramp)
-          console.info('dewidebug ramp next pass', {
-            from: anchor.speed,
-            to: speed,
-            mode: this.ramp.mode,
-            step: this.ramp.step,
-            target: this.ramp.target,
-          });
+        const plan = this.wrapPlan
+          ? this.wrapPlan(wrapCtx, anchor.speed, loop)
+          : this.defaultWrapPlan(anchor.speed, loop);
+        const speed = plan.speed;
+        const next = plan.loop;
         this.speed = speed;
-        if (this.wholePass !== null) this.passes.push({ ctx: wrapCtx, speed: this.wholePass });
+        this.loop = next;
+        if (this.wholePass !== null)
+          this.passes.push({ ctx: wrapCtx, speed: this.wholePass, loop });
+        this.wraps = [...this.wraps, { ctx: wrapCtx, loop }].slice(-MAX_PENDING_WRAPS);
         this.wholePass = speed;
-        const lead = Math.max(0, this.loopLead?.(loop.start, speed) ?? 0);
-        if (lead > 0) this.anchors.push({ ctx: wrapCtx, song: loop.start, speed: 0 });
-        this.anchors.push({ ctx: wrapCtx + lead, song: loop.start, speed });
+        const lead = Math.max(0, this.loopLead?.(next.start, speed) ?? 0);
+        if (lead > 0) this.anchors.push({ ctx: wrapCtx, song: next.start, speed: 0 });
+        this.anchors.push({ ctx: wrapCtx + lead, song: next.start, speed });
         this.anchors = this.anchors.filter((a, i, all) => i >= all.length - 4 || a.ctx > ctx - 1);
-        this.cursor = firstAtOrAfter(this.notes, loop.start);
+        this.cursor = firstAtOrAfter(this.notes, next.start);
         this.scheduledUntil = wrapCtx + lead;
         this.onWrap?.(wrapCtx, lead);
       } else if (capped) {
@@ -235,14 +278,21 @@ export class Transport<T extends Timed = Timed> {
     return out;
   }
 
-  takePasses(ctx: number): number[] {
+  takePasses(ctx: number): PassTaken[] {
     const done = this.passes.filter((p) => p.ctx <= ctx);
     this.passes = this.passes.filter((p) => p.ctx > ctx);
-    return done.map((p) => p.speed);
+    return done.map(({ speed, loop }) => ({ speed, loop }));
+  }
+
+  takeWraps(ctx: number): Loop[] {
+    const done = this.wraps.filter((w) => w.ctx <= ctx);
+    this.wraps = this.wraps.filter((w) => w.ctx > ctx);
+    return done.map((w) => w.loop);
   }
 
   private restartAt(song: number, ctx: number, now: number): void {
     this.passes = this.passes.filter((p) => p.ctx <= now);
+    this.wraps = [];
     this.wholePass = this.loop && Math.abs(song - this.loop.start) < 1e-9 ? this.speed : null;
     this.anchors = [{ ctx, song, speed: this.speed }];
     this.cursor = firstAtOrAfter(this.notes, song);

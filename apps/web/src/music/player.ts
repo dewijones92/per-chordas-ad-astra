@@ -5,7 +5,13 @@ import { playClick } from '../metronome/click.ts';
 import { countInHits } from '../drums/grooves.ts';
 import { clickIsHeard, hitsForClick, levelAt, timeHits, type TimedHit } from './click-hits.ts';
 import { playDrum } from '../drums/voices.ts';
-import { START_LEAD_SECONDS, Transport, type Loop, type Ramp } from './transport.ts';
+import {
+  START_LEAD_SECONDS,
+  Transport,
+  type Loop,
+  type Ramp,
+  type WrapDecision,
+} from './transport.ts';
 
 const SAMPLE_BASE = `${import.meta.env.BASE_URL}piano/`;
 const PUMP_MS = 25;
@@ -77,6 +83,8 @@ export interface PlayGate {
   ended(): void;
 }
 
+export type WrapPlanner = (wrapCtx: number, speed: number, loop: Loop) => WrapDecision | null;
+
 export type PlayerEvent =
   | { kind: 'state'; playing: boolean }
   | { kind: 'samples'; loaded: number; total: number; error?: string }
@@ -121,9 +129,10 @@ export class PianoPlayer {
   private include: (note: PerfNote) => boolean = () => true;
   private transpose = 0;
   private fallbackLogged = false;
-  private lastPosition = 0;
   private startRequest = 0;
-  private passListener: (speed: number) => void = () => undefined;
+  private passListener: (speed: number, loop: Loop) => void = () => undefined;
+  private wrapPlanner: WrapPlanner | null = null;
+  private planned: { key: string; decision: WrapDecision } | null = null;
   private startingNow = false;
   private gate: PlayGate | null = null;
   private heldAt: number | null = null;
@@ -362,7 +371,6 @@ export class PianoPlayer {
         at: at.toFixed(3),
         movesAt: this.transport.resumesAt(at).toFixed(3),
       });
-    this.lastPosition = song;
     if (this.transport.playing) this.silence();
     if (this.heldAt !== null) this.release();
   }
@@ -380,8 +388,34 @@ export class PianoPlayer {
     if (changed && this.transport.playing) this.silence();
   }
 
-  setPassListener(listener: (speed: number) => void): void {
+  setPassListener(listener: (speed: number, loop: Loop) => void): void {
     this.passListener = listener;
+  }
+
+  setWrapPlanner(planner: WrapPlanner | null): void {
+    this.wrapPlanner = planner;
+    this.planned = null;
+    const plan = planner
+      ? (wrapCtx: number, speed: number, loop: Loop) => this.planWrap(wrapCtx, speed, loop)
+      : null;
+    this.both((t) => {
+      t.wrapPlan = plan;
+    });
+    console.info('dewidebug play-along wrap planner', { on: planner !== null });
+  }
+
+  private planWrap(wrapCtx: number, speed: number, loop: Loop): WrapDecision {
+    const key = wrapCtx.toFixed(6);
+    if (this.planned?.key === key) return this.planned.decision;
+    const decision =
+      this.wrapPlanner?.(wrapCtx, speed, loop) ?? this.transport.defaultWrapPlan(speed, loop);
+    console.info('dewidebug wrap plan', {
+      from: speed,
+      to: decision.speed,
+      loop: decision.loop,
+    });
+    this.planned = { key, decision };
+    return decision;
   }
 
   setClick(on: boolean, perBeat: PerBeat, drums: boolean): void {
@@ -399,12 +433,19 @@ export class PianoPlayer {
 
   setLoop(loop: Loop | null): void {
     const at = this.ctx?.currentTime ?? 0;
-    this.both((t) => {
-      t.setLoop(loop, at);
-    });
-    this.lastPosition = this.position();
+    const changed = this.transport.setLoop(loop, at);
+    this.clicks.setLoop(loop, at);
+    if (!changed) {
+      console.info('dewidebug play-along loop unchanged', { loop });
+      return;
+    }
     if (this.transport.playing) this.silence();
     if (this.heldAt !== null) this.release();
+  }
+
+  speedNow(): number {
+    const ctx = this.ctx;
+    return ctx ? this.transport.speedAt(ctx.currentTime) : this.transport.speed;
   }
 
   setTranspose(semitones: number): void {
@@ -431,26 +472,23 @@ export class PianoPlayer {
 
   private startPump(): void {
     this.stopPump();
-    this.lastPosition = this.position();
     const tick = () => {
       const ctx = this.ctx;
       if (!ctx) return;
       const position = this.transport.songAt(ctx.currentTime);
-      const loop = this.transport.loop;
-      if (loop && position + 0.05 < this.lastPosition) {
+      for (const ended of this.transport.takeWraps(ctx.currentTime)) {
         console.info('dewidebug play-along loop wrapped', {
-          from: this.lastPosition.toFixed(2),
+          ended,
           to: position.toFixed(2),
           gate: this.gate !== null,
         });
         this.wrapPending = false;
-        this.gate?.looped(loop);
+        this.gate?.looped(ended);
         this.onEvent({ kind: 'loop', position, speed: this.transport.speedAt(ctx.currentTime) });
       }
-      this.lastPosition = position;
-      for (const speed of this.transport.takePasses(ctx.currentTime)) {
-        console.info('dewidebug play-along whole loop pass', { speed });
-        this.passListener(speed);
+      for (const pass of this.transport.takePasses(ctx.currentTime)) {
+        console.info('dewidebug play-along whole loop pass', pass);
+        this.passListener(pass.speed, pass.loop);
       }
       if (this.clickOn) {
         const drums = this.drums;

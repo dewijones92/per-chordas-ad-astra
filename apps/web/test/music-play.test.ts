@@ -1,7 +1,7 @@
 import { notationSpans, soundingIds } from '../src/music/notation-protocol.ts';
 import { scoreQuarter } from '../src/music/Notation.tsx';
 import type { Performance } from '../src/music/performance.ts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { soundingAt, visibleNotes, maxNoteLength, geometry } from '../src/music/falling.ts';
 import { keyboardLayout, keyForPitch } from '../src/music/keyboard.ts';
 import {
@@ -21,8 +21,11 @@ import type { PerfNote } from '../src/music/performance.ts';
 import { chooseSample, gainFor, sampleFile, SampleManifest } from '../src/music/samples.ts';
 import {
   clampSpeed,
+  type Loop,
   nextPassSpeed,
+  previousPassSpeed,
   rampNextPercent,
+  sameLoopSpan,
   START_LEAD_SECONDS,
   Transport,
 } from '../src/music/transport.ts';
@@ -282,6 +285,22 @@ describe('Transport', () => {
     expect(nextPassSpeed(1.2, { step: 0.05, target: 1, mode: 'relative' })).toBe(1.2);
   });
 
+  it('steps a pass speed back down by the ramp, never below the floor or above where it is', () => {
+    const relative = { step: 0.2, target: 1, mode: 'relative' as const };
+    const fixed = { step: 0.1, target: 1, mode: 'fixed' as const };
+    expect(previousPassSpeed(nextPassSpeed(0.5, relative), relative, 0.05)).toBe(0.5);
+    expect(previousPassSpeed(0.7, fixed, 0.5)).toBe(0.6);
+    expect(previousPassSpeed(0.55, fixed, 0.5)).toBe(0.5);
+    expect(previousPassSpeed(0.4, fixed, 0.5)).toBe(0.4);
+  });
+
+  it('compares loops by their span', () => {
+    expect(sameLoopSpan(null, null)).toBe(true);
+    expect(sameLoopSpan(null, { start: 0, end: 2 })).toBe(false);
+    expect(sameLoopSpan({ start: 0, end: 2 }, { start: 0, end: 2 + 1e-12 })).toBe(true);
+    expect(sameLoopSpan({ start: 0, end: 2 }, { start: 1, end: 2 })).toBe(false);
+  });
+
   it('adds the same number of points each pass in fixed mode, stops at the target and never slows down', () => {
     const fixed = (step: number, target: number) => ({ step, target, mode: 'fixed' as const });
     expect(nextPassSpeed(0.6, fixed(0.01, 1))).toBe(0.61);
@@ -370,7 +389,7 @@ describe('Transport', () => {
     t.play(0);
     t.pump(0, 5, () => true);
     expect(t.takePasses(lead + 3)).toEqual([]);
-    expect(t.takePasses(lead + 4.01)).toEqual([0.5]);
+    expect(t.takePasses(lead + 4.01)).toEqual([{ speed: 0.5, loop: { start: 0, end: 2 } }]);
 
     const u = new Transport(notes, 4);
     u.setLoop({ start: 0, end: 2 }, 0);
@@ -379,14 +398,86 @@ describe('Transport', () => {
     u.play(0);
     u.pump(0, 4, () => true);
     expect(u.takePasses(lead + 1)).toEqual([]);
-    expect(u.takePasses(lead + 2.6)).toEqual([1]);
+    expect(u.takePasses(lead + 2.6)).toEqual([{ speed: 1, loop: { start: 0, end: 2 } }]);
     u.seek(1, lead + 3);
     u.pump(lead + 3, 3, () => true);
     expect(u.takePasses(2 * lead + 4.1)).toEqual([]);
     u.pump(2 * lead + 5, 3, () => true);
-    expect(u.takePasses(2 * lead + 6.1)).toEqual([1]);
+    expect(u.takePasses(2 * lead + 6.1)).toEqual([{ speed: 1, loop: { start: 0, end: 2 } }]);
     u.pause(2 * lead + 6.2);
     expect(u.takePasses(100)).toEqual([]);
+  });
+
+  it('lets a wrap plan choose the next pass speed and loop, with no restart', () => {
+    const lead = START_LEAD_SECONDS;
+    const t = new Transport(notes, 4);
+    const plan = vi.fn((_ctx: number, speed: number, loop: Loop) =>
+      loop.start === 0 ? { speed: 0.5, loop: { start: 1, end: 3 } } : { speed, loop },
+    );
+    t.wrapPlan = plan;
+    t.setLoop({ start: 0, end: 2 }, 0);
+    t.play(0);
+    const s = t.pump(0, 2.5, () => true);
+    expect(plan).toHaveBeenCalledTimes(1);
+    expect(plan.mock.calls[0]?.[0]).toBeCloseTo(lead + 2);
+    expect(plan.mock.calls[0]?.slice(1)).toEqual([1, { start: 0, end: 2 }]);
+    expect(t.speed).toBe(0.5);
+    expect(t.loop).toEqual({ start: 1, end: 3 });
+    expect(s.map((x) => [x.note.pitch, Number((x.when - lead).toFixed(3))])).toEqual([
+      [60, 0],
+      [62, 1],
+      [62, 2],
+    ]);
+    expect(t.speedAt(lead + 1)).toBe(1);
+    expect(t.speedAt(lead + 3)).toBe(0.5);
+    expect(t.songAt(lead + 3)).toBeCloseTo(1.5);
+  });
+
+  it('reports each wrap with the loop that ended, and the pass that ran whole under the old loop', () => {
+    const lead = START_LEAD_SECONDS;
+    const t = new Transport(notes, 4);
+    t.wrapPlan = (_ctx, speed, loop) =>
+      loop.start === 0 ? { speed: 0.5, loop: { start: 1, end: 3 } } : { speed, loop };
+    t.setLoop({ start: 0, end: 2 }, 0);
+    t.play(0);
+    t.pump(0, 2.5, () => true);
+    expect(t.takeWraps(lead + 1.9)).toEqual([]);
+    expect(t.takeWraps(lead + 2.01)).toEqual([{ start: 0, end: 2 }]);
+    expect(t.takeWraps(lead + 100)).toEqual([]);
+    expect(t.takePasses(lead + 2.01)).toEqual([{ speed: 1, loop: { start: 0, end: 2 } }]);
+    t.pump(lead + 2.5, 4, () => true);
+    expect(t.takeWraps(lead + 6.01)).toEqual([{ start: 1, end: 3 }]);
+    expect(t.takePasses(lead + 6.01)).toEqual([{ speed: 0.5, loop: { start: 1, end: 3 } }]);
+  });
+
+  it('drops pending wraps and passes when it is paused or restarted', () => {
+    const lead = START_LEAD_SECONDS;
+    const t = new Transport(notes, 4);
+    t.setLoop({ start: 0, end: 2 }, 0);
+    t.play(0);
+    t.pump(0, 2.5, () => true);
+    t.pause(lead + 1);
+    expect(t.takeWraps(100)).toEqual([]);
+    expect(t.takePasses(100)).toEqual([]);
+  });
+
+  it('treats setting an equal loop as no change, and leaves the pass running', () => {
+    const lead = START_LEAD_SECONDS;
+    const t = new Transport(notes, 4);
+    expect(t.setLoop({ start: 0, end: 2 }, 0)).toBe(true);
+    expect(t.setLoop({ start: 0, end: 2 }, 0)).toBe(false);
+    expect(t.setLoop({ start: 0, end: 2 + 1e-12 }, 0)).toBe(false);
+    expect(t.setLoop({ start: 0, end: 3 }, 0)).toBe(true);
+    expect(t.setLoop(null, 0)).toBe(true);
+    expect(t.setLoop(null, 0)).toBe(false);
+
+    const u = new Transport(notes, 4);
+    u.setLoop({ start: 0, end: 2 }, 0);
+    u.play(0);
+    u.pump(0, 1, () => true);
+    expect(u.setLoop({ start: 0, end: 2 }, lead + 1)).toBe(false);
+    u.pump(1, 2, () => true);
+    expect(u.takePasses(lead + 2.01)).toEqual([{ speed: 1, loop: { start: 0, end: 2 } }]);
   });
 
   it('treats setting the same speed as no change', () => {

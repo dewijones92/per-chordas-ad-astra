@@ -4,16 +4,14 @@ import type { Lanes } from '../src/music/hands.ts';
 import type { PerfNote, Performance } from '../src/music/performance.ts';
 import { PianoPlayer, type PlayerEvent } from '../src/music/player.ts';
 import { useWaitForMe } from '../src/music/use-wait-for-me.ts';
+import { installFakeAudio, type FakeAudio } from './fake-audio.ts';
 
-const PUMP_MS = 25;
 const STEP_SECONDS = 0.025;
 const FIRST_PLAY_AT = 1;
 const START_AT = 1.06;
 const LOOP = { start: 0, end: 2 };
 const TARGETS = [0.5, 1, 1.5];
 const NO_LANES: number[] = [];
-
-const clock = { now: FIRST_PLAY_AT };
 
 const note = (start: number): PerfNote => ({
   pitch: 60,
@@ -46,45 +44,12 @@ const lanes: Lanes = {
   laneOf: () => 0,
 };
 
-let pump: (() => void) | null = null;
+let audio: FakeAudio;
+let clock: FakeAudio['clock'];
 
 beforeEach(() => {
-  clock.now = FIRST_PLAY_AT;
-  pump = null;
-  vi.stubGlobal(
-    'AudioContext',
-    class {
-      state = 'running';
-      get currentTime() {
-        return clock.now;
-      }
-      createOscillator = () => ({
-        connect: vi.fn(),
-        frequency: { value: 0 },
-        start: vi.fn(),
-        stop: vi.fn(),
-      });
-      createGain = () => ({
-        connect: vi.fn(),
-        disconnect: vi.fn(),
-        gain: {
-          value: 0,
-          cancelScheduledValues: vi.fn(),
-          setValueAtTime: vi.fn(),
-          linearRampToValueAtTime: vi.fn(),
-          setTargetAtTime: vi.fn(),
-        },
-      });
-      close = vi.fn();
-    },
-  );
-  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no samples')));
-  const realSetInterval = window.setInterval.bind(window);
-  vi.spyOn(window, 'setInterval').mockImplementation(((fn: () => void, ms?: number) => {
-    if (ms !== PUMP_MS) return realSetInterval(fn, ms);
-    pump = fn;
-    return 1;
-  }) as typeof window.setInterval);
+  audio = installFakeAudio(FIRST_PLAY_AT);
+  clock = audio.clock;
 });
 
 afterEach(() => {
@@ -114,14 +79,14 @@ it('grades the second pass of a Rhythm loop like the first: the cursor re-arms w
   await act(async () => {
     await player.play();
   });
-  expect(pump).not.toBeNull();
+  expect(audio.handle.pump).not.toBeNull();
 
   let lastPosition = 0;
   let nextTarget = 0;
   const step = (): void => {
     clock.now = Math.round((clock.now + STEP_SECONDS) * 1000) / 1000;
     act(() => {
-      pump?.();
+      audio.handle.pump?.();
       const position = player.position();
       if (position + 0.05 < lastPosition) nextTarget = 0;
       lastPosition = position;

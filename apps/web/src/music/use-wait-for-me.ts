@@ -90,7 +90,7 @@ export function useWaitForMe(options: {
   } = options;
   const speedRef = useRef(() => 1);
   useEffect(() => {
-    speedRef.current = () => player?.speed ?? 1;
+    speedRef.current = () => player?.speedNow() ?? 1;
   }, [player]);
   const [waitSession] = useState(() => new WaitSession(undefined, () => speedRef.current()));
   const [rhythmSession] = useState(() => new RhythmSession());
@@ -204,7 +204,7 @@ export function useWaitForMe(options: {
       },
       held: () => undefined,
       ended: () => {
-        rhythmSession.finish(player.position(), player.speed, performance.now());
+        rhythmSession.finish(player.position(), player.speedNow(), performance.now());
       },
     };
     player.setGate(gate);
@@ -256,7 +256,7 @@ export function useWaitForMe(options: {
           if (outcome.kind === 'correct' && outcome.done && player.held) player.release();
           return;
         }
-        const grade = rhythmSession.press(e.pitch, player.position(), player.speed, e.at);
+        const grade = rhythmSession.press(e.pitch, player.position(), player.speedNow(), e.at);
         console.info('dewidebug rhythm key', {
           pitch: e.pitch,
           source: e.source,
@@ -347,7 +347,7 @@ export function useWaitForMe(options: {
   const advanceRhythm = useCallback(
     (position: number, nowMs: number) => {
       if (modeRef.current !== 'rhythm' || !player?.judging) return;
-      rhythmSession.advance(position, player.speed, nowMs);
+      rhythmSession.advance(position, player.speedNow(), nowMs);
     },
     [player, rhythmSession],
   );

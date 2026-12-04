@@ -278,4 +278,6 @@ an ending that has its own repeats) differ.
   flashing wrong keys coral-red, and reporting live accuracy/streak plus a result card on pause or finish.
   In a loop every pass is graded afresh (4 Dec 2026): the targets rewind when playback really wraps (the player's
   `looped` gate call, sent with the `loop` event), not when the transport schedules the wrap about 150 ms earlier, and
-  a loop target nobody played counts as missed as the pass ends.
+  a loop target nobody played counts as missed as the pass ends. The wrap and the loop that ended come from the
+  transport (`takeWraps`), and the transport can be given a wrap plan that chooses the next pass's speed and loop at
+  each wrap ([ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)); with none it ramps as before.

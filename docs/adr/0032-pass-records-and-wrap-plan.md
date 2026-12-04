@@ -29,5 +29,17 @@ speed by itself when it scheduled the wrap.
 - **One target type**: `WaitTarget` is `RhythmTarget`, so both modes know each target's notes (and through them the bar
   and the hand).
 - `useWaitForMe` takes `loop: { start, end } | null` (it was only the start) and an `onPass` callback.
+- **A wrap plan** (`Transport.wrapPlan`, `PianoPlayer.setWrapPlanner`). When the transport schedules a wrap (up to
+  0.15 s before it happens) it asks the plan for `{ speed, loop }` for the next pass. With no planner it keeps today's
+  behaviour (`defaultWrapPlan`: the ramp's next speed, the same loop), so nothing changes until an idea sets one. The
+  notes transport and the click transport both reach the same wrap, so the player caches one answer per wrap time and the
+  planner (which may count passes) runs once per wrap.
+- **The wrap is reported with the loop that ended.** `Transport.takeWraps` replaces the player's old position-drop
+  detection: the gate's `looped(loop)` and the `loop` event fire from it, so a planner that changes the loop still ends
+  the right one. `takePasses` now returns `{ speed, loop }` for each whole pass.
+- **Setting the loop it already has is a no-op** (`Transport.setLoop` returns whether anything changed), so a React effect
+  that mirrors `prefs.loop` cannot restart the pass a planner has just started.
+- `PianoPlayer.speedNow()` is the speed playing now (the transport's `speed` is already the next pass's once a wrap is
+  scheduled), and the judged modes use it. `previousPassSpeed` is the inverse of `nextPassSpeed`.
 - Not built yet, deliberately: a `'pause'` pass end, per-bar badness, timing bias and `revealed` on a judgement. Each is
   additive when its idea needs it.

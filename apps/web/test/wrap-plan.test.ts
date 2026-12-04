@@ -1,0 +1,135 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { PerfClick, PerfNote, Performance } from '../src/music/performance.ts';
+import { PianoPlayer, type PlayerEvent } from '../src/music/player.ts';
+import type { Loop } from '../src/music/transport.ts';
+import { installFakeAudio, type FakeAudio } from './fake-audio.ts';
+
+const FIRST_PLAY_AT = 1;
+const STEP_SECONDS = 0.025;
+const FIRST_WRAP_AT = 3.06;
+const HALF_SPEED_WRAP_AT = 5.06;
+const LOOP: Loop = { start: 0, end: 2 };
+const NEXT_LOOP: Loop = { start: 1, end: 3 };
+
+const note = (start: number): PerfNote => ({
+  pitch: 60,
+  start,
+  end: start + 0.2,
+  bar: 0,
+  velocity: 90,
+  staff: 0,
+  grace: false,
+});
+
+const click = (start: number, beat: number): PerfClick => ({
+  start,
+  end: start + 0.05,
+  kind: 'beat',
+  groove: 'rock',
+  beat,
+  at: 0,
+  compound: false,
+  beatSeconds: 0.5,
+});
+
+const perf: Performance = {
+  title: '',
+  notes: [0.5, 1, 1.5, 3].map(note),
+  bars: [],
+  clicks: [0, 0.5, 1, 1.5, 2, 2.5, 3].map((start, beat) => click(start, beat)),
+  staves: [{ index: 0, part: 0, name: 'Piano', role: 'single' }],
+  duration: 4,
+  lowest: 60,
+  highest: 64,
+  keyFifths: 0,
+  keyMinor: false,
+  baseBpm: null,
+  warnings: [],
+};
+
+let audio: FakeAudio;
+
+beforeEach(() => {
+  audio = installFakeAudio(FIRST_PLAY_AT);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function runUntil(time: number): void {
+  while (audio.clock.now < time) {
+    audio.clock.now = Math.round((audio.clock.now + STEP_SECONDS) * 1000) / 1000;
+    audio.handle.pump?.();
+  }
+}
+
+it('asks the planner once per wrap even when the notes and the click both reach it, and keeps the pass it chose', async () => {
+  const onEvent = vi.fn<(event: PlayerEvent) => void>();
+  const passes = vi.fn<(speed: number, loop: Loop) => void>();
+  const planner = vi.fn((_ctx: number, speed: number, loop: Loop) =>
+    loop.start === 0 ? { speed: 0.5, loop: NEXT_LOOP } : { speed, loop },
+  );
+  const player = new PianoPlayer(perf, onEvent);
+  player.setLoop(LOOP);
+  player.setPassListener(passes);
+  player.setWrapPlanner(planner);
+  await player.play();
+
+  runUntil(FIRST_WRAP_AT - 0.5);
+  expect(player.speedNow()).toBe(1);
+
+  runUntil(FIRST_WRAP_AT + 0.14);
+  expect(planner).toHaveBeenCalledTimes(1);
+  expect(planner.mock.calls[0]?.[0]).toBeCloseTo(FIRST_WRAP_AT, 3);
+  expect(planner.mock.calls[0]?.slice(1)).toEqual([1, LOOP]);
+  expect(player.speedNow()).toBe(0.5);
+  expect(player.position()).toBeGreaterThanOrEqual(1);
+  expect(player.position()).toBeLessThan(1.2);
+  expect(onEvent.mock.calls.filter(([event]) => event.kind === 'loop')).toHaveLength(1);
+  expect(passes.mock.calls).toEqual([[1, LOOP]]);
+
+  player.setLoop(NEXT_LOOP);
+
+  runUntil(FIRST_WRAP_AT + 4.1);
+  expect(planner).toHaveBeenCalledTimes(2);
+  expect(planner.mock.calls[1]?.[0]).toBeCloseTo(FIRST_WRAP_AT + 4, 3);
+  expect(planner.mock.calls[1]?.slice(1)).toEqual([0.5, NEXT_LOOP]);
+  expect(onEvent.mock.calls.filter(([event]) => event.kind === 'loop')).toHaveLength(2);
+  expect(passes.mock.calls).toEqual([
+    [1, LOOP],
+    [0.5, NEXT_LOOP],
+  ]);
+  player.dispose();
+});
+
+it('ramps at the wrap as before when no planner is set', async () => {
+  const onEvent = vi.fn<(event: PlayerEvent) => void>();
+  const player = new PianoPlayer(perf, onEvent);
+  player.setSpeed(0.5);
+  player.setLoop(LOOP);
+  player.setRamp({ step: 0.5, target: 1, mode: 'relative' });
+  await player.play();
+
+  runUntil(HALF_SPEED_WRAP_AT + 0.14);
+  expect(player.speedNow()).toBe(0.75);
+  expect(player.position()).toBeLessThan(1);
+  player.dispose();
+});
+
+it('falls back to the ramp when the planner declines to decide', async () => {
+  const onEvent = vi.fn<(event: PlayerEvent) => void>();
+  const planner = vi.fn(() => null);
+  const player = new PianoPlayer(perf, onEvent);
+  player.setSpeed(0.5);
+  player.setLoop(LOOP);
+  player.setRamp({ step: 0.5, target: 1, mode: 'relative' });
+  player.setWrapPlanner(planner);
+  await player.play();
+
+  runUntil(HALF_SPEED_WRAP_AT + 0.14);
+  expect(planner).toHaveBeenCalled();
+  expect(player.speedNow()).toBe(0.75);
+  player.dispose();
+});
