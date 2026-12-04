@@ -1,8 +1,9 @@
 import { useClaimedSurface, type DrawingSurface } from '../annotate/use-drawing.ts';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 import { computerKeyRange } from './computer-keys.ts';
 import { noteName } from './keys.ts';
 import type { MidiStatus } from './midi-input.ts';
+import { BIAS_ON_BEAT_MS } from './pass-record.ts';
 import type { WaitForMe } from './use-wait-for-me.ts';
 
 function midiText(status: MidiStatus): string {
@@ -25,6 +26,15 @@ function midiText(status: MidiStatus): string {
 }
 
 const seconds = (ms: number): number => Math.round(ms / 1000);
+const onBeat = (ms: number): boolean => Math.abs(ms) < BIAS_ON_BEAT_MS;
+const biasLine = (ms: number): string =>
+  onBeat(ms)
+    ? strings.playAlong.rhythmBar.onBeat
+    : ms < 0
+      ? strings.playAlong.rhythmBar.rush(-ms)
+      : strings.playAlong.rhythmBar.drag(ms);
+const biasWord = (ms: number): string =>
+  onBeat(ms) ? units.onBeat : ms < 0 ? units.rushMs(-ms) : units.dragMs(ms);
 const accuracyPercent = (accuracy: number, judged: number): number =>
   judged === 0 ? 100 : Math.round(accuracy * 100);
 
@@ -269,7 +279,7 @@ export function WaitResult({
   onAgain: () => void;
 }) {
   if (wait.mode === 'rhythm') {
-    const { rhythmStats: r } = wait;
+    const { rhythmStats: r, bias } = wait;
     const judged = r.notes + r.wrong;
     if (playing || judged === 0) return null;
     const accuracy = accuracyPercent(r.accuracy, judged);
@@ -289,6 +299,25 @@ export function WaitResult({
         <span data-testid="rhythm-result-accuracy">
           {strings.playAlong.rhythmBar.accuracy(accuracy)}
         </span>
+        {bias !== null && bias.all !== null && (
+          <span
+            title={tips.playAlong.bias}
+            data-testid="rhythm-result-bias"
+            data-bias-ms={bias.all}
+          >
+            {biasLine(bias.all)}
+          </span>
+        )}
+        {bias !== null && bias.right !== null && bias.left !== null && (
+          <span
+            title={tips.playAlong.bias}
+            data-testid="rhythm-result-hand-bias"
+            data-bias-right={bias.right}
+            data-bias-left={bias.left}
+          >
+            {strings.playAlong.rhythmBar.handBias(biasWord(bias.right), biasWord(bias.left))}
+          </span>
+        )}
         <span data-testid="rhythm-result-hits">
           {strings.playAlong.rhythmBar.hits(r.perfect, r.good)}
         </span>

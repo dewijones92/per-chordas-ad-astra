@@ -159,4 +159,22 @@ describe('pass records', () => {
     expect(s.targetsBetween(1.5, 3)).toBe(2);
     expect(s.targetsBetween(0, 1)).toBe(0);
   });
+
+  it('keeps the timed hits of every pass since the last reset, and none of the misses or wrong keys', () => {
+    const { s } = open();
+    s.press(60, 1.04, 1, 0);
+    s.press(99, 1.5, 1, 1);
+    s.passEnded(loop, 5);
+    s.press(62, 2.05, 1, 6);
+    s.passEnded(loop, 7);
+    expect(s.timed().map((j) => [j.pitch, j.grade])).toEqual([
+      [60, 'perfect'],
+      [62, 'perfect'],
+    ]);
+    expect(s.timed().map((j) => Math.round(j.offsetMs ?? NaN))).toEqual([40, 50]);
+    s.jumpTo(0);
+    expect(s.timed()).toHaveLength(2);
+    s.reset();
+    expect(s.timed()).toEqual([]);
+  });
 });

@@ -1,7 +1,7 @@
 import { PitchDetector } from 'pitchy';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { median } from './notes.ts';
 import { strings } from '../strings.ts';
+import { median } from '../ui/numbers.ts';
 
 const FFT_SIZE = 4096;
 const MIN_CLARITY = 0.9;

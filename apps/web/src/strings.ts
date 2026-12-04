@@ -387,6 +387,10 @@ export const strings = {
       bestStreak: (streak: number) => `🔥 Best streak ${String(streak)}`,
       misses: (missed: number, wrong: number) =>
         `💨 ${String(missed)} missed · ❌ ${String(wrong)} wrong`,
+      rush: (ms: number) => `🐇 You rush by about ${String(ms)} ms`,
+      drag: (ms: number) => `🐢 You drag by about ${String(ms)} ms`,
+      onBeat: '🎯 Right on the beat',
+      handBias: (right: string, left: string) => `🫱 Right hand: ${right} · 🫲 Left hand: ${left}`,
     },
     showHands: '🖐️ Show hands',
     suggestHelp: [
@@ -641,6 +645,7 @@ export const tips = {
     midiDevice: 'Choose which connected MIDI keyboard to listen to',
     midiSustain: 'Sustain pedal is held down',
     rhythmResult: 'How that rhythm run went: accuracy, hits, best streak and misses',
+    bias: 'The middle of how early or late your hits were, in real time at any speed; it includes any delay in your keyboard or speakers',
     waitResult: 'How that went: notes right first time, wrong notes and time spent waiting',
     waitInputs: 'Where your playing comes from',
     showHands:
@@ -899,6 +904,9 @@ export const units = {
     bpm: (best: number, target: number) => `best ${String(best)} of ${String(target)} BPM`,
   },
   seconds: (n: number) => `${String(n)} s`,
+  rushMs: (ms: number) => `rush ${String(ms)} ms`,
+  dragMs: (ms: number) => `drag ${String(ms)} ms`,
+  onBeat: 'on the beat',
   noteInBar: (note: string, bar: number) => `${note} in bar ${String(bar)}`,
   loopBars: (from: number, to: number) => `bars ${String(from)}–${String(to)}`,
   loopBeats: (fromBar: number, fromBeat: number, toBar: number, toBeat: number) =>

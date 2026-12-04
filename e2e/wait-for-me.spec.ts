@@ -2,7 +2,7 @@ import { makeMusicXml, PIANO_WALTZ } from '../packages/fixtures/src/index.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { clickBar, createPiece, watchVoices } from './support/helpers.ts';
 import { fakeMidi, installFakeMidi, type FakeMidiOptions } from './support/fake-midi.ts';
-import { strings } from '../apps/web/src/strings.ts';
+import { strings, tips } from '../apps/web/src/strings.ts';
 
 const waltzXml = () => ({
   name: 'Fixture Waltz.musicxml',
@@ -86,6 +86,50 @@ const midiChord = (page: Page) => async (pitches: number[]) => {
   for (const p of pitches) await midi.noteOn(KB, p);
   for (const p of pitches) await midi.noteOff(KB, p);
 };
+
+async function playLoopTwice(
+  page: Page,
+  options: { margin: number; fromPass: number; timeoutMs: number },
+): Promise<void> {
+  await page.evaluate(
+    ({ id, targets, margin, fromPass, timeoutMs }) =>
+      new Promise<void>((resolve, reject) => {
+        const midi = (window as unknown as { __midi: PageMidi }).__midi;
+        const el = document.querySelector('[data-testid="playalong-canvas"]');
+        const deadline = performance.now() + timeoutMs;
+        let last = 0;
+        let next = 0;
+        let passes = 0;
+        const step = () => {
+          const position = Number(el?.getAttribute('data-position') ?? '0');
+          if (position + 0.5 < last) {
+            passes += 1;
+            next = 0;
+          }
+          last = position;
+          const target = targets[next];
+          if (passes >= fromPass && target && position >= target.at + margin) {
+            for (const pitch of target.pitches) midi.noteOn(id, pitch);
+            for (const pitch of target.pitches) midi.noteOff(id, pitch);
+            next += 1;
+          }
+          if (passes >= 1 && next >= targets.length) resolve();
+          else if (performance.now() > deadline) reject(new Error('the loop never played twice'));
+          else requestAnimationFrame(step);
+        };
+        step();
+      }),
+    {
+      id: KB,
+      ...options,
+      targets: [
+        { at: 0, pitches: [43, 71] },
+        { at: 0.5, pitches: [59, 62, 67] },
+        { at: 1, pitches: [59, 62] },
+      ],
+    },
+  );
+}
 
 test('the notes stop at each note or chord until it is played on a MIDI keyboard, and a result follows', async ({
   page,
@@ -621,44 +665,7 @@ test('Rhythm mode in a loop grades the second pass like the first: nothing is mi
   await expect(rhythm).toBeVisible();
 
   await start(page);
-  await page.evaluate(
-    ({ id, targets, margin }) =>
-      new Promise<void>((resolve, reject) => {
-        const midi = (window as unknown as { __midi: PageMidi }).__midi;
-        const el = document.querySelector('[data-testid="playalong-canvas"]');
-        const deadline = performance.now() + 20_000;
-        let last = 0;
-        let next = 0;
-        let passes = 0;
-        const step = () => {
-          const position = Number(el?.getAttribute('data-position') ?? '0');
-          if (position + 0.5 < last) {
-            passes += 1;
-            next = 0;
-          }
-          last = position;
-          const target = targets[next];
-          if (target && position >= target.at + margin) {
-            for (const pitch of target.pitches) midi.noteOn(id, pitch);
-            for (const pitch of target.pitches) midi.noteOff(id, pitch);
-            next += 1;
-          }
-          if (passes >= 1 && next >= targets.length) resolve();
-          else if (performance.now() > deadline) reject(new Error('the loop never played twice'));
-          else requestAnimationFrame(step);
-        };
-        step();
-      }),
-    {
-      id: KB,
-      margin: 0.03,
-      targets: [
-        { at: 0, pitches: [43, 71] },
-        { at: 0.5, pitches: [59, 62, 67] },
-        { at: 1, pitches: [59, 62] },
-      ],
-    },
-  );
+  await playLoopTwice(page, { margin: 0.03, fromPass: 0, timeoutMs: 20_000 });
 
   await expect(rhythm).toHaveAttribute('data-missed', '0');
   await expect(rhythm).toHaveAttribute('data-wrong', '0');
@@ -668,6 +675,37 @@ test('Rhythm mode in a loop grades the second pass like the first: nothing is mi
   await expect(rhythm).toHaveAttribute('data-missed', '0');
   await expect(rhythm).toHaveAttribute('data-wrong', '0');
   await page.keyboard.press('Space');
+});
+
+test('the Rhythm result says whether you rush or drag, in real milliseconds, once eight notes were timed', async ({
+  page,
+}) => {
+  await open(page, 'Rhythm Bias', undefined, false);
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
+  await page.getByTestId('playalong-rhythm').click();
+  await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('rhythm-panel')).toBeVisible();
+
+  await start(page);
+  await playLoopTwice(page, { margin: 0.05, fromPass: 0, timeoutMs: 20_000 });
+  await page.keyboard.press('Space');
+
+  await expect(page.getByTestId('rhythm-result')).toBeVisible();
+  const bias = page.getByTestId('rhythm-result-bias');
+  await expect(bias).toBeVisible();
+  const ms = await number(bias, 'data-bias-ms');
+  expect(ms % 5).toBe(0);
+  expect(ms).toBeGreaterThanOrEqual(50);
+  expect(ms).toBeLessThanOrEqual(200);
+  await expect(bias).toHaveText(strings.playAlong.rhythmBar.drag(ms));
+  await expect(bias).toHaveAttribute('title', tips.playAlong.bias);
+  await expect(page.getByTestId('rhythm-result-hand-bias')).toHaveCount(0);
+
+  await page.getByTestId('wait-again').click();
+  await expect(page.getByTestId('rhythm-result-bias')).toHaveCount(0);
 });
 
 test('the clean-pass gate holds the speed and the best speed after a pass nobody played, and lets both rise after a clean one', async ({
@@ -706,44 +744,7 @@ test('the clean-pass gate holds the speed and the best speed after a pass nobody
   ).toHaveAttribute('aria-pressed', 'true');
 
   await start(page);
-  await page.evaluate(
-    ({ id, targets, margin }) =>
-      new Promise<void>((resolve, reject) => {
-        const midi = (window as unknown as { __midi: PageMidi }).__midi;
-        const el = document.querySelector('[data-testid="playalong-canvas"]');
-        const deadline = performance.now() + 30_000;
-        let last = 0;
-        let next = 0;
-        let passes = 0;
-        const step = () => {
-          const position = Number(el?.getAttribute('data-position') ?? '0');
-          if (position + 0.5 < last) {
-            passes += 1;
-            next = 0;
-          }
-          last = position;
-          const target = targets[next];
-          if (passes >= 1 && target && position >= target.at + margin) {
-            for (const pitch of target.pitches) midi.noteOn(id, pitch);
-            for (const pitch of target.pitches) midi.noteOff(id, pitch);
-            next += 1;
-          }
-          if (passes >= 1 && next >= targets.length) resolve();
-          else if (performance.now() > deadline) reject(new Error('the loop never played twice'));
-          else requestAnimationFrame(step);
-        };
-        step();
-      }),
-    {
-      id: KB,
-      margin: 0.03,
-      targets: [
-        { at: 0, pitches: [43, 71] },
-        { at: 0.5, pitches: [59, 62, 67] },
-        { at: 1, pitches: [59, 62] },
-      ],
-    },
-  );
+  await playLoopTwice(page, { margin: 0.03, fromPass: 1, timeoutMs: 30_000 });
 
   await expect(verdict).toHaveAttribute('data-verdict', 'hold');
   await expect(verdict).toHaveAttribute('data-accuracy', '0');

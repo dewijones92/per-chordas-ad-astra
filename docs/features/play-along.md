@@ -294,3 +294,11 @@ an ending that has its own repeats) differ.
   a loop target nobody played counts as missed as the pass ends. The wrap and the loop that ended come from the
   transport (`takeWraps`), and the transport can be given a wrap plan that chooses the next pass's speed and loop at
   each wrap ([ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)); with none it ramps as before.
+  **🐇 Timing bias** (4 Dec 2026): the Rhythm result card (on pause or finish) gains a line saying whether you rush or
+  drag: `🐇 You rush by about 45 ms`, `🐢 You drag by about 30 ms` or `🎯 Right on the beat`. It is the median of how
+  early or late every hit (perfect, early or late; never a miss or a wrong key) was since the last reset or Start
+  again, across every pass of a loop, in real milliseconds (the offset is already divided by the speed, so 50% and
+  100% read alike), rounded to 5 ms, and "on the beat" when under 15 ms either way. Fewer than 8 hits show no line. When
+  the notes are split **By hand** and each hand has at least 8 hits, a second line gives each hand
+  (`🫱 Right hand: rush 20 ms · 🫲 Left hand: drag 35 ms`); By part never shows it, because parts are not hands. The tip
+  says the figure includes any delay in your keyboard or speakers: there is no calibration. Nothing is stored.

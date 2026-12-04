@@ -4,7 +4,7 @@ import { drawingClaimed } from '../annotate/use-drawing.ts';
 import type { CleanProbe } from './clean-gate.ts';
 import { ComputerKeyInput } from './computer-key-input.ts';
 import { DEFAULT_BASE } from './computer-keys.ts';
-import type { Lanes } from './hands.ts';
+import { sideOfNote, type Lanes } from './hands.ts';
 import { ScreenKeyInput, type KeyEvent, type KeySource } from './key-input.ts';
 import { MidiKeyInput, type MidiDevice, type MidiStatus } from './midi-input.ts';
 import type { PerfNote, Performance } from './performance.ts';
@@ -17,7 +17,7 @@ import {
   type PopGrade,
   type RhythmStats,
 } from './rhythm-session.ts';
-import type { PassRecord } from './pass-record.ts';
+import { BIAS_MIN_HITS, timingBias, type PassRecord, type TimingBias } from './pass-record.ts';
 import type { Loop } from './transport.ts';
 import { playerLanes, WaitSession, waitTargets, type WaitStats } from './wait-for-me.ts';
 
@@ -36,6 +36,7 @@ export interface WaitForMe {
   rhythmStats: RhythmStats;
   noteHits: ReadonlyMap<PerfNote, NoteGrade>;
   lastGrade: PopGrade | null;
+  bias: TimingBias | null;
   finished: boolean;
   isMine: ((note: PerfNote) => boolean) | null;
   pressScreen: (pitch: number) => void;
@@ -147,6 +148,26 @@ export function useWaitForMe(options: {
     () => rhythmSession.view(rhythmVersion),
     [rhythmSession, rhythmVersion],
   );
+
+  const sideOf = useMemo(
+    () => (lanes?.byHand ? (n: PerfNote) => sideOfNote(lanes, n) : null),
+    [lanes],
+  );
+  const bias = useMemo(
+    () =>
+      mode === 'rhythm' && !playing ? timingBias(rhythmSession.timed(rhythmVersion), sideOf) : null,
+    [mode, playing, rhythmSession, rhythmVersion, sideOf],
+  );
+  useEffect(() => {
+    if (!bias) return;
+    console.info('dewidebug rhythm bias', {
+      hits: bias.hits,
+      minimum: BIAS_MIN_HITS,
+      all: bias.all,
+      right: bias.right,
+      left: bias.left,
+    });
+  }, [bias]);
 
   const active = mode !== 'off';
   const isMine = useMemo(() => {
@@ -386,6 +407,7 @@ export function useWaitForMe(options: {
     rhythmStats: mode === 'rhythm' ? rhythmView.stats : EMPTY_RHYTHM_STATS,
     noteHits: mode === 'rhythm' ? rhythmView.noteHits : NO_HITS,
     lastGrade: mode === 'rhythm' ? rhythmView.lastGrade : null,
+    bias,
     finished: mode === 'wait' ? waitView.finished : mode === 'rhythm' ? rhythmView.finished : false,
     isMine,
     pressScreen: (pitch) => {

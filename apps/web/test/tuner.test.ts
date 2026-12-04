@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  hzToNote,
-  median,
-  midiToHz,
-  nearestString,
-  noteLabel,
-  TUNINGS,
-} from '../src/tuner/notes.ts';
+import { hzToNote, midiToHz, nearestString, noteLabel, TUNINGS } from '../src/tuner/notes.ts';
+import { median } from '../src/ui/numbers.ts';
 
 const standard = TUNINGS[0]!;
 

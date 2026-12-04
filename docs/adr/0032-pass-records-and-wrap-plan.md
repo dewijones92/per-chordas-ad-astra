@@ -49,5 +49,12 @@ speed by itself when it scheduled the wrap.
   what the pass listener checks before raising a hard bit's best speed. The planner returns null (so the plain ramp
   runs) when none of the player's notes are in the loop. The gate needs Rhythm and the ramp; unticked it is not
   installed, so nothing changes.
-- Not built yet, deliberately: a `'pause'` pass end, per-bar badness, timing bias and `revealed` on a judgement. Each is
-  additive when its idea needs it.
+- **Timing bias is the second user** (4 Dec 2026). `RhythmSession` also keeps every timed hit since the last reset or
+  Start again (`timed()`: the judgements with an `offsetMs`, across all passes, since the pass records are cleared
+  as each one closes), and `timingBias(judgements, sideOf)` in `pass-record.ts` returns the median offset rounded to 5 ms
+  overall and per hand (needing `BIAS_MIN_HITS` = 8 hits, and 8 for both hands before either hand is shown; `sideOf` is
+  null unless the lanes are hands). `useWaitForMe` exposes it as `bias` while Rhythm is on and not playing, and the result
+  card shows it. `median` moved from `tuner/notes.ts` to `ui/numbers.ts` so `music/` does not import from the tuner.
+  No stored data.
+- Not built yet, deliberately: a `'pause'` pass end, per-bar badness and `revealed` on a judgement. Each is additive
+  when its idea needs it.

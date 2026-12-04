@@ -82,6 +82,7 @@ export class RhythmSession {
   private version = 0;
   private readonly listeners = new Set<() => void>();
   private judgements: Judgement[] = [];
+  private timedHits: Judgement[] = [];
   private passFrom = 0;
   private passIndex = 0;
   private lastSpeed = 1;
@@ -107,6 +108,10 @@ export class RhythmSession {
       finished: this.finished,
       lastGrade: this.lastGrade,
     };
+  }
+
+  timed(_version?: number): readonly Judgement[] {
+    return this.timedHits;
   }
 
   setTargets(targets: readonly RhythmTarget[], song: number): void {
@@ -175,7 +180,7 @@ export class RhythmSession {
     pressed?: { position: number; speed: number },
   ): void {
     const stats = this.totals;
-    this.judgements.push({
+    const judgement: Judgement = {
       at: target?.at ?? pressed?.position ?? this.passFrom,
       note: target ? (notesAt(target, pitch)[0] ?? null) : null,
       pitch,
@@ -186,7 +191,9 @@ export class RhythmSession {
           : null,
       wrongs: 0,
       waitedMs: 0,
-    });
+    };
+    this.judgements.push(judgement);
+    if (judgement.offsetMs !== null) this.timedHits.push(judgement);
     if (target && grade !== 'wrong') {
       const pitches = this.judged.get(target) ?? new Set<number>();
       pitches.add(pitch);
@@ -274,6 +281,7 @@ export class RhythmSession {
 
   private clear(): void {
     this.judgements = [];
+    this.timedHits = [];
     this.passIndex = 0;
     this.cursor = 0;
     this.totals = emptyStats();
