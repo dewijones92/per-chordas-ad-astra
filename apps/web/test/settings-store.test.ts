@@ -46,11 +46,12 @@ describe('metronome settings store', () => {
   });
 
   it('keeps a chosen gap, fills in what a partial one lacks, and drops one that makes no sense', () => {
-    const store = (gap: unknown) =>
+    const store = (gap: unknown) => {
       localStorage.setItem(
         'pcaa.metronome.v2',
         JSON.stringify({ settings: { ...defaultSettings(), gap }, at: 3 }),
       );
+    };
     store({ enabled: true, play: 3, mute: 1 });
     expect(loadSettings().settings.gap).toEqual({ enabled: true, play: 3, mute: 1 });
     store({ enabled: true });
