@@ -2,7 +2,7 @@
 title: Wait for me: the falling notes stop at your notes until you play them, from MIDI, the screen or the computer keyboard
 status: accepted
 date: 2026-11-04
-updated: 2026-11-22
+updated: 2026-12-04
 ---
 
 # 0024 · Wait for me: the falling notes stop at your notes until you play them
@@ -90,3 +90,8 @@ be driveable from a virtual piano.
   piano audio (`setLiveSound`, persisted as `midiSound`) independently of accompaniment playback. Rhythm mode shares the
   same filtered, transposed chord targets (`rhythmTargets`), measures timing in real seconds, counts each distinct chord
   pitch once, keeps session totals across loop passes, and feeds per-note grades and floating hit-pops into `drawFalling`.
+- **Two loop hooks on the gate** (4 Dec 2026): `PlayGate.wrapped()` fires when the transport _schedules_ a wrap, about
+  150 ms before playback reaches the loop end, and Wait for me needs it there because its limit caps what the transport
+  schedules next. `PlayGate.looped(loop)` fires when the played position really returns to the loop start (the same
+  moment as the `loop` event). Rhythm re-arms on `looped` and marks unplayed targets before the loop end as missed
+  first; re-arming at schedule time made it walk the cursor across the whole loop and grade every later pass wrong.

@@ -72,6 +72,7 @@ async function loadLayer(
 export interface PlayGate {
   limit(): number | null;
   wrapped(): void;
+  looped(loop: Loop): void;
   held(at: number): void;
   ended(): void;
 }
@@ -435,12 +436,15 @@ export class PianoPlayer {
       const ctx = this.ctx;
       if (!ctx) return;
       const position = this.transport.songAt(ctx.currentTime);
-      if (this.transport.loop && position + 0.05 < this.lastPosition) {
+      const loop = this.transport.loop;
+      if (loop && position + 0.05 < this.lastPosition) {
         console.info('dewidebug play-along loop wrapped', {
           from: this.lastPosition.toFixed(2),
           to: position.toFixed(2),
+          gate: this.gate !== null,
         });
         this.wrapPending = false;
+        this.gate?.looped(loop);
         this.onEvent({ kind: 'loop', position, speed: this.transport.speedAt(ctx.currentTime) });
       }
       this.lastPosition = position;

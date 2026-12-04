@@ -196,3 +196,8 @@ With no `DATA_REMOTE` it keeps a local-only git repo (dev mode).
   place; it failed CI (bookmark and cross-device resume) while passing locally, because the check was faster here.
   Reproduce timing bugs with `page.route` delaying the request, and never make the score read-only for a background
   task (strokes drawn meanwhile were dropped). (PDF-mark import, 9 Oct 2026.)
+- **A loop wrap is scheduled about 150 ms before it is played.** `Transport.onWrap` (the gate's `wrapped()`) fires when
+  the pump schedules the wrap; the played position only returns to the loop start later, announced by the player's
+  `loop` event (the gate's `looped(loop)`). Wait for me needs the early hook, because its limit caps what the transport
+  schedules next. Anything that judges the played position, like Rhythm's cursor, must re-arm on the played wrap, or it
+  walks the cursor over the whole loop and grades every later pass wrong. (Rhythm loop, 4 Dec 2026.)

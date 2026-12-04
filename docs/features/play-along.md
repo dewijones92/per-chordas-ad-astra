@@ -273,3 +273,6 @@ an ending that has its own repeats) differ.
   continuously without pausing, grading each note in real time as Perfect (±80 ms), Early/Late (±180 ms) or Missed,
   colouring falling blocks (green/teal for hits, faded dashed red for misses), floating grade pills above the keys,
   flashing wrong keys coral-red, and reporting live accuracy/streak plus a result card on pause or finish.
+  In a loop every pass is graded afresh (4 Dec 2026): the targets rewind when playback really wraps (the player's
+  `looped` gate call, sent with the `loop` event), not when the transport schedules the wrap about 150 ms earlier, and
+  a loop target nobody played counts as missed as the pass ends.

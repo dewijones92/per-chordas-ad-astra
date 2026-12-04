@@ -7,6 +7,7 @@ export const POP_DURATION_MS = 600;
 export const WRONG_FLASH_MS = 350;
 export const SEEK_SLACK = 1e-3;
 const TIMING_EPSILON = 1e-10;
+const LOOP_END_SLACK = 1e-9;
 
 export type NoteGrade = 'perfect' | 'early' | 'late' | 'missed';
 export type PopGrade = NoteGrade | 'wrong';
@@ -139,21 +140,28 @@ export class RhythmSession {
     console.info('dewidebug rhythm grade', { pitch, grade, target: target?.at });
   }
 
-  advance(position: number, speed: number, nowMs: number): boolean {
+  private missBefore(limit: number, nowMs: number): boolean {
     let changed = false;
-    for (
-      let t = this.targets[this.cursor];
-      t && t.at < position - (GOOD_SECONDS + TIMING_EPSILON) * speed;
-      t = this.targets[++this.cursor]
-    ) {
+    for (let t = this.targets[this.cursor]; t && t.at < limit; t = this.targets[++this.cursor]) {
       for (const pitch of t.pitches) {
         if (this.judged.get(t)?.has(pitch)) continue;
         this.record(t, pitch, 'missed', nowMs);
         changed = true;
       }
     }
+    return changed;
+  }
+
+  advance(position: number, speed: number, nowMs: number): boolean {
+    const changed = this.missBefore(position - (GOOD_SECONDS + TIMING_EPSILON) * speed, nowMs);
     if (changed) this.changed();
     return changed;
+  }
+
+  passEnded(loop: { start: number; end: number }, nowMs: number): void {
+    const missed = this.missBefore(loop.end - LOOP_END_SLACK, nowMs);
+    console.info('dewidebug rhythm pass ended', { start: loop.start, end: loop.end, missed });
+    this.jumpTo(loop.start);
   }
 
   press(pitch: number, position: number, speed: number, nowMs: number): PopGrade {

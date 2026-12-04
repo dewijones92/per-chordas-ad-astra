@@ -157,6 +157,7 @@ export function useWaitForMe(options: {
         wrapped: () => {
           waitSession.jumpTo(loopStartRef.current ?? 0, performance.now());
         },
+        looped: () => undefined,
         held: () => {
           waitSession.arrive(performance.now());
         },
@@ -172,8 +173,9 @@ export function useWaitForMe(options: {
     }
     const gate: PlayGate = {
       limit: () => null,
-      wrapped: () => {
-        rhythmSession.jumpTo(loopStartRef.current ?? 0);
+      wrapped: () => undefined,
+      looped: (loop) => {
+        rhythmSession.passEnded(loop, performance.now());
       },
       held: () => undefined,
       ended: () => {
