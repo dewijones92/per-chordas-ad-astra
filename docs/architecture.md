@@ -44,7 +44,8 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 ## Server
 
 - `config.ts`: zod-validated environment.
-- `store/git.ts`: `execFile` wrapper (no shell), SSH key and pinned known_hosts through `GIT_SSH_COMMAND`.
+- `store/git.ts`: `execFile` wrapper (no shell), SSH key and pinned known_hosts through `GIT_SSH_COMMAND`; 120 s per
+  command, 15 minutes for a push.
 - `store/sync-engine.ts`: one serial queue of git operations; phases `clean → dirty → committing →
 pushing → clean | push-failed`.
 - `store/data-repo.ts` (a thin wrapper over `CoreRepo` in `packages/shared`): domain operations with per-key locks, each

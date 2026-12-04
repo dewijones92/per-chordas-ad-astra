@@ -23,7 +23,11 @@ export interface GitOptions {
   sshKeyFile?: string;
   knownHostsFile?: string;
   timeoutMs?: number;
+  pushTimeoutMs?: number;
 }
+
+export const DEFAULT_TIMEOUT_MS = 120_000;
+export const DEFAULT_PUSH_TIMEOUT_MS = 900_000;
 
 export type Git = (args: readonly string[]) => Promise<GitResult>;
 
@@ -43,6 +47,8 @@ export function createGit(opts: GitOptions): Git {
     env['GIT_SSH_COMMAND'] =
       `ssh -i ${opts.sshKeyFile} -o IdentitiesOnly=yes -o BatchMode=yes -o CheckHostIP=no ${knownHosts}`;
   }
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const pushTimeoutMs = opts.pushTimeoutMs ?? DEFAULT_PUSH_TIMEOUT_MS;
   return (args) =>
     new Promise((resolve, reject) => {
       execFile(
@@ -56,7 +62,12 @@ export function createGit(opts: GitOptions): Git {
           'core.bigFileThreshold=4m',
           ...args,
         ],
-        { cwd: opts.cwd, env, timeout: opts.timeoutMs ?? 120_000, maxBuffer: 16 * 1024 * 1024 },
+        {
+          cwd: opts.cwd,
+          env,
+          timeout: args[0] === 'push' ? pushTimeoutMs : timeoutMs,
+          maxBuffer: 16 * 1024 * 1024,
+        },
         (error, stdout, stderr) => {
           if (error) {
             const code = typeof error.code === 'number' ? error.code : null;

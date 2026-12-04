@@ -2,7 +2,7 @@
 title: Autosave immediately, commit in batches, push with backoff
 status: accepted
 date: 2026-10-07
-updated: 2026-10-07
+updated: 2026-12-04
 ---
 
 # 0002 · Batched autosave commits
@@ -22,6 +22,8 @@ make an unreadable history; a Save button loses work.
   pushes.
 - A failed push keeps the commits locally and retries at 5 s, 30 s, 2 min, then every 5 min. A
   non-fast-forward push fetches, rebases and retries once.
+- Every git command is cut off after 120 s, except a **push, which gets 15 minutes** (`pushTimeoutMs`, 4 Dec 2026):
+  a backlog of 50 to 100 MB tracks on a slow uplink used to be killed at 120 s and restart from nothing on every retry.
 - The UI pill shows the real state: _Saving…_ → _Saved on Pi_ → _In GitHub_, or _GitHub unreachable_
   with the next retry time.
 

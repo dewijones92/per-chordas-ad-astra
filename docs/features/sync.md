@@ -43,6 +43,9 @@ succeeds; a different kind succeeding no longer hides it (4 Dec 2026: any succes
 practice-log entry that never saved vanished from the pill when the next drawing saved). With several failures
 outstanding the newest is shown, and each clears on its own success.
 
+Git commands are cut off after 120 s, but a push has 15 minutes so a big backlog of tracks can finish uploading on a
+slow connection (4 Dec 2026).
+
 `/healthz` (open, no data) returns the version and the same sync status, for the deploy check.
 Server logs (`dewidebug sync …`) record every commit, push, retry and recovery.
 
