@@ -56,5 +56,14 @@ speed by itself when it scheduled the wrap.
   null unless the lanes are hands). `useWaitForMe` exposes it as `bias` while Rhythm is on and not playing, and the result
   card shows it. `median` moved from `tuner/notes.ts` to `ui/numbers.ts` so `music/` does not import from the tuner.
   No stored data.
-- Not built yet, deliberately: a `'pause'` pass end, per-bar badness and `revealed` on a judgement. Each is additive
-  when its idea needs it.
+- **Trouble spots are the third user** (4 Dec 2026). `barBadness(pass, barOf)` says, for each written bar a pass judged
+  anything in, why it went badly (a missed or wrong note; Wait for me's wrong key; a wait of 2 s or more; a reveal), or
+  that it went well, with a bar found from a judgement's `at` (a wrong press is where it was pressed). A written bar
+  played twice in one pass gets one verdict. `nextHeat` keeps `heat · 0.7 + 0.3` per bad play and `heatLevel` shows a bar
+  from its second play at 0.25, 0.5 and 0.75; `worstRun` picks the hottest shown bar and widens it over shown
+  neighbours. `PlayAlong` feeds every settled pass, from either mode and whatever closed it, through them and saves the
+  result with `rememberTrouble` (resume state, per person, ADR 0013 and 0019).
+- `Judgement.revealed` is an optional field nothing sets yet: the idea that reveals a note will set it, and
+  `barBadness` already counts it.
+- Not built, deliberately: a `'pause'` pass end. Pausing leaves the pass open and the next Play closes it as a jump,
+  so a pass abandoned by pausing and then leaving the page is not counted by anything that reads pass records.

@@ -33,6 +33,7 @@ import {
   type MusicRef,
   type NewPracticeSession,
   type PlayAlongPrefs,
+  type TroubleBars,
 } from '@pcaa/shared';
 import { createPortal } from 'react-dom';
 import {
@@ -69,7 +70,14 @@ import { CountInput } from '../ui/CountInput.tsx';
 import { useHelp } from '../ui/Help.tsx';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { PercentInput } from '../ui/PercentInput.tsx';
-import { rememberBitTried, rememberPlayAlong, savedPlayAlong, scoreKey } from '../resume/resume.ts';
+import {
+  rememberBitTried,
+  rememberPlayAlong,
+  rememberTrouble,
+  savedPlayAlong,
+  savedTrouble,
+  scoreKey,
+} from '../resume/resume.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { staffColours } from './colours.ts';
 import {
@@ -134,7 +142,7 @@ import {
   type CleanDecision,
   type CleanSettings,
 } from './clean-gate.ts';
-import type { PassRecord } from './pass-record.ts';
+import { barBadness, nextHeat, worstRun, type PassRecord } from './pass-record.ts';
 import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
@@ -651,6 +659,41 @@ export function PlayAlong({
   const perf = loaded.data?.perf;
   const key = scoreKey(pieceId, music.file);
   const [prefs, setPrefs] = useState<PlayAlongPrefs>(() => savedPlayAlong(key));
+  const [trouble, setTrouble] = useState<TroubleBars>(() => savedTrouble(key));
+  const heatPass = useCallback(
+    (pass: PassRecord) => {
+      if (!perf) return;
+      const verdicts = barBadness(
+        pass,
+        (seconds) => perf.bars[barAt(perf, seconds)]?.measure ?? null,
+      );
+      if (verdicts.size === 0) {
+        console.info('dewidebug heat update skipped: no bar was judged in the pass', {
+          index: pass.index,
+          ended: pass.ended,
+          judged: pass.judgements.length,
+        });
+        return;
+      }
+      const before = savedTrouble(key);
+      const after: TroubleBars = { ...before };
+      const why: string[] = [];
+      for (const [measure, reasons] of verdicts) {
+        if (reasons.length > 0) why.push(`${String(measure)}:${reasons.join('+')}`);
+        after[String(measure)] = nextHeat(before[String(measure)], reasons.length > 0);
+      }
+      rememberTrouble(key, after);
+      setTrouble(after);
+      console.info('dewidebug heat update', {
+        index: pass.index,
+        ended: pass.ended,
+        bars: verdicts.size,
+        bad: why.length,
+        why: why.join(' '),
+      });
+    },
+    [perf, key],
+  );
   const [playing, setPlaying] = useState(false);
   const [samples, setSamples] = useState<string | null>(null);
   const [barIndex, setBarIndex] = useState(0);
@@ -949,6 +992,13 @@ export function PlayAlong({
     },
     [cleanActive, cleanGate, cleanSettings],
   );
+  const passSettled = useCallback(
+    (pass: PassRecord) => {
+      settleClean(pass);
+      heatPass(pass);
+    },
+    [settleClean, heatPass],
+  );
   const resetClean = useCallback(
     (why: string) => {
       cleanGate.reset(why);
@@ -967,7 +1017,7 @@ export function PlayAlong({
     mutedLanes,
     transpose,
     loop: waitLoop,
-    onPass: settleClean,
+    onPass: passSettled,
     playing,
   });
   const rhythmProbe = wait.rhythmProbe;
@@ -1328,25 +1378,67 @@ export function PlayAlong({
   const closeLoopMenu = useCallback(() => {
     setLoopMenu(null);
   }, []);
+  const saveHardBit = useCallback(
+    (range: LoopRange, suggestedName: string): HardBit | null => {
+      if (!perf || !bitsLoaded) {
+        console.info('dewidebug hard bit not saved: the saved list has not loaded', {
+          from: range.from,
+          to: range.to,
+        });
+        return null;
+      }
+      const name = window.prompt(strings.playAlong.hardBitPrompt, suggestedName);
+      if (!name?.trim()) {
+        console.info('dewidebug hard bit not saved: no name given', { suggestedName });
+        return null;
+      }
+      const bit: HardBit = {
+        id: newId(),
+        name: name.trim(),
+        ...range,
+        fromBar: perf.bars[range.from]?.number ?? 0,
+        toBar: perf.bars[range.to]?.number ?? 0,
+        bestSpeed: 0,
+      };
+      addBit(bit);
+      return bit;
+    },
+    [perf, bitsLoaded, addBit],
+  );
   const saveCurrentLoopAsHardBit = useCallback(() => {
     const loop = prefs.loop;
-    if (!loop || !perf || !bitsLoaded) return;
+    if (!loop || !perf) return;
     const fromBar = perf.bars[loop.from]?.number ?? 0;
     const toBar = perf.bars[loop.to]?.number ?? 0;
-    const name = window.prompt(
-      strings.playAlong.hardBitPrompt,
-      loopRangeText(perf, loop) ?? units.loopBars(fromBar, toBar),
-    );
-    if (!name?.trim()) return;
-    addBit({
-      id: newId(),
-      name: name.trim(),
-      ...loop,
-      fromBar,
-      toBar,
-      bestSpeed: 0,
-    });
-  }, [prefs.loop, perf, bitsLoaded, addBit]);
+    saveHardBit(loop, loopRangeText(perf, loop) ?? units.loopBars(fromBar, toBar));
+  }, [prefs.loop, perf, saveHardBit]);
+  const worst = useMemo(() => (perf ? worstRun(perf.bars, trouble) : null), [perf, trouble]);
+  const saveWorstBars = useCallback(() => {
+    if (!perf || !worst) {
+      console.info('dewidebug heat worst bars not saved: no bar is hot', {
+        bars: Object.keys(trouble).length,
+      });
+      return;
+    }
+    const from = perf.bars[worst.from]?.number ?? 0;
+    const to = perf.bars[worst.to]?.number ?? 0;
+    console.info('dewidebug heat worst bars', { from, to, peak: worst.peak });
+    const range: LoopRange = { from: worst.from, to: worst.to };
+    const existing = bits.find((b) => sameLoop(b, range));
+    if (existing) {
+      console.info('dewidebug heat worst bars already a hard bit', { name: existing.name });
+      chooseBit(existing);
+      return;
+    }
+    const bit = saveHardBit(range, strings.playAlong.worstName(from, to));
+    if (bit) chooseBit(bit);
+  }, [perf, worst, trouble, bits, saveHardBit, chooseBit]);
+  const clearHeat = useCallback(() => {
+    if (!window.confirm(strings.playAlong.clearHeatConfirm)) return;
+    rememberTrouble(key, {});
+    setTrouble({});
+    console.info('dewidebug heat cleared', { file: music.file });
+  }, [key, music.file]);
   const pickWritten = useCallback(
     (source: ScoreNote | null) => {
       if (!source || !perf) {
@@ -2076,6 +2168,25 @@ export function PlayAlong({
             {strings.playAlong.saveHardBit}
           </button>
         )}
+        <button
+          type="button"
+          className="btn small ghost"
+          data-testid="save-worst-bars"
+          disabled={!bitsLoaded || worst === null}
+          title={worst === null ? tips.playAlong.saveWorstEmpty : undefined}
+          onClick={saveWorstBars}
+        >
+          {strings.playAlong.saveWorst}
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          data-testid="clear-heat"
+          disabled={Object.keys(trouble).length === 0}
+          onClick={clearHeat}
+        >
+          {strings.playAlong.clearHeat}
+        </button>
       </div>
       <div className="playalong-bar playalong-settings" data-testid="playalong-piece-row">
         <span className="playalong-field" data-testid="playalong-transpose">
@@ -2303,6 +2414,19 @@ export function PlayAlong({
           />
           {strings.playAlong.tails}
         </label>
+        <label className="playalong-field" title={tips.playAlong.heat}>
+          <input
+            type="checkbox"
+            checked={prefs.heat}
+            data-testid="playalong-heat"
+            onChange={(e) => {
+              const heat = e.target.checked;
+              console.info('dewidebug heat shown', { on: heat });
+              updatePrefs((p) => ({ ...p, heat }));
+            }}
+          />
+          {strings.playAlong.heat}
+        </label>
         {samples && <span className="muted small-print">{samples}</span>}
         <label className="playalong-field">
           <input
@@ -2512,6 +2636,7 @@ export function PlayAlong({
         current={barIndex}
         loop={prefs.loop}
         loopOff={!prefs.loopOn}
+        heat={prefs.heat ? trouble : null}
         onSeek={seekBar}
         onLoop={(range) => {
           chooseLoop(range, 'bar strip');

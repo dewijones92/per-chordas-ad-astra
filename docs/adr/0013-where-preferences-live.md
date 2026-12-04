@@ -2,7 +2,7 @@
 title: Metronome settings in the data repo; view preferences in the resume state
 status: accepted
 date: 2026-10-14
-updated: 2026-11-04
+updated: 2026-12-04
 ---
 
 # 0013 · Where preferences live
@@ -38,6 +38,13 @@ commit for every zoom step and noise in the data repo's history, which the spec 
   server), never as the whole music list, so it cannot overwrite a change to another file made meanwhile; the piece-page
   🎵 Key buttons use the same patch. Off by default, because a person who has not chosen it should see the key as
   written.
+
+- **🔥 Trouble spots** (4 Dec 2026): whether the bar strip shows them is a play-along preference (`heat`, on to start
+  with), kept per music file in the resume state with the others. The heat itself (`trouble`: per music file, each
+  written bar's `heat` and `plays`) is also in the resume state, per person and outside git: it changes after every
+  judged pass, so a commit each time would bury the data repo's history, and it is a private record of where you go
+  wrong, not part of the piece. The newest stamp wins per file, so 🧹 Clear trouble spots is a stamped empty entry
+  and not a deletion. Saving the worst bars writes a hard bit, which is shared like any other.
 
 ## Consequences
 

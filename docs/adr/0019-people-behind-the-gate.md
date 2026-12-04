@@ -28,7 +28,9 @@ settings** and **the practice log and best speeds**; drawings stay shared.
   best speeds (the owner's stays in `bestSpeed`, others' in `best.<person>`, and the API hands each person their
   own as `bestSpeed`). The per-hand bests of a hard bit follow the same split (4 Dec 2026): the owner's in
   `bestHand: { right?, left? }`, others' in `bestHandBy.<person>`, and the API hands each person their own as
-  `bestHand` (never `bestHandBy`); `bestFor`/`withBest` take the hand, defaulting to both.
+  `bestHand` (never `bestHandBy`); `bestFor`/`withBest` take the hand, defaulting to both. **Trouble spots** (4 Dec 2026) are per person too:
+  the heat of each bar you keep getting wrong lives in your own resume state (`trouble`, per music file), so the
+  owner's and a second person's bars never mix.
 - **What stays shared:** pieces, scores, music, drawings, hard bits themselves, loops, setlists, metronome
   settings.
 

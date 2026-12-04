@@ -1,9 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import type { BarHeat } from '@pcaa/shared';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { heatLevel, type HeatLevel } from './pass-record.ts';
 import type { PerfBar } from './performance.ts';
 import { tips } from '../strings.ts';
 
 export const CELL_WIDTH = 22;
 const HEIGHT = 30;
+const HEAT_BAND_PX: Record<HeatLevel, number> = { 0: 0, 1: 4, 2: 8, 3: 12 };
+const HEAT_COLOUR = '#ff5d73';
+
+export function hotText(bars: readonly PerfBar[], levels: readonly HeatLevel[]): string {
+  const seen = new Set<number>();
+  const hot: string[] = [];
+  bars.forEach((bar, i) => {
+    const level = levels[i] ?? 0;
+    if (level === 0 || seen.has(bar.measure)) return;
+    seen.add(bar.measure);
+    hot.push(`${String(bar.number)}:${String(level)}`);
+  });
+  return hot.join(' ');
+}
 
 export interface BarRange {
   from: number;
@@ -25,6 +41,7 @@ export function BarStrip({
   current,
   loop,
   loopOff = false,
+  heat = null,
   onSeek,
   onLoop,
   onContextMenu,
@@ -33,6 +50,7 @@ export function BarStrip({
   current: number;
   loop: BarRange | null;
   loopOff?: boolean;
+  heat?: Readonly<Record<string, BarHeat>> | null;
   onSeek: (index: number) => void;
   onLoop: (range: BarRange) => void;
   onContextMenu?: (index: number, x: number, y: number) => void;
@@ -40,7 +58,16 @@ export function BarStrip({
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ anchor: number; to: number; moved: boolean } | null>(null);
+  const [hovered, setHovered] = useState<number | null>(null);
   const width = bars.length * CELL_WIDTH;
+  const levels = useMemo(
+    () => bars.map((bar) => (heat ? heatLevel(heat[String(bar.measure)]) : 0)),
+    [bars, heat],
+  );
+  const hot = useMemo(() => hotText(bars, levels), [bars, levels]);
+  const hoveredBar = hovered === null ? undefined : bars[hovered];
+  const hoveredLevel = hovered === null ? 0 : (levels[hovered] ?? 0);
+  const hoveredPlays = hoveredBar && heat ? (heat[String(hoveredBar.measure)]?.plays ?? 0) : 0;
 
   useEffect(() => {
     const el = canvas.current;
@@ -69,6 +96,11 @@ export function BarStrip({
               ? '#ffffff'
               : '#f6f3ff';
       ctx.fillRect(x, 0, CELL_WIDTH, HEIGHT);
+      const band = HEAT_BAND_PX[levels[i] ?? 0];
+      if (band > 0) {
+        ctx.fillStyle = HEAT_COLOUR;
+        ctx.fillRect(x, HEIGHT - band, CELL_WIDTH, band);
+      }
       if (isJumpBack(bars, i)) {
         ctx.fillStyle = '#ff5d73';
         ctx.fillRect(x, 0, 3, HEIGHT);
@@ -86,7 +118,7 @@ export function BarStrip({
         HEIGHT - 2,
       );
     }
-  }, [bars, current, loop, loopOff, drag, width]);
+  }, [bars, current, loop, loopOff, drag, width, levels]);
 
   useEffect(() => {
     const box = scroller.current;
@@ -113,6 +145,8 @@ export function BarStrip({
         className="barstrip-canvas"
         data-testid="playalong-bars"
         data-cell-width={CELL_WIDTH}
+        data-hot={hot}
+        title={hoveredLevel > 0 ? tips.playAlong.heatCell(hoveredLevel, hoveredPlays) : undefined}
         aria-label={tips.playAlong.barStrip}
         style={{ width: `${String(width)}px`, height: `${String(HEIGHT)}px` }}
         onPointerDown={(e) => {
@@ -137,9 +171,13 @@ export function BarStrip({
           onContextMenu(at, e.clientX, e.clientY);
         }}
         onPointerMove={(e) => {
-          if (!drag) return;
           const at = indexAt(e.clientX);
+          setHovered(at);
+          if (!drag) return;
           if (at !== drag.to) setDrag({ ...drag, to: at, moved: true });
+        }}
+        onPointerLeave={() => {
+          setHovered(null);
         }}
         onPointerUp={(e) => {
           if (!drag) return;

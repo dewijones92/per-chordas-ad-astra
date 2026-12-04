@@ -271,6 +271,22 @@ keyboard from above, like the bird's-eye piano videos.
   commit reads "Hard bit 'The run' right hand up to 85%". Per person as before: the owner's hand bests sit in the bit's
   `bestHand`, another person's under `bestHandBy.<person>`, and each person is handed only their own as `bestHand`.
   Practise today keeps ranking on the hands-together best.
+- **🔥 Trouble spots** (4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)): in Rhythm and Wait for me the
+  bar strip shows which bars keep going wrong. A pass counts against a bar when it has a missed or wrong note (Rhythm;
+  a wrong press belongs to the bar it was pressed in), or a wrong key or a wait of 2 s or more (Wait for me). Each
+  **written** bar keeps a heat, `heat · 0.7 + 0.3` after a bad play and `heat · 0.7` after a good one, with the count of
+  plays, so both times through a repeat share it and one pass counts once however often it plays the bar. A bar shows
+  from its second play as a coral band along the foot of its cell, under the number: 4, 8 or 12 px of the 30 px cell
+  at heat 0.25, 0.5 and 0.75. The canvas carries `data-hot="5:2 6:3"` (bar number:level) and the cell under the
+  pointer says its level and plays in its tooltip. It updates whenever a pass closes (a loop wrap, the end of the
+  piece, or a seek or Play that leaves it) and is kept in your resume state, so it follows you between devices and is
+  not shared with a second person ([ADR 0013](../adr/0013-where-preferences-live.md)). **🔥 Trouble spots** in the
+  Show row hides the colour (the heat keeps adding up). **🔥 Save the worst bars** in the hard-bits row takes the
+  hottest bar, widens it over the bars next to it that are also shown as hot (at most 8, the hotter neighbour first),
+  names it `🔥 Bars 5–8`, saves it through the same prompt and call as **Save loop as hard bit** and loops it; if a hard
+  bit already covers exactly those bars it is looped instead of saved again. It is greyed, with a tip, while no bar is
+  hot. **🧹 Clear trouble spots** asks first and wipes the heat for this file. Transposing and speed do not change it, and
+  a file replaced under the same name keeps its old heat until cleared. Practise today does not use it yet (backlog).
 - **Practice log**: play-along time logs itself (see the practice log feature).
 - **Keys**: Space or K play/pause, in the Notes and Both views, even after clicking a tick box, the slider or a
   button, or typing a speed in the % box (which takes the typed speed); holding Space plays once; `[` `]` slower/faster, `,` `.` previous/next bar, `I` / `N` loop from here / to here, `B` loop on/off, `C` fewer/more controls (also in Score view). Every shortcut is listed under ⌨️ Keys in the top bar

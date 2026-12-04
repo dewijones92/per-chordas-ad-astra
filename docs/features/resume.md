@@ -20,6 +20,9 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
 
 - **Practise today** keeps two stamps here (ADR [0025](../adr/0025-practise-today.md)): when each hard bit's
   loop was last played (`bitsTried`) and which suggestions you marked done for today (`todayDone`).
+- **Trouble spots** (ADR [0013](../adr/0013-where-preferences-live.md), 4 Dec 2026) keep, per music file, how hot each
+  written bar is and how often it was played (`trouble`: `{ at, bars: { <measure>: { heat, plays } } }`), so the bar strip
+  colours the same bars on every device. The newest stamp wins per file; clearing is a stamped empty entry.
 
 **Per person** (ADR 0019): with `OWNER_PERSON` set, each person signed in through the gate has their own resume
 state, so their last piece, play-along settings and zoom are their own.

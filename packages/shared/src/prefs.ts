@@ -172,6 +172,7 @@ export const PlayAlongPrefs = z.object({
   midiDevice: z.string().nullable().default(null),
   waitForMe: z.boolean().default(false),
   hands: z.boolean().default(true),
+  heat: z.boolean().default(true),
 });
 export type PlayAlongPrefs = z.output<typeof PlayAlongPrefs>;
 export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
@@ -214,6 +215,7 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   midiDevice: null,
   waitForMe: false,
   hands: true,
+  heat: true,
 };
 
 export const VIEW_MODES = ['page', 'spread', 'width'] as const;

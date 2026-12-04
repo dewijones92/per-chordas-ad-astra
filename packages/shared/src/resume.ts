@@ -5,6 +5,15 @@ const at = z.number().int().nonnegative();
 const key = z.string().min(1).max(200);
 const bitKeyText = z.string().min(1).max(260);
 
+export const HEAT_MAX_PLAYS = 9999;
+export const BarHeat = z.object({
+  heat: z.number().min(0).max(1),
+  plays: z.int().min(0).max(HEAT_MAX_PLAYS),
+});
+export type BarHeat = z.output<typeof BarHeat>;
+export const TroubleBars = z.record(z.string().regex(/^\d{1,6}$/), BarHeat);
+export type TroubleBars = z.output<typeof TroubleBars>;
+
 export const ResumeState = z.object({
   lastPath: z
     .object({ path: z.string().max(200), at })
@@ -40,6 +49,7 @@ export const ResumeState = z.object({
     .default({}),
   bitsTried: z.record(bitKeyText, z.object({ at })).default({}),
   todayDone: z.record(bitKeyText, z.object({ at })).default({}),
+  trouble: z.record(key, z.object({ at, bars: TroubleBars })).default({}),
 });
 export type ResumeState = z.output<typeof ResumeState>;
 
@@ -59,6 +69,7 @@ export const emptyResume = (): ResumeState => ({
   pieceView: {},
   bitsTried: {},
   todayDone: {},
+  trouble: {},
 });
 
 function newest<T extends { at: number }>(
@@ -96,5 +107,6 @@ export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
     pieceView: newest(a.pieceView, b.pieceView),
     bitsTried: newest(a.bitsTried, b.bitsTried),
     todayDone: newest(a.todayDone, b.todayDone),
+    trouble: newest(a.trouble, b.trouble),
   };
 }

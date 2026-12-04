@@ -8,6 +8,7 @@ import {
   mergeResume,
   ResumeState,
   SortChoice,
+  type TroubleBars,
   ViewMode,
 } from '@pcaa/shared';
 import { checkAuthResponse, IS_STATIC_MODE } from '../api/client.ts';
@@ -19,6 +20,7 @@ export { emptyResume };
 const KEY = 'pcaa.resume.v2';
 const PERSON_KEY = 'pcaa.resume.person';
 const PUSH_DEBOUNCE_MS = 1000;
+const NO_TROUBLE: TroubleBars = {};
 
 export interface ScoreSpot {
   page: number;
@@ -260,6 +262,14 @@ export function rememberBitTried(pieceId: string, file: string, bitId: string): 
     ...s,
     bitsTried: { ...s.bitsTried, [bitKey(pieceId, file, bitId)]: { at: now() } },
   }));
+}
+
+export function rememberTrouble(key: string, bars: TroubleBars): void {
+  updateResume((s) => ({ ...s, trouble: { ...s.trouble, [key]: { bars, at: now() } } }));
+}
+
+export function savedTrouble(key: string): TroubleBars {
+  return readResume().trouble[key]?.bars ?? NO_TROUBLE;
 }
 
 export function rememberTodayDone(key: string): void {

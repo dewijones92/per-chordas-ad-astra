@@ -1,3 +1,4 @@
+import { HEAT_MAX_PLAYS, type BarHeat } from '@pcaa/shared';
 import { median } from '../ui/numbers.ts';
 import type { PerfNote } from './performance.ts';
 import type { NoteGrade } from './rhythm-session.ts';
@@ -6,6 +7,13 @@ import type { HandSide } from './suggest-fingering.ts';
 export const BIAS_MIN_HITS = 8;
 export const BIAS_ON_BEAT_MS = 15;
 const BIAS_STEP_MS = 5;
+export const HEAT_KEEP = 0.7;
+export const HEAT_ADD = 0.3;
+export const HEAT_LEVEL_STARTS = [0.25, 0.5, 0.75] as const;
+export const HEAT_MIN_PLAYS = 2;
+export const SLOW_WAIT_MS = 2000;
+export const WORST_MAX_BARS = 8;
+const HEAT_DECIMALS = 10_000;
 
 export interface Judgement {
   at: number;
@@ -15,6 +23,7 @@ export interface Judgement {
   offsetMs: number | null;
   wrongs: number;
   waitedMs: number;
+  revealed?: boolean;
 }
 
 export type PassEnd = 'wrap' | 'finish' | 'jump';
@@ -78,4 +87,84 @@ export function timingBias(
     right: both ? right : null,
     left: both ? left : null,
   };
+}
+
+export type BadReason = 'missed' | 'wrong' | 'slow' | 'revealed';
+export type HeatLevel = 0 | 1 | 2 | 3;
+
+function reasonsOf(j: Judgement): BadReason[] {
+  const reasons: BadReason[] = [];
+  if (j.grade === 'missed') reasons.push('missed');
+  if (j.grade === 'wrong' || j.wrongs > 0) reasons.push('wrong');
+  if (j.waitedMs >= SLOW_WAIT_MS) reasons.push('slow');
+  if (j.revealed === true) reasons.push('revealed');
+  return reasons;
+}
+
+export function barBadness(
+  pass: Pick<PassRecord, 'judgements'>,
+  barOf: (seconds: number) => number | null,
+): Map<number, BadReason[]> {
+  const bars = new Map<number, BadReason[]>();
+  for (const j of pass.judgements) {
+    const bar = barOf(j.at);
+    if (bar === null) continue;
+    const known = bars.get(bar) ?? [];
+    for (const reason of reasonsOf(j)) if (!known.includes(reason)) known.push(reason);
+    bars.set(bar, known);
+  }
+  return bars;
+}
+
+export function nextHeat(current: BarHeat | undefined, bad: boolean): BarHeat {
+  const heat = (current?.heat ?? 0) * HEAT_KEEP + (bad ? HEAT_ADD : 0);
+  return {
+    heat: Math.min(1, Math.round(heat * HEAT_DECIMALS) / HEAT_DECIMALS),
+    plays: Math.min(HEAT_MAX_PLAYS, (current?.plays ?? 0) + 1),
+  };
+}
+
+export function heatLevel(entry: BarHeat | undefined): HeatLevel {
+  if (!entry || entry.plays < HEAT_MIN_PLAYS) return 0;
+  const [one, two, three] = HEAT_LEVEL_STARTS;
+  if (entry.heat >= three) return 3;
+  if (entry.heat >= two) return 2;
+  return entry.heat >= one ? 1 : 0;
+}
+
+export interface WorstRun {
+  from: number;
+  to: number;
+  peak: number;
+}
+
+export function worstRun(
+  bars: readonly { measure: number }[],
+  trouble: Readonly<Record<string, BarHeat>>,
+): WorstRun | null {
+  const heatAt = (index: number): number => {
+    const bar = bars[index];
+    const entry = bar ? trouble[String(bar.measure)] : undefined;
+    return entry && heatLevel(entry) > 0 ? entry.heat : -1;
+  };
+  let peak = -1;
+  let at = -1;
+  for (let i = 0; i < bars.length; i++) {
+    const heat = heatAt(i);
+    if (heat > peak) {
+      peak = heat;
+      at = i;
+    }
+  }
+  if (at < 0) return null;
+  let from = at;
+  let to = at;
+  while (to - from + 1 < WORST_MAX_BARS) {
+    const left = from > 0 ? heatAt(from - 1) : -1;
+    const right = to < bars.length - 1 ? heatAt(to + 1) : -1;
+    if (left < 0 && right < 0) break;
+    if (left >= right) from -= 1;
+    else to += 1;
+  }
+  return { from, to, peak };
 }

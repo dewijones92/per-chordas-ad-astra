@@ -765,3 +765,95 @@ test('the clean-pass gate holds the speed and the best speed after a pass nobody
   await gate.uncheck();
   await page.getByTestId('playalong-ramp').uncheck();
 });
+
+interface TroubleOnServer {
+  [file: string]: { at: number; bars: Record<string, { heat: number; plays: number }> };
+}
+
+async function troubleOnServer(page: Page): Promise<TroubleOnServer> {
+  const res = await page.request.get('/api/resume');
+  return ((await res.json()) as { trouble?: TroubleOnServer }).trouble ?? {};
+}
+
+test('bars you get wrong turn hot on the bar strip after two plays, the worst become a hard bit, and clearing wipes them', async ({
+  page,
+}) => {
+  await open(page, 'Trouble Spots', undefined, false);
+  await turnOn(page);
+  const strip = page.getByTestId('playalong-bars');
+  const midi = fakeMidi(page);
+  await expect(strip).toHaveAttribute('data-hot', '');
+  await expect(page.getByTestId('save-worst-bars')).toBeDisabled();
+  await expect(page.getByTestId('save-worst-bars')).toHaveAttribute(
+    'title',
+    tips.playAlong.saveWorstEmpty,
+  );
+  await expect(page.getByTestId('clear-heat')).toBeDisabled();
+
+  const missInBarTwo = async (wrongsSoFar: number) => {
+    await expect(panel(page)).toHaveAttribute('data-expected', '50 67', { timeout: 10_000 });
+    await midi.noteOn(KB, 61);
+    await midi.noteOff(KB, 61);
+    await expect(panel(page)).toHaveAttribute('data-wrong', String(wrongsSoFar));
+    await playTarget(page, midiChord(page));
+    await clickBar(page, 0);
+  };
+
+  await clickBar(page, 1);
+  await start(page);
+  await missInBarTwo(1);
+  await expect(strip).toHaveAttribute('data-hot', '');
+  await clickBar(page, 1);
+  await missInBarTwo(2);
+  await expect(strip).toHaveAttribute('data-hot', '2:2');
+  await page.getByTestId('playalong-play').click();
+  await expect(page.getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'false');
+
+  const cell = Number(await strip.getAttribute('data-cell-width'));
+  await strip.hover({ position: { x: cell * 1.5, y: 10 } });
+  await expect(strip).toHaveAttribute('title', tips.playAlong.heatCell(2, 2));
+  await strip.hover({ position: { x: cell * 0.5, y: 10 } });
+  await expect(strip).not.toHaveAttribute('title', /.+/);
+
+  await expect
+    .poll(
+      async () => Object.values(await troubleOnServer(page)).map((t) => t.bars['1']?.plays ?? 0),
+      { timeout: 15_000, message: 'waiting for the server to hold bar 2 as played twice' },
+    )
+    .toContain(2);
+
+  await page.getByTestId('playalong-heat').uncheck();
+  await expect(strip).toHaveAttribute('data-hot', '');
+  await page.getByTestId('playalong-heat').check();
+  await expect(strip).toHaveAttribute('data-hot', '2:2');
+
+  await expect(page.getByTestId('save-worst-bars')).toBeEnabled();
+  const prompted = new Promise<string>((resolve) => {
+    page.once('dialog', (dialog) => {
+      resolve(dialog.defaultValue());
+      void dialog.accept('Bar two trouble');
+    });
+  });
+  await page.getByTestId('save-worst-bars').click();
+  expect(await prompted).toBe(strings.playAlong.worstName(2, 2));
+  await expect(page.getByTestId('hard-bit')).toHaveCount(1);
+  await expect(page.getByTestId('hard-bit').getByRole('button').first()).toHaveText(
+    'Bar two trouble',
+  );
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 2–2');
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByTestId('clear-heat').click();
+  await expect(strip).toHaveAttribute('data-hot', '');
+  await expect(page.getByTestId('clear-heat')).toBeDisabled();
+  await expect(page.getByTestId('save-worst-bars')).toBeDisabled();
+  await expect
+    .poll(
+      async () => {
+        const saved = Object.values(await troubleOnServer(page));
+        return saved.length > 0 && saved.every((t) => Object.keys(t.bars).length === 0);
+      },
+      { timeout: 15_000, message: 'waiting for the server to hold the cleared trouble spots' },
+    )
+    .toBe(true);
+});
