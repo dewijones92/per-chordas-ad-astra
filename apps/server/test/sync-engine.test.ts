@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { SyncStatus } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RepoGate } from '../src/store/repo-gate.ts';
 import { commitMessage, type SyncEngine } from '../src/store/sync-engine.ts';
@@ -119,7 +120,11 @@ describe('SyncEngine against a bare remote', () => {
     await engine.close();
   });
 
-  it('reports a conflict between an uncommitted edit and GitHub, and never commits the markers', async () => {
+  async function conflictedEngine(): Promise<{
+    engine: SyncEngine;
+    other: string;
+    first: SyncStatus;
+  }> {
     let armed = false;
     const engine: SyncEngine = engineFor(
       dir,
@@ -152,6 +157,11 @@ describe('SyncEngine against a bare remote', () => {
     engine.markDirty('Edit here');
     armed = true;
     const first = await engine.flush('test');
+    return { engine, other, first };
+  }
+
+  it('reports a conflict between an uncommitted edit and GitHub, and never commits the markers', async () => {
+    const { engine, first } = await conflictedEngine();
     expect(first.lastError).toMatch(/conflict/i);
     expect(first.phase).not.toBe('clean');
 
@@ -161,6 +171,58 @@ describe('SyncEngine against a bare remote', () => {
     expect(gitIn(remote, 'show', 'main:shared.txt')).toBe('remote edit\n');
     expect(gitIn(dir, 'log', '-1', '--format=%s').trim()).not.toBe('Edit shared locally');
     await engine.close();
+  });
+
+  it('recovers once the conflicting files are resolved, added and the autostash dropped', async () => {
+    const { engine, first } = await conflictedEngine();
+    expect(first.lastError).toMatch(/git add/);
+    expect(first.lastError).toMatch(/git stash drop/);
+    expect(first.lastError).not.toMatch(/git stash pop/);
+
+    await writeFile(join(dir, 'shared.txt'), 'merged\n');
+    gitIn(dir, 'add', 'shared.txt');
+    gitIn(dir, 'stash', 'drop');
+
+    const recovered = await engine.flush('after resolving');
+    expect(recovered).toMatchObject({ phase: 'clean', lastError: null, unpushedCommits: 0 });
+    expect(gitIn(remote, 'show', 'main:shared.txt')).toBe('merged\n');
+    await engine.close();
+  });
+
+  it('does not treat a stash made by hand as a conflict', async () => {
+    const engine = engineFor(dir, remote, { idleMs: 60_000 });
+    await engine.init();
+    await waitFor(() => engine.status().phase === 'clean');
+    await writeFile(join(dir, 'shared.txt'), 'base\n');
+    engine.markDirty('Add shared');
+    await engine.flush('test');
+
+    await writeFile(join(dir, 'shared.txt'), 'parked\n');
+    gitIn(dir, 'stash');
+    expect(gitIn(dir, 'stash', 'list')).not.toBe('');
+
+    await writeFile(join(dir, 'b.txt'), 'b');
+    engine.markDirty('Edit B');
+    const status = await engine.flush('test');
+    expect(status).toMatchObject({ phase: 'clean', lastError: null });
+    expect(gitIn(remote, 'log', '-1', '--format=%s', 'main').trim()).toBe('Edit B');
+    await engine.close();
+  });
+
+  it('keeps the conflict message at startup instead of reporting that the copies diverged', async () => {
+    const { engine, other } = await conflictedEngine();
+    await engine.close();
+    gitIn(other, 'pull', '-q', '--rebase', 'origin', 'main');
+    await writeFile(join(other, 'more.txt'), 'more\n');
+    gitIn(other, 'add', '-A');
+    gitIn(other, 'commit', '-q', '-m', 'More on GitHub');
+    gitIn(other, 'push', '-q', 'origin', 'main');
+
+    const restarted = engineFor(dir, remote, { idleMs: 60_000 });
+    await restarted.init();
+    expect(restarted.status().lastError).toMatch(/conflict/i);
+    expect(restarted.status().lastError).not.toMatch(/diverged/i);
+    await restarted.close();
   });
 
   it('commits files left uncommitted by a crash when it restarts', async () => {
