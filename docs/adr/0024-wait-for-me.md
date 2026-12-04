@@ -100,3 +100,6 @@ be driveable from a virtual piano.
   its notes too (`WaitTarget` is `RhythmTarget`), and the hook is given the loop's start and end. The loop wrap is now
   reported by the transport itself with the loop that ended (a wrap plan may change the loop), and Rhythm reads the speed
   playing now from `PianoPlayer.speedNow()`.
+- **Clean-pass gate** (4 Dec 2026, [ADR 0032](0032-pass-records-and-wrap-plan.md)): in Rhythm with Speed up each loop,
+  the loop speeds up, and a hard bit's best speed rises, only after a pass at or above a chosen accuracy; off by
+  default, remembered per file and person. Wait for me is not gated (it has no timing to judge).

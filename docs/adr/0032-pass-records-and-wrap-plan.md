@@ -41,5 +41,13 @@ speed by itself when it scheduled the wrap.
   that mirrors `prefs.loop` cannot restart the pass a planner has just started.
 - `PianoPlayer.speedNow()` is the speed playing now (the transport's `speed` is already the next pass's once a wrap is
   scheduled), and the judged modes use it. `previousPassSpeed` is the inverse of `nextPassSpeed`.
+- **The clean-pass gate is the first user of both** (`music/clean-gate.ts`). At the wrap the planner asks
+  `CleanGate.plan` for a verdict from `RhythmSession.provisional(loop.end)` (`advance`: the ramp's next speed, `hold`,
+  or `back`: `previousPassSpeed`, floored at the speed Play was pressed at); a pass is clean when it started at the
+  loop start and `isClean` holds, and `runs` clean passes in a row are needed. The settled record arrives later in
+  the same pump tick (`CleanGate.settle`, from `onPass`), restarts the run if it disagrees with the decision, and is
+  what the pass listener checks before raising a hard bit's best speed. The planner returns null (so the plain ramp
+  runs) when none of the player's notes are in the loop. The gate needs Rhythm and the ramp; unticked it is not
+  installed, so nothing changes.
 - Not built yet, deliberately: a `'pause'` pass end, per-bar badness, timing bias and `revealed` on a judgement. Each is
   additive when its idea needs it.

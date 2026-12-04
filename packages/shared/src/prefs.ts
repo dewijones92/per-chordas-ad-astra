@@ -77,6 +77,17 @@ export const RampMode = z.enum(RAMP_MODES);
 export type RampMode = z.infer<typeof RampMode>;
 export const DEFAULT_RAMP_MODE: RampMode = 'relative';
 
+export const CLEAN_MIN_ACCURACY = 0.5;
+export const CLEAN_MAX_ACCURACY = 1;
+export const CLEAN_DEFAULT_ACCURACY = 0.9;
+export const CLEAN_ACCURACY_STEP = 0.01;
+export const CLEAN_MIN_RUNS = 1;
+export const CLEAN_MAX_RUNS = 5;
+export const CLEAN_MISSES = ['hold', 'back'] as const;
+export const CleanMiss = z.enum(CLEAN_MISSES);
+export type CleanMiss = z.infer<typeof CleanMiss>;
+export const DEFAULT_CLEAN_MISS: CleanMiss = 'hold';
+
 export const MIN_LOOK_AHEAD = 1;
 export const MAX_LOOK_AHEAD = 20;
 export const DEFAULT_LOOK_AHEAD = 3;
@@ -129,6 +140,14 @@ export const PlayAlongPrefs = z.object({
   rampStep: z.number().min(RAMP_MIN_STEP).max(RAMP_MAX_STEP).default(RAMP_STEP),
   rampMode: RampMode.default(DEFAULT_RAMP_MODE),
   rampTarget: z.number().min(PLAY_ALONG_MIN_SPEED).max(PLAY_ALONG_MAX_SPEED).default(RAMP_TARGET),
+  cleanGate: z.boolean().default(false),
+  cleanAccuracy: z
+    .number()
+    .min(CLEAN_MIN_ACCURACY)
+    .max(CLEAN_MAX_ACCURACY)
+    .default(CLEAN_DEFAULT_ACCURACY),
+  cleanRuns: z.int().min(CLEAN_MIN_RUNS).max(CLEAN_MAX_RUNS).default(CLEAN_MIN_RUNS),
+  cleanMiss: CleanMiss.default(DEFAULT_CLEAN_MISS),
   names: z.boolean().default(false),
   notation: z.boolean().default(true),
   countIn: z.boolean().default(true),
@@ -167,6 +186,10 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   rampStep: RAMP_STEP,
   rampMode: DEFAULT_RAMP_MODE,
   rampTarget: RAMP_TARGET,
+  cleanGate: false,
+  cleanAccuracy: CLEAN_DEFAULT_ACCURACY,
+  cleanRuns: CLEAN_MIN_RUNS,
+  cleanMiss: DEFAULT_CLEAN_MISS,
   names: false,
   notation: true,
   countIn: true,

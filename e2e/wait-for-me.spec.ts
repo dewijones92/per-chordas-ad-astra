@@ -668,3 +668,94 @@ test('Rhythm mode in a loop grades the second pass like the first: nothing is mi
   await expect(rhythm).toHaveAttribute('data-wrong', '0');
   await page.keyboard.press('Space');
 });
+
+test('the clean-pass gate holds the speed and the best speed after a pass nobody played, and lets both rise after a clean one', async ({
+  page,
+}) => {
+  await open(page, 'Clean Gate', undefined, false);
+  const gate = page.getByTestId('playalong-clean');
+  const verdict = page.getByTestId('playalong-clean-verdict');
+  const speed = page.getByTestId('playalong-speed');
+  await expect(gate).toBeDisabled();
+  await expect(page.getByTestId('playalong-clean-accuracy')).toBeDisabled();
+  await expect(page.getByTestId('playalong-clean-runs')).toBeDisabled();
+  await expect(page.getByTestId('playalong-clean-miss').getByRole('button').first()).toBeDisabled();
+
+  await page.getByLabel('Play-along speed').fill('50');
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
+  page.once('dialog', (d) => void d.accept('Opening'));
+  await page.getByTestId('save-hard-bit').click();
+  await expect(page.getByTestId('hard-bit')).toHaveCount(1);
+
+  await page.getByTestId('playalong-rhythm').click();
+  await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
+  await expect(gate).toBeDisabled();
+  await page.getByTestId('playalong-ramp').check();
+  await expect(gate).toBeEnabled();
+  await gate.check();
+  await expect(page.getByTestId('playalong-clean-accuracy')).toHaveValue('90');
+  await expect(page.getByTestId('playalong-clean-runs')).toHaveValue('1');
+  await expect(
+    page
+      .getByTestId('playalong-clean-miss')
+      .getByRole('button', { name: strings.playAlong.cleanMiss.hold }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  await start(page);
+  await page.evaluate(
+    ({ id, targets, margin }) =>
+      new Promise<void>((resolve, reject) => {
+        const midi = (window as unknown as { __midi: PageMidi }).__midi;
+        const el = document.querySelector('[data-testid="playalong-canvas"]');
+        const deadline = performance.now() + 30_000;
+        let last = 0;
+        let next = 0;
+        let passes = 0;
+        const step = () => {
+          const position = Number(el?.getAttribute('data-position') ?? '0');
+          if (position + 0.5 < last) {
+            passes += 1;
+            next = 0;
+          }
+          last = position;
+          const target = targets[next];
+          if (passes >= 1 && target && position >= target.at + margin) {
+            for (const pitch of target.pitches) midi.noteOn(id, pitch);
+            for (const pitch of target.pitches) midi.noteOff(id, pitch);
+            next += 1;
+          }
+          if (passes >= 1 && next >= targets.length) resolve();
+          else if (performance.now() > deadline) reject(new Error('the loop never played twice'));
+          else requestAnimationFrame(step);
+        };
+        step();
+      }),
+    {
+      id: KB,
+      margin: 0.03,
+      targets: [
+        { at: 0, pitches: [43, 71] },
+        { at: 0.5, pitches: [59, 62, 67] },
+        { at: 1, pitches: [59, 62] },
+      ],
+    },
+  );
+
+  await expect(verdict).toHaveAttribute('data-verdict', 'hold');
+  await expect(verdict).toHaveAttribute('data-accuracy', '0');
+  await expect(verdict).toContainText(strings.playAlong.cleanNo(0, 50));
+  await expect(speed).toHaveValue('50');
+  await expect(page.getByTestId('hard-bit-best')).toContainText('best 0%');
+
+  await expect(verdict).toHaveAttribute('data-verdict', 'advance', { timeout: 15_000 });
+  await expect(verdict).toHaveAttribute('data-accuracy', '100');
+  await expect(speed).toHaveValue('52.5', { timeout: 10_000 });
+  await expect(page.getByTestId('hard-bit-best')).toContainText('best 50%');
+
+  await page.getByTestId('playalong-play').click();
+  await gate.uncheck();
+  await page.getByTestId('playalong-ramp').uncheck();
+});

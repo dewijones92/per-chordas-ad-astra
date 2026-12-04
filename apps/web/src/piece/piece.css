@@ -252,13 +252,16 @@
 }
 
 .dock-playbar .playalong-ramp,
+.dock-playbar .playalong-clean,
 .dock-playbar .playalong-loop {
   flex: 1 1 100%;
   flex-wrap: wrap;
 }
 
 .dock-playbar .playalong-ramp label,
-.dock-playbar .playalong-ramp .muted {
+.dock-playbar .playalong-ramp .muted,
+.dock-playbar .playalong-clean label,
+.dock-playbar .playalong-clean .muted {
   white-space: nowrap;
 }
 

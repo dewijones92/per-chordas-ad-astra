@@ -9,6 +9,7 @@ export function PercentInput({
   step,
   label,
   testId,
+  disabled = false,
   onChange,
 }: {
   value: number;
@@ -17,6 +18,7 @@ export function PercentInput({
   step: number;
   label: string;
   testId: string;
+  disabled?: boolean;
   onChange: (value: number) => void;
 }) {
   const [text, setText] = useState<string | null>(null);
@@ -46,6 +48,7 @@ export function PercentInput({
         value={text ?? String(speedPercent(value))}
         aria-label={label}
         data-testid={testId}
+        disabled={disabled}
         onChange={(e) => {
           setText(e.target.value);
         }}

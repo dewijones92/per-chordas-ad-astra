@@ -8,6 +8,7 @@ export function Choice<T extends string>({
   testId,
   help,
   note,
+  disabled = false,
   onChange,
 }: {
   label?: string;
@@ -17,18 +18,26 @@ export function Choice<T extends string>({
   testId: string;
   help?: readonly string[];
   note?: string | null;
+  disabled?: boolean;
   onChange: (value: T) => void;
 }) {
   const helpParts = useHelp(title, testId, help);
   return (
     <>
-      <span className="playalong-field" role="group" aria-label={title} data-testid={testId}>
+      <span
+        className="playalong-field"
+        role="group"
+        aria-label={title}
+        aria-disabled={disabled || undefined}
+        data-testid={testId}
+      >
         {label && <span title={title}>{label}</span>}
         {options.map((o) => (
           <button
             key={o.value}
             type="button"
             className="btn small"
+            disabled={disabled}
             aria-pressed={value === o.value}
             data-choice={o.value}
             title={o.tip}

@@ -1,6 +1,7 @@
 import type { PlayMode } from '@pcaa/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { drawingClaimed } from '../annotate/use-drawing.ts';
+import type { CleanProbe } from './clean-gate.ts';
 import { ComputerKeyInput } from './computer-key-input.ts';
 import { DEFAULT_BASE } from './computer-keys.ts';
 import type { Lanes } from './hands.ts';
@@ -44,6 +45,7 @@ export interface WaitForMe {
   reset: () => void;
   advanceRhythm: (position: number, nowMs: number) => void;
   activePops: (nowMs: number) => HitPop[];
+  rhythmProbe: CleanProbe;
 }
 
 const EMPTY_WAIT_STATS: WaitStats = { targets: 0, notes: 0, right: 0, wrong: 0, waitedMs: 0 };
@@ -357,6 +359,14 @@ export function useWaitForMe(options: {
     [rhythmSession],
   );
 
+  const rhythmProbe = useMemo<CleanProbe>(
+    () => ({
+      provisional: (to) => rhythmSession.provisional(to),
+      targetsBetween: (from, to) => rhythmSession.targetsBetween(from, to),
+    }),
+    [rhythmSession],
+  );
+
   const expectedKey = waitView.expected.join(' ');
   const expected = useMemo<ReadonlySet<number>>(
     () => new Set(expectedKey === '' ? [] : expectedKey.split(' ').map(Number)),
@@ -389,5 +399,6 @@ export function useWaitForMe(options: {
     reset,
     advanceRhythm,
     activePops,
+    rhythmProbe,
   };
 }

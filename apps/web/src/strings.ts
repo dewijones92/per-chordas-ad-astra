@@ -278,6 +278,15 @@ export const strings = {
     clearLoop: '❌ Clear loop',
     ramp: '📈 Speed up each loop',
     rampModes: { fixed: '➕ points', relative: '✖️ % of current' },
+    clean: '✅ Only after a clean pass',
+    cleanMiss: { hold: '⏸️ Hold', back: '⏪ Step back' },
+    cleanYes: (percent: number) => `✅ Clean: next pass ${String(percent)}%`,
+    cleanRun: (done: number, needs: number, percent: number) =>
+      `✅ Clean (${String(done)} of ${String(needs)}): staying at ${String(percent)}%`,
+    cleanNo: (accuracy: number, percent: number) =>
+      `⏸️ Not clean (${String(accuracy)}%): staying at ${String(percent)}%`,
+    cleanBack: (accuracy: number, percent: number) =>
+      `⏪ Not clean (${String(accuracy)}%): back to ${String(percent)}%`,
     fullKeyboard: '🎹 All 88 keys',
     countIn: '🥁 Count-in',
     countInBar: '📏 A bar',
@@ -666,6 +675,18 @@ export const tips = {
     },
     rampTarget: 'Stop speeding up at this speed, in percent',
     rampNext: (percent: number) => `Next loop pass will play at ${String(percent)}%`,
+    clean:
+      'Speed up only after a pass you played cleanly, and raise the best speed of a hard bit only for such a pass. Needs Rhythm and Speed up each loop',
+    cleanNeedsRhythm: 'Switch on Rhythm and Speed up each loop to use this',
+    cleanAccuracy:
+      'How much of the pass counts as clean, in percent: the notes you hit on time or nearly on time, out of every note you were asked for and every wrong key',
+    cleanRuns: 'How many clean passes in a row it takes before the loop speeds up',
+    cleanMiss: 'What a pass that was not clean does to the speed',
+    cleanMisses: {
+      hold: 'Stay at the same speed until a pass is clean',
+      back: 'Go back down by one step, never below the speed you started at',
+    },
+    cleanVerdict: (accuracy: number) => `The last pass scored ${String(accuracy)}%`,
     down: 'Transpose down a semitone',
     up: 'Transpose up a semitone',
     capo: (fret: number, key: string) =>
@@ -902,6 +923,8 @@ export const units = {
   plusBpm: '+bpm',
   everyBars: 'every bars',
   upTo: 'up to',
+  atLeast: 'at least',
+  inARow: 'in a row',
   autoWhy: {
     noPianoStaves: 'this file has no piano staves',
     pianoStaves: 'this file has its own piano staves',

@@ -44,6 +44,28 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.safeParse({ ...older, rampMode: 'points' }).success).toBe(false);
   });
 
+  it('read from before the clean-pass gate as off, 90%, one in a row and hold, and keep what was chosen', () => {
+    expect(PlayAlongPrefs.parse(older)).toMatchObject({
+      cleanGate: false,
+      cleanAccuracy: 0.9,
+      cleanRuns: 1,
+      cleanMiss: 'hold',
+    });
+    expect(
+      PlayAlongPrefs.parse({
+        ...older,
+        cleanGate: true,
+        cleanAccuracy: 0.75,
+        cleanRuns: 3,
+        cleanMiss: 'back',
+      }),
+    ).toMatchObject({ cleanGate: true, cleanAccuracy: 0.75, cleanRuns: 3, cleanMiss: 'back' });
+    expect(PlayAlongPrefs.safeParse({ ...older, cleanAccuracy: 0.2 }).success).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, cleanRuns: 0 }).success).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, cleanRuns: 2.5 }).success).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, cleanMiss: 'stop' }).success).toBe(false);
+  });
+
   it('have the same defaults as an empty parse of the older shape', () => {
     expect(PlayAlongPrefs.parse({ ...older, muted: [], position: 0 })).toEqual(DEFAULT_PLAY_ALONG);
   });

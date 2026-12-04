@@ -322,6 +322,18 @@
   white-space: nowrap;
 }
 
+.playalong-clean {
+  flex-wrap: wrap;
+}
+
+.playalong-clean .input.mini {
+  width: 52px;
+}
+
+.playalong-clean:has(input:disabled) {
+  opacity: 0.55;
+}
+
 .notation g.fing,
 .notation g.fing text,
 .notation g.fing tspan {

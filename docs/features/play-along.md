@@ -210,6 +210,19 @@ keyboard from above, like the bird's-eye piano videos.
   steps: drag the wide slider, use − / + or `[` / `]` (to the next half percent either way, so a speed a loop pass left at 55.1% goes to 55.5% or 55%), or type an exact number and press
   Enter (the box applies on Enter or when you leave it, so typing 50 never plays at 5% on the way). Speed, the
   speed-up step and stop, the loop and the switch are remembered per file, on every device.
+  **✅ Only after a clean pass** (the clean-pass gate, 4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md))
+  sits beside the speed-up field, always shown and greyed out unless **🎮 Rhythm** is on and **📈 Speed up each loop**
+  is ticked. Ticked, the loop only speeds up after a pass whose accuracy (hits over every note asked for plus every
+  wrong key, the same figure as the Rhythm card) reached **at least** the chosen percent (90% to start with) for the
+  chosen number of passes **in a row** (1 to 5), and a hard bit's best speed is only raised by such a pass. A pass that
+  was not clean either **⏸️ Hold**s the speed (the default) or **⏪ Step back**s by one step, never below the speed you
+  pressed Play at; a pass that did not start at the loop start (you jumped into the middle) never counts and never
+  steps back. The verdict replaces the next-pass hint (`✅ Clean: next pass 65%`, `✅ Clean (1 of 2): staying at 60%`,
+  `⏸️ Not clean (82%): staying at 60%`, `⏪ Not clean (82%): back to 55%`). It is decided at the wrap from the pass so far,
+  with notes whose timing window is still open left out; if the finished pass turns out worse the run starts again.
+  A seek, a speed change you make, a change of loop or of the settings starts the run again; pausing does not. With the
+  gate unticked, in Wait for me, or with none of your notes in the loop, nothing changes. Remembered per file and per
+  person (`cleanGate`, `cleanAccuracy`, `cleanRuns`, `cleanMiss`).
 - **Count-in and click**: 🥁 Count-in (on by default) plays clicks at the playing speed before the music starts:
   📏 A bar (after a pickup, the next full bar's beats) or, from the picker beside it, 1 to 16 beats (9 Nov 2026,
   Dewi: "one beat, one click intro"). With a 🔁 loop on, it plays again every time the loop goes back round: the

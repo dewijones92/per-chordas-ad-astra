@@ -81,6 +81,7 @@ vi.mock('../src/music/player.ts', () => ({
     playing = false;
     active = false;
     starting = false;
+    speed = 1;
     private pos = 0;
     constructor(
       _perf: unknown,
@@ -114,6 +115,10 @@ vi.mock('../src/music/player.ts', () => ({
     setClick = vi.fn();
     setInclude = vi.fn();
     setPassListener = vi.fn();
+    setWrapPlanner = vi.fn();
+    speedNow() {
+      return this.speed;
+    }
     setLimit = vi.fn();
     setWrapListener = vi.fn();
     pauseAt = vi.fn();

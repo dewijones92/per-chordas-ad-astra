@@ -1,4 +1,10 @@
 import {
+  CLEAN_ACCURACY_STEP,
+  CLEAN_MAX_ACCURACY,
+  CLEAN_MAX_RUNS,
+  CLEAN_MIN_ACCURACY,
+  CLEAN_MIN_RUNS,
+  CLEAN_MISSES,
   clampLookAhead,
   MAX_TRANSPOSE,
   INSTRUMENTS,
@@ -55,6 +61,7 @@ import { wheelLookAhead } from '../score/zoom.ts';
 import { ZoomControl } from '../score/ZoomControl.tsx';
 import { strings, tips, units } from '../strings.ts';
 import { Choice } from '../ui/Choice.tsx';
+import { CountInput } from '../ui/CountInput.tsx';
 import { useHelp } from '../ui/Help.tsx';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { PercentInput } from '../ui/PercentInput.tsx';
@@ -115,11 +122,19 @@ import { toMusicXml } from './to-musicxml.ts';
 import { download, exportName, performanceToMidi, transposeMusicXml } from './export.ts';
 import { barAt, buildPerformance, type Performance, type PerfNote } from './performance.ts';
 import { PianoPlayer, type PlayerEvent } from './player.ts';
+import {
+  accuracyPercent,
+  CleanGate,
+  verdictText,
+  type CleanDecision,
+  type CleanSettings,
+} from './clean-gate.ts';
+import type { PassRecord } from './pass-record.ts';
 import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
 import type { PlayAlongPractice } from './practice-session.ts';
-import { clampSpeed, rampNextPercent } from './transport.ts';
+import { clampSpeed, rampNextPercent, sameLoopSpan, type Loop } from './transport.ts';
 import './music.css';
 
 const CLICK_SLOP = 4;
@@ -907,6 +922,29 @@ export function PlayAlong({
         : null,
     [waitLoopStart, waitLoopEnd],
   );
+  const [cleanGate] = useState(() => new CleanGate());
+  const [cleanShown, setCleanShown] = useState<{ decision: CleanDecision; loop: Loop } | null>(
+    null,
+  );
+  const cleanSettings = useMemo<CleanSettings>(
+    () => ({ accuracy: prefs.cleanAccuracy, runs: prefs.cleanRuns, miss: prefs.cleanMiss }),
+    [prefs.cleanAccuracy, prefs.cleanRuns, prefs.cleanMiss],
+  );
+  const cleanReady = playMode === 'rhythm' && prefs.ramp;
+  const cleanActive = cleanReady && prefs.cleanGate;
+  const settleClean = useCallback(
+    (pass: PassRecord) => {
+      if (cleanActive) cleanGate.settle(pass, cleanSettings);
+    },
+    [cleanActive, cleanGate, cleanSettings],
+  );
+  const resetClean = useCallback(
+    (why: string) => {
+      cleanGate.reset(why);
+      setCleanShown(null);
+    },
+    [cleanGate],
+  );
   const wait = useWaitForMe({
     mode: playMode,
     midiSound: prefs.midiSound,
@@ -918,8 +956,10 @@ export function PlayAlong({
     mutedLanes,
     transpose,
     loop: waitLoop,
+    onPass: settleClean,
     playing,
   });
+  const rhythmProbe = wait.rhythmProbe;
   const waitMine = wait.isMine;
   const { jumpTo: waitJumpTo, beforePlay: waitBeforePlay } = wait;
 
@@ -950,7 +990,8 @@ export function PlayAlong({
       loopStart !== null && loopEnd !== null ? { start: loopStart, end: loopEnd } : null,
     );
     waitJumpTo(player.position());
-  }, [player, loopStart, loopEnd, waitJumpTo]);
+    cleanGate.reset('loop changed');
+  }, [player, loopStart, loopEnd, waitJumpTo, cleanGate]);
 
   useEffect(() => {
     player?.setTranspose(transpose);
@@ -967,6 +1008,32 @@ export function PlayAlong({
     console.info('dewidebug play-along ramp set', ramp);
     player?.setRamp(ramp);
   }, [player, prefs.ramp, prefs.rampStep, prefs.rampTarget, prefs.rampMode]);
+
+  useEffect(() => {
+    if (!player || !cleanActive) return;
+    const ramp = { step: prefs.rampStep, target: prefs.rampTarget, mode: prefs.rampMode };
+    console.info('dewidebug clean gate on', { ...cleanSettings, ramp });
+    player.setWrapPlanner((_wrapAt, speed, loop) => {
+      const decision = cleanGate.plan(speed, ramp, loop, rhythmProbe, cleanSettings);
+      setCleanShown(decision ? { decision, loop } : null);
+      return decision ? { speed: decision.to, loop } : null;
+    });
+    return () => {
+      console.info('dewidebug clean gate off');
+      player.setWrapPlanner(null);
+      cleanGate.reset('gate or settings changed');
+      setCleanShown(null);
+    };
+  }, [
+    player,
+    cleanActive,
+    cleanGate,
+    cleanSettings,
+    rhythmProbe,
+    prefs.rampStep,
+    prefs.rampTarget,
+    prefs.rampMode,
+  ]);
 
   useEffect(() => {
     player?.setCountIn(countIn);
@@ -1006,9 +1073,19 @@ export function PlayAlong({
   useEffect(() => {
     if (!player) return;
     player.setPassListener((speed) => {
+      const settled = cleanActive ? cleanGate.takeSettled() : null;
       if (!loopNow) return;
       const bit = bits.find((b) => sameLoop(b, loopNow));
       if (!bit || speed <= bit.bestSpeed + 1e-9) return;
+      if (settled && !settled.clean) {
+        console.info('dewidebug clean gate: best not raised', {
+          name: bit.name,
+          speed,
+          best: bit.bestSpeed,
+          accuracy: settled.accuracy,
+        });
+        return;
+      }
       console.info('dewidebug hard bit new best', {
         name: bit.name,
         from: bit.bestSpeed,
@@ -1025,7 +1102,17 @@ export function PlayAlong({
         reloadHardBits();
       });
     });
-  }, [player, loopNow, bits, pieceId, music.file, setHardBitsData, reloadHardBits]);
+  }, [
+    player,
+    loopNow,
+    bits,
+    pieceId,
+    music.file,
+    setHardBitsData,
+    reloadHardBits,
+    cleanActive,
+    cleanGate,
+  ]);
 
   useEffect(() => {
     if (!player || !perf) return;
@@ -1062,11 +1149,12 @@ export function PlayAlong({
     } else {
       setDrawMode(false);
       waitBeforePlay();
+      cleanGate.setFloor(player.speed);
       player.play().catch((error: unknown) => {
         console.warn('dewidebug play-along could not start audio', { error: String(error) });
       });
     }
-  }, [player, updatePrefs, waitBeforePlay]);
+  }, [player, updatePrefs, waitBeforePlay, cleanGate]);
 
   const seekTo = useCallback(
     (seconds: number) => {
@@ -1074,9 +1162,10 @@ export function PlayAlong({
       const target = Math.min(Math.max(0, seconds), perf.duration);
       waitJumpTo(target);
       player.seek(target);
+      resetClean('seek');
       if (!player.playing) updatePrefs((p) => ({ ...p, position: target }));
     },
-    [player, perf, updatePrefs, waitJumpTo],
+    [player, perf, updatePrefs, waitJumpTo, resetClean],
   );
 
   const chooseBit = useCallback(
@@ -1204,9 +1293,10 @@ export function PlayAlong({
   const setSpeed = useCallback(
     (speed: number) => {
       const clamped = roundSpeed(clampSpeed(speed));
+      resetClean('speed changed');
       updatePrefs((p) => ({ ...p, speed: clamped }));
     },
-    [updatePrefs],
+    [updatePrefs, resetClean],
   );
 
   const [picked, setPicked] = useState<{ key: string; label: string } | null>(null);
@@ -1406,6 +1496,10 @@ export function PlayAlong({
         mode: prefs.rampMode,
       })
     : null;
+  const verdict =
+    cleanActive && cleanShown && sameLoopSpan(cleanShown.loop, waitLoop)
+      ? cleanShown.decision
+      : null;
   const loopControls = (
     <span className="playalong-field playalong-loop" data-testid="playalong-loop">
       <LoopSwitch
@@ -1615,6 +1709,7 @@ export function PlayAlong({
               data-testid="playalong-ramp"
               onChange={(e) => {
                 const ramp = e.target.checked;
+                if (ramp) cleanGate.setFloor(prefs.speed);
                 updatePrefs((p) => ({ ...p, ramp }));
               }}
             />
@@ -1663,17 +1758,93 @@ export function PlayAlong({
                   }}
                 />
               </span>
-              {nextRamp !== null && (
+              {verdict ? (
                 <span
                   className="muted playalong-ramp-next"
-                  data-testid="playalong-ramp-next"
-                  title={tips.playAlong.rampNext(nextRamp)}
+                  data-testid="playalong-clean-verdict"
+                  data-verdict={verdict.verdict}
+                  data-accuracy={accuracyPercent(verdict)}
+                  title={tips.playAlong.cleanVerdict(accuracyPercent(verdict))}
                 >
-                  {units.nextPass(nextRamp)}
+                  {verdictText(verdict)}
                 </span>
+              ) : (
+                nextRamp !== null && (
+                  <span
+                    className="muted playalong-ramp-next"
+                    data-testid="playalong-ramp-next"
+                    title={tips.playAlong.rampNext(nextRamp)}
+                  >
+                    {units.nextPass(nextRamp)}
+                  </span>
+                )
               )}
             </>
           )}
+        </span>
+        <span
+          className="playalong-field playalong-clean"
+          title={cleanReady ? tips.playAlong.clean : tips.playAlong.cleanNeedsRhythm}
+        >
+          <label className="playalong-field">
+            <input
+              type="checkbox"
+              checked={prefs.cleanGate}
+              disabled={!cleanReady}
+              data-testid="playalong-clean"
+              onChange={(e) => {
+                const checked = e.target.checked;
+                updatePrefs((p) => ({ ...p, cleanGate: checked }));
+              }}
+            />
+            {strings.playAlong.clean}
+          </label>
+          <span className="playalong-ramp-part">
+            <span className="muted">{units.atLeast}</span>
+            <PercentInput
+              value={prefs.cleanAccuracy}
+              min={CLEAN_MIN_ACCURACY}
+              max={CLEAN_MAX_ACCURACY}
+              step={CLEAN_ACCURACY_STEP}
+              label={tips.playAlong.cleanAccuracy}
+              testId="playalong-clean-accuracy"
+              disabled={!cleanReady}
+              onChange={(cleanAccuracy) => {
+                updatePrefs((p) => ({
+                  ...p,
+                  cleanAccuracy: Math.round(cleanAccuracy * 100) / 100,
+                }));
+              }}
+            />
+          </span>
+          <span className="playalong-ramp-part">
+            <CountInput
+              value={prefs.cleanRuns}
+              min={CLEAN_MIN_RUNS}
+              max={CLEAN_MAX_RUNS}
+              label={tips.playAlong.cleanRuns}
+              testId="playalong-clean-runs"
+              disabled={!cleanReady}
+              onChange={(cleanRuns) => {
+                updatePrefs((p) => ({ ...p, cleanRuns }));
+              }}
+            />
+            <span className="muted">{units.inARow}</span>
+          </span>
+          <Choice
+            title={tips.playAlong.cleanMiss}
+            value={prefs.cleanMiss}
+            options={CLEAN_MISSES.map((miss) => ({
+              value: miss,
+              label: strings.playAlong.cleanMiss[miss],
+              tip: tips.playAlong.cleanMisses[miss],
+            }))}
+            testId="playalong-clean-miss"
+            disabled={!cleanReady}
+            onChange={(cleanMiss) => {
+              updatePrefs((p) => ({ ...p, cleanMiss }));
+            }}
+          />
         </span>
         {prefs.compact && loopControls}
         <button
