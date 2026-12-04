@@ -228,7 +228,7 @@ describe('Transport', () => {
     const t = new Transport(notes, 4);
     t.setSpeed(0.5, 0);
     t.setLoop({ start: 0, end: 2 }, 0);
-    t.ramp = { step: 0.5, target: 1 };
+    t.ramp = { step: 0.5, target: 1, mode: 'relative' };
     t.play(0);
     const lead = START_LEAD_SECONDS;
     const s = t.pump(0, 9, () => true);
@@ -260,7 +260,7 @@ describe('Transport', () => {
     expect(t.speed).toBe(0.05);
     t.setSpeed(0.5, 0);
     t.setLoop({ start: 0, end: 1 }, 0);
-    t.ramp = { step: 0.2, target: 1 };
+    t.ramp = { step: 0.2, target: 1, mode: 'relative' };
     t.play(0);
     t.pump(0, 30, () => true);
     const lead = START_LEAD_SECONDS;
@@ -273,13 +273,40 @@ describe('Transport', () => {
   });
 
   it('makes each pass exactly the chosen percent faster than the last, at any speed', () => {
-    expect(nextPassSpeed(0.5, { step: 0.01, target: 1 })).toBe(0.505);
-    expect(nextPassSpeed(0.15, { step: 0.01, target: 1 })).toBe(0.1515);
-    expect(nextPassSpeed(0.5, { step: 0.025, target: 1 })).toBe(0.5125);
-    expect(nextPassSpeed(0.05, { step: 0.005, target: 1 })).toBe(0.05025);
-    expect(nextPassSpeed(0.5, { step: 0.05, target: 0.4 })).toBe(0.5);
-    expect(nextPassSpeed(0.99, { step: 0.05, target: 1 })).toBe(1);
-    expect(nextPassSpeed(1.2, { step: 0.05, target: 1 })).toBe(1.2);
+    expect(nextPassSpeed(0.5, { step: 0.01, target: 1, mode: 'relative' })).toBe(0.505);
+    expect(nextPassSpeed(0.15, { step: 0.01, target: 1, mode: 'relative' })).toBe(0.1515);
+    expect(nextPassSpeed(0.5, { step: 0.025, target: 1, mode: 'relative' })).toBe(0.5125);
+    expect(nextPassSpeed(0.05, { step: 0.005, target: 1, mode: 'relative' })).toBe(0.05025);
+    expect(nextPassSpeed(0.5, { step: 0.05, target: 0.4, mode: 'relative' })).toBe(0.5);
+    expect(nextPassSpeed(0.99, { step: 0.05, target: 1, mode: 'relative' })).toBe(1);
+    expect(nextPassSpeed(1.2, { step: 0.05, target: 1, mode: 'relative' })).toBe(1.2);
+  });
+
+  it('adds the same number of points each pass in fixed mode, stops at the target and never slows down', () => {
+    const fixed = (step: number, target: number) => ({ step, target, mode: 'fixed' as const });
+    expect(nextPassSpeed(0.6, fixed(0.01, 1))).toBe(0.61);
+    expect(nextPassSpeed(0.61, fixed(0.01, 1))).toBe(0.62);
+    expect(nextPassSpeed(0.15, fixed(0.01, 1))).toBe(0.16);
+    expect(nextPassSpeed(0.05, fixed(0.005, 1))).toBe(0.055);
+    expect(nextPassSpeed(0.6, fixed(0.05, 1))).toBe(0.65);
+    expect(nextPassSpeed(0.1 + 0.2, fixed(0.01, 1))).toBe(0.31);
+    expect(nextPassSpeed(0.995, fixed(0.01, 1))).toBe(1);
+    expect(nextPassSpeed(0.5, fixed(0.05, 0.4))).toBe(0.5);
+    expect(nextPassSpeed(1.2, fixed(0.05, 1))).toBe(1.2);
+  });
+
+  it('speeds up by fixed points each loop pass in fixed mode', () => {
+    const t = new Transport(notes, 4);
+    t.setSpeed(0.5, 0);
+    t.setLoop({ start: 0, end: 1 }, 0);
+    t.ramp = { step: 0.1, target: 0.7, mode: 'fixed' };
+    t.play(0);
+    t.pump(0, 30, () => true);
+    const lead = START_LEAD_SECONDS;
+    expect(t.speedAt(lead + 1)).toBe(0.5);
+    expect(t.speedAt(lead + 2.5)).toBe(0.6);
+    expect(t.speedAt(lead + 4)).toBe(0.7);
+    expect(t.speedAt(lead + 25)).toBe(0.7);
   });
 
   it('keeps the music waiting for a count-in when you seek, change speed or loop during it', () => {
@@ -304,7 +331,7 @@ describe('Transport', () => {
     const t = new Transport(notes, 4);
     t.setSpeed(0.5, 0);
     t.loopLead = () => 1;
-    t.ramp = { step: 0.02, target: 1 };
+    t.ramp = { step: 0.02, target: 1, mode: 'relative' };
     t.setLoop({ start: 0, end: 2 }, 0);
     t.play(0);
     const lead = START_LEAD_SECONDS;
@@ -535,10 +562,16 @@ describe('notation follow-along', () => {
   });
 
   it('computes the next-pass speed percent hint and hides it once at or above target', () => {
-    expect(rampNextPercent(0.1, { step: 0.01, target: 1 })).toBe(10.1);
-    expect(rampNextPercent(0.5, { step: 0.05, target: 0.55 })).toBe(52.5);
-    expect(rampNextPercent(0.54, { step: 0.05, target: 0.55 })).toBe(55);
-    expect(rampNextPercent(0.55, { step: 0.05, target: 0.55 })).toBeNull();
-    expect(rampNextPercent(0.8, { step: 0.05, target: 0.55 })).toBeNull();
+    expect(rampNextPercent(0.1, { step: 0.01, target: 1, mode: 'relative' })).toBe(10.1);
+    expect(rampNextPercent(0.5, { step: 0.05, target: 0.55, mode: 'relative' })).toBe(52.5);
+    expect(rampNextPercent(0.54, { step: 0.05, target: 0.55, mode: 'relative' })).toBe(55);
+    expect(rampNextPercent(0.55, { step: 0.05, target: 0.55, mode: 'relative' })).toBeNull();
+    expect(rampNextPercent(0.8, { step: 0.05, target: 0.55, mode: 'relative' })).toBeNull();
+  });
+
+  it('computes the next-pass hint in fixed mode as the speed plus the step', () => {
+    expect(rampNextPercent(0.6, { step: 0.01, target: 1, mode: 'fixed' })).toBe(61);
+    expect(rampNextPercent(0.5, { step: 0.05, target: 0.52, mode: 'fixed' })).toBe(52);
+    expect(rampNextPercent(0.52, { step: 0.05, target: 0.52, mode: 'fixed' })).toBeNull();
   });
 });

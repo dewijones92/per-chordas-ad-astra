@@ -7,6 +7,7 @@ import {
   PLAY_ALONG_SPEED_STEP,
   RAMP_MAX_STEP,
   RAMP_MIN_STEP,
+  RAMP_MODES,
   newId,
   perBeatOf,
   playModeOf,
@@ -921,8 +922,12 @@ export function PlayAlong({
   }, [player, prefs.speed]);
 
   useEffect(() => {
-    player?.setRamp(prefs.ramp ? { step: prefs.rampStep, target: prefs.rampTarget } : null);
-  }, [player, prefs.ramp, prefs.rampStep, prefs.rampTarget]);
+    const ramp = prefs.ramp
+      ? { step: prefs.rampStep, target: prefs.rampTarget, mode: prefs.rampMode }
+      : null;
+    console.info('dewidebug play-along ramp set', ramp);
+    player?.setRamp(ramp);
+  }, [player, prefs.ramp, prefs.rampStep, prefs.rampTarget, prefs.rampMode]);
 
   useEffect(() => {
     player?.setCountIn(countIn);
@@ -1359,7 +1364,11 @@ export function PlayAlong({
   const capo = playOn === 'guitar' ? capoFor(transpose) : null;
   const loopLabel = loopLabelText(perf, prefs.loop);
   const nextRamp = prefs.ramp
-    ? rampNextPercent(prefs.speed, { step: prefs.rampStep, target: prefs.rampTarget })
+    ? rampNextPercent(prefs.speed, {
+        step: prefs.rampStep,
+        target: prefs.rampTarget,
+        mode: prefs.rampMode,
+      })
     : null;
   const loopControls = (
     <span className="playalong-field playalong-loop" data-testid="playalong-loop">
@@ -1557,7 +1566,11 @@ export function PlayAlong({
         </span>
         <span
           className="playalong-field playalong-ramp"
-          title={tips.playAlong.ramp(speedPercent(prefs.rampStep), speedPercent(prefs.rampTarget))}
+          title={tips.playAlong.ramp(
+            speedPercent(prefs.rampStep),
+            speedPercent(prefs.rampTarget),
+            prefs.rampMode,
+          )}
         >
           <label className="playalong-field">
             <input
@@ -1580,13 +1593,26 @@ export function PlayAlong({
                   min={RAMP_MIN_STEP}
                   max={RAMP_MAX_STEP}
                   step={PLAY_ALONG_SPEED_STEP}
-                  label={tips.playAlong.rampStep}
+                  label={tips.playAlong.rampStep[prefs.rampMode]}
                   testId="playalong-ramp-step"
                   onChange={(rampStep) => {
                     updatePrefs((p) => ({ ...p, rampStep: roundSpeed(rampStep) }));
                   }}
                 />
               </span>
+              <Choice
+                title={tips.playAlong.rampMode}
+                value={prefs.rampMode}
+                options={RAMP_MODES.map((mode) => ({
+                  value: mode,
+                  label: strings.playAlong.rampModes[mode],
+                  tip: tips.playAlong.rampModes[mode],
+                }))}
+                testId="playalong-ramp-mode"
+                onChange={(rampMode) => {
+                  updatePrefs((p) => ({ ...p, rampMode }));
+                }}
+              />
               <span className="playalong-ramp-part">
                 <span className="muted">{units.upTo}</span>
                 <PercentInput

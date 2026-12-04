@@ -181,6 +181,57 @@ test('speed goes down to 5% in half-percent steps, takes a typed speed, and spee
   await expect(page.getByTestId('playalong-ramp-target')).toHaveValue('55');
 });
 
+test('speed up each loop can add fixed points instead of a share of the current speed, and remembers the choice', async ({
+  page,
+}) => {
+  await createPiece(page, 'Fixed Ramp', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles(waltzMscz());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  const speed = page.getByTestId('playalong-speed');
+  await speed.fill('50');
+  await speed.press('Enter');
+  await expect(speed).toHaveValue('50');
+  await speed.blur();
+
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  await page.getByTestId('playalong-ramp').check();
+  const mode = page.getByTestId('playalong-ramp-mode');
+  const share = mode.getByRole('button', { name: strings.playAlong.rampModes.relative });
+  const points = mode.getByRole('button', { name: strings.playAlong.rampModes.fixed });
+  await expect(share).toHaveAttribute('aria-pressed', 'true');
+  await expect(points).toHaveAttribute('aria-pressed', 'false');
+
+  await page.getByTestId('playalong-ramp-step').fill('5');
+  await page.getByTestId('playalong-ramp-step').press('Enter');
+  await page.getByTestId('playalong-ramp-target').fill('52');
+  await page.getByTestId('playalong-ramp-target').press('Enter');
+  await expect(page.getByTestId('playalong-ramp-next')).toHaveText(units.nextPass(52));
+
+  await points.click();
+  await expect(points).toHaveAttribute('aria-pressed', 'true');
+  await expect(share).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('playalong-ramp-step').fill('1');
+  await page.getByTestId('playalong-ramp-step').press('Enter');
+  await expect(page.getByTestId('playalong-ramp-next')).toHaveText(units.nextPass(51));
+
+  await page.getByTestId('playalong-countin').uncheck();
+  await page.getByTestId('playalong-play').click();
+  await expect(speed).toHaveValue('51', { timeout: 10_000 });
+  await expect(speed).toHaveValue('52', { timeout: 10_000 });
+  await expect(page.getByTestId('playalong-ramp-next')).toHaveCount(0);
+  await page.getByTestId('playalong-play').click();
+
+  await page.reload();
+  await expect(
+    page
+      .getByTestId('playalong-ramp-mode')
+      .getByRole('button', { name: strings.playAlong.rampModes.fixed }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('playalong-ramp-step')).toHaveValue('1');
+});
+
 test('speed up each loop plays the looped bar faster every time round, and a hard bit keeps its best', async ({
   page,
 }) => {

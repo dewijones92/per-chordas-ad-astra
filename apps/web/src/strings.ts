@@ -3,6 +3,7 @@ import {
   formatNotedOn,
   formatStars,
   type FileKind,
+  type RampMode,
   type SourceRating,
 } from '@pcaa/shared';
 
@@ -276,6 +277,7 @@ export const strings = {
     saveAsHardBit: '📌 Save as hard bit',
     clearLoop: '❌ Clear loop',
     ramp: '📈 Speed up each loop',
+    rampModes: { fixed: '➕ points', relative: '✖️ % of current' },
     fullKeyboard: '🎹 All 88 keys',
     countIn: '🥁 Count-in',
     countInBar: '📏 A bar',
@@ -650,7 +652,16 @@ export const tips = {
     slower: 'Half a percent slower ([)',
     faster: 'Half a percent faster (])',
     exactSpeed: 'Exact speed in percent; press Enter to apply',
-    rampStep: 'How much faster each time round, in percent',
+    rampStep: {
+      relative: 'How much faster each time round, as a percent of the current speed',
+      fixed: 'How many percentage points faster each time round',
+    },
+    rampMode: 'Whether the step is added as percentage points or as a percent of the current speed',
+    rampModes: {
+      fixed: 'The same number of points each time: 60% then 61% then 62% with a step of 1',
+      relative:
+        'A percent of the current speed each time: 60% then 63% then 66.15% with a step of 5',
+    },
     rampTarget: 'Stop speeding up at this speed, in percent',
     rampNext: (percent: number) => `Next loop pass will play at ${String(percent)}%`,
     down: 'Transpose down a semitone',
@@ -665,8 +676,10 @@ export const tips = {
     fromHere: 'Start the loop at the current beat (I)',
     toHere: 'End the loop at the beat line nearest to here (N)',
     clearLoop: 'Clear the loop',
-    ramp: (step: number, target: number) =>
-      `Each time the loop comes round, play it ${String(step)}% faster until ${String(target)}%`,
+    ramp: (step: number, target: number, mode: RampMode) =>
+      mode === 'fixed'
+        ? `Each time the loop comes round, add ${String(step)} percentage points to the speed until ${String(target)}%`
+        : `Each time the loop comes round, play it ${String(step)}% faster until ${String(target)}%`,
     countIn: 'Clicks before the music starts, and again each time a loop goes back round',
     countInLength: 'How long the count-in is: a bar, or a number of beats',
     click: 'A metronome click on every beat while it plays',

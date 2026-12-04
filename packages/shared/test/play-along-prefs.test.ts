@@ -35,6 +35,15 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.parse({ ...older, hands: false }).hands).toBe(false);
   });
 
+  it('read from before the fixed step as a share of the current speed, and keep fixed when chosen', () => {
+    expect(PlayAlongPrefs.parse(older).rampMode).toBe('relative');
+    expect(PlayAlongPrefs.parse({ ...older, ramp: true, rampStep: 0.05 }).rampMode).toBe(
+      'relative',
+    );
+    expect(PlayAlongPrefs.parse({ ...older, rampMode: 'fixed' }).rampMode).toBe('fixed');
+    expect(PlayAlongPrefs.safeParse({ ...older, rampMode: 'points' }).success).toBe(false);
+  });
+
   it('have the same defaults as an empty parse of the older shape', () => {
     expect(PlayAlongPrefs.parse({ ...older, muted: [], position: 0 })).toEqual(DEFAULT_PLAY_ALONG);
   });

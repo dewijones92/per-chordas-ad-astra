@@ -72,6 +72,10 @@ export const RAMP_STEP = 0.05;
 export const RAMP_TARGET = 1;
 export const RAMP_MIN_STEP = 0.005;
 export const RAMP_MAX_STEP = 0.2;
+export const RAMP_MODES = ['relative', 'fixed'] as const;
+export const RampMode = z.enum(RAMP_MODES);
+export type RampMode = z.infer<typeof RampMode>;
+export const DEFAULT_RAMP_MODE: RampMode = 'relative';
 
 export const MIN_LOOK_AHEAD = 1;
 export const MAX_LOOK_AHEAD = 20;
@@ -123,6 +127,7 @@ export const PlayAlongPrefs = z.object({
   position: z.number().min(0),
   ramp: z.boolean().default(false),
   rampStep: z.number().min(RAMP_MIN_STEP).max(RAMP_MAX_STEP).default(RAMP_STEP),
+  rampMode: RampMode.default(DEFAULT_RAMP_MODE),
   rampTarget: z.number().min(PLAY_ALONG_MIN_SPEED).max(PLAY_ALONG_MAX_SPEED).default(RAMP_TARGET),
   names: z.boolean().default(false),
   notation: z.boolean().default(true),
@@ -160,6 +165,7 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   position: 0,
   ramp: false,
   rampStep: RAMP_STEP,
+  rampMode: DEFAULT_RAMP_MODE,
   rampTarget: RAMP_TARGET,
   names: false,
   notation: true,

@@ -1,4 +1,9 @@
-import { PLAY_ALONG_MAX_SPEED, PLAY_ALONG_MIN_SPEED, speedPercent } from '@pcaa/shared';
+import {
+  PLAY_ALONG_MAX_SPEED,
+  PLAY_ALONG_MIN_SPEED,
+  speedPercent,
+  type RampMode,
+} from '@pcaa/shared';
 export interface Timed {
   start: number;
   end: number;
@@ -18,6 +23,7 @@ export interface Anchor {
 export interface Ramp {
   step: number;
   target: number;
+  mode: RampMode;
 }
 
 export interface Scheduled<T extends Timed = Timed> {
@@ -30,7 +36,8 @@ export const START_LEAD_SECONDS = 0.06;
 const PASS_SPEED_GRAIN = 100_000;
 
 export function nextPassSpeed(speed: number, ramp: Ramp): number {
-  const faster = Math.round(speed * (1 + ramp.step) * PASS_SPEED_GRAIN) / PASS_SPEED_GRAIN;
+  const raw = ramp.mode === 'fixed' ? speed + ramp.step : speed * (1 + ramp.step);
+  const faster = Math.round(raw * PASS_SPEED_GRAIN) / PASS_SPEED_GRAIN;
   return Math.max(speed, Math.min(ramp.target, faster));
 }
 export function rampNextPercent(speed: number, ramp: Ramp): number | null {
@@ -200,6 +207,14 @@ export class Transport<T extends Timed = Timed> {
       if (wraps) {
         const wrapCtx = anchor.ctx + (loop.end - anchor.song) / anchor.speed;
         const speed = this.ramp ? nextPassSpeed(anchor.speed, this.ramp) : anchor.speed;
+        if (this.ramp)
+          console.info('dewidebug ramp next pass', {
+            from: anchor.speed,
+            to: speed,
+            mode: this.ramp.mode,
+            step: this.ramp.step,
+            target: this.ramp.target,
+          });
         this.speed = speed;
         if (this.wholePass !== null) this.passes.push({ ctx: wrapCtx, speed: this.wholePass });
         this.wholePass = speed;

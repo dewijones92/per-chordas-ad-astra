@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-11-29
+updated: 2026-12-04
 ---
 
 # Play-along
@@ -196,9 +196,13 @@ keyboard from above, like the bird's-eye piano videos.
   the drag, and letting go turns the loop on. Click a bar on either to jump to it, Shift+click on the strip to
   stretch the loop (to whole bars). The keyboard starts to
   the right of the bar edge, so the lowest notes can still be clicked for fingering; dragging the notes themselves
-  still scrolls. **Speed up each loop** plays each pass a chosen percent
-  faster than the one before (0.5–20%, 5% to start with), exactly (the speed box rounds it to a tenth),
-  until a chosen speed (100% to start with), both typed in beside the switch, with a live next-pass speed hint (`→ 10.1%`, hidden once at the target) right next to them. Until 10 Nov 2026 it added the step as
+  still scrolls. **Speed up each loop** plays each pass faster than the one before by a chosen step (0.5–20, 5 to start with),
+  until a chosen speed (100% to start with), both typed in beside the switch, with a live next-pass speed hint (`→ 10.1%`, hidden once at the target) right next to them.
+  A toggle beside the step picks how the step is added (Dewi, 4 Dec 2026: "60% → 61% → 62% rather than 60% → 63% → 66.15%"):
+  **✖️ % of current** (the default, and what everyone had before) plays each pass that percent faster than the last, exactly (the speed box rounds it to a tenth), so 60% with a step of 5 goes 63% then 66.15%;
+  **➕ points** adds the same number of percentage points every pass, so 60% with a step of 1 goes 61% then 62%.
+  Both stop at the target and never slow a pass down; the hint, the hover text and the speed the loop plays all follow the choice,
+  which is remembered per file with the step and stop (`rampMode` in the play-along preferences; older preferences read as % of current). Until 10 Nov 2026 it added the step as
   points on the speed dial, so "1%" at 15% speed played about 7% faster; Dewi read it as "1% faster", and it now
   means that; the change happens exactly at the loop point, so no note is cut. **🔁 Loop** switches the loop off
   and on without losing it: off, the music plays straight through and the bars stay marked (paler) on the strip;

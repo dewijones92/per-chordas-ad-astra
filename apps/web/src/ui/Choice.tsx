@@ -10,7 +10,7 @@ export function Choice<T extends string>({
   note,
   onChange,
 }: {
-  label: string;
+  label?: string;
   title: string;
   value: T;
   options: readonly { value: T; label: string; tip?: string }[];
@@ -23,7 +23,7 @@ export function Choice<T extends string>({
   return (
     <>
       <span className="playalong-field" role="group" aria-label={title} data-testid={testId}>
-        <span title={title}>{label}</span>
+        {label && <span title={title}>{label}</span>}
         {options.map((o) => (
           <button
             key={o.value}
