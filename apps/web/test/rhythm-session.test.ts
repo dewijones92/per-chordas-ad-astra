@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { PassRecord } from '../src/music/pass-record.ts';
+import { raisesBest, timingBias, type PassRecord } from '../src/music/pass-record.ts';
 import { RhythmSession, rhythmTargets } from '../src/music/rhythm-session.ts';
 import type { PerfNote } from '../src/music/performance.ts';
 const note = (pitch: number, start: number): PerfNote => ({
@@ -186,5 +186,119 @@ describe('pass records', () => {
     expect(s.timed()).toHaveLength(2);
     s.reset();
     expect(s.timed()).toEqual([]);
+  });
+});
+
+describe('any key counts', () => {
+  const loop = { start: 0, end: 3 };
+  const low = note(60, 1);
+  const high = note(64, 1);
+  const later = note(67, 1.15);
+  const open = (...notes: PerfNote[]) => {
+    const s = new RhythmSession();
+    s.setTargets(
+      rhythmTargets(notes, () => true, 0),
+      0,
+    );
+    s.setAnyPitch(true);
+    const passes: PassRecord[] = [];
+    s.onPass = (pass) => passes.push(pass);
+    return { s, passes };
+  };
+
+  it('takes a key that is not in the chord, pressed in time, as a hit', () => {
+    const { s } = open(low, high);
+    expect(s.press(99, 1.02, 1, 0)).toBe('perfect');
+    expect(s.view().noteHits).toEqual(
+      new Map([
+        [low, 'perfect'],
+        [high, 'perfect'],
+      ]),
+    );
+    expect(s.view().stats).toMatchObject({
+      notes: 2,
+      perfect: 2,
+      good: 0,
+      wrong: 0,
+      missed: 0,
+      accuracy: 1,
+    });
+  });
+
+  it('judges every pitch of a chord with one grade from one tap, each kept with its written note', () => {
+    const { s } = open(low, high);
+    expect(s.press(99, 1.1, 1, 0)).toBe('late');
+    const judgements = s.provisional(3).judgements;
+    expect(judgements.map((j) => [j.pitch, j.grade, j.note])).toEqual([
+      [60, 'late', low],
+      [64, 'late', high],
+    ]);
+    expect(judgements[0]?.offsetMs).toBeCloseTo(100, 6);
+    expect(judgements[1]?.offsetMs).toBeCloseTo(100, 6);
+    expect(s.view().stats.notes).toBe(2);
+    expect(s.activePops(1).map((p) => [p.pitch, p.grade])).toEqual([
+      [60, 'late'],
+      [64, 'late'],
+    ]);
+  });
+
+  it('takes a tap with no target in its window as wrong, and leaves the targets for the next tap', () => {
+    const { s } = open(low, high);
+    expect(s.press(99, 0.5, 1, 0)).toBe('wrong');
+    expect(s.provisional(3).judgements).toMatchObject([
+      { pitch: 99, grade: 'wrong', note: null, offsetMs: null },
+    ]);
+    expect(s.view().stats).toMatchObject({ notes: 0, wrong: 1 });
+    expect(s.press(99, 1, 1, 1)).toBe('perfect');
+  });
+
+  it('does not let two quick taps both hit one target', () => {
+    const { s } = open(low, high);
+    expect(s.press(99, 1.02, 1, 0)).toBe('perfect');
+    expect(s.press(98, 1.03, 1, 1)).toBe('wrong');
+    expect(s.view().stats).toMatchObject({ notes: 2, perfect: 2, wrong: 1 });
+  });
+
+  it('gives a tap to the closest target that is still open, so a second tap reaches the other one', () => {
+    const { s } = open(low, later);
+    expect(s.press(99, 1.1, 1, 0)).toBe('perfect');
+    expect(s.view().noteHits.get(later)).toBe('perfect');
+    expect(s.view().noteHits.has(low)).toBe(false);
+    expect(s.press(99, 1.1, 1, 1)).toBe('late');
+    expect(s.view().noteHits.get(low)).toBe('late');
+    expect(s.press(99, 1.1, 1, 2)).toBe('wrong');
+  });
+
+  it('goes back to matching the pitch when it is switched off', () => {
+    const { s } = open(low, high);
+    s.setAnyPitch(false);
+    expect(s.press(99, 1.02, 1, 0)).toBe('wrong');
+    expect(s.press(60, 1.02, 1, 1)).toBe('perfect');
+  });
+
+  it('marks a pass played on any key, even when it was switched off part way, and a pass played on the right keys not', () => {
+    const { s, passes } = open(low, high);
+    s.press(99, 1.02, 1, 0);
+    s.setAnyPitch(false);
+    s.passEnded(loop, 5);
+    s.press(60, 1.02, 1, 6);
+    s.passEnded(loop, 7);
+    expect(passes.map((p) => p.anyKey)).toEqual([true, false]);
+    expect(passes.map((p) => raisesBest(p))).toEqual([false, true]);
+  });
+
+  it('marks a pass as any key when the mode was on at its end, even if nobody tapped', () => {
+    const { s, passes } = open(low, high);
+    s.passEnded(loop, 5);
+    expect(passes.map((p) => p.anyKey)).toEqual([true]);
+  });
+
+  it('feeds the timing bias as it does a pass on the right keys', () => {
+    const notes = Array.from({ length: 8 }, (_, i) => note(60 + i, i + 1));
+    const { s } = open(...notes);
+    for (let i = 0; i < notes.length; i++) s.press(99, i + 1.05, 1, i);
+    const bias = timingBias(s.timed(), null);
+    expect(bias.hits).toBe(8);
+    expect(bias.all).toBe(50);
   });
 });

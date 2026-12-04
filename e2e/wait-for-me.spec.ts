@@ -89,10 +89,10 @@ const midiChord = (page: Page) => async (pitches: number[]) => {
 
 async function playLoopTwice(
   page: Page,
-  options: { margin: number; fromPass: number; timeoutMs: number },
+  options: { margin: number; fromPass: number; timeoutMs: number; anyPitch?: number },
 ): Promise<void> {
   await page.evaluate(
-    ({ id, targets, margin, fromPass, timeoutMs }) =>
+    ({ id, targets, margin, fromPass, timeoutMs, anyPitch }) =>
       new Promise<void>((resolve, reject) => {
         const midi = (window as unknown as { __midi: PageMidi }).__midi;
         const el = document.querySelector('[data-testid="playalong-canvas"]');
@@ -109,8 +109,9 @@ async function playLoopTwice(
           last = position;
           const target = targets[next];
           if (passes >= fromPass && target && position >= target.at + margin) {
-            for (const pitch of target.pitches) midi.noteOn(id, pitch);
-            for (const pitch of target.pitches) midi.noteOff(id, pitch);
+            const pitches = anyPitch === undefined ? target.pitches : [anyPitch];
+            for (const pitch of pitches) midi.noteOn(id, pitch);
+            for (const pitch of pitches) midi.noteOff(id, pitch);
             next += 1;
           }
           if (passes >= 1 && next >= targets.length) resolve();
@@ -764,6 +765,89 @@ test('the clean-pass gate holds the speed and the best speed after a pass nobody
   await page.getByTestId('playalong-play').click();
   await gate.uncheck();
   await page.getByTestId('playalong-ramp').uncheck();
+});
+
+test('with any key counting, a key that is not in the chord, pressed in time, is a hit and not a wrong key', async ({
+  page,
+}) => {
+  await open(page, 'Rhythm Any Key');
+  await expect(page.getByTestId('rhythm-anykey')).toHaveCount(0);
+  await page.getByTestId('playalong-rhythm').click();
+  await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
+  const rhythm = page.getByTestId('rhythm-panel');
+  await expect(rhythm).toBeVisible();
+  const anyKey = page.getByTestId('rhythm-anykey');
+  await expect(anyKey).not.toBeChecked();
+  await expect(anyKey).toHaveAttribute('title', tips.playAlong.anyKey);
+  await anyKey.check();
+  await expect(canvas(page)).toBeInViewport();
+
+  await start(page);
+  await page.evaluate(
+    ({ id, pitches, at }) =>
+      new Promise<void>((resolve) => {
+        const midi = (window as unknown as { __midi: { noteOn(i: string, p: number): boolean } })
+          .__midi;
+        const el = document.querySelector('[data-testid="playalong-canvas"]');
+        const step = () => {
+          if (Number(el?.getAttribute('data-position') ?? '0') >= at) {
+            for (const pitch of pitches) midi.noteOn(id, pitch);
+            resolve();
+          } else requestAnimationFrame(step);
+        };
+        step();
+      }),
+    { id: KB, pitches: [100], at: 0.47 },
+  );
+  await fakeMidi(page).noteOff(KB, 100);
+
+  const hits = async () =>
+    (await number(rhythm, 'data-perfect')) + (await number(rhythm, 'data-good'));
+  await expect.poll(hits, { timeout: 5000 }).toBe(3);
+  await expect(rhythm).toHaveAttribute('data-wrong', '0');
+
+  await page.getByTestId('playalong-play').click();
+  await expect(page.getByTestId('rhythm-result')).toBeVisible();
+  await expect(page.getByTestId('rhythm-result-timing-only')).toHaveText(
+    strings.playAlong.rhythmBar.timingOnly,
+  );
+  await anyKey.uncheck();
+  await expect(page.getByTestId('rhythm-result-timing-only')).toHaveCount(0);
+});
+
+test('a pass played on any key never raises the best speed of a hard bit, and one on the right keys does', async ({
+  page,
+}) => {
+  await open(page, 'Any Key Best', undefined, false);
+  const best = page.getByTestId('hard-bit-best');
+  await page.getByLabel('Play-along speed').fill('50');
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
+  page.once('dialog', (d) => void d.accept('Opening'));
+  await page.getByTestId('save-hard-bit').click();
+  await expect(page.getByTestId('hard-bit')).toHaveCount(1);
+  await expect(best).toContainText('best 0%');
+
+  await page.getByTestId('playalong-rhythm').click();
+  await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
+  const rhythm = page.getByTestId('rhythm-panel');
+  await expect(rhythm).toBeVisible();
+  const anyKey = page.getByTestId('rhythm-anykey');
+  await anyKey.check();
+
+  await start(page);
+  await playLoopTwice(page, { margin: 0.03, fromPass: 0, timeoutMs: 30_000, anyPitch: 100 });
+  const hits = async () =>
+    (await number(rhythm, 'data-perfect')) + (await number(rhythm, 'data-good'));
+  await expect.poll(hits, { timeout: 5000 }).toBe(14);
+  await expect(rhythm).toHaveAttribute('data-wrong', '0');
+  await expect(best).toContainText('best 0%');
+
+  await anyKey.uncheck();
+  await expect(best).toContainText('best 50%', { timeout: 20_000 });
+  await page.getByTestId('playalong-play').click();
 });
 
 type TroubleOnServer = Record<

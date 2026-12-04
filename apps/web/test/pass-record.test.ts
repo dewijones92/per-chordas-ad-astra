@@ -5,6 +5,7 @@ import {
   isClean,
   nextHeat,
   passAccuracy,
+  raisesBest,
   timingBias,
   worstRun,
   type Judgement,
@@ -38,6 +39,14 @@ describe('how well a pass went', () => {
     expect(isClean(nineOfTen, 0.9)).toBe(true);
     expect(isClean(nineOfTen, 0.95)).toBe(false);
     expect(isClean(pass(), 0.5)).toBe(false);
+  });
+});
+
+describe('which passes may raise a best speed', () => {
+  it('lets every pass through except one played on any key', () => {
+    expect(raisesBest({})).toBe(true);
+    expect(raisesBest({ anyKey: false })).toBe(true);
+    expect(raisesBest({ anyKey: true })).toBe(false);
   });
 });
 

@@ -58,7 +58,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const renderRhythm = (player: PianoPlayer, onPass?: (pass: PassRecord) => void) =>
+const renderRhythm = (player: PianoPlayer, onPass?: (pass: PassRecord) => void, anyKey = false) =>
   renderHook(() =>
     useWaitForMe({
       mode: 'rhythm',
@@ -70,6 +70,7 @@ const renderRhythm = (player: PianoPlayer, onPass?: (pass: PassRecord) => void) 
       hiddenLanes: NO_LANES,
       mutedLanes: NO_LANES,
       transpose: 0,
+      anyKey,
       ...(onPass ? { onPass } : {}),
       playing: true,
     }),
@@ -176,5 +177,65 @@ it('settles a wrap the pump has not noticed yet before judging a press, so the f
   });
   expect(onPass).toHaveBeenCalledTimes(1);
   expect(onEvent.mock.calls.filter(([event]) => event.kind === 'loop')).toHaveLength(1);
+  player.dispose();
+});
+
+it('sounds the written chord for a tap on any key and lets it go with the key, and a stray tap makes no sound', async () => {
+  const player = new PianoPlayer(perf, vi.fn<(event: PlayerEvent) => void>());
+  const keyDown = vi.spyOn(player, 'keyDown');
+  const keyUp = vi.spyOn(player, 'keyUp');
+  const { result } = renderRhythm(player, undefined, true);
+  await act(async () => {
+    await player.play();
+  });
+  const stepTo = (position: number): void => {
+    while (player.position() < position) {
+      clock.now = Math.round((clock.now + STEP_SECONDS) * 1000) / 1000;
+      act(() => {
+        audio.handle.pump?.();
+        result.current.advanceRhythm(player.position(), clock.now * 1000);
+      });
+    }
+  };
+
+  stepTo(TARGETS[0] ?? 0);
+  act(() => {
+    result.current.pressScreen(100);
+  });
+  expect(result.current.lastGrade).toBe('perfect');
+  expect(keyDown).toHaveBeenCalledTimes(1);
+  expect(keyDown).toHaveBeenCalledWith(60, expect.any(Number));
+  act(() => {
+    result.current.releaseScreen(100);
+  });
+  expect(keyUp).toHaveBeenCalledTimes(1);
+  expect(keyUp).toHaveBeenCalledWith(60);
+
+  stepTo(0.75);
+  act(() => {
+    result.current.pressScreen(101);
+  });
+  expect(result.current.lastGrade).toBe('wrong');
+  expect(keyDown).toHaveBeenCalledTimes(1);
+  act(() => {
+    result.current.releaseScreen(101);
+  });
+  expect(keyUp).toHaveBeenCalledTimes(1);
+  player.dispose();
+});
+
+it('sounds a key as itself on any key while nothing is playing', () => {
+  const player = new PianoPlayer(perf, vi.fn<(event: PlayerEvent) => void>());
+  const keyDown = vi.spyOn(player, 'keyDown');
+  const keyUp = vi.spyOn(player, 'keyUp');
+  const { result } = renderRhythm(player, undefined, true);
+  act(() => {
+    result.current.pressScreen(100);
+  });
+  expect(keyDown).toHaveBeenCalledWith(100, expect.any(Number));
+  act(() => {
+    result.current.releaseScreen(100);
+  });
+  expect(keyUp).toHaveBeenCalledWith(100);
   player.dispose();
 });

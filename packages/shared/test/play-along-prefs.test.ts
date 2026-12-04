@@ -87,6 +87,12 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.safeParse({ ...older, shufflePasses: 2.5 }).success).toBe(false);
   });
 
+  it('read from before any-key tapping as off, and keep it on when it was chosen', () => {
+    expect(PlayAlongPrefs.parse(older).anyKey).toBe(false);
+    expect(PlayAlongPrefs.parse({ ...older, anyKey: true }).anyKey).toBe(true);
+    expect(PlayAlongPrefs.safeParse({ ...older, anyKey: 'yes' }).success).toBe(false);
+  });
+
   it('have the same defaults as an empty parse of the older shape', () => {
     expect(PlayAlongPrefs.parse({ ...older, muted: [], position: 0 })).toEqual(DEFAULT_PLAY_ALONG);
   });
