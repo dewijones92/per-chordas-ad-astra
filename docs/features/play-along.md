@@ -242,8 +242,11 @@ keyboard from above, like the bird's-eye piano videos.
   change or loop change inside it, so pausing near the end and speeding up does not count. With "speed up
   each loop" it climbs pass by pass. If the saved list fails to load, the panel says so with **Try again**
   and offers no save until it has loaded, so a new hard bit cannot replace the ones it could not see. Stored per music file in
-  `hard-bits.json` in the data repo, saved one file at a time; commits read "Mark hard bit 'The run'" and
-  "Hard bit 'The run' up to 75%".
+  `hard-bits.json` in the data repo. A hard bit is saved on its own: marking one sends just that bit (`PUT
+  …/hard-bits/<file>` is an upsert by id that never removes a bit it was not sent), ✕ sends `DELETE
+  …/hard-bits/<file>/<bit>`, and a best speed has its own call, so a device that loaded the list earlier cannot
+  delete a bit another device added (4 Dec 2026: ✕ and marking used to send the whole list). Commits read "Mark hard bit
+  'The run'", "Remove hard bit 'The run'" and "Hard bit 'The run' up to 75%".
 - **Practice log**: play-along time logs itself (see the practice log feature).
 - **Keys**: Space or K play/pause, in the Notes and Both views, even after clicking a tick box, the slider or a
   button, or typing a speed in the % box (which takes the typed speed); holding Space plays once; `[` `]` slower/faster, `,` `.` previous/next bar, `I` / `N` loop from here / to here, `B` loop on/off, `C` fewer/more controls (also in Score view). Every shortcut is listed under ⌨️ Keys in the top bar

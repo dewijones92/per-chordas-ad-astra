@@ -785,18 +785,61 @@ export class CoreRepo {
       const bits = mergeHardBitsFrom(person, incoming, previous);
       const next: HardBits = { files: bits.length > 0 ? { ...others, [file]: bits } : others };
       await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], next);
-      this.log.debug(
-        { person: person.key, owner: person.owner, file, bits: bits.length },
-        'dewidebug repo hard bits saved',
+      const kept = previous.filter((b) => !incoming.some((i) => i.id === b.id));
+      this.log.info(
+        {
+          person: person.key,
+          owner: person.owner,
+          file,
+          sent: incoming.length,
+          keptThatWereNotSent: kept.length,
+          bits: bits.length,
+        },
+        'dewidebug repo hard bits saved; a list never removes a bit',
       );
+      const own = hardBitsFor(person, previous);
+      const after = [
+        ...own.map((b) => incoming.find((i) => i.id === b.id) ?? b),
+        ...incoming.filter((i) => !own.some((b) => b.id === i.id)),
+      ];
       this.changes.markDirty(
-        `${describeHardBits(hardBitsFor(person, previous), incoming)} in ${quote(piece.title)} (${file})`,
+        `${describeHardBits(own, after)} in ${quote(piece.title)} (${file})`,
       );
       return {
         files: Object.fromEntries(
           Object.entries(next.files).map(([f, list]) => [f, hardBitsFor(person, list)]),
         ),
       };
+    });
+  }
+
+  async removeHardBit(
+    id: Slug,
+    file: FileName,
+    bitId: string,
+    person: Person = SOLE_USER,
+  ): Promise<HardBits> {
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const current = await this.readHardBits(id);
+      const { [file]: list = [], ...others } = current.files;
+      const bit = list.find((b) => b.id === bitId);
+      if (!bit) {
+        this.log.info(
+          { person: person.key, file, bit: bitId },
+          'dewidebug repo hard bit not removed: it is not there',
+        );
+        return this.getHardBits(id, person);
+      }
+      const rest = list.filter((b) => b.id !== bitId);
+      const next: HardBits = { files: rest.length > 0 ? { ...others, [file]: rest } : others };
+      await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], next);
+      this.log.info(
+        { person: person.key, owner: person.owner, file, bit: bitId, left: rest.length },
+        'dewidebug repo hard bit removed',
+      );
+      this.changes.markDirty(`Remove hard bit '${bit.name}' in ${quote(piece.title)} (${file})`);
+      return this.getHardBits(id, person);
     });
   }
 

@@ -55,6 +55,12 @@ describe('static backend', () => {
     expect(bits.files[music.file]).toHaveLength(1);
     const faster = await api.putHardBitBest(created.id, music.file, 'hb1', 0.9);
     expect(faster.files[music.file]?.[0]?.bestSpeed).toBe(0.9);
+    const both = await api.putHardBits(created.id, music.file, [
+      { id: 'hb2', name: 'Coda', from: 2, to: 3, fromBar: 2, toBar: 2, bestSpeed: 0 },
+    ]);
+    expect(both.files[music.file]?.map((b) => b.id)).toEqual(['hb1', 'hb2']);
+    const forgotten = await api.removeHardBit(created.id, music.file, 'hb1');
+    expect(forgotten.files[music.file]?.map((b) => b.id)).toEqual(['hb2']);
 
     const settings = await api.putMetronome({
       at: Date.now(),

@@ -2,7 +2,7 @@
 title: More than one person, told apart by the gate's email
 status: accepted
 date: 2026-10-30
-updated: 2026-10-30
+updated: 2026-12-04
 ---
 
 # 0019 · People: the gate says who you are; place, settings, log and bests are your own
@@ -34,8 +34,10 @@ settings** and **the practice log and best speeds**; drawings stay shared.
 
 - **Batch review fixes (30 Oct 2026).** The owner's sessions are never stamped (no `who` = the owner), so unsetting
   or renaming `OWNER_PERSON` cannot hide them, and with it unset every line counts. A best speed is raised through
-  its own call (`PUT …/hard-bits/<file>/<bit>/best`, kept only if faster), so a stale tab's whole-list save can no
-  longer drop a bit someone else added; a whole-list save keeps each existing bit's stored bests. Removing a music
+  its own call (`PUT …/hard-bits/<file>/<bit>/best`, kept only if faster); a whole-list save keeps each existing
+  bit's stored bests. (That did not stop a stale tab's whole-list save dropping a bit someone else added: the list
+  replaced the stored one. Corrected 4 Dec 2026: `PUT …/hard-bits/<file>` now only adds or updates the bits it names
+  and never removes one, and ✕ is `DELETE …/hard-bits/<file>/<bit>`.) Removing a music
   file rewrites the other files' hard bits from the raw file, keeping everyone's bests. Every API reply carries
   `X-Person`; the browser drops its cached resume state when the person changes, and says whose cache it pushes
   (`X-Resume-Person`), which the server refuses with 409 if it is someone else's. A request with no email while

@@ -193,6 +193,13 @@ const httpApi = {
       'hard bits',
       request(`/api/pieces/${enc(id)}/hard-bits/${enc(file)}`, HardBits, jsonInit('PUT', bits)),
     ),
+  removeHardBit: (id: string, file: string, bit: string) =>
+    tracked(
+      'hard bits',
+      request(`/api/pieces/${enc(id)}/hard-bits/${enc(file)}/${enc(bit)}`, HardBits, {
+        method: 'DELETE',
+      }),
+    ),
   putHardBitBest: (id: string, file: string, bit: string, bestSpeed: number) =>
     tracked(
       'hard bits',

@@ -663,18 +663,48 @@ export function PlayAlong({
   const bitsLoaded = hardBits.data !== undefined;
   const bits = useMemo(() => hardBits.data?.files[music.file] ?? [], [hardBits.data, music.file]);
   const { setData: setHardBitsData, reload: reloadHardBits } = hardBits;
-  const saveBits = useCallback(
-    (next: HardBit[]) => {
+  const addBit = useCallback(
+    (bit: HardBit) => {
       if (!bitsLoaded) {
-        console.warn('dewidebug hard bits not saved: the saved list has not loaded', {
+        console.warn('dewidebug hard bit not added: the saved list has not loaded', {
           file: music.file,
-          count: next.length,
+          bit: bit.id,
         });
         return;
       }
-      setHardBitsData((data) => ({ files: { ...(data?.files ?? {}), [music.file]: next } }));
-      api.putHardBits(pieceId, music.file, next).catch((error: unknown) => {
-        console.warn('dewidebug hard bits save failed; reloading', { error: String(error) });
+      setHardBitsData((data) => ({
+        files: { ...(data?.files ?? {}), [music.file]: [...(data?.files[music.file] ?? []), bit] },
+      }));
+      api.putHardBits(pieceId, music.file, [bit]).catch((error: unknown) => {
+        console.warn('dewidebug hard bit add failed; reloading', {
+          bit: bit.id,
+          error: String(error),
+        });
+        reloadHardBits();
+      });
+    },
+    [bitsLoaded, pieceId, music.file, setHardBitsData, reloadHardBits],
+  );
+  const removeBit = useCallback(
+    (bitId: string) => {
+      if (!bitsLoaded) {
+        console.warn('dewidebug hard bit not removed: the saved list has not loaded', {
+          file: music.file,
+          bit: bitId,
+        });
+        return;
+      }
+      setHardBitsData((data) => ({
+        files: {
+          ...(data?.files ?? {}),
+          [music.file]: (data?.files[music.file] ?? []).filter((b) => b.id !== bitId),
+        },
+      }));
+      api.removeHardBit(pieceId, music.file, bitId).catch((error: unknown) => {
+        console.warn('dewidebug hard bit remove failed; reloading', {
+          bit: bitId,
+          error: String(error),
+        });
         reloadHardBits();
       });
     },
@@ -1191,18 +1221,15 @@ export function PlayAlong({
       loopRangeText(perf, loop) ?? units.loopBars(fromBar, toBar),
     );
     if (!name?.trim()) return;
-    saveBits([
-      ...bits,
-      {
-        id: newId(),
-        name: name.trim(),
-        ...loop,
-        fromBar,
-        toBar,
-        bestSpeed: 0,
-      },
-    ]);
-  }, [prefs.loop, perf, bitsLoaded, bits, saveBits]);
+    addBit({
+      id: newId(),
+      name: name.trim(),
+      ...loop,
+      fromBar,
+      toBar,
+      bestSpeed: 0,
+    });
+  }, [prefs.loop, perf, bitsLoaded, addBit]);
   const pickWritten = useCallback(
     (source: ScoreNote | null) => {
       if (!source || !perf) {
@@ -1831,7 +1858,7 @@ export function PlayAlong({
                 aria-label={tips.playAlong.forget(b.name)}
                 onClick={() => {
                   if (!window.confirm(strings.playAlong.forgetConfirm(b.name))) return;
-                  saveBits(bits.filter((x) => x.id !== b.id));
+                  removeBit(b.id);
                 }}
               >
                 ✕

@@ -663,6 +663,26 @@ describe('HTTP API with two people', () => {
     expect((await bests(id, 'a.mscz', WIFE))[0]?.bestSpeed).toBe(0.4);
   });
 
+  it('forgets one hard bit with DELETE, keeps a bit another device added, and ignores a bit that is gone', async () => {
+    const id = await pieceWithTwoFiles();
+    await app.request(`/api/pieces/${id}/hard-bits/a.mscz`, as(DEWI, send('PUT', [bit('a1')])));
+    await app.request(`/api/pieces/${id}/hard-bits/a.mscz`, as(DEWI, send('PUT', [bit('a2')])));
+    const removed = await app.request(
+      `/api/pieces/${id}/hard-bits/a.mscz/a1`,
+      as(DEWI, { method: 'DELETE' }),
+    );
+    expect(removed.status).toBe(200);
+    expect(((await removed.json()) as { files: Record<string, { id: string }[]> }).files).toEqual({
+      'a.mscz': [expect.objectContaining({ id: 'a2' })],
+    });
+    const again = await app.request(
+      `/api/pieces/${id}/hard-bits/a.mscz/a1`,
+      as(DEWI, { method: 'DELETE' }),
+    );
+    expect(again.status).toBe(200);
+    expect((await bests(id, 'a.mscz', DEWI)).map((b) => b.id)).toEqual(['a2']);
+  });
+
   it('shares one fingering between people, and refuses a finger outside 1-5', async () => {
     const id = await pieceWithTwoFiles();
     const set = await app.request(

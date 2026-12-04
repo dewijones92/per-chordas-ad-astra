@@ -1002,9 +1002,38 @@ describe('DataRepo hard bits', () => {
     const stored = await repo.getHardBits(piece.id);
     expect(Object.keys(stored.files)).toEqual(['b.mscz', 'a.mscz']);
     expect(stored.files['b.mscz']?.[0]?.name).toBe('Coda');
-    await repo.putFileHardBits(piece.id, a.file, []);
+    await repo.removeHardBit(piece.id, a.file, 'b1');
     expect(changes.descriptions.at(-1)).toBe("Remove hard bit 'The run' in 'Gran Vals' (a.mscz)");
     expect(Object.keys((await repo.getHardBits(piece.id)).files)).toEqual(['b.mscz']);
+  });
+
+  it('removes one hard bit by id and keeps the others, whatever list the device last saw', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', name: 'Opening' })]);
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'x', name: 'Fast run' })]);
+    await repo.removeHardBit(piece.id, a.file, 'a1');
+    expect((await repo.getHardBits(piece.id)).files['a.mscz']?.map((b) => b.id)).toEqual(['x']);
+    const writes = changes.descriptions.length;
+    await repo.removeHardBit(piece.id, a.file, 'a1');
+    expect(changes.descriptions).toHaveLength(writes);
+    expect((await repo.getHardBits(piece.id)).files['a.mscz']?.map((b) => b.id)).toEqual(['x']);
+  });
+
+  it('keeps the stored best speeds when a list names a bit again, and files the sender’s own best for a new one', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0 })]);
+    await repo.putHardBitBest(piece.id, a.file, 'a1', { bestSpeed: 0.9 });
+    await repo.putFileHardBits(piece.id, a.file, [
+      bit({ id: 'a1', name: 'Renamed', bestSpeed: 0 }),
+      bit({ id: 'y', bestSpeed: 0.5 }),
+    ]);
+    const stored = (await repo.getHardBits(piece.id)).files['a.mscz'];
+    expect(stored?.map((b) => [b.id, b.name, b.bestSpeed])).toEqual([
+      ['a1', 'Renamed', 0.9],
+      ['y', 'The run', 0.5],
+    ]);
   });
 
   it('keeps a hard bit another device added when a stale list from this one arrives', async () => {

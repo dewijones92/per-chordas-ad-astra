@@ -43,10 +43,16 @@ export function mergeHardBitsFrom(
   incoming: readonly HardBit[],
   stored: readonly HardBit[],
 ): HardBit[] {
-  const before = new Map(stored.map((b) => [b.id, b]));
-  return incoming.map(({ best: _ignored, ...bit }) => {
-    const old = before.get(bit.id);
-    if (old) return { ...bit, bestSpeed: old.bestSpeed, ...(old.best ? { best: old.best } : {}) };
-    return withBest(person, { ...bit, bestSpeed: 0 }, bit.bestSpeed);
+  const sent = new Map(incoming.map((b) => [b.id, b]));
+  const have = new Set(stored.map((b) => b.id));
+  const updated = stored.map((old) => {
+    const bit = sent.get(old.id);
+    if (!bit) return old;
+    const { best: _ignored, ...fields } = bit;
+    return { ...fields, bestSpeed: old.bestSpeed, ...(old.best ? { best: old.best } : {}) };
   });
+  const added = incoming
+    .filter((b) => !have.has(b.id))
+    .map(({ best: _ignored, ...bit }) => withBest(person, { ...bit, bestSpeed: 0 }, bit.bestSpeed));
+  return [...updated, ...added];
 }

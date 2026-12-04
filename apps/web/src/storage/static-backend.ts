@@ -526,6 +526,10 @@ export function createStaticApi() {
       tracked('hard bits', () =>
         runRepo((r) => r.putFileHardBits(id as Slug, file as FileName, bits)),
       ),
+    removeHardBit: (id: string, file: string, bit: string) =>
+      tracked('hard bits', () =>
+        runRepo((r) => r.removeHardBit(id as Slug, file as FileName, bit)),
+      ),
     putHardBitBest: (id: string, file: string, bit: string, bestSpeed: number) =>
       tracked('hard bits', () =>
         runRepo((r) => r.putHardBitBest(id as Slug, file as FileName, bit, { bestSpeed })),

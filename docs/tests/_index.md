@@ -142,6 +142,11 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   mocked so each request is settled by hand. Stroke a is saved, b is drawn, the tab is hidden (a keepalive request while
   the first is in flight), the first request fails and the second succeeds: a must still reach the server. Red before
   the fix because the keepalive save sent only b and the newer document then counted as confirmed.
+- Hard bits saved one at a time (`apps/server/test/data-repo.test.ts` 'DataRepo hard bits', `http.test.ts`,
+  `apps/web/test/static-backend.test.ts`): saving [a1], then [a1, x] from one device and [a1, y] from a stale one must
+  leave a1, x and y (red before the fix: the stale list deleted x); `removeHardBit` removes one bit by id, keeps the
+  rest, and removing a bit that is gone writes nothing; naming a bit again keeps its stored best speeds; `DELETE
+  …/hard-bits/<file>/<bit>` and the static `removeHardBit` do the same.
 
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
