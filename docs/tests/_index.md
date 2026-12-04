@@ -138,6 +138,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   with one `piece.json` per local piece; connecting to a Drive that already holds another device's piece must still
   copy this browser's three; the notice says how many pieces were copied; reconnecting after a finished copy must not
   bring back a piece deleted from Drive. Red before the fix because the copy ran only when Drive held no pieces.
+- Drawing saves overlapping a tab hide (`apps/web/test/use-annotations-save.test.tsx`): `useAnnotations` with the API
+  mocked so each request is settled by hand. Stroke a is saved, b is drawn, the tab is hidden (a keepalive request while
+  the first is in flight), the first request fails and the second succeeds: a must still reach the server. Red before
+  the fix because the keepalive save sent only b and the newer document then counted as confirmed.
 
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.

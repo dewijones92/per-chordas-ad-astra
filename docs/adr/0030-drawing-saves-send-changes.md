@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-11-04
-updated: 2026-11-04
+updated: 2026-12-04
 ---
 
 # 0030 · Drawing saves send what changed, not the whole drawing
@@ -29,8 +29,12 @@ CLAUDE.md gotcha "never send a whole document to change one part of it" names th
   sends `PUT` gets an error strip and a reload fixes it.
 - **One save in flight at a time.** A change made while a save is on its way waits for it, then sends its own
   difference from what was confirmed. Without this, a stamp added and removed between two overlapping saves was never
-  named in the second one, and the server kept it. The keepalive save on leaving the page cannot wait, so it sends the
-  difference from the save in flight.
+  named in the second one, and the server kept it. The keepalive save on leaving the page cannot wait, so it goes out
+  alongside the save in flight. It sends the difference from the last **confirmed** document, not from the save in
+  flight (changed 4 Dec 2026): when it sent only the difference from the save in flight and that save then failed
+  while the keepalive one succeeded, the newer document became the confirmed one and the failed save's strokes were
+  never sent again. The change set is an upsert by id, so naming a stroke twice is harmless; an identical document is
+  not sent twice.
 
 ## Consequences
 

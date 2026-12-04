@@ -77,9 +77,18 @@ export function useAnnotations(pieceId: string, file: string, layer: AnnotationL
         }
         return;
       }
-      const base = sending ?? confirmed.current;
-      if (doc === base) return;
+      const base = confirmed.current;
+      if (doc === base || doc === sending) return;
       const changes = diffAnnotations(base, doc);
+      if (sending !== null) {
+        console.info('dewidebug annotations hide-time save sends everything not yet confirmed', {
+          pieceId,
+          file,
+          layer,
+          put: Object.values(changes.put).reduce((n, items) => n + items.length, 0),
+          remove: changes.remove.length,
+        });
+      }
       if (isNoChange(changes)) {
         console.info('dewidebug annotations unchanged since the last save; nothing sent', {
           pieceId,

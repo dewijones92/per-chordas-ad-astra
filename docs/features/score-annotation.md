@@ -1,7 +1,7 @@
 ---
 title: Score viewer and annotation
 status: shipped
-updated: 2026-11-11
+updated: 2026-12-04
 ---
 
 # Score viewer and annotation
@@ -36,7 +36,8 @@ bar scrolls back to it.
 
 **Saving.** 800 ms after the last change what changed since the last save is sent (`PATCH`: the marks added or
 edited, and the ids removed; ADR 0030), and the server applies it to what it holds, so marks made meanwhile in
-another tab or by the other person are kept. It describes which pages changed. Hiding the page or leaving the piece sends a keepalive save and a flush. A failed save is retried
+another tab or by the other person are kept. It describes which pages changed. Hiding the page or leaving the piece sends a keepalive save and a flush; when a save is already on its way the
+keepalive one carries everything not yet confirmed, so a save that then fails cannot lose its strokes. A failed save is retried
 (2 s, 5 s, 15 s, then every 30 s) with a visible "Drawings not saved yet" strip; if the existing drawings could not
 be loaded, drawing is paused (with Retry) so a save can never overwrite them.
 
