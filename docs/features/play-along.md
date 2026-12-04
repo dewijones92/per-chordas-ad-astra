@@ -211,8 +211,8 @@ keyboard from above, like the bird's-eye piano videos.
   Enter (the box applies on Enter or when you leave it, so typing 50 never plays at 5% on the way). Speed, the
   speed-up step and stop, the loop and the switch are remembered per file, on every device.
   **✅ Only after a clean pass** (the clean-pass gate, 4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md))
-  sits beside the speed-up field, always shown and greyed out unless **🎮 Rhythm** is on and **📈 Speed up each loop**
-  is ticked. Ticked, the loop only speeds up after a pass whose accuracy (hits over every note asked for plus every
+  appears beside the speed-up field once **📈 Speed up each loop** is ticked, greyed out until **🎮 Rhythm** is on (it
+  used to be shown all the time, greyed out, and that extra row pushed the falling notes down the screen). Ticked, the loop only speeds up after a pass whose accuracy (hits over every note asked for plus every
   wrong key, the same figure as the Rhythm card) reached **at least** the chosen percent (90% to start with) for the
   chosen number of passes **in a row** (1 to 5), and a hard bit's best speed is only raised by such a pass. A pass that
   was not clean either **⏸️ Hold**s the speed (the default) or **⏪ Step back**s by one step, never below the speed you

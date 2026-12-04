@@ -715,10 +715,14 @@ test('the clean-pass gate holds the speed and the best speed after a pass nobody
   const gate = page.getByTestId('playalong-clean');
   const verdict = page.getByTestId('playalong-clean-verdict');
   const speed = page.getByTestId('playalong-speed');
+  await expect(gate).toHaveCount(0);
+  await page.getByTestId('playalong-ramp').check();
   await expect(gate).toBeDisabled();
   await expect(page.getByTestId('playalong-clean-accuracy')).toBeDisabled();
   await expect(page.getByTestId('playalong-clean-runs')).toBeDisabled();
   await expect(page.getByTestId('playalong-clean-miss').getByRole('button').first()).toBeDisabled();
+  await page.getByTestId('playalong-ramp').uncheck();
+  await expect(gate).toHaveCount(0);
 
   await page.getByLabel('Play-along speed').fill('50');
   await page.getByRole('button', { name: 'From here' }).click();
@@ -731,7 +735,7 @@ test('the clean-pass gate holds the speed and the best speed after a pass nobody
 
   await page.getByTestId('playalong-rhythm').click();
   await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
-  await expect(gate).toBeDisabled();
+  await expect(gate).toHaveCount(0);
   await page.getByTestId('playalong-ramp').check();
   await expect(gate).toBeEnabled();
   await gate.check();

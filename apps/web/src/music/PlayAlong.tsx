@@ -1782,70 +1782,72 @@ export function PlayAlong({
             </>
           )}
         </span>
-        <span
-          className="playalong-field playalong-clean"
-          title={cleanReady ? tips.playAlong.clean : tips.playAlong.cleanNeedsRhythm}
-        >
-          <label className="playalong-field">
-            <input
-              type="checkbox"
-              checked={prefs.cleanGate}
+        {prefs.ramp && (
+          <span
+            className="playalong-field playalong-clean"
+            title={cleanReady ? tips.playAlong.clean : tips.playAlong.cleanNeedsRhythm}
+          >
+            <label className="playalong-field">
+              <input
+                type="checkbox"
+                checked={prefs.cleanGate}
+                disabled={!cleanReady}
+                data-testid="playalong-clean"
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  updatePrefs((p) => ({ ...p, cleanGate: checked }));
+                }}
+              />
+              {strings.playAlong.clean}
+            </label>
+            <span className="playalong-ramp-part">
+              <span className="muted">{units.atLeast}</span>
+              <PercentInput
+                value={prefs.cleanAccuracy}
+                min={CLEAN_MIN_ACCURACY}
+                max={CLEAN_MAX_ACCURACY}
+                step={CLEAN_ACCURACY_STEP}
+                label={tips.playAlong.cleanAccuracy}
+                testId="playalong-clean-accuracy"
+                disabled={!cleanReady}
+                onChange={(cleanAccuracy) => {
+                  updatePrefs((p) => ({
+                    ...p,
+                    cleanAccuracy: Math.round(cleanAccuracy * 100) / 100,
+                  }));
+                }}
+              />
+            </span>
+            <span className="playalong-ramp-part">
+              <CountInput
+                value={prefs.cleanRuns}
+                min={CLEAN_MIN_RUNS}
+                max={CLEAN_MAX_RUNS}
+                label={tips.playAlong.cleanRuns}
+                testId="playalong-clean-runs"
+                disabled={!cleanReady}
+                onChange={(cleanRuns) => {
+                  updatePrefs((p) => ({ ...p, cleanRuns }));
+                }}
+              />
+              <span className="muted">{units.inARow}</span>
+            </span>
+            <Choice
+              title={tips.playAlong.cleanMiss}
+              value={prefs.cleanMiss}
+              options={CLEAN_MISSES.map((miss) => ({
+                value: miss,
+                label: strings.playAlong.cleanMiss[miss],
+                tip: tips.playAlong.cleanMisses[miss],
+              }))}
+              testId="playalong-clean-miss"
               disabled={!cleanReady}
-              data-testid="playalong-clean"
-              onChange={(e) => {
-                const checked = e.target.checked;
-                updatePrefs((p) => ({ ...p, cleanGate: checked }));
-              }}
-            />
-            {strings.playAlong.clean}
-          </label>
-          <span className="playalong-ramp-part">
-            <span className="muted">{units.atLeast}</span>
-            <PercentInput
-              value={prefs.cleanAccuracy}
-              min={CLEAN_MIN_ACCURACY}
-              max={CLEAN_MAX_ACCURACY}
-              step={CLEAN_ACCURACY_STEP}
-              label={tips.playAlong.cleanAccuracy}
-              testId="playalong-clean-accuracy"
-              disabled={!cleanReady}
-              onChange={(cleanAccuracy) => {
-                updatePrefs((p) => ({
-                  ...p,
-                  cleanAccuracy: Math.round(cleanAccuracy * 100) / 100,
-                }));
+              onChange={(cleanMiss) => {
+                updatePrefs((p) => ({ ...p, cleanMiss }));
               }}
             />
           </span>
-          <span className="playalong-ramp-part">
-            <CountInput
-              value={prefs.cleanRuns}
-              min={CLEAN_MIN_RUNS}
-              max={CLEAN_MAX_RUNS}
-              label={tips.playAlong.cleanRuns}
-              testId="playalong-clean-runs"
-              disabled={!cleanReady}
-              onChange={(cleanRuns) => {
-                updatePrefs((p) => ({ ...p, cleanRuns }));
-              }}
-            />
-            <span className="muted">{units.inARow}</span>
-          </span>
-          <Choice
-            title={tips.playAlong.cleanMiss}
-            value={prefs.cleanMiss}
-            options={CLEAN_MISSES.map((miss) => ({
-              value: miss,
-              label: strings.playAlong.cleanMiss[miss],
-              tip: tips.playAlong.cleanMisses[miss],
-            }))}
-            testId="playalong-clean-miss"
-            disabled={!cleanReady}
-            onChange={(cleanMiss) => {
-              updatePrefs((p) => ({ ...p, cleanMiss }));
-            }}
-          />
-        </span>
+        )}
         {prefs.compact && loopControls}
         <button
           type="button"
