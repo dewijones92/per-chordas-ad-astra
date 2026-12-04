@@ -103,7 +103,14 @@ export class SyncEngine {
 
     await this.ensureIgnored();
 
-    if ((await this.git(['status', '--porcelain'])).stdout.trim() !== '') {
+    const conflict = await this.autostashConflict();
+    if (conflict) {
+      this.lastError = conflict;
+      this.log.error(
+        { conflict },
+        'dewidebug sync init: an earlier rebase left conflicting edits, not committing the working tree',
+      );
+    } else if ((await this.git(['status', '--porcelain'])).stdout.trim() !== '') {
       this.log.warn(
         'dewidebug sync init: uncommitted files from before a restart, committing them',
       );
@@ -197,6 +204,14 @@ export class SyncEngine {
     const descriptions = this.pending.splice(0);
     this.activity = 'committing';
     try {
+      const conflict = await this.autostashConflict();
+      if (conflict) {
+        this.log.error(
+          { reason, conflict },
+          'dewidebug sync commit refused: conflicting edits from a rebase are still in the working tree',
+        );
+        throw new Error(conflict);
+      }
       await this.git(['add', '-A']);
       const changed = (await this.git(['status', '--porcelain'])).stdout.trim();
       if (changed === '') {
@@ -259,12 +274,20 @@ export class SyncEngine {
             await this.git(['rebase', '--abort']).catch(() => undefined);
             throw rebaseError;
           }
+          const conflict = await this.autostashConflict();
+          if (conflict) {
+            this.log.error(
+              { conflict },
+              'dewidebug sync rebase finished but the autostash could not be re-applied; edits kept in the git stash',
+            );
+            throw new Error(conflict);
+          }
         });
         await this.git(['push', '-q', 'origin', `HEAD:${branch}`]);
       }
       this.unpushed = await this.countUnpushed();
       this.lastPushAt = this.now().toISOString();
-      this.lastError = null;
+      this.lastError = this.commitError;
       this.retryAttempt = 0;
       this.log.info({ reason, unpushed: this.unpushed }, 'dewidebug sync pushed to GitHub');
     } catch (error) {
@@ -318,6 +341,17 @@ export class SyncEngine {
       { ignored: IGNORED },
       'dewidebug sync init: added the state folder to .gitignore',
     );
+  }
+
+  private async autostashConflict(): Promise<string | null> {
+    const unmerged = (await this.git(['diff', '--name-only', '--diff-filter=U'])).stdout
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+    const stashed = (await this.git(['stash', 'list'])).stdout.trim() !== '';
+    if (unmerged.length === 0 && !stashed) return null;
+    const files = unmerged.length > 0 ? unmerged.join(', ') : 'files in the working tree';
+    return `Edits made while GitHub changed conflict with GitHub's copy (${files}); they are kept in the git stash on the Pi, so nothing is committed until someone runs git stash pop and resolves them`;
   }
 
   private async hasCommits(): Promise<boolean> {

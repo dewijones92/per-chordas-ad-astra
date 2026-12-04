@@ -24,6 +24,11 @@ make an unreadable history; a Save button loses work.
   non-fast-forward push fetches, rebases and retries once.
 - Every git command is cut off after 120 s, except a **push, which gets 15 minutes** (`pushTimeoutMs`, 4 Dec 2026):
   a backlog of 50 to 100 MB tracks on a slow uplink used to be killed at 120 s and restart from nothing on every retry.
+- The rebase uses `--autostash`, because a save can land between a commit and the rebase. If git cannot re-apply that
+  stash over what GitHub changed, the working tree holds conflict markers and the edit sits in `git stash`. The engine
+  checks for unmerged paths or a leftover stash after the rebase, at every commit and at startup, and refuses to commit
+  (and so never runs `git add -A` over the markers): the status says so (`Not committed`, with the files in the
+  tooltip) until someone runs `git stash pop` on the Pi and resolves it (4 Dec 2026).
 - The UI pill shows the real state: _Saving…_ → _Saved on Pi_ → _In GitHub_, or _GitHub unreachable_
   with the next retry time.
 

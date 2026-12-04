@@ -35,13 +35,18 @@ The pill in the header:
 | Saved on Pi                    | on disk, commit or push pending; click to push now                                                        |
 | In GitHub                      | everything is pushed                                                                                      |
 | GitHub unreachable             | committed on the Pi, retry time in the tooltip                                                            |
-| Not committed                  | on the Pi's disk but git could not commit (e.g. a stale lock); retried with backoff, error in the tooltip |
+| Not committed                  | on the Pi's disk but git could not commit (a stale lock, or conflicting edits left by a rebase); retried with backoff, error in the tooltip |
 | Not saved / Server unreachable | the browser could not reach the server; the change is not safe                                            |
 
 A failed save keeps the pill red until that same kind of save (drawing, practice log, metronome, hard bits and so on)
 succeeds; a different kind succeeding no longer hides it (4 Dec 2026: any success used to clear every error, so a
 practice-log entry that never saved vanished from the pill when the next drawing saved). With several failures
 outstanding the newest is shown, and each clears on its own success.
+
+If a save lands while a push is being rebased over a newer GitHub copy of the same file, git cannot always put the save
+back; the pill shows `Not committed` with the conflicting files in its tooltip, nothing more is committed (so conflict
+markers never reach the data repo), and the edit waits in `git stash` on the Pi until someone runs `git stash pop` and
+resolves it (4 Dec 2026).
 
 Git commands are cut off after 120 s, but a push has 15 minutes so a big backlog of tracks can finish uploading on a
 slow connection (4 Dec 2026).
