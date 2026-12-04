@@ -361,8 +361,9 @@ test('hard bits that failed to load cannot be overwritten by saving a new one', 
   );
   await page.reload();
   await expect(page.getByTestId('playalong-canvas')).toBeVisible();
-  await dragBars(page, 1, 2);
   await expect(page.getByTestId('hard-bits-error')).toBeVisible();
+  await dragBars(page, 0, 1);
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–2');
   await expect(page.getByTestId('save-hard-bit')).toHaveCount(0);
 
   failing = false;

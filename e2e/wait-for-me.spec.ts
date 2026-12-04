@@ -50,6 +50,11 @@ async function start(page: Page): Promise<void> {
   await expect(page.getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'true');
 }
 
+async function startAfterCountIn(page: Page): Promise<void> {
+  await page.getByTestId('playalong-countin').check();
+  await start(page);
+}
+
 async function waitingAt(page: Page): Promise<number[]> {
   await expect(panel(page)).toHaveAttribute('data-waiting', 'true', { timeout: 10_000 });
   return pitchesOf(panel(page), 'data-expected');
@@ -665,7 +670,7 @@ test('Rhythm mode in a loop grades the second pass like the first: nothing is mi
   const rhythm = page.getByTestId('rhythm-panel');
   await expect(rhythm).toBeVisible();
 
-  await start(page);
+  await startAfterCountIn(page);
   await playLoopTwice(page, { margin: 0.03, fromPass: 0, timeoutMs: 20_000 });
 
   await expect(rhythm).toHaveAttribute('data-missed', '0');
@@ -690,7 +695,7 @@ test('the Rhythm result says whether you rush or drag, in real milliseconds, onc
   await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('rhythm-panel')).toBeVisible();
 
-  await start(page);
+  await startAfterCountIn(page);
   await playLoopTwice(page, { margin: 0.05, fromPass: 0, timeoutMs: 20_000 });
   await page.keyboard.press('Space');
 
@@ -837,7 +842,7 @@ test('a pass played on any key never raises the best speed of a hard bit, and on
   const anyKey = page.getByTestId('rhythm-anykey');
   await anyKey.check();
 
-  await start(page);
+  await startAfterCountIn(page);
   await playLoopTwice(page, { margin: 0.03, fromPass: 0, timeoutMs: 30_000, anyPitch: 100 });
   const hits = async () =>
     (await number(rhythm, 'data-perfect')) + (await number(rhythm, 'data-good'));

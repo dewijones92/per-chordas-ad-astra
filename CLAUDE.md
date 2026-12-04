@@ -207,6 +207,10 @@ With no `DATA_REMOTE` it keeps a local-only git repo (dev mode).
 - **The played wrap is noticed only by the 25 ms pump tick, but a press is judged at once.** A key that lands between
   the two reached a session still on the old pass and was graded wrong. Call `player.deliverDueBeforeJudging()` before
   judging any press against loop state. (Rhythm second pass, CI, 4 Dec 2026.)
+- **A scripted press on the first note of a pass needs the count-in.** The page stalls for 150 to 300 ms just after
+  Play, longer than the 180 ms Rhythm window at half speed, so an e2e that presses the target at position 0 straight
+  after Play loses it on a slow runner (CI, 4 Dec 2026). Start such tests with `startAfterCountIn`; and wait for
+  anything that appears above the bar strip (an error line) before dragging on it.
 - **Never nest repo gate writes.** `CoreRepo.locked()` takes `gate.write`, which waits while an exclusive section (a
   commit or rebase) is waiting, and an exclusive section waits for every writer. A `locked()` inside another `locked()`
   therefore hangs the server for ever if a commit asks for the gate between the two. Do one lock, release it, then take
