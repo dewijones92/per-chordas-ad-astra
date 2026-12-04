@@ -82,7 +82,7 @@ describe('rankToday: hard bits', () => {
       id: string,
       bestSpeed: number,
       bestHand: { right?: number; left?: number },
-    ): TodayBit => ({ ...bit(id, bestSpeed), bestHand }) as TodayBit;
+    ): TodayBit => ({ ...bit(id, bestSpeed), bestHand });
     const f = facts(
       piece('p', { bits: [withHands('right-only', 0, { right: 1 })] }),
       piece('q', { bits: [withHands('left-and-both', 0.6, { left: 0.4 })] }),

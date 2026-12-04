@@ -297,7 +297,8 @@ it('credits a press just before the played wrap to the first note of the next pa
   nextTarget = 1;
   waitingForWrap = true;
 
-  while (clock.now < passEndsAt + Math.max(...DOWNBEAT_TARGETS) + 0.1) tick(clock.now + STEP_SECONDS);
+  while (clock.now < passEndsAt + Math.max(...DOWNBEAT_TARGETS) + 0.1)
+    tick(clock.now + STEP_SECONDS);
   const stats = result.current.rhythmStats;
   expect({
     missed: stats.missed,
