@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RepoGate } from '../src/store/repo-gate.ts';
-import { commitMessage } from '../src/store/sync-engine.ts';
+import { commitMessage, type SyncEngine } from '../src/store/sync-engine.ts';
 import { engineFor, gitIn, makeBareRemote, tempDir, waitFor } from './helpers.ts';
 
 describe('commitMessage', () => {
@@ -116,6 +116,50 @@ describe('SyncEngine against a bare remote', () => {
     expect(status.phase).toBe('clean');
     const subjects = gitIn(remote, 'log', '--format=%s', 'main').trim().split('\n');
     expect(subjects.slice(0, 2)).toEqual(['Edited in the app', 'Edited on GitHub']);
+    await engine.close();
+  });
+
+  it('reports a conflict between an uncommitted edit and GitHub, and never commits the markers', async () => {
+    let armed = false;
+    const engine: SyncEngine = engineFor(
+      dir,
+      remote,
+      { idleMs: 60_000, retryDelaysMs: [60_000] },
+      undefined,
+      (git) => async (args) => {
+        if (armed && args[0] === 'fetch') {
+          armed = false;
+          await writeFile(join(dir, 'shared.txt'), 'local edit\n');
+          engine.markDirty('Edit shared locally');
+        }
+        return git(args);
+      },
+    );
+    await engine.init();
+    await waitFor(() => engine.status().phase === 'clean');
+    await writeFile(join(dir, 'shared.txt'), 'base\n');
+    engine.markDirty('Add shared');
+    await engine.flush('test');
+
+    const other = join(root, 'other');
+    gitIn(root, 'clone', '-q', remote, other);
+    await writeFile(join(other, 'shared.txt'), 'remote edit\n');
+    gitIn(other, 'add', '-A');
+    gitIn(other, 'commit', '-q', '-m', 'Edited on GitHub');
+    gitIn(other, 'push', '-q', 'origin', 'main');
+
+    await writeFile(join(dir, 'here.txt'), 'y');
+    engine.markDirty('Edit here');
+    armed = true;
+    const first = await engine.flush('test');
+    expect(first.lastError).toMatch(/conflict/i);
+    expect(first.phase).not.toBe('clean');
+
+    const second = await engine.flush('test again');
+    expect(second.phase).toBe('commit-failed');
+    expect(second.lastError).toMatch(/conflict/i);
+    expect(gitIn(remote, 'show', 'main:shared.txt')).toBe('remote edit\n');
+    expect(gitIn(dir, 'log', '-1', '--format=%s').trim()).not.toBe('Edit shared locally');
     await engine.close();
   });
 
