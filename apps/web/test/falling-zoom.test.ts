@@ -8,6 +8,7 @@ import {
   CHORD_PX,
   FINGER_COLOUR,
   FINGER_PX,
+  GHOST_COLOUR,
   SUGGESTED_COLOUR,
   geometry,
   LABEL_PX,
@@ -15,6 +16,7 @@ import {
   type FallingView,
 } from '../src/music/falling.ts';
 import type { PerfNote, Performance } from '../src/music/performance.ts';
+import type { TakeNote } from '../src/music/take.ts';
 
 interface Text {
   text: string;
@@ -558,5 +560,83 @@ describe('playing from memory on the falling notes', () => {
     const y = g.notesHeight - 1.2 * g.pxPerSecond;
     expect(noteAt(open, x, y)?.pitch).toBe(64);
     expect(noteAt({ ...open, concealed }, x, y)).toBeNull();
+  });
+});
+
+interface Shape {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  stroke?: string;
+}
+
+function shapesContext(): { ctx: CanvasRenderingContext2D; shapes: Shape[] } {
+  const shapes: Shape[] = [];
+  const state: Record<string, unknown> = { font: '' };
+  const ctx = new Proxy(state, {
+    get(target, prop: string) {
+      if (prop === 'roundRect')
+        return (x: number, y: number, w: number, h: number) => {
+          shapes.push({ x, y, w, h });
+        };
+      if (prop === 'stroke')
+        return () => {
+          const last = shapes.at(-1);
+          if (last) last.stroke = String(target['strokeStyle']);
+        };
+      if (prop === 'measureText') return (text: string) => ({ width: text.length * 7 });
+      if (prop in target) return target[prop];
+      return () => undefined;
+    },
+    set(target, prop: string, value: unknown) {
+      target[prop] = value;
+      return true;
+    },
+  }) as unknown as CanvasRenderingContext2D;
+  return { ctx, shapes };
+}
+
+const ghost = (pitch: number, start: number, end: number): TakeNote => ({
+  pitch,
+  velocity: 80,
+  start,
+  end,
+});
+
+describe('the ghosts of a recorded take', () => {
+  const base = () => view(perfOf([]), 3);
+
+  it('draws none, and counts none, when there is no take', () => {
+    expect(drawFalling(recordingContext().ctx, base()).ghosts).toBe(0);
+  });
+
+  it('counts the ghosts in the window that sit on the keyboard', () => {
+    const ghosts = [
+      ghost(62, 1, 1.5),
+      ghost(71, 2, 2.5),
+      ghost(20, 1, 1.5),
+      ghost(60, 50, 51),
+      ghost(60, -5, -4),
+    ];
+    expect(drawFalling(recordingContext().ctx, { ...base(), ghosts }).ghosts).toBe(2);
+  });
+
+  it('draws a ghost over the key of the pitch that was played, not the score transpose', () => {
+    const { ctx, shapes } = shapesContext();
+    const v = { ...base(), transpose: 2, ghosts: [ghost(62, 1, 1.5)] };
+    drawFalling(ctx, v);
+    const g = geometry(v);
+    const key = g.layout.keys.find((k) => k.pitch === 62);
+    if (!key) throw new Error('no D4');
+    const inNotes = shapes.filter((s) => s.y < g.notesHeight);
+    expect(inNotes).toHaveLength(1);
+    expect(inNotes[0]?.x).toBeCloseTo(key.x + 1, 3);
+    expect(inNotes[0]?.stroke).toBe(GHOST_COLOUR);
+  });
+
+  it('draws ghosts even for a lane that is hidden', () => {
+    const v = { ...base(), hidden: new Set([0]), ghosts: [ghost(62, 1, 1.5)] };
+    expect(drawFalling(recordingContext().ctx, v).ghosts).toBe(1);
   });
 });

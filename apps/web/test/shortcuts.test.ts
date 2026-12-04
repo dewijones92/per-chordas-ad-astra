@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TOOL_KEYS } from '../src/annotate/tools.ts';
+import { computerKeyPitch, octaveShiftOf } from '../src/music/computer-keys.ts';
 import { fingerKeyOf, ownsKey, shortcutOf } from '../src/ui/shortcuts.ts';
 
 function press(key: string, target: EventTarget | null, mods: KeyboardEventInit = {}) {
@@ -73,6 +74,21 @@ describe('the shortcut table', () => {
     expect(shortcutOf(press('b', body))).toBe('toggleLoop');
     expect(shortcutOf(press('c', body))).toBe('toggleCompact');
     expect(shortcutOf(press('x', body))).toBeNull();
+  });
+
+  it('maps Q to recording a take, in either case, and nowhere a text box keeps it', () => {
+    expect(shortcutOf(press('q', document.body))).toBe('recordTake');
+    expect(shortcutOf(press('Q', document.body))).toBe('recordTake');
+    expect(shortcutOf(press('q', input('text')))).toBeNull();
+    expect(shortcutOf(press('q', document.createElement('select')))).toBeNull();
+    expect(shortcutOf(press('q', document.body, { ctrlKey: true }))).toBeNull();
+  });
+
+  it('keeps Q off the piano letters and off every drawing tool key', () => {
+    expect(Object.keys(TOOL_KEYS)).not.toContain('q');
+    expect(Object.keys(TOOL_KEYS)).not.toContain('Q');
+    expect(computerKeyPitch('KeyQ', 60)).toBeNull();
+    expect(octaveShiftOf('KeyQ')).toBeNull();
   });
 
   it('never clashes with any drawing tool key', () => {
