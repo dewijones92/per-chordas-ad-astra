@@ -133,6 +133,12 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   fix because appends wrote back the cached copy, nothing queued writes per path, and `pageSize=1` took whichever file
   Drive listed first.
 
+- First Drive connect (`apps/web/test/static-drive-connect.test.ts`): `StaticStorageManager.connectDrive` against the
+  Drive fake with the token and account calls mocked. A copy whose fourth upload fails and then reconnects must end
+  with one `piece.json` per local piece; connecting to a Drive that already holds another device's piece must still
+  copy this browser's three; the notice says how many pieces were copied; reconnecting after a finished copy must not
+  bring back a piece deleted from Drive. Red before the fix because the copy ran only when Drive held no pieces.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 

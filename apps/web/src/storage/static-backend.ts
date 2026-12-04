@@ -39,19 +39,23 @@ import {
   type SyncStatus,
 } from '@pcaa/shared';
 import { ApiError, AuthExpiredError } from '../api/errors.ts';
+import { strings, tips } from '../strings.ts';
 import { saves } from '../sync/saves.ts';
+import { copyMissingToDrive, CopyToDriveError, type CopyReport } from './copy-to-drive.ts';
 import {
   fetchDriveAccount,
   readCachedDriveAccount,
   readCachedToken,
+  readDriveCopied,
   requestDriveToken,
   revokeDriveToken,
   writeCachedDriveAccount,
   writeCachedToken,
+  writeDriveCopied,
   type DriveAccount,
 } from './drive-auth.ts';
 import { GoogleDriveFileStore } from './drive-store.ts';
-import { createBrowserLocalStore, type StoredEntry } from './idb-store.ts';
+import { createBrowserLocalStore } from './idb-store.ts';
 
 const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
 
@@ -63,6 +67,7 @@ export interface StaticStorageSnapshot {
   connecting: boolean;
   authExpired: boolean;
   error: string | null;
+  notice: string | null;
   version: number;
 }
 
@@ -90,6 +95,13 @@ function wrapRepoError(error: unknown): never {
   throw error instanceof Error ? error : new Error(String(error));
 }
 
+function connectErrorText(error: unknown): string {
+  if (error instanceof CopyToDriveError) {
+    return tips.storage.copyFailed(error.copied, error.total, error.reason);
+  }
+  return error instanceof Error ? error.message : String(error);
+}
+
 function browserLogger() {
   return {
     debug(_obj: Record<string, unknown>, _msg: string) {
@@ -105,20 +117,6 @@ function browserLogger() {
       console.error(msg, obj);
     },
   };
-}
-
-async function copyEntriesToStore(entries: readonly StoredEntry[], dest: FileStore): Promise<void> {
-  for (const entry of entries) {
-    const parts = entry.path.split('/');
-    if (entry.kind === 'text') {
-      await dest.writeText(parts, entry.text);
-    } else {
-      await dest.writeUpload(parts, entry.bytes, {
-        maxBytes: Number.MAX_SAFE_INTEGER,
-        tooLarge: () => new Error('File too large'),
-      });
-    }
-  }
 }
 
 export class StaticStorageManager {
@@ -146,6 +144,7 @@ export class StaticStorageManager {
         connecting: false,
         authExpired: false,
         error: null,
+        notice: null,
         version: 0,
       };
     } else {
@@ -158,6 +157,7 @@ export class StaticStorageManager {
         connecting: false,
         authExpired: false,
         error: null,
+        notice: null,
         version: 0,
       };
     }
@@ -186,7 +186,7 @@ export class StaticStorageManager {
       this.update({ error: 'Google Drive client ID is not configured for this build' });
       return;
     }
-    this.update({ connecting: true, error: null });
+    this.update({ connecting: true, error: null, notice: null });
     try {
       const { accessToken, expiresInSec } = await requestDriveToken(this.clientId, true);
       this.accessToken = accessToken;
@@ -194,13 +194,14 @@ export class StaticStorageManager {
       const account = await fetchDriveAccount(accessToken);
       writeCachedDriveAccount(account);
       const drive = this.createDriveStore();
-      const [drivePieces, localPieces] = await Promise.all([
-        drive.list(['pieces']),
-        this.localStore.list(['pieces']),
-      ]);
-      if (drivePieces.length === 0 && localPieces.length > 0) {
-        const entries = await this.localStore.exportEntries();
-        await copyEntriesToStore(entries, drive);
+      let report: CopyReport | null = null;
+      if (readDriveCopied(account)) {
+        console.info('dewidebug drive connect: this browser was already copied to this account', {
+          email: account.email,
+        });
+      } else {
+        report = await copyMissingToDrive(this.localStore, drive);
+        writeDriveCopied(account, true);
       }
       this.driveStore = drive;
       this.activeStore = drive;
@@ -214,17 +215,20 @@ export class StaticStorageManager {
         connecting: false,
         authExpired: false,
         error: null,
+        notice:
+          report !== null && report.copied + report.alreadyThere > 0
+            ? strings.storage.copiedToDrive(report.copied, report.alreadyThere)
+            : null,
         version: this.state.version + 1,
       });
     } catch (error) {
-      this.update({
-        connecting: false,
-        error: error instanceof Error ? error.message : String(error),
-      });
+      console.warn('dewidebug drive connect failed', { error: String(error) });
+      this.update({ connecting: false, error: connectErrorText(error) });
     }
   }
 
   disconnectDrive(): void {
+    if (this.state.account) writeDriveCopied(this.state.account, false);
     revokeDriveToken(this.accessToken);
     this.accessToken = null;
     this.driveStore?.clearCache();
@@ -240,6 +244,7 @@ export class StaticStorageManager {
       connecting: false,
       authExpired: false,
       error: null,
+      notice: null,
       version: this.state.version + 1,
     });
   }
@@ -247,7 +252,7 @@ export class StaticStorageManager {
   refresh(): void {
     this.driveStore?.clearCache();
     this.revokeBlobUrls();
-    this.update({ error: null, version: this.state.version + 1 });
+    this.update({ error: null, notice: null, version: this.state.version + 1 });
   }
 
   async resolveFileUrl(id: string, file: string): Promise<string> {

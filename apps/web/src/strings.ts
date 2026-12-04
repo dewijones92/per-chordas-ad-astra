@@ -530,6 +530,8 @@ export const strings = {
     driveFolder: '📁 Stored in Drive: Per Chordas Ad Astra',
     refreshDrive: '🔄 Refresh from Drive',
     disconnectDrive: '🚪 Switch to browser storage',
+    copiedToDrive: (copied: number, alreadyThere: number) =>
+      `✅ ${String(copied)} ${copied === 1 ? 'piece' : 'pieces'} from this browser copied to Google Drive${alreadyThere > 0 ? ` (${String(alreadyThere)} already there, left as they are)` : ''}`,
     error: (message: string) => `⚠️ ${message}`,
   },
 } as const;
@@ -855,6 +857,8 @@ export const tips = {
     driveConnected: 'Saved in your Google Drive folder (Per Chordas Ad Astra). Click for options.',
     refreshDrive: 'Reload your library from Google Drive',
     disconnectDrive: 'Sign out of Google Drive and switch back to browser-only storage',
+    copyFailed: (copied: number, total: number, reason: string) =>
+      `Copied ${String(copied)} of ${String(total)} pieces from this browser to Google Drive before it stopped: ${reason}. Sign in again to carry on where it stopped.`,
   },
 } as const;
 

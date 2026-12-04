@@ -111,6 +111,28 @@ export function writeCachedDriveAccount(account: DriveAccount | null): void {
   }
 }
 
+const COPIED_STORAGE_PREFIX = 'pcaa.drive.copied.v1:';
+
+const copiedKey = (account: DriveAccount): string =>
+  `${COPIED_STORAGE_PREFIX}${account.email ?? 'unknown'}`;
+
+export function readDriveCopied(account: DriveAccount): boolean {
+  try {
+    return localStorage.getItem(copiedKey(account)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function writeDriveCopied(account: DriveAccount, copied: boolean): void {
+  try {
+    if (copied) localStorage.setItem(copiedKey(account), new Date().toISOString());
+    else localStorage.removeItem(copiedKey(account));
+  } catch {
+    return;
+  }
+}
+
 export function readCachedToken(now = Date.now()): string | null {
   try {
     const raw = sessionStorage.getItem(TOKEN_STORAGE_KEY);

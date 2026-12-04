@@ -28,8 +28,8 @@ branch or duplicate client-side data layer would cause drift.
    - `GoogleDriveFileStore` mirrors the exact same directory tree inside a visible
      `Per Chordas Ad Astra/` folder in the signed-in user's Google Drive via Drive REST v3 and
      Google Identity Services OAuth2 (`https://www.googleapis.com/auth/drive.file`, no backend, no
-     client secret, no restricted-scope review). On first sign-in into an empty Drive folder, any
-     local IndexedDB entries are copied across automatically.
+     client secret, no restricted-scope review). On the first sign-in for an account, every piece in
+     IndexedDB that Drive does not already have is copied across, and the result is shown (decision 9).
 3. **One `ApiClient` seam.** `apps/web/src/api/client.ts` switches between the HTTP client (default
    Pi build) and `createStaticApi()` (`VITE_STORAGE_MODE=static`). Binary files resolve via
    `api.readFile` / `useFileUrl` (instant HTTP URL on Pi, cached Blob ObjectURL in static mode).
@@ -72,6 +72,19 @@ branch or duplicate client-side data layer would cause drift.
    across `readText` and `writeText` of one JSON document still trusts the read cache until **Refresh from Drive**,
    so two devices editing the same document at once can overwrite each other (drawings are saved as changes and
    loops per track for this reason; the resume state is the other whole document).
+
+9. **The first connect copies what Drive lacks, and can be resumed** (found 4 Dec 2026). It used to copy the
+   browser's pieces only when Drive held no pieces at all, so a copy that failed halfway, or a Drive that already
+   held another device's pieces, left the rest in the browser for ever with no message. `copyMissingToDrive`
+   (`copy-to-drive.ts`) now goes piece by piece: a piece counts as in Drive when its `piece.json` is there, a piece
+   is copied with `piece.json` last so a half-copied one is not mistaken for done, and files outside `pieces/`
+   (settings, setlists, the log, resume) are copied only when Drive lacks that path. The pill's Drive menu says
+   "✅ N pieces from this browser copied to Google Drive" (with how many were already there); a failure says how many
+   of how many were copied and that signing in again carries on. Once a copy finishes, a marker for that account is
+   kept in localStorage (`pcaa.drive.copied.v1:<email>`), so the reconnect after a token expiry does not copy again
+   and bring back a piece that was deleted from Drive since; switching to browser storage clears the marker, so the
+   next connect copies what was added meanwhile. A local piece whose id matches a different piece already in Drive
+   is counted as already there and left alone (nothing is merged).
 
 ## Consequences
 

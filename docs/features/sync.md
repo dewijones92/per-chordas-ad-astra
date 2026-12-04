@@ -20,6 +20,12 @@ at a time, appends (the practice log) re-read the file from Drive just before wr
 kept, a first write checks once more for a file made elsewhere, and when two files share a name the newest is used.
 Everything else a device read stays cached until **Refresh from Drive**.
 
+The first time an account connects, the pieces in this browser that Drive lacks are copied across (a piece is done once
+its `piece.json` is there), and the Drive menu says how many were copied and how many were already there. If the copy
+fails halfway the pill shows how many of how many were copied; signing in again carries on, and nothing already copied
+is sent twice. After a finished copy the same account is not copied again, so a piece deleted from Drive stays deleted
+when the sign-in is renewed (ADR 0031, decision 9).
+
 The pill in the header:
 
 | Pill                           | Meaning                                                                                                   |

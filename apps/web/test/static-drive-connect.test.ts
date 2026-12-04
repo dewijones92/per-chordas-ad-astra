@@ -1,12 +1,13 @@
 import { makePdf } from '@pcaa/fixtures';
-import { CoreRepo } from '@pcaa/shared';
+import { CoreRepo, type Slug } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as DriveAuth from '../src/storage/drive-auth.ts';
 import { GoogleDriveFileStore } from '../src/storage/drive-store.ts';
 import { StaticStorageManager } from '../src/storage/static-backend.ts';
 import { createFakeDriveFetch } from './fake-drive.ts';
 
 vi.mock('../src/storage/drive-auth.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/storage/drive-auth.ts')>()),
+  ...(await importOriginal<typeof DriveAuth>()),
   requestDriveToken: vi.fn(() => Promise.resolve({ accessToken: 'tok', expiresInSec: 3600 })),
   fetchDriveAccount: vi.fn(() =>
     Promise.resolve({ email: 'pianist@example.com', displayName: 'Pianist' }),
@@ -70,5 +71,27 @@ describe('connecting Google Drive with pieces already in this browser', () => {
     await manager.connectDrive();
     expect(manager.getSnapshot().error).toBeNull();
     expect(pieceFilesIn(fake)).toHaveLength(TITLES.length + 1);
+  });
+
+  it('says how many pieces it copied', async () => {
+    const fake = createFakeDriveFetch();
+    vi.stubGlobal('fetch', fake.fetchImpl);
+    const manager = new StaticStorageManager('client-id');
+    await seedLocalPieces(manager);
+
+    await manager.connectDrive();
+    expect(manager.getSnapshot().notice).toContain('3 pieces');
+  });
+
+  it('does not bring back a piece deleted from Drive when it reconnects later', async () => {
+    const fake = createFakeDriveFetch();
+    vi.stubGlobal('fetch', fake.fetchImpl);
+    const manager = new StaticStorageManager('client-id');
+    await seedLocalPieces(manager);
+    await manager.connectDrive();
+    await manager.getRepo().deletePiece('alpha' as Slug);
+
+    await manager.connectDrive();
+    expect(pieceFilesIn(fake)).toHaveLength(TITLES.length - 1);
   });
 });

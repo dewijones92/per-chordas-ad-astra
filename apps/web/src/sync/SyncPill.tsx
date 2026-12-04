@@ -85,7 +85,7 @@ function StaticStoragePill({ testId }: { testId: string }) {
           className={`sync-pill ${local.lastError || snap.error ? 'tone-error' : 'tone-github'}`}
           data-testid={testId}
           data-tone={local.lastError || snap.error ? 'error' : 'github'}
-          title={local.lastError ?? snap.error ?? tips.storage.driveConnected}
+          title={local.lastError ?? snap.error ?? snap.notice ?? tips.storage.driveConnected}
         >
           <span className="dot" aria-hidden="true" />
           <span>{strings.storage.driveConnected}</span>
@@ -93,6 +93,11 @@ function StaticStoragePill({ testId }: { testId: string }) {
         <div className="drive-popover card stack">
           {who && <p className="small-print">{strings.storage.driveAccount(who)}</p>}
           <p className="muted small-print">{strings.storage.driveFolder}</p>
+          {snap.notice && (
+            <p className="small-print" data-testid="drive-copied">
+              {snap.notice}
+            </p>
+          )}
           {(local.lastError ?? snap.error) && (
             <p className="error small-print">
               {strings.storage.error(local.lastError ?? snap.error ?? '')}
