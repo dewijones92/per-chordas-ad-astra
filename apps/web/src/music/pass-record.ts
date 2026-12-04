@@ -4,6 +4,7 @@ import type { PerfNote } from './performance.ts';
 import type { NoteGrade } from './rhythm-session.ts';
 import type { HandSide } from './suggest-fingering.ts';
 
+export const WHOLE_PASS_EPSILON = 1e-6;
 export const BIAS_MIN_HITS = 8;
 export const BIAS_ON_BEAT_MS = 15;
 const BIAS_STEP_MS = 5;
@@ -35,6 +36,14 @@ export interface PassRecord {
   speed: number;
   ended: PassEnd;
   judgements: readonly Judgement[];
+}
+
+export interface PassCheck {
+  clean: boolean;
+  whole: boolean;
+  judged: number;
+  accuracy: number;
+  empty: boolean;
 }
 
 export function passAccuracy(pass: Pick<PassRecord, 'judgements'>): number {

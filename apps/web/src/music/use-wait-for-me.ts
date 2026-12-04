@@ -1,7 +1,7 @@
 import type { PlayMode } from '@pcaa/shared';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { drawingClaimed } from '../annotate/use-drawing.ts';
-import type { CleanProbe } from './clean-gate.ts';
+import { judgePass, type CleanProbe } from './clean-gate.ts';
 import { ComputerKeyInput } from './computer-key-input.ts';
 import { DEFAULT_BASE } from './computer-keys.ts';
 import { sideOfNote, type Lanes } from './hands.ts';
@@ -17,7 +17,13 @@ import {
   type PopGrade,
   type RhythmStats,
 } from './rhythm-session.ts';
-import { BIAS_MIN_HITS, timingBias, type PassRecord, type TimingBias } from './pass-record.ts';
+import {
+  BIAS_MIN_HITS,
+  timingBias,
+  type PassCheck,
+  type PassRecord,
+  type TimingBias,
+} from './pass-record.ts';
 import type { Loop } from './transport.ts';
 import { playerLanes, WaitSession, waitTargets, type WaitStats } from './wait-for-me.ts';
 
@@ -47,6 +53,7 @@ export interface WaitForMe {
   advanceRhythm: (position: number, nowMs: number) => void;
   activePops: (nowMs: number) => HitPop[];
   rhythmProbe: CleanProbe;
+  passCheck: (loop: Loop, accuracy: number) => PassCheck | null;
 }
 
 const EMPTY_WAIT_STATS: WaitStats = { targets: 0, notes: 0, right: 0, wrong: 0, waitedMs: 0 };
@@ -73,7 +80,6 @@ export function useWaitForMe(options: {
   hiddenLanes: readonly number[];
   mutedLanes: readonly number[];
   transpose: number;
-  loop: Loop | null;
   onPass?: (pass: PassRecord) => void;
   playing: boolean;
 }): WaitForMe {
@@ -87,7 +93,6 @@ export function useWaitForMe(options: {
     hiddenLanes,
     mutedLanes,
     transpose,
-    loop,
     onPass,
     playing,
   } = options;
@@ -123,14 +128,10 @@ export function useWaitForMe(options: {
   const screen = useMemo(() => new ScreenKeyInput(), []);
   const midiRef = useRef<MidiKeyInput | null>(null);
   const modeRef = useRef(mode);
-  const loopRef = useRef(loop);
   const midiDeviceRef = useRef(midiDevice);
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
-  useEffect(() => {
-    loopRef.current = loop;
-  }, [loop]);
   useEffect(() => {
     midiDeviceRef.current = midiDevice;
     midiRef.current?.setDevice(midiDevice);
@@ -200,10 +201,8 @@ export function useWaitForMe(options: {
     if (mode === 'wait') {
       const gate: PlayGate = {
         limit: () => waitSession.limit(),
-        wrapped: () => {
-          const current = loopRef.current;
-          if (current) waitSession.wrap(current, performance.now());
-          else waitSession.jumpTo(0, performance.now());
+        wrapped: (ended, next) => {
+          waitSession.wrap(ended, performance.now(), next);
         },
         looped: () => undefined,
         held: () => {
@@ -222,8 +221,8 @@ export function useWaitForMe(options: {
     const gate: PlayGate = {
       limit: () => null,
       wrapped: () => undefined,
-      looped: (loop) => {
-        rhythmSession.passEnded(loop, performance.now());
+      looped: (ended, next) => {
+        rhythmSession.passEnded(ended, performance.now(), next);
       },
       held: () => undefined,
       ended: () => {
@@ -389,6 +388,15 @@ export function useWaitForMe(options: {
     [rhythmSession],
   );
 
+  const passCheck = useCallback(
+    (loop: Loop, accuracy: number): PassCheck | null => {
+      if (modeRef.current === 'rhythm') return judgePass(loop, rhythmProbe, accuracy);
+      if (modeRef.current === 'wait') return waitSession.check(loop);
+      return null;
+    },
+    [rhythmProbe, waitSession],
+  );
+
   const expectedKey = waitView.expected.join(' ');
   const expected = useMemo<ReadonlySet<number>>(
     () => new Set(expectedKey === '' ? [] : expectedKey.split(' ').map(Number)),
@@ -423,5 +431,6 @@ export function useWaitForMe(options: {
     advanceRhythm,
     activePops,
     rhythmProbe,
+    passCheck,
   };
 }

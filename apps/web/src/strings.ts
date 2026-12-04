@@ -287,6 +287,11 @@ export const strings = {
       `⏸️ Not clean (${String(accuracy)}%): staying at ${String(percent)}%`,
     cleanBack: (accuracy: number, percent: number) =>
       `⏪ Not clean (${String(accuracy)}%): back to ${String(percent)}%`,
+    grow: '🌱',
+    growBy: { beat: '🥢 1 beat', bar: '📏 1 bar' },
+    growDir: { forward: '➡️ From the start', backward: '⬅️ From the end' },
+    growNow: (span: string, goal: string) => `🌱 ${span} of ${goal}`,
+    growWhole: '🌳 Whole loop',
     fullKeyboard: '🎹 All 88 keys',
     countIn: '🥁 Count-in',
     countInBar: '📏 A bar',
@@ -698,6 +703,12 @@ export const tips = {
       back: 'Go back down by one step, never below the speed you started at',
     },
     cleanVerdict: (accuracy: number) => `The last pass scored ${String(accuracy)}%`,
+    growLabel: 'Grow the loop',
+    grow: 'Start with one bar or beat of the loop and add one after each clean pass, until the whole loop plays. It never shrinks; the speed is held until the whole loop plays',
+    growBy: 'How much each clean pass adds to the part of the loop that plays',
+    growDir: 'Add bars or beats after the start of the loop, or before its end',
+    growUnjudged:
+      'With no Rhythm or Wait for me on, nothing judges a pass, so the loop grows after every pass',
     down: 'Transpose down a semitone',
     up: 'Transpose up a semitone',
     capo: (fret: number, key: string) =>
@@ -925,6 +936,10 @@ export const units = {
   loopBars: (from: number, to: number) => `bars ${String(from)}–${String(to)}`,
   loopBeats: (fromBar: number, fromBeat: number, toBar: number, toBeat: number) =>
     `bar ${String(fromBar)} beat ${String(fromBeat)} – bar ${String(toBar)} beat ${String(toBeat)}`,
+  growSpanBars: (from: number, to: number) =>
+    from === to ? `Bar ${String(from)}` : `Bars ${String(from)}–${String(to)}`,
+  growGoalBars: (from: number, to: number) =>
+    from === to ? `bar ${String(from)}` : `${String(from)}–${String(to)}`,
   ago: {
     justNow: 'just now',
     minutes: (n: number) => `${String(n)} min ago`,

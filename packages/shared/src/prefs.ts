@@ -88,6 +88,15 @@ export const CleanMiss = z.enum(CLEAN_MISSES);
 export type CleanMiss = z.infer<typeof CleanMiss>;
 export const DEFAULT_CLEAN_MISS: CleanMiss = 'hold';
 
+export const GROW_BYS = ['beat', 'bar'] as const;
+export const GrowBy = z.enum(GROW_BYS);
+export type GrowBy = z.infer<typeof GrowBy>;
+export const DEFAULT_GROW_BY: GrowBy = 'bar';
+export const GROW_DIRS = ['forward', 'backward'] as const;
+export const GrowDir = z.enum(GROW_DIRS);
+export type GrowDir = z.infer<typeof GrowDir>;
+export const DEFAULT_GROW_DIR: GrowDir = 'forward';
+
 export const MIN_LOOK_AHEAD = 1;
 export const MAX_LOOK_AHEAD = 20;
 export const DEFAULT_LOOK_AHEAD = 3;
@@ -148,6 +157,9 @@ export const PlayAlongPrefs = z.object({
     .default(CLEAN_DEFAULT_ACCURACY),
   cleanRuns: z.int().min(CLEAN_MIN_RUNS).max(CLEAN_MAX_RUNS).default(CLEAN_MIN_RUNS),
   cleanMiss: CleanMiss.default(DEFAULT_CLEAN_MISS),
+  grow: z.boolean().default(false),
+  growBy: GrowBy.default(DEFAULT_GROW_BY),
+  growDir: GrowDir.default(DEFAULT_GROW_DIR),
   names: z.boolean().default(false),
   notation: z.boolean().default(true),
   countIn: z.boolean().default(true),
@@ -191,6 +203,9 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   cleanAccuracy: CLEAN_DEFAULT_ACCURACY,
   cleanRuns: CLEAN_MIN_RUNS,
   cleanMiss: DEFAULT_CLEAN_MISS,
+  grow: false,
+  growBy: DEFAULT_GROW_BY,
+  growDir: DEFAULT_GROW_DIR,
   names: false,
   notation: true,
   countIn: true,

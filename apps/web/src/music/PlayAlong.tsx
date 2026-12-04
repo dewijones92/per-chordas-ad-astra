@@ -6,6 +6,8 @@ import {
   CLEAN_MIN_ACCURACY,
   CLEAN_MIN_RUNS,
   CLEAN_MISSES,
+  GROW_BYS,
+  GROW_DIRS,
   clampLookAhead,
   MAX_TRANSPOSE,
   INSTRUMENTS,
@@ -93,6 +95,8 @@ import {
 } from './falling.ts';
 import { capoFor, fitRange, keyName, noteName, signedSemitones, transposeFifths } from './keys.ts';
 import { BarStrip } from './BarStrip.tsx';
+import { isWhole } from './grow-loop.ts';
+import { useGrowLoop } from './use-grow-loop.ts';
 import { LoopContextMenu } from './LoopContextMenu.tsx';
 import {
   beatPoint,
@@ -976,6 +980,25 @@ export function PlayAlong({
         : null,
     [waitLoopStart, waitLoopEnd],
   );
+  const goalFrom = loopBar?.from ?? null;
+  const goalTo = loopBar?.to ?? null;
+  const goalFromBeat = loopBar?.fromBeat ?? null;
+  const goalToBeat = loopBar?.toBeat ?? null;
+  const growGoal = useMemo<LoopRange | null>(() => {
+    if (!prefs.grow || goalFrom === null || goalTo === null) return null;
+    const goal: LoopRange = { from: goalFrom, to: goalTo };
+    if (goalFromBeat !== null) goal.fromBeat = goalFromBeat;
+    if (goalToBeat !== null) goal.toBeat = goalToBeat;
+    return goal;
+  }, [prefs.grow, goalFrom, goalTo, goalFromBeat, goalToBeat]);
+  const growBy = prefs.growBy;
+  const growDir = prefs.growDir;
+  const {
+    loop: growLoop,
+    span: growSpan,
+    epoch: growEpoch,
+    reset: resetGrow,
+  } = useGrowLoop(growGoal, growBy, growDir, perf);
   const [cleanGate] = useState(() => new CleanGate());
   const [cleanShown, setCleanShown] = useState<{ decision: CleanDecision; loop: Loop } | null>(
     null,
@@ -1016,13 +1039,12 @@ export function PlayAlong({
     hiddenLanes,
     mutedLanes,
     transpose,
-    loop: waitLoop,
     onPass: passSettled,
     playing,
   });
   const rhythmProbe = wait.rhythmProbe;
   const waitMine = wait.isMine;
-  const { jumpTo: waitJumpTo, beforePlay: waitBeforePlay } = wait;
+  const { jumpTo: waitJumpTo, beforePlay: waitBeforePlay, passCheck } = wait;
 
   useEffect(() => {
     if (!player || !lanes) return;
@@ -1040,7 +1062,7 @@ export function PlayAlong({
     });
   }, [player, lanes, mutedLanes, leftOut, waitMine]);
 
-  const applied = activeLoop(prefs);
+  const applied = growSpan ?? activeLoop(prefs);
   const appliedSpan = perf ? loopSpan(perf, applied) : null;
   const loopStart = appliedSpan?.start ?? null;
   const loopEnd = appliedSpan?.end ?? null;
@@ -1050,9 +1072,20 @@ export function PlayAlong({
     player.setLoop(
       loopStart !== null && loopEnd !== null ? { start: loopStart, end: loopEnd } : null,
     );
+  }, [player, loopStart, loopEnd]);
+
+  const growKey = growGoal ? `${growBy}:${growDir}` : 'off';
+  useEffect(() => {
+    if (!player) return;
+    console.info('dewidebug play-along loop goal', {
+      start: waitLoopStart,
+      end: waitLoopEnd,
+      grow: growKey,
+      epoch: growEpoch,
+    });
     waitJumpTo(player.position());
     cleanGate.reset('loop changed');
-  }, [player, loopStart, loopEnd, waitJumpTo, cleanGate]);
+  }, [player, waitLoopStart, waitLoopEnd, growKey, growEpoch, waitJumpTo, cleanGate]);
 
   useEffect(() => {
     player?.setTranspose(transpose);
@@ -1071,23 +1104,51 @@ export function PlayAlong({
   }, [player, prefs.ramp, prefs.rampStep, prefs.rampTarget, prefs.rampMode]);
 
   useEffect(() => {
-    if (!player || !cleanActive) return;
+    if (!player || !perf || (!cleanActive && !growGoal)) return;
     const ramp = { step: prefs.rampStep, target: prefs.rampTarget, mode: prefs.rampMode };
-    console.info('dewidebug clean gate on', { ...cleanSettings, ramp });
+    const goalSpan = growGoal ? loopSpan(perf, growGoal) : null;
+    console.info('dewidebug wrap planner on', {
+      clean: cleanActive ? cleanSettings : null,
+      grow: growGoal ? { goal: growGoal, by: growBy, dir: growDir } : null,
+      ramp,
+    });
     player.setWrapPlanner((_wrapAt, speed, loop) => {
+      if (growGoal && goalSpan && !sameLoopSpan(loop, goalSpan)) {
+        const check = passCheck(loop, cleanSettings.accuracy);
+        const clean = check === null || check.empty || check.clean;
+        const step = growLoop.advance(clean, growGoal, growBy, growDir, perf);
+        console.info('dewidebug grow', {
+          from: step.from,
+          to: step.to,
+          goal: growGoal,
+          clean,
+          accuracy: check?.accuracy ?? null,
+          mode: playMode,
+        });
+        const next = loopSpan(perf, step.to);
+        return next ? { speed, loop: next } : null;
+      }
+      if (!cleanActive) return null;
       const decision = cleanGate.plan(speed, ramp, loop, rhythmProbe, cleanSettings);
       setCleanShown(decision ? { decision, loop } : null);
       return decision ? { speed: decision.to, loop } : null;
     });
     return () => {
-      console.info('dewidebug clean gate off');
+      console.info('dewidebug wrap planner off');
       player.setWrapPlanner(null);
       cleanGate.reset('gate or settings changed');
       setCleanShown(null);
     };
   }, [
     player,
+    perf,
     cleanActive,
+    growGoal,
+    growBy,
+    growDir,
+    growLoop,
+    playMode,
+    passCheck,
     cleanGate,
     cleanSettings,
     rhythmProbe,
@@ -1131,11 +1192,20 @@ export function PlayAlong({
   );
 
   const loopNow = activeLoop(prefs);
+  const growing = growGoal !== null;
   useEffect(() => {
     if (!player) return;
-    player.setPassListener((speed) => {
+    player.setPassListener((speed, passLoop) => {
       const settled = cleanActive ? cleanGate.takeSettled() : null;
       if (!loopNow) return;
+      if (growing && !sameLoopSpan(passLoop, waitLoop)) {
+        console.info('dewidebug grow: best not considered, the pass was only part of the loop', {
+          pass: passLoop,
+          goal: waitLoop,
+          speed,
+        });
+        return;
+      }
       const bit = bits.find((b) => sameLoop(b, loopNow));
       if (!bit) return;
       const hand = passHand.current;
@@ -1180,6 +1250,8 @@ export function PlayAlong({
     reloadHardBits,
     cleanActive,
     cleanGate,
+    growing,
+    waitLoop,
   ]);
 
   useEffect(() => {
@@ -1231,20 +1303,23 @@ export function PlayAlong({
       waitJumpTo(target);
       player.seek(target);
       resetClean('seek');
+      const span = loopSpan(perf, growLoop.span);
+      if (span && (target < span.start - 1e-6 || target >= span.end)) resetGrow('seek outside');
       if (!player.playing) updatePrefs((p) => ({ ...p, position: target }));
     },
-    [player, perf, updatePrefs, waitJumpTo, resetClean],
+    [player, perf, updatePrefs, waitJumpTo, resetClean, growLoop, resetGrow],
   );
 
   const chooseBit = useCallback(
     (b: HardBit) => {
       console.info('dewidebug hard bit chosen', { name: b.name, from: b.from, to: b.to });
       const loop = loopOf(b);
+      resetGrow('hard bit chosen');
       updatePrefs((p) => ({ ...p, loop, loopOn: true }));
       const span = perf ? loopSpan(perf, loop) : null;
       if (span && player && !player.playing) seekTo(span.start);
     },
-    [updatePrefs, perf, player, seekTo],
+    [updatePrefs, perf, player, seekTo, resetGrow],
   );
 
   const openLinkedBit = useEffectEvent((wanted: HardBit | undefined) => {
@@ -1301,11 +1376,12 @@ export function PlayAlong({
   const chooseLoop = useCallback(
     (range: LoopRange, from: string) => {
       console.info('dewidebug play-along loop chosen', { ...range, from });
+      resetGrow('loop chosen');
       updatePrefs((p) => ({ ...p, loop: range, loopOn: true }));
       const span = perf ? loopSpan(perf, range) : null;
       if (span && player && !player.playing) seekTo(span.start);
     },
-    [perf, player, seekTo, updatePrefs],
+    [perf, player, seekTo, updatePrefs, resetGrow],
   );
 
   const setLoopFrom = useCallback(
@@ -1610,6 +1686,28 @@ export function PlayAlong({
     cleanActive && cleanShown && sameLoopSpan(cleanShown.loop, waitLoop)
       ? cleanShown.decision
       : null;
+  const growEnds = growSpan ? loopEnds(perf, growSpan) : null;
+  const growGoalEnds = growGoal ? loopEnds(perf, growGoal) : null;
+  const growWhole = growSpan && growGoal ? isWhole(growSpan, growGoal, perf) : false;
+  const growReadout =
+    growSpan && growEnds && growGoalEnds
+      ? growWhole
+        ? strings.playAlong.growWhole
+        : growEnds.whole && growGoalEnds.whole
+          ? strings.playAlong.growNow(
+              units.growSpanBars(growEnds.fromBar, growEnds.toBar),
+              units.growGoalBars(growGoalEnds.fromBar, growGoalEnds.toBar),
+            )
+          : strings.playAlong.growNow(
+              units.loopBeats(growEnds.fromBar, growEnds.fromBeat, growEnds.toBar, growEnds.toBeat),
+              units.loopBeats(
+                growGoalEnds.fromBar,
+                growGoalEnds.fromBeat,
+                growGoalEnds.toBar,
+                growGoalEnds.toBeat,
+              ),
+            )
+      : null;
   const loopControls = (
     <span className="playalong-field playalong-loop" data-testid="playalong-loop">
       <LoopSwitch
@@ -1621,6 +1719,19 @@ export function PlayAlong({
         testId="playalong-loop-on"
       />
       <strong className={prefs.loopOn ? '' : 'muted'}>{loopLabel}</strong>
+      {growReadout && growSpan && growEnds && (
+        <span
+          className="muted"
+          title={playMode === 'off' ? tips.playAlong.growUnjudged : undefined}
+          data-testid="playalong-grow-now"
+          data-from={growEnds.fromBar}
+          data-to={growEnds.toBar}
+          data-bars={growSpan.to - growSpan.from + 1}
+          data-whole={growWhole}
+        >
+          {growReadout}
+        </span>
+      )}
       <button
         type="button"
         className="btn small ghost"
@@ -2096,6 +2207,49 @@ export function PlayAlong({
               }}
             />
           </span>
+        )}
+        <label className="playalong-field" title={tips.playAlong.grow}>
+          <input
+            type="checkbox"
+            checked={prefs.grow}
+            disabled={!prefs.loop || !prefs.loopOn}
+            aria-label={tips.playAlong.growLabel}
+            data-testid="playalong-grow"
+            onChange={(e) => {
+              const grow = e.target.checked;
+              console.info('dewidebug play-along grow toggled', { grow });
+              updatePrefs((p) => ({ ...p, grow }));
+            }}
+          />
+          {strings.playAlong.grow}
+        </label>
+        {prefs.grow && (
+          <>
+            <Choice
+              title={tips.playAlong.growBy}
+              value={prefs.growBy}
+              options={GROW_BYS.map((by) => ({
+                value: by,
+                label: strings.playAlong.growBy[by],
+              }))}
+              testId="playalong-grow-by"
+              onChange={(growBy) => {
+                updatePrefs((p) => ({ ...p, growBy }));
+              }}
+            />
+            <Choice
+              title={tips.playAlong.growDir}
+              value={prefs.growDir}
+              options={GROW_DIRS.map((dir) => ({
+                value: dir,
+                label: strings.playAlong.growDir[dir],
+              }))}
+              testId="playalong-grow-dir"
+              onChange={(growDir) => {
+                updatePrefs((p) => ({ ...p, growDir }));
+              }}
+            />
+          </>
         )}
       </div>
       <div
@@ -2634,7 +2788,8 @@ export function PlayAlong({
       <BarStrip
         bars={perf.bars}
         current={barIndex}
-        loop={prefs.loop}
+        loop={growSpan ?? prefs.loop}
+        goal={growSpan ? growGoal : null}
         loopOff={!prefs.loopOn}
         heat={prefs.heat ? trouble : null}
         onSeek={seekBar}

@@ -44,6 +44,11 @@ export interface PassTaken {
   loop: Loop;
 }
 
+export interface WrapTaken {
+  ended: Loop;
+  next: Loop;
+}
+
 export const START_LEAD_SECONDS = 0.06;
 const PASS_SPEED_GRAIN = 100_000;
 const SAME_LOOP_EPSILON = 1e-9;
@@ -94,14 +99,14 @@ export class Transport<T extends Timed = Timed> {
   private startsAt = 0;
   private wholePass: number | null = null;
   private passes: { ctx: number; speed: number; loop: Loop }[] = [];
-  private wraps: { ctx: number; loop: Loop }[] = [];
+  private wraps: { ctx: number; loop: Loop; next: Loop }[] = [];
   playing = false;
   speed = 1;
   loop: Loop | null = null;
   ramp: Ramp | null = null;
   wrapPlan: WrapPlan | null = null;
   limit: (() => number | null) | null = null;
-  onWrap: ((at: number, lead: number) => void) | null = null;
+  onWrap: ((at: number, lead: number, ended: Loop, next: Loop) => void) | null = null;
   loopLead: ((song: number, speed: number) => number) | null = null;
 
   constructor(
@@ -259,7 +264,7 @@ export class Transport<T extends Timed = Timed> {
         this.loop = next;
         if (this.wholePass !== null)
           this.passes.push({ ctx: wrapCtx, speed: this.wholePass, loop });
-        this.wraps = [...this.wraps, { ctx: wrapCtx, loop }].slice(-MAX_PENDING_WRAPS);
+        this.wraps = [...this.wraps, { ctx: wrapCtx, loop, next }].slice(-MAX_PENDING_WRAPS);
         this.wholePass = speed;
         const lead = Math.max(0, this.loopLead?.(next.start, speed) ?? 0);
         if (lead > 0) this.anchors.push({ ctx: wrapCtx, song: next.start, speed: 0 });
@@ -267,7 +272,7 @@ export class Transport<T extends Timed = Timed> {
         this.anchors = this.anchors.filter((a, i, all) => i >= all.length - 4 || a.ctx > ctx - 1);
         this.cursor = firstAtOrAfter(this.notes, next.start);
         this.scheduledUntil = wrapCtx + lead;
-        this.onWrap?.(wrapCtx, lead);
+        this.onWrap?.(wrapCtx, lead, loop, next);
       } else if (capped) {
         this.scheduledUntil = anchor.ctx + (songTo - anchor.song) / anchor.speed;
         break;
@@ -284,10 +289,14 @@ export class Transport<T extends Timed = Timed> {
     return done.map(({ speed, loop }) => ({ speed, loop }));
   }
 
-  takeWraps(ctx: number): Loop[] {
+  takeWrapped(ctx: number): WrapTaken[] {
     const done = this.wraps.filter((w) => w.ctx <= ctx);
     this.wraps = this.wraps.filter((w) => w.ctx > ctx);
-    return done.map((w) => w.loop);
+    return done.map((w) => ({ ended: w.loop, next: w.next }));
+  }
+
+  takeWraps(ctx: number): Loop[] {
+    return this.takeWrapped(ctx).map((w) => w.ended);
   }
 
   private restartAt(song: number, ctx: number, now: number): void {

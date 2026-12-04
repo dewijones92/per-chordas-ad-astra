@@ -40,6 +40,7 @@ export function BarStrip({
   bars,
   current,
   loop,
+  goal = null,
   loopOff = false,
   heat = null,
   onSeek,
@@ -49,6 +50,7 @@ export function BarStrip({
   bars: readonly PerfBar[];
   current: number;
   loop: BarRange | null;
+  goal?: BarRange | null;
   loopOff?: boolean;
   heat?: Readonly<Record<string, BarHeat>> | null;
   onSeek: (index: number) => void;
@@ -79,12 +81,14 @@ export function BarStrip({
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, width, HEIGHT);
     const shown = drag?.moved ? rangeBetween(drag.anchor, drag.to) : loop;
+    const goalShown = drag?.moved ? null : goal;
     ctx.font = '700 10px Nunito Variable, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     bars.forEach((bar, i) => {
       const x = i * CELL_WIDTH;
       const inLoop = shown !== null && i >= shown.from && i <= shown.to;
+      const inGoal = goalShown !== null && i >= goalShown.from && i <= goalShown.to;
       ctx.fillStyle =
         i === current
           ? '#6d3df2'
@@ -92,9 +96,11 @@ export function BarStrip({
             ? loopOff && !drag?.moved
               ? '#fff1c7'
               : '#ffc53d'
-            : i % 2 === 0
-              ? '#ffffff'
-              : '#f6f3ff';
+            : inGoal
+              ? '#fff1c7'
+              : i % 2 === 0
+                ? '#ffffff'
+                : '#f6f3ff';
       ctx.fillRect(x, 0, CELL_WIDTH, HEIGHT);
       const band = HEAT_BAND_PX[levels[i] ?? 0];
       if (band > 0) {
@@ -118,7 +124,7 @@ export function BarStrip({
         HEIGHT - 2,
       );
     }
-  }, [bars, current, loop, loopOff, drag, width, levels]);
+  }, [bars, current, loop, goal, loopOff, drag, width, levels]);
 
   useEffect(() => {
     const box = scroller.current;
@@ -153,8 +159,11 @@ export function BarStrip({
           if (e.button !== 0) return;
           e.currentTarget.setPointerCapture(e.pointerId);
           const at = indexAt(e.clientX);
-          if (e.shiftKey && loop) {
-            onLoop(rangeBetween(at < loop.from ? at : loop.from, at > loop.to ? at : loop.to));
+          const extend = goal ?? loop;
+          if (e.shiftKey && extend) {
+            onLoop(
+              rangeBetween(at < extend.from ? at : extend.from, at > extend.to ? at : extend.to),
+            );
             return;
           }
           setDrag({ anchor: at, to: at, moved: false });

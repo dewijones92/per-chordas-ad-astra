@@ -232,11 +232,20 @@ export class RhythmSession {
     return changed;
   }
 
-  passEnded(loop: { start: number; end: number }, nowMs: number): void {
+  passEnded(
+    loop: { start: number; end: number },
+    nowMs: number,
+    next: { start: number; end: number } = loop,
+  ): void {
     const missed = this.missBefore(loop.end - LOOP_END_SLACK, nowMs);
-    console.info('dewidebug rhythm pass ended', { start: loop.start, end: loop.end, missed });
+    console.info('dewidebug rhythm pass ended', {
+      start: loop.start,
+      end: loop.end,
+      nextStart: next.start,
+      missed,
+    });
     this.closePass('wrap', loop.end);
-    this.rewindTo(loop.start);
+    this.rewindTo(next.start);
   }
 
   press(pitch: number, position: number, speed: number, nowMs: number): PopGrade {

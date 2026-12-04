@@ -77,8 +77,8 @@ async function loadLayer(
 
 export interface PlayGate {
   limit(): number | null;
-  wrapped(): void;
-  looped(loop: Loop): void;
+  wrapped(ended: Loop, next: Loop): void;
+  looped(ended: Loop, next: Loop): void;
   held(at: number): void;
   ended(): void;
 }
@@ -158,9 +158,9 @@ export class PianoPlayer {
     };
     this.transport.loopLead = lead;
     this.clicks.loopLead = lead;
-    this.transport.onWrap = (at, seconds) => {
+    this.transport.onWrap = (at, seconds, ended, next) => {
       this.wrapPending = true;
-      this.gate?.wrapped();
+      this.gate?.wrapped(ended, next);
       if (seconds > 0) this.countInAt(at, this.transport.loop?.start ?? 0, this.transport.speed);
     };
   }
@@ -544,15 +544,16 @@ export class PianoPlayer {
 
   private deliverDue(now: number, via: 'pump' | 'press'): void {
     const position = this.transport.songAt(now);
-    for (const ended of this.transport.takeWraps(now)) {
+    for (const { ended, next } of this.transport.takeWrapped(now)) {
       console.info('dewidebug play-along loop wrapped', {
         ended,
+        next,
         to: position.toFixed(2),
         gate: this.gate !== null,
         via,
       });
       this.wrapPending = false;
-      this.gate?.looped(ended);
+      this.gate?.looped(ended, next);
       this.onEvent({ kind: 'loop', position, speed: this.transport.speedAt(now) });
     }
     for (const pass of this.transport.takePasses(now)) {

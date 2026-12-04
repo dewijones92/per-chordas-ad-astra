@@ -1,6 +1,13 @@
 import { rhythmTargets, SEEK_SLACK, type RhythmTarget } from './rhythm-session.ts';
 import { LEFT_OUT } from './hands.ts';
-import { passAccuracy, type Judgement, type PassEnd, type PassRecord } from './pass-record.ts';
+import {
+  passAccuracy,
+  WHOLE_PASS_EPSILON,
+  type Judgement,
+  type PassCheck,
+  type PassEnd,
+  type PassRecord,
+} from './pass-record.ts';
 import type { PerfNote } from './performance.ts';
 
 export const CHORD_WINDOW_MS = 300;
@@ -152,10 +159,31 @@ export class WaitSession {
     this.changed();
   }
 
-  wrap(loop: { start: number; end: number }, now: number): void {
+  wrap(
+    loop: { start: number; end: number },
+    now: number,
+    next: { start: number; end: number } = loop,
+  ): void {
     this.suspend(now);
     this.closePass('wrap', loop.end);
-    this.jumpTo(loop.start, now);
+    this.jumpTo(next.start, now);
+  }
+
+  check(loop: { start: number; end: number }): PassCheck {
+    const inSpan = this.targets.filter(
+      (t) => t.at >= loop.start - SEEK_SLACK && t.at < loop.end,
+    ).length;
+    if (inSpan === 0) return { clean: false, whole: false, judged: 0, accuracy: 0, empty: true };
+    const whole = Math.abs(this.passFrom - loop.start) < WHOLE_PASS_EPSILON;
+    const judged = this.judgements.length;
+    const right = this.judgements.filter((j) => j.wrongs === 0 && j.revealed !== true).length;
+    return {
+      clean: whole && judged > 0 && right === judged && this.targetWrongs === 0,
+      whole,
+      judged,
+      accuracy: judged === 0 ? 0 : right / judged,
+      empty: false,
+    };
   }
 
   private lastJudgedAt(): number {

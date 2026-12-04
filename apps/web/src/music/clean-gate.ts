@@ -1,6 +1,12 @@
 import { speedPercent, type CleanMiss } from '@pcaa/shared';
 import { strings } from '../strings.ts';
-import { isClean, passAccuracy, type PassRecord } from './pass-record.ts';
+import {
+  isClean,
+  passAccuracy,
+  WHOLE_PASS_EPSILON,
+  type PassCheck,
+  type PassRecord,
+} from './pass-record.ts';
 import { nextPassSpeed, previousPassSpeed, type Loop, type Ramp } from './transport.ts';
 
 export interface CleanSettings {
@@ -32,7 +38,19 @@ export interface SettledPass {
   accuracy: number | null;
 }
 
-const WHOLE_PASS_EPSILON = 1e-6;
+export function judgePass(loop: Loop, probe: CleanProbe, threshold: number): PassCheck {
+  if (probe.targetsBetween(loop.start, loop.end) === 0)
+    return { clean: false, whole: false, judged: 0, accuracy: 0, empty: true };
+  const pass = probe.provisional(loop.end);
+  const whole = Math.abs(pass.from - loop.start) < WHOLE_PASS_EPSILON;
+  return {
+    clean: whole && isClean(pass, threshold),
+    whole,
+    judged: pass.judgements.length,
+    accuracy: passAccuracy(pass),
+    empty: false,
+  };
+}
 
 export function accuracyPercent(decision: Pick<CleanDecision, 'accuracy'>): number {
   return Math.round(decision.accuracy * 100);
@@ -74,14 +92,12 @@ export class CleanGate {
     probe: CleanProbe,
     settings: CleanSettings,
   ): CleanDecision | null {
-    if (probe.targetsBetween(loop.start, loop.end) === 0) {
+    const check = judgePass(loop, probe, settings.accuracy);
+    if (check.empty) {
       console.info('dewidebug clean gate skipped: no notes of yours in the loop', { loop });
       return null;
     }
-    const pass = probe.provisional(loop.end);
-    const wholePass = Math.abs(pass.from - loop.start) < WHOLE_PASS_EPSILON;
-    const accuracy = passAccuracy(pass);
-    const clean = wholePass && isClean(pass, settings.accuracy);
+    const { whole: wholePass, accuracy, clean } = check;
     this.run = clean ? this.run + 1 : 0;
     const reached = clean && this.run >= settings.runs;
     const verdict: CleanVerdict = reached
@@ -102,7 +118,7 @@ export class CleanGate {
     console.info('dewidebug clean gate verdict', {
       accuracy,
       threshold: settings.accuracy,
-      judged: pass.judgements.length,
+      judged: check.judged,
       wholePass,
       run,
       needs: settings.runs,

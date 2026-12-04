@@ -969,3 +969,58 @@ test('ringing tails let go of the keys after the strike while the notes still ri
   await page.reload();
   await expect(page.getByTestId('playalong-tails')).toBeChecked();
 });
+
+test('grow the loop starts with one bar of the loop you set and adds one after every pass until the whole loop plays', async ({
+  page,
+}, testInfo) => {
+  await createPiece(page, 'Grow Study', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles(waltzMscz());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await page.getByTestId('playalong-countin').uncheck();
+  await dragBars(page, 0, 2);
+  await expect(page.getByTestId('playalong-loop')).toContainText('📍');
+
+  const grow = page.getByTestId('playalong-grow');
+  await expect(grow).not.toBeChecked();
+  await expect(page.getByTestId('playalong-grow-by')).toHaveCount(0);
+  await expect(page.getByTestId('playalong-grow-dir')).toHaveCount(0);
+  await expect(page.getByTestId('playalong-grow-now')).toHaveCount(0);
+
+  await grow.check();
+  await expect(page.getByTestId('playalong-grow-by')).toBeVisible();
+  await expect(page.getByTestId('playalong-grow-dir')).toBeVisible();
+  const now = page.getByTestId('playalong-grow-now');
+  await expect(now).toHaveAttribute('data-bars', '1');
+  await expect(now).toHaveAttribute('data-whole', 'false');
+  await page.getByTestId('playalong-bars').screenshot({
+    path: testInfo.outputPath('grow-strip-first-bar.png'),
+  });
+  await page.screenshot({ path: testInfo.outputPath('grow-ticked-page.png') });
+
+  await page.getByTestId('playalong-play').click();
+  await expect(now).toHaveAttribute('data-bars', '2', { timeout: 10_000 });
+  await expect(now).toHaveAttribute('data-whole', 'false');
+  await expect(now).toHaveAttribute('data-bars', '3', { timeout: 10_000 });
+  await expect(now).toHaveAttribute('data-whole', 'true');
+  await expect(now).toHaveText(strings.playAlong.growWhole);
+  await page.getByTestId('playalong-bars').screenshot({
+    path: testInfo.outputPath('grow-strip-whole.png'),
+  });
+  await page.getByTestId('playalong-play').click();
+
+  await grow.uncheck();
+  await expect(page.getByTestId('playalong-grow-now')).toHaveCount(0);
+  await expect(page.getByTestId('playalong-grow-by')).toHaveCount(0);
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get('/api/resume');
+        const state = (await res.json()) as {
+          playAlong?: Record<string, { grow?: boolean } | undefined>;
+        };
+        return Object.values(state.playAlong ?? {}).some((prefs) => prefs?.grow === true);
+      },
+      { timeout: 15_000, message: 'waiting for the server to hold grow off' },
+    )
+    .toBe(false);
+});

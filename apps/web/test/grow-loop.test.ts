@@ -14,8 +14,8 @@ function walk(
   limit = 20,
 ): LoopRange[] {
   const spans = [firstSpan(goal, by, dir, perf)];
-  while (!isWhole(spans.at(-1) as LoopRange, goal, perf) && spans.length < limit) {
-    spans.push(grown(spans.at(-1) as LoopRange, goal, by, dir, perf));
+  while (!isWhole(spans.at(-1)!, goal, perf) && spans.length < limit) {
+    spans.push(grown(spans.at(-1)!, goal, by, dir, perf));
   }
   return spans;
 }

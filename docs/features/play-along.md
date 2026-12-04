@@ -223,6 +223,24 @@ keyboard from above, like the bird's-eye piano videos.
   A seek, a speed change you make, a change of loop or of the settings starts the run again; pausing does not. With the
   gate unticked, in Wait for me, or with none of your notes in the loop, nothing changes. Remembered per file and per
   person (`cleanGate`, `cleanAccuracy`, `cleanRuns`, `cleanMiss`).
+  **🌱 Grow the loop** (4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)) builds up a long loop a
+  step at a time. The loop you set is the goal (there is no second end to pick); with the 🌱 box ticked the music
+  plays only its first bar (or first beat), and each **clean** pass adds one more toward the goal's other end until
+  the whole loop plays, then it stays whole. It never shrinks. **➡️ From the start** adds after the end of the span,
+  **⬅️ From the end** before its start; **📏 1 bar** or **🥢 1 beat** sets the step, and the two choices appear only
+  while the box is ticked. A pass is clean by the same figure as the clean-pass gate (Rhythm: the accuracy at or above
+  the gate's percent; Wait for me: no wrong key and no reveal); with neither mode on nothing judges a pass, so the loop
+  grows after every pass (the readout's tooltip says so). The speed is held while the span is short and "Speed up
+  each loop" and the clean-pass gate carry on once the whole loop plays, and a hard bit's best speed is raised only by
+  a pass of the whole loop. The span goes back to one step when you choose a loop or a hard bit, move a loop end, change
+  the step or direction, tick the box again, or seek outside the span; pausing keeps it. The readout beside the loop
+  label says where it is (`🌱 Bars 5–6 of 5–8`, then `🌳 Whole loop`) and the bar strip shows the goal in the pale loop
+  colour and the span in the full one. A span with none of your notes counts as clean. Remembered per file and per
+  person (`grow`, `growBy`, `growDir`; the span itself is not). **Layout**: the loop row is already full at 1440 px
+  with a beat loop, and an extra line pushed the falling notes off the screen and failed `bar-edge.spec.ts`, so the
+  box is a bare 🌱 at the end of that row (its full name is the accessible label and the tip), the readout shares the
+  loop label's line and nothing was added that shows while the box is unticked. In Fewer controls the readout stays on
+  the play bar and the box and choices are in the hidden settings. No shortcut.
 - **Count-in and click**: 🥁 Count-in (on by default) plays clicks at the playing speed before the music starts:
   📏 A bar (after a pickup, the next full bar's beats) or, from the picker beside it, 1 to 16 beats (9 Nov 2026,
   Dewi: "one beat, one click intro"). With a 🔁 loop on, it plays again every time the loop goes back round: the

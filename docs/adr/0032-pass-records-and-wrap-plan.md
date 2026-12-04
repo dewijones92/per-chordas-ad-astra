@@ -28,15 +28,20 @@ speed by itself when it scheduled the wrap.
   the targets in a span. A pass with no judgements is not announced when it is left by a jump.
 - **One target type**: `WaitTarget` is `RhythmTarget`, so both modes know each target's notes (and through them the bar
   and the hand).
-- `useWaitForMe` takes `loop: { start, end } | null` (it was only the start) and an `onPass` callback.
+- `useWaitForMe` takes an `onPass` callback. It no longer takes the loop: the sessions are told which loop ended and
+  which one follows when a wrap happens (below), so they follow a loop that changes at the wrap.
 - **A wrap plan** (`Transport.wrapPlan`, `PianoPlayer.setWrapPlanner`). When the transport schedules a wrap (up to
   0.15 s before it happens) it asks the plan for `{ speed, loop }` for the next pass. With no planner it keeps today's
   behaviour (`defaultWrapPlan`: the ramp's next speed, the same loop), so nothing changes until an idea sets one. The
   notes transport and the click transport both reach the same wrap, so the player caches one answer per wrap time and the
   planner (which may count passes) runs once per wrap.
-- **The wrap is reported with the loop that ended.** `Transport.takeWraps` replaces the player's old position-drop
-  detection: the gate's `looped(loop)` and the `loop` event fire from it, so a planner that changes the loop still ends
-  the right one. `takePasses` now returns `{ speed, loop }` for each whole pass.
+- **The wrap is reported with the loop that ended and the loop that follows.** `Transport.takeWrapped` (and
+  `takeWraps`, which maps it to the ended loops) replaces the player's old position-drop detection: the gate's
+  `wrapped(ended, next)` and `looped(ended, next)` and the `loop` event fire from it, so a planner that changes the loop
+  still ends the right one and the sessions rewind to the start of the next one (`RhythmSession.passEnded(loop, now,
+next)`, `WaitSession.wrap(loop, now, next)`; both default `next` to the loop, so a plain wrap is unchanged). A loop
+  that grows backward needs this: the pass closes at the old span's end and the next begins at the new span's earlier
+  start. `takePasses` now returns `{ speed, loop }` for each whole pass.
 - **A press delivers due wraps first.** The pump notices a played wrap only every 25 ms, but a key is judged the moment
   it is pressed, so a press just after a wrap used to reach a session still on the old pass (graded wrong, then its
   chord counted missed). `PianoPlayer.deliverDueBeforeJudging()` runs the same delivery as the pump tick (`takeWraps`,
@@ -69,6 +74,20 @@ speed by itself when it scheduled the wrap.
   from its second play at 0.25, 0.5 and 0.75; `worstRun` picks the hottest shown bar and widens it over shown
   neighbours. `PlayAlong` feeds every settled pass, from either mode and whatever closed it, through them and saves the
   result with `rememberTrouble` (resume state, per person, ADR 0013 and 0019).
+- **Growing the loop is the fourth user** (4 Dec 2026). `music/grow-loop.ts` has the pure `firstSpan`, `grown` and
+  `isWhole` (built on the `loop-range.ts` helpers, one bar or one beat a step, forward or backward, stopping at the goal)
+  and `GrowLoop`, the session state: the span, a snapshot for `useSyncExternalStore` (`useGrowLoop`), and a reason
+  logged for each reset. The goal is simply the loop you set (`prefs.loop`); `grow`, `growBy` and `growDir` are
+  preferences, the span is not. **One planner**: when growing or gating, `PlayAlong` installs a single wrap planner. If
+  the finished span is not the goal it judges the pass (`judgePass` for Rhythm, `WaitSession.check` for Wait for me,
+  nothing for no judged mode, which counts as clean; a span with none of your notes also counts as clean), advances
+  `GrowLoop`, and returns `{ speed, loop }` with the speed held; once the span is the goal it hands over to the
+  clean-pass gate (or the plain ramp). Two planners would have raced for the one answer per wrap. `judgePass` was
+  extracted from `CleanGate.plan` so the accuracy is not worked out twice. The pass listener raises a hard bit's best
+  only for a pass whose loop equals the goal in seconds (`sameLoopSpan`), so no extra state says "this pass was whole".
+  A clean pass is judged about 0.15 s before the wrap, like the gate's, so a Rhythm note in that last window is not in
+  the verdict. The span resets when a loop or hard bit is chosen, the goal or the settings change, grow is ticked again,
+  or a seek lands outside the span; a pause keeps it.
 - `Judgement.revealed` is an optional field nothing sets yet: the idea that reveals a note will set it, and
   `barBadness` already counts it.
 - Not built, deliberately: a `'pause'` pass end. Pausing leaves the pass open and the next Play closes it as a jump,

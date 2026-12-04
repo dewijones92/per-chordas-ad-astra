@@ -80,7 +80,6 @@ it('holds after a pass nobody played, does not raise the best for it, then advan
       hiddenLanes: NO_LANES,
       mutedLanes: NO_LANES,
       transpose: 0,
-      loop: LOOP,
       onPass: (pass) => {
         gate.settle(pass, SETTINGS);
       },

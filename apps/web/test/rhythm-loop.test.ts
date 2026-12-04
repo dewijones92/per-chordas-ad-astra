@@ -70,7 +70,6 @@ const renderRhythm = (player: PianoPlayer, onPass?: (pass: PassRecord) => void) 
       hiddenLanes: NO_LANES,
       mutedLanes: NO_LANES,
       transpose: 0,
-      loop: LOOP,
       ...(onPass ? { onPass } : {}),
       playing: true,
     }),
