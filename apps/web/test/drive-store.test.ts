@@ -11,139 +11,13 @@ import {
 } from '../src/storage/drive-auth.ts';
 import { GoogleDriveFileStore } from '../src/storage/drive-store.ts';
 import { MemoryFileStore } from '../src/storage/idb-store.ts';
+import { createFakeDriveFetch } from './fake-drive.ts';
 
-interface FakeDriveNode {
-  id: string;
-  name: string;
-  mimeType: string;
-  parentId: string;
-  bytes: Uint8Array;
-}
-
-function createFakeDriveFetch(opts: { expireAfter?: number } = {}) {
-  const nodes = new Map<string, FakeDriveNode>();
-  let seq = 0;
-  let calls = 0;
-  const FOLDER = 'application/vnd.google-apps.folder';
-
-  const nextId = () => `id-${String(++seq)}`;
-
-  const parseQuery = (q: string) => {
-    const parent = /'([^']+)' in parents/.exec(q)?.[1] ?? '';
-    const nameMatch = /name = '((?:\\.|[^'])*)'/.exec(q);
-    const name = nameMatch?.[1]?.replace(/\\'/g, "'").replace(/\\\\/g, '\\') ?? null;
-    const foldersOnly = q.includes(`mimeType = '${FOLDER}'`);
-    return { parent, name, foldersOnly };
-  };
-
-  const deleteRecursive = (id: string) => {
-    nodes.delete(id);
-    for (const [childId, node] of [...nodes.entries()]) {
-      if (node.parentId === id) deleteRecursive(childId);
-    }
-  };
-
-  const fetchImpl: typeof fetch = async (input, init = {}) => {
-    calls += 1;
-    if (opts.expireAfter !== undefined && calls > opts.expireAfter) {
-      return new Response('Unauthorized', { status: 401 });
-    }
-    const rawUrl =
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    const url = new URL(rawUrl);
-    const method = (init.method ?? 'GET').toUpperCase();
-
-    if (url.pathname === '/drive/v3/files' && method === 'GET') {
-      const { parent, name, foldersOnly } = parseQuery(url.searchParams.get('q') ?? '');
-      const matching = [...nodes.values()]
-        .filter((n) => n.parentId === parent)
-        .filter((n) => name === null || n.name === name)
-        .filter((n) => !foldersOnly || n.mimeType === FOLDER)
-        .sort((a, b) => a.name.localeCompare(b.name));
-      return new Response(
-        JSON.stringify({
-          files: matching.map((n) => ({ id: n.id, name: n.name, mimeType: n.mimeType })),
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } },
-      );
-    }
-
-    if (url.pathname === '/drive/v3/files' && method === 'POST') {
-      const meta = JSON.parse(typeof init.body === 'string' ? init.body : '') as {
-        name: string;
-        mimeType: string;
-        parents?: string[];
-      };
-      const id = nextId();
-      nodes.set(id, {
-        id,
-        name: meta.name,
-        mimeType: meta.mimeType,
-        parentId: meta.parents?.[0] ?? 'root',
-        bytes: new Uint8Array(0),
-      });
-      return new Response(JSON.stringify({ id }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }
-
-    if (url.pathname === '/upload/drive/v3/files' && method === 'POST') {
-      const ct = new Headers(init.headers).get('content-type') ?? '';
-      const boundary = /boundary=([^\s;]+)/.exec(ct)?.[1] ?? '';
-      const raw = new Uint8Array(await (init.body as Blob).arrayBuffer());
-      const latin1 = new TextDecoder('latin1').decode(raw);
-      const sep = `--${boundary}`;
-      const parts = latin1.split(sep).slice(1, -1);
-      const metaPart = parts[0] ?? '';
-      const dataPart = parts[1] ?? '';
-      const metaJson = metaPart.slice(metaPart.indexOf('\r\n\r\n') + 4, -2);
-      const meta = JSON.parse(metaJson) as { name: string; parents?: string[] };
-      const dataHeaderEnd = dataPart.indexOf('\r\n\r\n') + 4;
-      const startIndex = latin1.indexOf(dataPart) + dataHeaderEnd;
-      const endIndex = startIndex + dataPart.length - dataHeaderEnd - 2;
-      const bytes = raw.slice(startIndex, endIndex);
-      const id = nextId();
-      nodes.set(id, {
-        id,
-        name: meta.name,
-        mimeType: 'application/octet-stream',
-        parentId: meta.parents?.[0] ?? 'root',
-        bytes,
-      });
-      return new Response(JSON.stringify({ id }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }
-
-    const uploadPatch = /^\/upload\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
-    if (uploadPatch && method === 'PATCH') {
-      const node = nodes.get(decodeURIComponent(uploadPatch[1] ?? ''));
-      if (!node) return new Response('Not found', { status: 404 });
-      node.bytes = new Uint8Array(await (init.body as Blob).arrayBuffer());
-      return new Response(JSON.stringify({ id: node.id }), { status: 200 });
-    }
-
-    const fileMatch = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
-    if (fileMatch) {
-      const id = decodeURIComponent(fileMatch[1] ?? '');
-      const node = nodes.get(id);
-      if (method === 'GET' && url.searchParams.get('alt') === 'media') {
-        if (!node) return new Response('Not found', { status: 404 });
-        return new Response(node.bytes as BodyInit, { status: 200 });
-      }
-      if (method === 'DELETE') {
-        if (node) deleteRecursive(id);
-        return new Response(null, { status: 204 });
-      }
-    }
-
-    return new Response(`Unhandled ${method} ${url.href}`, { status: 500 });
-  };
-
-  return { fetchImpl, nodes };
-}
+const storeOn = (fake: ReturnType<typeof createFakeDriveFetch>) =>
+  new GoogleDriveFileStore({
+    getToken: () => Promise.resolve('tok-123'),
+    fetchImpl: fake.fetchImpl,
+  });
 
 describe('GoogleDriveFileStore + CoreRepo', () => {
   it('stores pieces, binary uploads, drawings, sessions and deletes subtrees through Drive v3', async () => {
@@ -230,6 +104,48 @@ describe('GoogleDriveFileStore + CoreRepo', () => {
     });
     await expect(expiring.list(['pieces'])).rejects.toBeInstanceOf(AuthExpiredError);
     expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+});
+
+describe('GoogleDriveFileStore with more than one writer', () => {
+  const log = ['log', '2026', '12.jsonl'];
+
+  it('appends to what Drive holds now, not to what this device read earlier', async () => {
+    const fake = createFakeDriveFetch();
+    const laptop = storeOn(fake);
+    const phone = storeOn(fake);
+    await laptop.appendLine(log, 'one');
+    expect(await phone.readText(log)).toBe('one\n');
+    await laptop.appendLine(log, 'two');
+    await phone.appendLine(log, 'three');
+    expect(await storeOn(fake).readText(log)).toBe('one\ntwo\nthree\n');
+  });
+
+  it('creates one file when two writes to a new path overlap', async () => {
+    const fake = createFakeDriveFetch();
+    const store = storeOn(fake);
+    await Promise.all([
+      store.writeText(['resume.json'], 'first'),
+      store.writeText(['resume.json'], 'second'),
+    ]);
+    const copies = [...fake.nodes.values()].filter((n) => n.name === 'resume.json');
+    expect(copies).toHaveLength(1);
+    expect(await storeOn(fake).readText(['resume.json'])).toBe('second');
+  });
+
+  it('keeps every line when appends to a new file overlap', async () => {
+    const fake = createFakeDriveFetch();
+    const store = storeOn(fake);
+    await Promise.all([store.appendLine(log, 'a'), store.appendLine(log, 'b')]);
+    expect(await storeOn(fake).readText(log)).toBe('a\nb\n');
+  });
+
+  it('reads the newest copy when two devices created the same file', async () => {
+    const fake = createFakeDriveFetch();
+    await storeOn(fake).writeText(['resume.json'], 'old');
+    const parent = [...fake.nodes.values()].find((n) => n.name === 'resume.json')?.parentId ?? '';
+    fake.addFile(parent, 'resume.json', 'new');
+    expect(await storeOn(fake).readText(['resume.json'])).toBe('new');
   });
 });
 
