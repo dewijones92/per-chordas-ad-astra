@@ -876,12 +876,9 @@ export function PlayAlong({
     ? handChoiceOf(lanes.lanes, { hidden: hiddenLanes, muted: mutedLanes })
     : 'none';
   const handNow = bestHandOf(handChoice);
-  const passHands = useRef<{ begun: HardBitHand; finished: HardBitHand }>({
-    begun: handNow,
-    finished: handNow,
-  });
+  const passHand = useRef<HardBitHand>(handNow);
   useEffect(() => {
-    passHands.current.begun = handNow;
+    passHand.current = handNow;
     console.info('dewidebug pass hand set', { hand: handNow, choice: handChoice });
   }, [handNow, handChoice]);
 
@@ -902,7 +899,6 @@ export function PlayAlong({
         console.info('dewidebug play-along ended; back to the start');
       }
       if (event.kind === 'loop') {
-        passHands.current = { begun: passHands.current.begun, finished: passHands.current.begun };
         updatePrefs((p) => {
           if (Math.abs(p.speed - event.speed) < 1e-9) return p;
           console.info('dewidebug play-along loop sped up', { from: p.speed, to: event.speed });
@@ -1092,7 +1088,7 @@ export function PlayAlong({
       if (!loopNow) return;
       const bit = bits.find((b) => sameLoop(b, loopNow));
       if (!bit) return;
-      const hand = passHands.current.finished;
+      const hand = passHand.current;
       const best = bestFor(SOLE_USER, bit, hand);
       if (speed <= best + 1e-9) return;
       if (settled && !settled.clean) {
