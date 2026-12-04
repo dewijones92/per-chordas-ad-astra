@@ -1,4 +1,5 @@
 import {
+  bestFor,
   CLEAN_ACCURACY_STEP,
   CLEAN_MAX_ACCURACY,
   CLEAN_MAX_RUNS,
@@ -20,11 +21,14 @@ import {
   countInOf,
   COUNT_IN_MAX_BEATS,
   roundSpeed,
+  SOLE_USER,
   speedPercent,
   stepSpeed,
   stepLookAhead,
+  withBest,
   type FingerText,
   type HardBit,
+  type HardBitHand,
   type LoopRange,
   type MusicRef,
   type NewPracticeSession,
@@ -101,6 +105,7 @@ import { suggestBySide } from './suggest-fingering.ts';
 import { chordLabels, type ChordLabel } from './chords.ts';
 import { applyHandChoice, HAND_CHOICES, handChoiceOf, hasHands } from './hand-choice.ts';
 import { handColourOf, handLayers } from './hand-timelines.ts';
+import { bestChip, bestHandOf } from './hard-bit-best.ts';
 import { checkFile } from './file-check.ts';
 import { FileCheckLine } from './FileCheckLine.tsx';
 import { ResizeHandle } from './ResizeHandle.tsx';
@@ -870,6 +875,15 @@ export function PlayAlong({
   const handChoice = lanes
     ? handChoiceOf(lanes.lanes, { hidden: hiddenLanes, muted: mutedLanes })
     : 'none';
+  const handNow = bestHandOf(handChoice);
+  const passHands = useRef<{ begun: HardBitHand; finished: HardBitHand }>({
+    begun: handNow,
+    finished: handNow,
+  });
+  useEffect(() => {
+    passHands.current.begun = handNow;
+    console.info('dewidebug pass hand set', { hand: handNow, choice: handChoice });
+  }, [handNow, handChoice]);
 
   const player = useMemo(() => {
     if (!perf) return null;
@@ -888,6 +902,7 @@ export function PlayAlong({
         console.info('dewidebug play-along ended; back to the start');
       }
       if (event.kind === 'loop') {
+        passHands.current = { begun: passHands.current.begun, finished: passHands.current.begun };
         updatePrefs((p) => {
           if (Math.abs(p.speed - event.speed) < 1e-9) return p;
           console.info('dewidebug play-along loop sped up', { from: p.speed, to: event.speed });
@@ -1076,28 +1091,35 @@ export function PlayAlong({
       const settled = cleanActive ? cleanGate.takeSettled() : null;
       if (!loopNow) return;
       const bit = bits.find((b) => sameLoop(b, loopNow));
-      if (!bit || speed <= bit.bestSpeed + 1e-9) return;
+      if (!bit) return;
+      const hand = passHands.current.finished;
+      const best = bestFor(SOLE_USER, bit, hand);
+      if (speed <= best + 1e-9) return;
       if (settled && !settled.clean) {
         console.info('dewidebug clean gate: best not raised', {
           name: bit.name,
+          hand,
           speed,
-          best: bit.bestSpeed,
+          best,
           accuracy: settled.accuracy,
         });
         return;
       }
       console.info('dewidebug hard bit new best', {
         name: bit.name,
-        from: bit.bestSpeed,
+        hand,
+        from: best,
         to: speed,
       });
       setHardBitsData((data) => ({
         files: {
           ...(data?.files ?? {}),
-          [music.file]: bits.map((b) => (b.id === bit.id ? { ...b, bestSpeed: speed } : b)),
+          [music.file]: bits.map((b) =>
+            b.id === bit.id ? withBest(SOLE_USER, b, speed, hand) : b,
+          ),
         },
       }));
-      api.putHardBitBest(pieceId, music.file, bit.id, speed).catch((error: unknown) => {
+      api.putHardBitBest(pieceId, music.file, bit.id, speed, hand).catch((error: unknown) => {
         console.warn('dewidebug hard bit best save failed; reloading', { error: String(error) });
         reloadHardBits();
       });
@@ -2032,7 +2054,7 @@ export function PlayAlong({
                 {b.name}
               </button>
               <span className="muted small-print" data-testid="hard-bit-best">
-                {strings.playAlong.best(speedPercent(b.bestSpeed))}
+                {bestChip(b)}
               </span>
               <button
                 type="button"

@@ -1,4 +1,10 @@
-import { personFromEmail, type HardBit, type PersonKey } from '../schemas.ts';
+import {
+  personFromEmail,
+  type HandBests,
+  type HardBit,
+  type HardBitHand,
+  type PersonKey,
+} from '../schemas.ts';
 
 export interface Person {
   key: PersonKey | null;
@@ -23,19 +29,40 @@ export function personOf(email: string | undefined, ownerKey: string): Person {
 
 export const SOLE_USER: Person = personOf(undefined, '');
 
+const SINGLE_HANDS = ['right', 'left'] as const;
+
 export function hardBitsFor(person: Person, bits: readonly HardBit[]): HardBit[] {
-  return bits.map(({ best, ...bit }) =>
-    person.owner || person.key === null ? bit : { ...bit, bestSpeed: best?.[person.key] ?? 0 },
-  );
+  return bits.map(({ best, bestHandBy, ...bit }) => {
+    if (person.owner || person.key === null) return bit;
+    const { bestHand: _owners, ...rest } = bit;
+    const mine = bestHandBy?.[person.key];
+    return { ...rest, bestSpeed: best?.[person.key] ?? 0, ...(mine ? { bestHand: mine } : {}) };
+  });
 }
 
-export function bestFor(person: Person, bit: HardBit): number {
-  return person.owner || person.key === null ? bit.bestSpeed : (bit.best?.[person.key] ?? 0);
+export function bestFor(person: Person, bit: HardBit, hand: HardBitHand = 'both'): number {
+  if (person.owner || person.key === null) {
+    return hand === 'both' ? bit.bestSpeed : (bit.bestHand?.[hand] ?? 0);
+  }
+  return hand === 'both'
+    ? (bit.best?.[person.key] ?? 0)
+    : (bit.bestHandBy?.[person.key]?.[hand] ?? 0);
 }
 
-export function withBest(person: Person, bit: HardBit, speed: number): HardBit {
-  if (person.owner || person.key === null) return { ...bit, bestSpeed: speed };
-  return { ...bit, best: { ...bit.best, [person.key]: speed } };
+export function withBest(
+  person: Person,
+  bit: HardBit,
+  speed: number,
+  hand: HardBitHand = 'both',
+): HardBit {
+  if (person.owner || person.key === null) {
+    return hand === 'both'
+      ? { ...bit, bestSpeed: speed }
+      : { ...bit, bestHand: { ...bit.bestHand, [hand]: speed } };
+  }
+  if (hand === 'both') return { ...bit, best: { ...bit.best, [person.key]: speed } };
+  const mine: HandBests = { ...bit.bestHandBy?.[person.key], [hand]: speed };
+  return { ...bit, bestHandBy: { ...bit.bestHandBy, [person.key]: mine } };
 }
 
 export function mergeHardBitsFrom(
@@ -48,11 +75,25 @@ export function mergeHardBitsFrom(
   const updated = stored.map((old) => {
     const bit = sent.get(old.id);
     if (!bit) return old;
-    const { best: _ignored, ...fields } = bit;
-    return { ...fields, bestSpeed: old.bestSpeed, ...(old.best ? { best: old.best } : {}) };
+    const { best: _ignored, bestHand: _hands, bestHandBy: _handsBy, ...fields } = bit;
+    return {
+      ...fields,
+      bestSpeed: old.bestSpeed,
+      ...(old.best ? { best: old.best } : {}),
+      ...(old.bestHand ? { bestHand: old.bestHand } : {}),
+      ...(old.bestHandBy ? { bestHandBy: old.bestHandBy } : {}),
+    };
   });
   const added = incoming
     .filter((b) => !have.has(b.id))
-    .map(({ best: _ignored, ...bit }) => withBest(person, { ...bit, bestSpeed: 0 }, bit.bestSpeed));
+    .map(({ best: _ignored, bestHand, bestHandBy: _handsBy, ...bit }) =>
+      SINGLE_HANDS.reduce(
+        (filed, hand) => {
+          const speed = bestHand?.[hand];
+          return speed === undefined ? filed : withBest(person, filed, speed, hand);
+        },
+        withBest(person, { ...bit, bestSpeed: 0 }, bit.bestSpeed),
+      ),
+    );
   return [...updated, ...added];
 }

@@ -268,6 +268,45 @@ test('speed up each loop plays the looped bar faster every time round, and a har
   await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
 });
 
+test('a hard bit keeps a best speed for the hand you play, and its chip says which', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Hand Study', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles(waltzMscz());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await page.getByLabel('Play-along speed').fill('50');
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
+  page.once('dialog', (d) => void d.accept('Opening'));
+  await page.getByTestId('save-hard-bit').click();
+  await expect(page.getByTestId('hard-bit')).toHaveCount(1);
+  await expect(page.getByTestId('hard-bit-best')).toHaveText(strings.playAlong.best(0));
+
+  await page
+    .getByTestId('playalong-i-play')
+    .getByRole('button', { name: strings.playAlong.iPlayModes.right })
+    .click();
+  await page.getByTestId('playalong-countin').uncheck();
+  await page.getByTestId('playalong-play').click();
+  await expect(page.getByTestId('hard-bit-best')).toHaveText(
+    strings.playAlong.bestHands(units.bestRight(50)),
+    { timeout: 10_000 },
+  );
+  await page.getByTestId('playalong-play').click();
+
+  const json = await eventuallyInRemote(`pieces/${id}/hard-bits.json`, (t) =>
+    t.includes('"bestHand"'),
+  );
+  expect(JSON.parse(json)).toMatchObject({
+    files: { 'fixture-waltz.mscz': [{ name: 'Opening', bestSpeed: 0, bestHand: { right: 0.5 } }] },
+  });
+  expect(remoteLog('%B').join('\n')).toContain(
+    "Hard bit 'Opening' right hand up to 50% in 'Hand Study'",
+  );
+});
+
 test('a new piece can start from a MuseScore file, named from it, and opens in Play-along', async ({
   page,
 }) => {

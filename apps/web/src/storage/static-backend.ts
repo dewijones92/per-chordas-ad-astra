@@ -28,6 +28,7 @@ import {
   type FindSkipped,
   type FoundScore,
   type HardBit,
+  type HardBitHand,
   type Loop,
   type MetronomeSave,
   type NewPracticeSession,
@@ -540,9 +541,15 @@ export function createStaticApi() {
       tracked('hard bits', () =>
         runRepo((r) => r.removeHardBit(id as Slug, file as FileName, bit)),
       ),
-    putHardBitBest: (id: string, file: string, bit: string, bestSpeed: number) =>
+    putHardBitBest: (
+      id: string,
+      file: string,
+      bit: string,
+      bestSpeed: number,
+      hand: HardBitHand = 'both',
+    ) =>
       tracked('hard bits', () =>
-        runRepo((r) => r.putHardBitBest(id as Slug, file as FileName, bit, { bestSpeed })),
+        runRepo((r) => r.putHardBitBest(id as Slug, file as FileName, bit, { bestSpeed, hand })),
       ),
     getFingering: (id: string) => runRepo((r) => r.getFingering(id as Slug)),
     putFinger: (id: string, file: string, change: FingerChange) =>

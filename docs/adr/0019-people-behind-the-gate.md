@@ -26,7 +26,9 @@ settings** and **the practice log and best speeds**; drawings stay shared.
   for others), which holds the last place, each file's play-along settings, zoom and layout; practice sessions
   (a non-owner's line records `who`; lists show only your own, and unstamped lines are the owner's); and hard-bit
   best speeds (the owner's stays in `bestSpeed`, others' in `best.<person>`, and the API hands each person their
-  own as `bestSpeed`).
+  own as `bestSpeed`). The per-hand bests of a hard bit follow the same split (4 Dec 2026): the owner's in
+  `bestHand: { right?, left? }`, others' in `bestHandBy.<person>`, and the API hands each person their own as
+  `bestHand` (never `bestHandBy`); `bestFor`/`withBest` take the hand, defaulting to both.
 - **What stays shared:** pieces, scores, music, drawings, hard bits themselves, loops, setlists, metronome
   settings.
 

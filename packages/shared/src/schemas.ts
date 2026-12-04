@@ -303,6 +303,14 @@ export function personFromEmail(email: string | undefined): PersonKey | null {
   return key === '' ? null : key;
 }
 
+const BestSpeed = z.number().min(0).max(PLAY_ALONG_MAX_SPEED);
+
+export const HardBitHand = z.enum(['both', 'right', 'left']);
+export type HardBitHand = z.infer<typeof HardBitHand>;
+
+export const HandBests = z.object({ right: BestSpeed.optional(), left: BestSpeed.optional() });
+export type HandBests = z.infer<typeof HandBests>;
+
 export const HardBit = z
   .object({
     id: z.string().min(1).max(40),
@@ -313,14 +321,17 @@ export const HardBit = z
     toBar: z.int().min(0),
     fromBeat: z.int().min(0).max(63).optional(),
     toBeat: z.int().min(1).max(64).optional(),
-    bestSpeed: z.number().min(0).max(PLAY_ALONG_MAX_SPEED),
-    best: z.record(PersonKey, z.number().min(0).max(PLAY_ALONG_MAX_SPEED)).optional(),
+    bestSpeed: BestSpeed,
+    best: z.record(PersonKey, BestSpeed).optional(),
+    bestHand: HandBests.optional(),
+    bestHandBy: z.record(PersonKey, HandBests).optional(),
   })
   .refine((b) => b.to >= b.from, 'A hard bit must end at or after its start');
 export type HardBit = z.infer<typeof HardBit>;
 
 export const HardBitBest = z.object({
-  bestSpeed: z.number().min(0).max(PLAY_ALONG_MAX_SPEED),
+  bestSpeed: BestSpeed,
+  hand: HardBitHand.default('both'),
 });
 export type HardBitBest = z.infer<typeof HardBitBest>;
 

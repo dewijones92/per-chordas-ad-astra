@@ -260,6 +260,17 @@ keyboard from above, like the bird's-eye piano videos.
 …/hard-bits/<file>/<bit>`, and a best speed has its own call, so a device that loaded the list earlier cannot
   delete a bit another device added (4 Dec 2026: ✕ and marking used to send the whole list). Commits read "Mark hard bit
   'The run'", "Remove hard bit 'The run'" and "Hard bit 'The run' up to 75%".
+  **A best speed per hand** (4 Dec 2026): a bit remembers three bests, the right hand's, the left hand's and both
+  hands together. A pass counts for the hand you chose under 👐 I play when the pass began: Right is the right hand,
+  Left the left, Both both hands; Nothing, Custom, or a piece with no hand lanes counts as both (the old behaviour).
+  Changing 👐 I play restarts the transport, so a pass cut across by the change is never credited. The chip reads
+  `🏆 Right 100% · Left 85% · Both 60%`, showing only the parts above zero; a bit with only a hands-together best
+  (or none) reads `🏆 best 60%` as before, and the text wraps. Each best is raised only when faster, and the clean-pass
+  gate applies to all three alike. The save is `PUT …/hard-bits/<file>/<bit>/best` with `{ bestSpeed, hand }`, `hand`
+  being `both` (the default, so an older cached page still saves a hands-together best), `right` or `left`; the
+  commit reads "Hard bit 'The run' right hand up to 85%". Per person as before: the owner's hand bests sit in the bit's
+  `bestHand`, another person's under `bestHandBy.<person>`, and each person is handed only their own as `bestHand`.
+  Practise today keeps ranking on the hands-together best.
 - **Practice log**: play-along time logs itself (see the practice log feature).
 - **Keys**: Space or K play/pause, in the Notes and Both views, even after clicking a tick box, the slider or a
   button, or typing a speed in the % box (which takes the typed speed); holding Space plays once; `[` `]` slower/faster, `,` `.` previous/next bar, `I` / `N` loop from here / to here, `B` loop on/off, `C` fewer/more controls (also in Score view). Every shortcut is listed under ⌨️ Keys in the top bar

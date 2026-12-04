@@ -848,33 +848,33 @@ export class CoreRepo {
     input: unknown,
     person: Person = SOLE_USER,
   ): Promise<HardBits> {
-    const { bestSpeed } = HardBitBest.parse(input);
+    const { bestSpeed, hand } = HardBitBest.parse(input);
     return this.locked(`piece:${id}`, async () => {
       const piece = await this.getPiece(id);
       const current = await this.readHardBits(id);
       const list = current.files[file] ?? [];
       const bit = list.find((b) => b.id === bitId);
       if (!bit) throw new NotFoundError(`hard bit ${bitId}`);
-      const before = bestFor(person, bit);
+      const before = bestFor(person, bit, hand);
       if (bestSpeed <= before) {
         this.log.debug(
-          { person: person.key, bit: bitId, before, offered: bestSpeed },
+          { person: person.key, bit: bitId, hand, before, offered: bestSpeed },
           'dewidebug repo hard bit best not raised: not faster',
         );
       } else {
         const next: HardBits = {
           files: {
             ...current.files,
-            [file]: list.map((b) => (b.id === bitId ? withBest(person, b, bestSpeed) : b)),
+            [file]: list.map((b) => (b.id === bitId ? withBest(person, b, bestSpeed, hand) : b)),
           },
         };
         await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], next);
         this.log.info(
-          { person: person.key, owner: person.owner, bit: bitId, before, after: bestSpeed },
+          { person: person.key, owner: person.owner, bit: bitId, hand, before, after: bestSpeed },
           'dewidebug repo hard bit best raised',
         );
         this.changes.markDirty(
-          `Hard bit '${bit.name}' up to ${String(speedPercent(bestSpeed))}%${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)} (${file})`,
+          `Hard bit '${bit.name}'${hand === 'both' ? '' : ` ${hand} hand`} up to ${String(speedPercent(bestSpeed))}%${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)} (${file})`,
         );
       }
       return this.getHardBits(id, person);
