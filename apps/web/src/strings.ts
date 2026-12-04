@@ -8,6 +8,7 @@ import {
 } from '@pcaa/shared';
 
 const soundNames = { click: '🔊 Click', drums: '🥁 Drums' } as const;
+const gapClickName = '🤫 Gap click';
 
 export const fileIcons = {
   scores: '📄',
@@ -306,7 +307,7 @@ export const strings = {
     countInBar: '📏 A bar',
     countInBeats: (n: number) => `🥢 ${String(n)} ${n === 1 ? 'beat' : 'beats'}`,
     click: soundNames.click,
-    gap: '🤫 Gap',
+    gap: gapClickName,
     drums: soundNames.drums,
     perBeat: '🎶 Per beat',
     playOn: '🙋 I play on',
@@ -479,7 +480,7 @@ export const strings = {
     },
     accent: '💥 Accent 1',
     trainer: '🏋️ Speed trainer',
-    gap: '🤫 Gap click',
+    gap: gapClickName,
     gapOn: '🔊',
     gapOff: '🔇',
     gapNow: (bar: number, of: number) => `🤫 Silent bar ${String(bar)} of ${String(of)}`,

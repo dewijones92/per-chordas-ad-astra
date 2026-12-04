@@ -285,7 +285,8 @@ keyboard from above, like the bird's-eye piano videos.
   speed box already shows the coming pass's speed. Until 10 Nov 2026 it showed the old one, so the page set the
   player back to it, which restarted the loop on the spot: every other pass lost its count-in and sped up only every
   other time.
-- **🤫 Gap** (4 Dec 2026): with 🔊 Click or 🥁 Drums on, a 🤫 Gap box appears in the loop row, and ticking it shows
+- **🤫 Gap click** (4 Dec 2026; named "🤫 Gap" here until the same day, now the metronome's own name for it, from one
+  string in `strings.ts`): with 🔊 Click or 🥁 Drums on, a 🤫 Gap click box appears in the loop row, and ticking it shows
   🔊 N bars on and 🔇 M bars off (1–16 each, two and two to start). The clicks or drums play for N bars and are
   silent for M, over and over, while the music carries on. It counts from the first bar of the loop when one is on,
   otherwise from the bar Play started at, and a seek counts again from the bar it lands on; changing the key or the
