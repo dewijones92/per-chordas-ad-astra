@@ -209,6 +209,29 @@ describe('HTTP API', () => {
     expect(bad.status).toBe(416);
   });
 
+  it('serves every file as inert data: nosniff and a sandbox policy, whole, by range and refused', async () => {
+    const piece = await createPieceWithScore();
+    const music = await app.request(`/api/pieces/${piece.id}/music`, {
+      method: 'POST',
+      headers: { 'x-file-name': 'waltz.mscz' },
+      body: zipScore('waltz.mscx', makeMscx(PIANO_WALTZ, '4.50')),
+    });
+    expect(music.status).toBe(201);
+    for (const name of ['romanza.pdf', 'waltz.mscz']) {
+      const url = `/api/pieces/${piece.id}/files/${name}`;
+      const responses = [
+        await app.request(url),
+        await app.request(url, { headers: { range: 'bytes=0-3' } }),
+        await app.request(url, { headers: { range: 'bytes=999999999-' } }),
+      ];
+      expect(responses.map((r) => r.status)).toEqual([200, 206, 416]);
+      for (const res of responses) {
+        expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+        expect(res.headers.get('content-security-policy')).toBe('sandbox');
+      }
+    }
+  });
+
   it('imports PDF marks once through the API and rejects a malformed import', async () => {
     const piece = await createPieceWithScore();
     const url = `/api/pieces/${piece.id}/annotations/romanza.pdf/import`;
