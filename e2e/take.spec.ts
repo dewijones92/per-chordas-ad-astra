@@ -38,6 +38,8 @@ async function pressWhenPast(page: Page, pitch: number, position: number): Promi
 test('a take of three played notes shows as ghosts and can be heard again', async ({ page }) => {
   const voices = await watchVoices(page);
   await open(page, 'Record A Take');
+  await page.getByTestId('playalong-compact').click();
+  await expect(page.getByTestId('notation-svg')).toBeVisible({ timeout: 30_000 });
   await page.getByTestId('playalong-rhythm').click();
   await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('playalong-speed').fill('50');
@@ -45,6 +47,9 @@ test('a take of three played notes shows as ghosts and can be heard again', asyn
   await expect(status(page)).toHaveCount(0);
   await expect(page.getByTestId('playalong-take')).toBeDisabled();
 
+  const barHeight = async () =>
+    (await page.getByTestId('playalong-record').locator('..').boundingBox())?.height ?? -1;
+  const heightBefore = await barHeight();
   await page.getByTestId('playalong-record').click();
   await expect(page.getByTestId('playalong-record')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('playalong-play').click();
@@ -55,6 +60,7 @@ test('a take of three played notes shows as ghosts and can be heard again', asyn
   await pressWhenPast(page, 67, 0.7);
   await expect(status(page)).toHaveAttribute('data-state', 'recording');
   await expect(status(page)).toHaveAttribute('data-notes', '3');
+  expect(await barHeight()).toBe(heightBefore);
   await expect
     .poll(() => number(canvas(page), 'data-position'), { timeout: 20_000 })
     .toBeGreaterThan(1);
@@ -64,6 +70,7 @@ test('a take of three played notes shows as ghosts and can be heard again', asyn
   await expect(page.getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'false');
   await expect(status(page)).toHaveAttribute('data-state', 'ready', { timeout: 10_000 });
   await expect(status(page)).toHaveAttribute('data-notes', '3');
+  expect(await barHeight()).toBe(heightBefore);
   await expect(page.getByTestId('playalong-record')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('playalong-take')).toBeEnabled();
 
@@ -71,7 +78,6 @@ test('a take of three played notes shows as ghosts and can be heard again', asyn
   await expect(canvas(page)).toHaveAttribute('data-position', '0.000');
   await expect(canvas(page)).toHaveAttribute('data-ghosts', '3', { timeout: 10_000 });
 
-  await page.getByTestId('playalong-compact').click();
   await page.getByRole('button', { name: 'Mute Piano RH' }).click();
   await page.getByRole('button', { name: 'Mute Piano LH' }).click();
   const before = (await voices()).length;
