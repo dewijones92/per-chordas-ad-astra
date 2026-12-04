@@ -386,7 +386,8 @@ an ending that has its own repeats) differ.
   remembered per file and person like the other play-along settings and shown only while Rhythm is on (so it is there in
   Fewer controls too; the label is short, the tip carries the full name). With it on, any key (any note on a MIDI
   keyboard, an on-screen key, a computer piano letter) counts: a tap takes the closest target in its window whatever its
-  pitch and judges every pitch of that target with the one grade and offset, so a chord is one tap and one grade. A tap
+  pitch and judges every pitch of that target with the one grade and offset, so a chord is one tap and one grade, and
+  one hit for the timing bias. A tap
   with no target in its window is wrong. Two quick taps cannot both take one target: the second goes to the next target
   in reach or is wrong. A tap sounds the target's written pitches, released with the key, and a wrong tap is silent; the
   hit pills are drawn over the target's pitches, not the key pressed. Space, K and every other shortcut keep their

@@ -112,8 +112,9 @@ be driveable from a virtual piano.
   best speed**, overall or per hand, or bests would stop meaning "I played the notes". No keyboard shortcut.
   - `RhythmSession.setAnyPitch(true)` changes `press` (now `judge`, which also returns the target): the closest target
     in the window that still has an unjudged pitch takes the tap, whatever key it was, and every unjudged pitch of that
-    target is recorded with the one grade and offset, each against its written note (so the timing bias and heat see the
-    right hand and bar). No such target: `wrong`, with no target. Because a hit judges every pitch, the second of two
+    target is recorded with the one grade and offset, each against its written note (so heat sees the right hand and
+    bar). The timing bias counts the tap once, on the target's first pitch, so a chord is not weighted by its size
+    and the eight-hit minimum means eight taps (4 Dec 2026). No such target: `wrong`, with no target. Because a hit judges every pitch, the second of two
     quick taps cannot hit the same target.
   - The hook (`use-wait-for-me.ts`) sounds the target's pitches instead of the key pressed (`tapped` maps a key to the
     pitches it started, so key up releases those), only while the player is judging; a key pressed while nothing plays

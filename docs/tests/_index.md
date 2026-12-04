@@ -151,7 +151,7 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   a tap with no target in its window is wrong and leaves the targets; two quick taps never both hit one target; a tap goes
   to the closest open target; switching off goes back to matching the pitch; a pass is marked `anyKey` when a tap in it
   was judged on any key, or the mode was on when it closed, and a pass on the right keys is not; the timing bias takes
-  eight any-key taps unchanged). `apps/web/test/pass-record.test.ts` (`raisesBest` is false only for an any-key pass).
+  eight any-key taps unchanged; one tap on a chord is one timed hit, not one per pitch). `apps/web/test/pass-record.test.ts` (`raisesBest` is false only for an any-key pass).
   `packages/shared/test/play-along-prefs.test.ts` (old prefs read as off, a non-boolean refused).
   `apps/web/test/rhythm-loop.test.ts` (the real hook and `PianoPlayer`: a tap on a key outside the chord sounds the
   target's written pitch and key up lets that pitch go; a stray tap is wrong and silent; with nothing playing a key

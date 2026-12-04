@@ -232,6 +232,7 @@ export class RhythmSession {
     nowMs: number,
     pressed?: { position: number; speed: number },
     deferred = false,
+    forBias = true,
   ): void {
     const stats = this.totals;
     const judgement: Judgement = {
@@ -246,7 +247,7 @@ export class RhythmSession {
       wrongs: 0,
       waitedMs: 0,
     };
-    if (judgement.offsetMs !== null) this.timedHits.push(judgement);
+    if (forBias && judgement.offsetMs !== null) this.timedHits.push(judgement);
     if (deferred && target && (grade === 'perfect' || grade === 'early')) {
       this.upcoming.push({ target, pitch, grade, judgement });
       const taken = this.earlyJudged.get(target) ?? new Set<number>();
@@ -362,8 +363,9 @@ export class RhythmSession {
     }
     const grade: NoteGrade = distance <= PERFECT_SECONDS + TIMING_EPSILON ? 'perfect' : 'early';
     const pitches = this.anyPitch ? open(closest) : [pitch];
-    for (const p of pitches)
-      this.record(closest, p, grade, nowMs, { position, speed: ahead.speed }, ahead.pending);
+    pitches.forEach((p, i) =>
+      this.record(closest, p, grade, nowMs, { position, speed: ahead.speed }, ahead.pending, i === 0),
+    );
     if (this.anyPitch && !ahead.pending) this.anyUsed = true;
     console.info('dewidebug rhythm early press credited to the next pass', {
       pitch,
@@ -408,7 +410,9 @@ export class RhythmSession {
             ? 'early'
             : 'late';
     const pitches = closest && this.anyPitch ? this.openPitches(closest) : [pitch];
-    for (const p of pitches) this.record(closest, p, grade, nowMs, { position, speed });
+    pitches.forEach((p, i) =>
+      this.record(closest, p, grade, nowMs, { position, speed }, false, i === 0),
+    );
     if (this.anyPitch) this.anyUsed = true;
     this.changed();
     return { grade, target: closest };
