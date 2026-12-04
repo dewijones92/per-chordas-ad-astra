@@ -9,6 +9,7 @@ export interface FakeDriveNode {
 
 export interface FakeDriveOptions {
   expireAfter?: number;
+  failUploadNumber?: number;
 }
 
 export const FAKE_DRIVE_FOLDER = 'application/vnd.google-apps.folder';
@@ -17,6 +18,7 @@ export function createFakeDriveFetch(opts: FakeDriveOptions = {}) {
   const nodes = new Map<string, FakeDriveNode>();
   let seq = 0;
   let calls = 0;
+  let uploads = 0;
   let clock = 0;
   const FOLDER = FAKE_DRIVE_FOLDER;
 
@@ -102,6 +104,14 @@ export function createFakeDriveFetch(opts: FakeDriveOptions = {}) {
         status: 200,
         headers: { 'content-type': 'application/json' },
       });
+    }
+
+    const isUpload = url.pathname.startsWith('/upload/drive/v3/files');
+    if (isUpload && (method === 'POST' || method === 'PATCH')) {
+      uploads += 1;
+      if (uploads === opts.failUploadNumber) {
+        return new Response('Backend error', { status: 500 });
+      }
     }
 
     if (url.pathname === '/upload/drive/v3/files' && method === 'POST') {
