@@ -204,6 +204,9 @@ With no `DATA_REMOTE` it keeps a local-only git repo (dev mode).
   `loop` event (the gate's `looped(loop)`). Wait for me needs the early hook, because its limit caps what the transport
   schedules next. Anything that judges the played position, like Rhythm's cursor, must re-arm on the played wrap, or it
   walks the cursor over the whole loop and grades every later pass wrong. (Rhythm loop, 4 Dec 2026.)
+- **The played wrap is noticed only by the 25 ms pump tick, but a press is judged at once.** A key that lands between
+  the two reached a session still on the old pass and was graded wrong. Call `player.deliverDueBeforeJudging()` before
+  judging any press against loop state. (Rhythm second pass, CI, 4 Dec 2026.)
 - **Never nest repo gate writes.** `CoreRepo.locked()` takes `gate.write`, which waits while an exclusive section (a
   commit or rebase) is waiting, and an exclusive section waits for every writer. A `locked()` inside another `locked()`
   therefore hangs the server for ever if a commit asks for the gate between the two. Do one lock, release it, then take

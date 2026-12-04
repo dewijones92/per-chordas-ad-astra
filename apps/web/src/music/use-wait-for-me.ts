@@ -279,6 +279,7 @@ export function useWaitForMe(options: {
           if (outcome.kind === 'correct' && outcome.done && player.held) player.release();
           return;
         }
+        player.deliverDueBeforeJudging();
         const grade = rhythmSession.press(e.pitch, player.position(), player.speedNow(), e.at);
         console.info('dewidebug rhythm key', {
           pitch: e.pitch,

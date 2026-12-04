@@ -37,6 +37,12 @@ speed by itself when it scheduled the wrap.
 - **The wrap is reported with the loop that ended.** `Transport.takeWraps` replaces the player's old position-drop
   detection: the gate's `looped(loop)` and the `loop` event fire from it, so a planner that changes the loop still ends
   the right one. `takePasses` now returns `{ speed, loop }` for each whole pass.
+- **A press delivers due wraps first.** The pump notices a played wrap only every 25 ms, but a key is judged the moment
+  it is pressed, so a press just after a wrap used to reach a session still on the old pass (graded wrong, then its
+  chord counted missed). `PianoPlayer.deliverDueBeforeJudging()` runs the same delivery as the pump tick (`takeWraps`,
+  then `takePasses`, the `loop` event order unchanged) for the current audio time, and the Rhythm press path calls it
+  before judging; the log line says `via: 'press'` or `'pump'`. Wait for me needs no such call: its session is rewound
+  by the gate's `wrapped`, which fires when the wrap is scheduled, not when it is played.
 - **Setting the loop it already has is a no-op** (`Transport.setLoop` returns whether anything changed), so a React effect
   that mirrors `prefs.loop` cannot restart the pass a planner has just started.
 - `PianoPlayer.speedNow()` is the speed playing now (the transport's `speed` is already the next pass's once a wrap is

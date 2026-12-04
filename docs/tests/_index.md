@@ -146,6 +146,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   `PianoPlayer` are driven through a loop wrap (the schedule-time callback, positions still before the loop end, then the
   played wrap) with on-time presses in both passes; nothing may be missed or wrong in the second pass. Red before the fix
   because the gate rewound its cursor when the wrap was scheduled, so the next frame marked the whole loop missed.
+  A second test there moves the fake audio clock past the wrap without running the pump tick and presses the next
+  pass's first target: it must grade perfect, the first pass must close as a wrap, and the pump must not deliver the wrap
+  again. Red before the fix because the press was judged by the session still on the old pass (graded wrong), which on
+  a slow CI runner failed `e2e/wait-for-me.spec.ts` ("Rhythm mode in a loop grades the second pass like the first").
 - Static flush (`apps/web/test/static-backend.test.ts`): `api.flush('page-hidden', true)` and a plain flush leave the
   storage version and its subscribers alone, and the explicit `refresh()` still bumps it. Red before the fix because
   flush called `refresh()`, which remounts the whole app on every tab hide.
