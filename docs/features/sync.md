@@ -28,15 +28,15 @@ when the sign-in is renewed (ADR 0031, decision 9).
 
 The pill in the header:
 
-| Pill                           | Meaning                                                                                                   |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| Sign-in expired                | the Google gate's cookie expired (`401`, redirect or HTML sign-in page on `/api/*`); click to reload      |
-| Saving…                        | a request is in flight from this browser                                                                  |
-| Saved on Pi                    | on disk, commit or push pending; click to push now                                                        |
-| In GitHub                      | everything is pushed                                                                                      |
-| GitHub unreachable             | committed on the Pi, retry time in the tooltip                                                            |
+| Pill                           | Meaning                                                                                                                                     |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in expired                | the Google gate's cookie expired (`401`, redirect or HTML sign-in page on `/api/*`); click to reload                                        |
+| Saving…                        | a request is in flight from this browser                                                                                                    |
+| Saved on Pi                    | on disk, commit or push pending; click to push now                                                                                          |
+| In GitHub                      | everything is pushed                                                                                                                        |
+| GitHub unreachable             | committed on the Pi, retry time in the tooltip                                                                                              |
 | Not committed                  | on the Pi's disk but git could not commit (a stale lock, or conflicting edits left by a rebase); retried with backoff, error in the tooltip |
-| Not saved / Server unreachable | the browser could not reach the server; the change is not safe                                            |
+| Not saved / Server unreachable | the browser could not reach the server; the change is not safe                                                                              |
 
 A failed save keeps the pill red until that same kind of save (drawing, practice log, metronome, hard bits and so on)
 succeeds; a different kind succeeding no longer hides it (4 Dec 2026: any success used to clear every error, so a
