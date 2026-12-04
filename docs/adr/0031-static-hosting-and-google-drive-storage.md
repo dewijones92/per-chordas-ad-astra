@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-04
 ---
 
 # 0031 — Static hosting on GitHub Pages with browser and Google Drive storage
@@ -54,6 +54,12 @@ branch or duplicate client-side data layer would cause drift.
    `https://dewijones92.github.io/per-chordas-ad-astra/` and that privacy URL set. Anything that changes
    what the static app stores, sends or asks Google for must update the page and its "Last updated" date
    in the same commit.
+7. **Only a change of storage remounts the app.** `StaticStorageManager.version` keys `MetronomeProvider`
+   and `<main>` in `App.tsx`, so bumping it throws away play state, undo history and cached blob URLs.
+   `connectDrive`, `disconnectDrive` and the explicit "Refresh from Drive" button bump it; the static
+   `api.flush` does not, because writes are awaited at their call sites and there is no write-behind
+   buffer (the Drive caches are read caches). `use-annotations` calls `flush('page-hidden')` on every tab
+   hide, so a refresh there remounted the whole app each time (found 4 Dec 2026).
 
 ## Consequences
 

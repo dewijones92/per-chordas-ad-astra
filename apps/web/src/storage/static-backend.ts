@@ -546,8 +546,12 @@ export function createStaticApi() {
         lastError: null,
         nextRetryAt: null,
       }),
-    flush: (_reason: string, _keepalive = false): Promise<SyncStatus> => {
-      staticStorage.refresh();
+    flush: (reason: string, keepalive = false): Promise<SyncStatus> => {
+      console.info('dewidebug static flush: every write is already stored, nothing to refresh', {
+        reason,
+        keepalive,
+        version: staticStorage.getSnapshot().version,
+      });
       return Promise.resolve({
         phase: 'clean',
         pendingChanges: 0,

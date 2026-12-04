@@ -1,7 +1,7 @@
 ---
 title: GitHub sync, Google Drive storage and the status pill
 status: shipped
-updated: 2026-12-02
+updated: 2026-12-04
 ---
 
 # Sync
@@ -9,6 +9,11 @@ updated: 2026-12-02
 See [ADR 0001](../adr/0001-data-in-a-private-github-repo.md), [ADR 0002](../adr/0002-batched-autosave-commits.md), [ADR 0006](../adr/0006-google-gate-is-the-auth.md) and [ADR 0031](../adr/0031-static-hosting-and-google-drive-storage.md).
 
 In static GitHub Pages builds (`VITE_STORAGE_MODE=static`), the same header pill manages browser IndexedDB storage and optional Google Drive sign-in (`Saved in browser`, `Sign in with Google Drive`, `Google Drive`, `Reconnect Google Drive`). Drive sign-in asks only for the `drive.file` scope, keeps the token in the tab's session storage and sends it only to Google; the public [privacy policy](../../apps/web/public/privacy.html) (served at `/privacy.html`, linked from the top bar) says so, and ADR 0031 records that the consent screen is published "In production".
+
+In static builds every save is written straight to IndexedDB or Drive and awaited, so there is nothing to flush:
+`api.flush` (called when a tab is hidden) only returns a clean status and never touches the storage version. Only the
+**Refresh from Drive** button, connecting and disconnecting bump that version, which remounts the app on purpose
+(4 Dec 2026: a tab hide used to do it, which stopped play, dropped undo history and downloaded Drive files again).
 
 The pill in the header:
 

@@ -118,6 +118,9 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   `PianoPlayer` are driven through a loop wrap (the schedule-time callback, positions still before the loop end, then the
   played wrap) with on-time presses in both passes; nothing may be missed or wrong in the second pass. Red before the fix
   because the gate rewound its cursor when the wrap was scheduled, so the next frame marked the whole loop missed.
+- Static flush (`apps/web/test/static-backend.test.ts`): `api.flush('page-hidden', true)` and a plain flush leave the
+  storage version and its subscribers alone, and the explicit `refresh()` still bumps it. Red before the fix because
+  flush called `refresh()`, which remounts the whole app on every tab hide.
 
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
