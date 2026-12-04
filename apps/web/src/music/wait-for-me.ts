@@ -1,14 +1,12 @@
-import { rhythmTargets, SEEK_SLACK } from './rhythm-session.ts';
+import { rhythmTargets, SEEK_SLACK, type RhythmTarget } from './rhythm-session.ts';
 import { LEFT_OUT } from './hands.ts';
+import { passAccuracy, type Judgement, type PassEnd, type PassRecord } from './pass-record.ts';
 import type { PerfNote } from './performance.ts';
 
 export const CHORD_WINDOW_MS = 300;
 export const EARLY_SECONDS = 0.3;
 
-export interface WaitTarget {
-  at: number;
-  pitches: readonly number[];
-}
+export type WaitTarget = RhythmTarget;
 
 export interface WaitStats {
   targets: number;
@@ -45,7 +43,7 @@ export function waitTargets(
   mine: (note: PerfNote) => boolean,
   transpose: number,
 ): WaitTarget[] {
-  return rhythmTargets(notes, mine, transpose).map(({ at, pitches }) => ({ at, pitches }));
+  return rhythmTargets(notes, mine, transpose);
 }
 
 const noStats = (): WaitStats => ({ targets: 0, notes: 0, right: 0, wrong: 0, waitedMs: 0 });
@@ -60,9 +58,18 @@ export class WaitSession {
   private totals = noStats();
   private version = 0;
   private readonly listeners = new Set<() => void>();
+  private judgements: Judgement[] = [];
+  private passFrom = 0;
+  private passIndex = 0;
+  private targetWrongs = 0;
+  private targetWaitedMs = 0;
   finished = false;
+  onPass: ((pass: PassRecord) => void) | null = null;
 
-  constructor(private readonly clock: () => number = () => performance.now()) {}
+  constructor(
+    private readonly clock: () => number = () => performance.now(),
+    private readonly speed: () => number = () => 1,
+  ) {}
 
   readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
@@ -109,7 +116,11 @@ export class WaitSession {
   }
 
   jumpTo(song: number, now: number): void {
+    if (this.judgements.length > 0) this.closePass('jump', this.lastJudgedAt());
     this.suspend(now);
+    this.passFrom = song;
+    this.targetWrongs = 0;
+    this.targetWaitedMs = 0;
     const index = this.targets.findIndex((t) => t.at >= song - SEEK_SLACK);
     this.cursor = index < 0 ? this.targets.length : index;
     this.pressed.clear();
@@ -134,9 +145,41 @@ export class WaitSession {
 
   suspend(now: number): void {
     if (this.arrivedAt === null) return;
-    this.totals.waitedMs += Math.max(0, now - this.arrivedAt);
+    const waited = Math.max(0, now - this.arrivedAt);
+    this.totals.waitedMs += waited;
+    this.targetWaitedMs += waited;
     this.arrivedAt = null;
     this.changed();
+  }
+
+  wrap(loop: { start: number; end: number }, now: number): void {
+    this.suspend(now);
+    this.closePass('wrap', loop.end);
+    this.jumpTo(loop.start, now);
+  }
+
+  private lastJudgedAt(): number {
+    return this.judgements.at(-1)?.at ?? this.passFrom;
+  }
+
+  private closePass(ended: PassEnd, to: number): void {
+    const pass: PassRecord = {
+      index: this.passIndex,
+      from: this.passFrom,
+      to,
+      speed: this.speed(),
+      ended,
+      judgements: this.judgements,
+    };
+    this.judgements = [];
+    this.passIndex += 1;
+    console.info('dewidebug pass settled', {
+      index: pass.index,
+      accuracy: passAccuracy(pass),
+      ended,
+      judged: pass.judgements.length,
+    });
+    this.onPass?.(pass);
   }
 
   release(pitch: number): void {
@@ -159,6 +202,7 @@ export class WaitSession {
       if (now - at > CHORD_WINDOW_MS && !this.down.has(p)) this.pressed.delete(p);
     if (!target.pitches.includes(pitch)) {
       this.totals.wrong += 1;
+      this.targetWrongs += 1;
       this.clean = false;
       console.info('dewidebug wait-for-me wrong note', {
         pitch,
@@ -183,12 +227,17 @@ export class WaitSession {
     this.clean = true;
     this.arrivedAt = null;
     this.finished = false;
+    this.judgements = [];
+    this.passIndex = 0;
+    this.targetWrongs = 0;
+    this.targetWaitedMs = 0;
     console.info('dewidebug wait-for-me stats reset');
     this.changed();
   }
 
   finish(now: number): void {
     this.suspend(now);
+    this.closePass('finish', this.lastJudgedAt());
     this.finished = true;
     console.info('dewidebug wait-for-me finished', this.snapshot(now));
     this.changed();
@@ -204,6 +253,17 @@ export class WaitSession {
     this.totals.targets += 1;
     this.totals.notes += target.pitches.length;
     if (this.clean) this.totals.right += target.pitches.length;
+    this.judgements.push({
+      at: target.at,
+      note: target.notes[0] ?? null,
+      pitch: target.pitches[0] ?? 0,
+      grade: 'perfect',
+      offsetMs: null,
+      wrongs: this.targetWrongs,
+      waitedMs: this.targetWaitedMs,
+    });
+    this.targetWrongs = 0;
+    this.targetWaitedMs = 0;
     console.info('dewidebug wait-for-me target done', {
       at: target.at,
       notes: target.pitches.length,

@@ -897,7 +897,16 @@ export function PlayAlong({
 
   const playMode = playModeOf(prefs);
   const loopBar = activeLoop(prefs);
-  const waitLoopStart = perf ? (loopSpan(perf, loopBar)?.start ?? null) : null;
+  const waitLoopSpan = perf ? loopSpan(perf, loopBar) : null;
+  const waitLoopStart = waitLoopSpan?.start ?? null;
+  const waitLoopEnd = waitLoopSpan?.end ?? null;
+  const waitLoop = useMemo(
+    () =>
+      waitLoopStart !== null && waitLoopEnd !== null
+        ? { start: waitLoopStart, end: waitLoopEnd }
+        : null,
+    [waitLoopStart, waitLoopEnd],
+  );
   const wait = useWaitForMe({
     mode: playMode,
     midiSound: prefs.midiSound,
@@ -908,7 +917,7 @@ export function PlayAlong({
     hiddenLanes,
     mutedLanes,
     transpose,
-    loopStart: waitLoopStart,
+    loop: waitLoop,
     playing,
   });
   const waitMine = wait.isMine;

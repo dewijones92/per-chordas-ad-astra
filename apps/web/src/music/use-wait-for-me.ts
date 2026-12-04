@@ -16,6 +16,8 @@ import {
   type PopGrade,
   type RhythmStats,
 } from './rhythm-session.ts';
+import type { PassRecord } from './pass-record.ts';
+import type { Loop } from './transport.ts';
 import { playerLanes, WaitSession, waitTargets, type WaitStats } from './wait-for-me.ts';
 
 const WAIT_REFRESH_MS = 500;
@@ -68,7 +70,8 @@ export function useWaitForMe(options: {
   hiddenLanes: readonly number[];
   mutedLanes: readonly number[];
   transpose: number;
-  loopStart: number | null;
+  loop: Loop | null;
+  onPass?: (pass: PassRecord) => void;
   playing: boolean;
 }): WaitForMe {
   const {
@@ -81,11 +84,31 @@ export function useWaitForMe(options: {
     hiddenLanes,
     mutedLanes,
     transpose,
-    loopStart,
+    loop,
+    onPass,
     playing,
   } = options;
-  const [waitSession] = useState(() => new WaitSession());
+  const speedRef = useRef(() => 1);
+  useEffect(() => {
+    speedRef.current = () => player?.speed ?? 1;
+  }, [player]);
+  const [waitSession] = useState(() => new WaitSession(undefined, () => speedRef.current()));
   const [rhythmSession] = useState(() => new RhythmSession());
+  const onPassRef = useRef(onPass);
+  useEffect(() => {
+    onPassRef.current = onPass;
+  }, [onPass]);
+  useEffect(() => {
+    const forward = (pass: PassRecord) => {
+      onPassRef.current?.(pass);
+    };
+    waitSession.onPass = forward;
+    rhythmSession.onPass = forward;
+    return () => {
+      waitSession.onPass = null;
+      rhythmSession.onPass = null;
+    };
+  }, [waitSession, rhythmSession]);
   const waitVersion = useSyncExternalStore(waitSession.subscribe, waitSession.getVersion);
   const rhythmVersion = useSyncExternalStore(rhythmSession.subscribe, rhythmSession.getVersion);
   const [tick, setTick] = useState(0);
@@ -97,14 +120,14 @@ export function useWaitForMe(options: {
   const screen = useMemo(() => new ScreenKeyInput(), []);
   const midiRef = useRef<MidiKeyInput | null>(null);
   const modeRef = useRef(mode);
-  const loopStartRef = useRef(loopStart);
+  const loopRef = useRef(loop);
   const midiDeviceRef = useRef(midiDevice);
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
   useEffect(() => {
-    loopStartRef.current = loopStart;
-  }, [loopStart]);
+    loopRef.current = loop;
+  }, [loop]);
   useEffect(() => {
     midiDeviceRef.current = midiDevice;
     midiRef.current?.setDevice(midiDevice);
@@ -155,7 +178,9 @@ export function useWaitForMe(options: {
       const gate: PlayGate = {
         limit: () => waitSession.limit(),
         wrapped: () => {
-          waitSession.jumpTo(loopStartRef.current ?? 0, performance.now());
+          const current = loopRef.current;
+          if (current) waitSession.wrap(current, performance.now());
+          else waitSession.jumpTo(0, performance.now());
         },
         looped: () => undefined,
         held: () => {

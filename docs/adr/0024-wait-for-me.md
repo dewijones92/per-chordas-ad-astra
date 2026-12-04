@@ -95,3 +95,6 @@ be driveable from a virtual piano.
   schedules next. `PlayGate.looped(loop)` fires when the played position really returns to the loop start (the same
   moment as the `loop` event). Rhythm re-arms on `looped` and marks unplayed targets before the loop end as missed
   first; re-arming at schedule time made it walk the cursor across the whole loop and grade every later pass wrong.
+- **Pass records** (4 Dec 2026, [ADR 0032](0032-pass-records-and-wrap-plan.md)): both sessions keep each judgement of the
+  open pass and announce a `PassRecord` when it closes (at a wrap, a finish or a jump). A Wait for me target now carries
+  its notes too (`WaitTarget` is `RhythmTarget`), and the hook is given the loop's start and end.

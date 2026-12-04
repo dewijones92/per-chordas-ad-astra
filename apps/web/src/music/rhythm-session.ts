@@ -1,4 +1,5 @@
 import { onsetGroups } from './hands.ts';
+import { passAccuracy, type Judgement, type PassEnd, type PassRecord } from './pass-record.ts';
 import type { PerfNote } from './performance.ts';
 
 export const PERFECT_SECONDS = 0.08;
@@ -53,6 +54,11 @@ export function rhythmTargets(
   return targets;
 }
 
+function notesAt(target: RhythmTarget, pitch: number): PerfNote[] {
+  const offset = (target.pitches[0] ?? 0) - Math.min(...target.notes.map((n) => n.pitch));
+  return target.notes.filter((n) => n.pitch + offset === pitch);
+}
+
 const emptyStats = (): RhythmStats => ({
   notes: 0,
   perfect: 0,
@@ -75,6 +81,11 @@ export class RhythmSession {
   private lastGrade: PopGrade | null = null;
   private version = 0;
   private readonly listeners = new Set<() => void>();
+  private judgements: Judgement[] = [];
+  private passFrom = 0;
+  private passIndex = 0;
+  private lastSpeed = 1;
+  onPass: ((pass: PassRecord) => void) | null = null;
 
   readonly getVersion = (): number => this.version;
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -105,6 +116,44 @@ export class RhythmSession {
   }
 
   jumpTo(song: number): void {
+    if (this.judgements.length > 0) this.closePass('jump', this.lastJudgedAt());
+    this.rewindTo(song);
+  }
+
+  provisional(to: number): PassRecord {
+    return {
+      index: this.passIndex,
+      from: this.passFrom,
+      to,
+      speed: this.lastSpeed,
+      ended: 'wrap',
+      judgements: [...this.judgements],
+    };
+  }
+
+  targetsBetween(from: number, to: number): number {
+    return this.targets.filter((t) => t.at >= from - SEEK_SLACK && t.at < to).length;
+  }
+
+  private lastJudgedAt(): number {
+    return this.judgements.at(-1)?.at ?? this.passFrom;
+  }
+
+  private closePass(ended: PassEnd, to: number): void {
+    const pass: PassRecord = { ...this.provisional(to), ended };
+    this.judgements = [];
+    this.passIndex += 1;
+    console.info('dewidebug pass settled', {
+      index: pass.index,
+      accuracy: passAccuracy(pass),
+      ended,
+      judged: pass.judgements.length,
+    });
+    this.onPass?.(pass);
+  }
+
+  private rewindTo(song: number): void {
+    this.passFrom = song;
     const first = this.targets.findIndex((t) => t.at >= song - SEEK_SLACK);
     this.cursor = first < 0 ? this.targets.length : first;
     for (const target of this.targets.slice(this.cursor)) {
@@ -118,14 +167,31 @@ export class RhythmSession {
     this.changed();
   }
 
-  private record(target: RhythmTarget | null, pitch: number, grade: PopGrade, nowMs: number): void {
+  private record(
+    target: RhythmTarget | null,
+    pitch: number,
+    grade: PopGrade,
+    nowMs: number,
+    pressed?: { position: number; speed: number },
+  ): void {
     const stats = this.totals;
+    this.judgements.push({
+      at: target?.at ?? pressed?.position ?? this.passFrom,
+      note: target ? (notesAt(target, pitch)[0] ?? null) : null,
+      pitch,
+      grade,
+      offsetMs:
+        target && pressed && grade !== 'missed' && grade !== 'wrong'
+          ? ((pressed.position - target.at) / pressed.speed) * 1000
+          : null,
+      wrongs: 0,
+      waitedMs: 0,
+    });
     if (target && grade !== 'wrong') {
       const pitches = this.judged.get(target) ?? new Set<number>();
       pitches.add(pitch);
       this.judged.set(target, pitches);
-      const offset = (target.pitches[0] ?? 0) - Math.min(...target.notes.map((n) => n.pitch));
-      for (const n of target.notes) if (n.pitch + offset === pitch) this.hits.set(n, grade);
+      for (const n of notesAt(target, pitch)) this.hits.set(n, grade);
       stats.notes++;
     }
     if (grade === 'wrong') stats.wrong++;
@@ -153,6 +219,7 @@ export class RhythmSession {
   }
 
   advance(position: number, speed: number, nowMs: number): boolean {
+    this.lastSpeed = speed;
     const changed = this.missBefore(position - (GOOD_SECONDS + TIMING_EPSILON) * speed, nowMs);
     if (changed) this.changed();
     return changed;
@@ -161,7 +228,8 @@ export class RhythmSession {
   passEnded(loop: { start: number; end: number }, nowMs: number): void {
     const missed = this.missBefore(loop.end - LOOP_END_SLACK, nowMs);
     console.info('dewidebug rhythm pass ended', { start: loop.start, end: loop.end, missed });
-    this.jumpTo(loop.start);
+    this.closePass('wrap', loop.end);
+    this.rewindTo(loop.start);
   }
 
   press(pitch: number, position: number, speed: number, nowMs: number): PopGrade {
@@ -185,7 +253,7 @@ export class RhythmSession {
           : position < closest.at
             ? 'early'
             : 'late';
-    this.record(closest, pitch, grade, nowMs);
+    this.record(closest, pitch, grade, nowMs, { position, speed });
     this.changed();
     return grade;
   }
@@ -199,11 +267,14 @@ export class RhythmSession {
     if (this.finished) return;
     console.info('dewidebug rhythm finish', { position });
     this.advance(Infinity, speed, nowMs);
+    this.closePass('finish', position);
     this.finished = true;
     this.changed();
   }
 
   private clear(): void {
+    this.judgements = [];
+    this.passIndex = 0;
     this.cursor = 0;
     this.totals = emptyStats();
     this.hits.clear();

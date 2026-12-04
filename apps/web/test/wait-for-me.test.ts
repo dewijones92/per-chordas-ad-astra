@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assignHands, handLanes, LEFT_OUT, thinOctaves } from '../src/music/hands.ts';
+import type { PassRecord } from '../src/music/pass-record.ts';
 import type { PerfNote } from '../src/music/performance.ts';
 import {
   CHORD_WINDOW_MS,
@@ -47,23 +48,23 @@ describe('the notes to wait for', () => {
       everything,
       0,
     );
-    expect(targets).toEqual([
+    expect(targets).toMatchObject([
       { at: 0, pitches: [60, 64] },
       { at: 0.5, pitches: [67] },
     ]);
   });
 
   it('asks for the sounding pitch after transposing', () => {
-    expect(waitTargets([note(60, 0), note(64, 0)], everything, 2)).toEqual([
+    expect(waitTargets([note(60, 0), note(64, 0)], everything, 2)).toMatchObject([
       { at: 0, pitches: [62, 66] },
     ]);
-    expect(waitTargets([note(60, 0)], everything, -5)).toEqual([{ at: 0, pitches: [55] }]);
+    expect(waitTargets([note(60, 0)], everything, -5)).toMatchObject([{ at: 0, pitches: [55] }]);
   });
 
   it('skips notes that are not yours, and a moment with none of yours', () => {
     const notes = [note(60, 0, 0), note(40, 0, 1), note(41, 0.5, 1), note(62, 1, 0)];
     const mine = (n: PerfNote) => n.staff === 0;
-    expect(waitTargets(notes, mine, 0)).toEqual([
+    expect(waitTargets(notes, mine, 0)).toMatchObject([
       { at: 0, pitches: [60] },
       { at: 1, pitches: [62] },
     ]);
@@ -114,9 +115,9 @@ describe('waiting at a note', () => {
     const s = new WaitSession();
     s.setTargets(
       [
-        { at: 1, pitches: [60] },
-        { at: 2, pitches: [60, 64, 67] },
-        { at: 3, pitches: [72] },
+        { at: 1, pitches: [60], notes: [] },
+        { at: 2, pitches: [60, 64, 67], notes: [] },
+        { at: 3, pitches: [72], notes: [] },
       ],
       0,
       0,
@@ -254,11 +255,60 @@ describe('waiting at a note', () => {
     expect(s.snapshot(2200).waitedMs).toBe(600);
   });
 
+  it('records each target with its wrong presses and the time held there, and settles the pass at the wrap', () => {
+    const s = new WaitSession(undefined, () => 0.75);
+    s.setTargets(
+      [
+        { at: 1, pitches: [60], notes: [] },
+        { at: 2, pitches: [60, 64], notes: [] },
+      ],
+      0,
+      0,
+    );
+    const passes: PassRecord[] = [];
+    s.onPass = (pass) => passes.push(pass);
+    s.arrive(1000);
+    s.press(61, 1100, 1);
+    s.press(62, 1200, 1);
+    s.press(60, 1500, 1);
+    s.arrive(2000);
+    s.press(60, 2100, 2);
+    s.press(64, 2200, 2);
+    expect(passes).toEqual([]);
+    s.wrap({ start: 0, end: 3 }, 2300);
+    expect(passes).toHaveLength(1);
+    expect(passes[0]).toMatchObject({ index: 0, from: 0, to: 3, speed: 0.75, ended: 'wrap' });
+    expect(passes[0]?.judgements).toMatchObject([
+      { at: 1, pitch: 60, wrongs: 2, waitedMs: 500, offsetMs: null },
+      { at: 2, pitch: 60, wrongs: 0, waitedMs: 200 },
+    ]);
+    expect(s.limit()).toBe(1);
+    s.arrive(3000);
+    s.press(60, 3100, 1);
+    s.finish(3200);
+    expect(passes.map((p) => [p.index, p.ended, p.judgements.length])).toEqual([
+      [0, 'wrap', 2],
+      [1, 'finish', 1],
+    ]);
+  });
+
+  it('closes a half-played pass when the player jumps, and an empty one not at all', () => {
+    const s = session();
+    const passes: PassRecord[] = [];
+    s.onPass = (pass) => passes.push(pass);
+    s.jumpTo(0, 0);
+    expect(passes).toEqual([]);
+    s.arrive(0);
+    s.press(60, 10, 1);
+    s.jumpTo(2, 20);
+    expect(passes.map((p) => [p.ended, p.to, p.judgements.length])).toEqual([['jump', 1, 1]]);
+  });
+
   it('keeps its stats when the notes it waits for change, and clears them on reset', () => {
     const s = session();
     s.arrive(0);
     s.press(60, 100, 1);
-    s.setTargets([{ at: 1, pitches: [62] }], 1, 200);
+    s.setTargets([{ at: 1, pitches: [62], notes: [] }], 1, 200);
     expect(s.snapshot(200)).toMatchObject({ targets: 1, right: 1 });
     s.finish(300);
     expect(s.finished).toBe(true);

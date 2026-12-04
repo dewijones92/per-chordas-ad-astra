@@ -107,7 +107,7 @@ it('grades the second pass of a Rhythm loop like the first: the cursor re-arms w
       hiddenLanes: NO_LANES,
       mutedLanes: NO_LANES,
       transpose: 0,
-      loopStart: LOOP.start,
+      loop: LOOP,
       playing: true,
     }),
   );

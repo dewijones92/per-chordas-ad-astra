@@ -1,4 +1,5 @@
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { PassRecord } from '../src/music/pass-record.ts';
 import { RhythmSession, rhythmTargets } from '../src/music/rhythm-session.ts';
 import type { PerfNote } from '../src/music/performance.ts';
 const note = (pitch: number, start: number): PerfNote => ({
@@ -79,4 +80,83 @@ it('selects the closest repeated pitch, expires once, and seeks without grading 
   });
   expect(s.view().noteHits.size).toBe(0);
   expect(s.activePops(201)).toEqual([]);
+});
+
+describe('pass records', () => {
+  const loop = { start: 0, end: 3 };
+  const first = note(60, 1);
+  const second = note(62, 2);
+  const third = note(64, 2.9);
+  const open = () => {
+    const s = new RhythmSession();
+    s.setTargets(
+      rhythmTargets([first, second, third], () => true, 0),
+      0,
+    );
+    const passes: PassRecord[] = [];
+    s.onPass = (pass) => passes.push(pass);
+    return { s, passes };
+  };
+
+  it('keeps each judgement of the open pass, with its signed timing in real milliseconds', () => {
+    const { s } = open();
+    expect(s.press(60, 1.04, 0.5, 0)).toBe('perfect');
+    expect(s.press(99, 1.5, 0.5, 1)).toBe('wrong');
+    const pass = s.provisional(3);
+    expect(pass).toMatchObject({ index: 0, from: 0, to: 3, speed: 0.5 });
+    expect(pass.judgements).toMatchObject([
+      { at: 1, note: first, pitch: 60, grade: 'perfect', wrongs: 0, waitedMs: 0 },
+      { at: 1.5, note: null, pitch: 99, grade: 'wrong', offsetMs: null, wrongs: 0, waitedMs: 0 },
+    ]);
+    expect(pass.judgements[0]?.offsetMs).toBeCloseTo(80, 6);
+  });
+
+  it('leaves targets that are still pending out of the provisional pass', () => {
+    const { s } = open();
+    s.press(60, 1, 1, 0);
+    s.advance(2.2, 1, 1);
+    expect(s.provisional(3).judgements.map((j) => [j.pitch, j.grade])).toEqual([
+      [60, 'perfect'],
+      [62, 'missed'],
+    ]);
+  });
+
+  it('settles a pass when the loop really wraps, marks what was not played as missed, and starts the next one', () => {
+    const { s, passes } = open();
+    s.press(60, 1, 1, 0);
+    s.passEnded(loop, 5);
+    expect(passes).toHaveLength(1);
+    expect(passes[0]).toMatchObject({ index: 0, from: 0, to: 3, ended: 'wrap' });
+    expect(passes[0]?.judgements.map((j) => [j.pitch, j.grade])).toEqual([
+      [60, 'perfect'],
+      [62, 'missed'],
+      [64, 'missed'],
+    ]);
+    expect(s.provisional(3)).toMatchObject({ index: 1, from: 0, judgements: [] });
+    s.press(60, 1.15, 1, 6);
+    s.passEnded(loop, 7);
+    expect(passes[1]?.index).toBe(1);
+    expect(passes[1]?.judgements[0]).toMatchObject({ grade: 'late' });
+    expect(passes[1]?.judgements[0]?.offsetMs).toBeCloseTo(150, 6);
+  });
+
+  it('settles the open pass when playback finishes or the player jumps away, but not an empty one', () => {
+    const { s, passes } = open();
+    s.jumpTo(0);
+    expect(passes).toEqual([]);
+    s.press(60, 1, 1, 0);
+    s.jumpTo(1.5);
+    expect(passes.map((p) => p.ended)).toEqual(['jump']);
+    expect(s.provisional(3).from).toBe(1.5);
+    s.finish(3, 1, 10);
+    expect(passes.map((p) => p.ended)).toEqual(['jump', 'finish']);
+    expect(passes[1]?.judgements.map((j) => j.grade)).toEqual(['missed', 'missed']);
+  });
+
+  it('counts the targets inside a span', () => {
+    const { s } = open();
+    expect(s.targetsBetween(0, 3)).toBe(3);
+    expect(s.targetsBetween(1.5, 3)).toBe(2);
+    expect(s.targetsBetween(0, 1)).toBe(0);
+  });
 });
