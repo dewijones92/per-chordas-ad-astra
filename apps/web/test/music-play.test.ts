@@ -413,6 +413,16 @@ describe('Transport', () => {
     expect(u.takePasses(100)).toEqual([]);
   });
 
+  it('keeps only the latest pending passes when nobody collects them', () => {
+    const t = new Transport(notes, 4);
+    t.setLoop({ start: 0, end: 2 }, 0);
+    t.play(0);
+    for (let i = 0; i < 60; i += 1) t.pump(i * 2, 3, () => true);
+    const kept = t.takePasses(1000);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.length).toBeLessThanOrEqual(16);
+  });
+
   it('lets a wrap plan choose the next pass speed and loop, with no restart', () => {
     const lead = START_LEAD_SECONDS;
     const t = new Transport(notes, 4);

@@ -58,6 +58,34 @@ describe('PlayAlongLog', () => {
   });
 });
 
+describe('PlayAlongPractice flushing while playing', () => {
+  const fileA = { pieceId: 'gran-vals', file: 'gv.mscz', name: 'Gran Vals', baseBpm: 190 };
+
+  it('keeps timing after a flush, so a hidden page that carries on playing is still counted', () => {
+    const practice = new PlayAlongPractice();
+    practice.attach(fileA, T0);
+    practice.play(T0, 0.5);
+
+    expect(practice.flush(T0 + 70_000)).toMatchObject({ durationSec: 70, bpm: 95 });
+    expect(practice.flush(T0 + 140_000)).toMatchObject({
+      startedAt: '2026-10-24T10:01:10.000Z',
+      durationSec: 70,
+      bpm: 95,
+      note: 'Play-along: Gran Vals, up to 50% speed',
+    });
+  });
+
+  it('does not start timing at a flush when it was paused', () => {
+    const practice = new PlayAlongPractice();
+    practice.attach(fileA, T0);
+    practice.play(T0, 1);
+    practice.pause(T0 + 70_000);
+
+    expect(practice.flush(T0 + 80_000)).toMatchObject({ durationSec: 70 });
+    expect(practice.flush(T0 + 200_000)).toBeNull();
+  });
+});
+
 describe('PlayAlongPractice', () => {
   it('keeps one session across re-attaching the same file and flushes when switching files', () => {
     const practice = new PlayAlongPractice();
