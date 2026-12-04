@@ -9,9 +9,11 @@ import {
   type PassRecord,
 } from './pass-record.ts';
 import type { PerfNote } from './performance.ts';
+import type { HandSide } from './suggest-fingering.ts';
 
 export const CHORD_WINDOW_MS = 300;
 export const EARLY_SECONDS = 0.3;
+export const REVEAL_AFTER_MS = 4000;
 
 export type WaitTarget = RhythmTarget;
 
@@ -21,6 +23,8 @@ export interface WaitStats {
   right: number;
   wrong: number;
   waitedMs: number;
+  recalled: number;
+  memoryTargets: number;
 }
 
 export interface WaitView {
@@ -28,7 +32,11 @@ export interface WaitView {
   waiting: boolean;
   expected: number[];
   finished: boolean;
+  concealFrom: number | null;
+  revealed: boolean;
 }
+
+export type RevealWhy = 'wrong' | 'waited';
 
 export type PressOutcome =
   | { kind: 'ignored'; why: 'nothing-to-play' | 'too-early' }
@@ -53,7 +61,33 @@ export function waitTargets(
   return rhythmTargets(notes, mine, transpose);
 }
 
-const noStats = (): WaitStats => ({ targets: 0, notes: 0, right: 0, wrong: 0, waitedMs: 0 });
+export function concealedFrom(
+  from: number | null,
+  mine: (note: PerfNote) => boolean,
+): ((note: PerfNote) => boolean) | null {
+  if (from === null) return null;
+  return (note) => note.start >= from && mine(note);
+}
+
+export function playerSides(
+  notes: readonly PerfNote[],
+  mine: (note: PerfNote) => boolean,
+  sideOf: (note: PerfNote) => HandSide,
+): Set<HandSide> {
+  const sides = new Set<HandSide>();
+  for (const n of notes) if (mine(n)) sides.add(sideOf(n));
+  return sides;
+}
+
+const noStats = (): WaitStats => ({
+  targets: 0,
+  notes: 0,
+  right: 0,
+  wrong: 0,
+  waitedMs: 0,
+  recalled: 0,
+  memoryTargets: 0,
+});
 
 export class WaitSession {
   private targets: readonly WaitTarget[] = [];
@@ -70,6 +104,8 @@ export class WaitSession {
   private passIndex = 0;
   private targetWrongs = 0;
   private targetWaitedMs = 0;
+  private memory = false;
+  private revealedTarget = false;
   finished = false;
   onPass: ((pass: PassRecord) => void) | null = null;
 
@@ -93,12 +129,55 @@ export class WaitSession {
   }
 
   view(_version?: number, _tick?: number): WaitView {
+    const now = this.clock();
+    const revealed = this.isRevealed(now);
     return {
-      stats: this.snapshot(this.clock()),
+      stats: this.snapshot(now),
       waiting: this.waiting,
-      expected: this.remaining(),
+      expected: this.memory && !revealed ? [] : this.remaining(),
       finished: this.finished,
+      concealFrom: this.concealFrom(revealed),
+      revealed,
     };
+  }
+
+  setMemory(on: boolean): void {
+    if (this.memory === on) return;
+    this.memory = on;
+    this.revealedTarget = false;
+    console.info('dewidebug from memory', { on });
+    this.changed();
+  }
+
+  checkReveal(now: number): void {
+    if (this.heldMs(now) < REVEAL_AFTER_MS || !this.latchReveal(now, 'waited')) return;
+    this.changed();
+  }
+
+  private latchReveal(now: number, why: RevealWhy): boolean {
+    if (!this.memory || this.revealedTarget || !this.targets[this.cursor]) return false;
+    this.revealedTarget = true;
+    console.info('dewidebug from memory reveal', {
+      at: this.limit(),
+      why,
+      heldMs: Math.round(this.heldMs(now)),
+    });
+    return true;
+  }
+
+  private heldMs(now: number): number {
+    const extra = this.arrivedAt === null ? 0 : Math.max(0, now - this.arrivedAt);
+    return this.targetWaitedMs + extra;
+  }
+
+  private isRevealed(now: number): boolean {
+    if (!this.memory || !this.targets[this.cursor]) return false;
+    return this.revealedTarget || this.heldMs(now) >= REVEAL_AFTER_MS;
+  }
+
+  private concealFrom(revealed: boolean): number | null {
+    if (!this.memory) return null;
+    return this.targets[this.cursor + (revealed ? 1 : 0)]?.at ?? null;
   }
 
   get waiting(): boolean {
@@ -128,6 +207,7 @@ export class WaitSession {
     this.passFrom = song;
     this.targetWrongs = 0;
     this.targetWaitedMs = 0;
+    this.revealedTarget = false;
     const index = this.targets.findIndex((t) => t.at >= song - SEEK_SLACK);
     this.cursor = index < 0 ? this.targets.length : index;
     this.pressed.clear();
@@ -232,6 +312,7 @@ export class WaitSession {
       this.totals.wrong += 1;
       this.targetWrongs += 1;
       this.clean = false;
+      this.latchReveal(now, 'wrong');
       console.info('dewidebug wait-for-me wrong note', {
         pitch,
         needs: target.pitches,
@@ -259,6 +340,7 @@ export class WaitSession {
     this.passIndex = 0;
     this.targetWrongs = 0;
     this.targetWaitedMs = 0;
+    this.revealedTarget = false;
     console.info('dewidebug wait-for-me stats reset');
     this.changed();
   }
@@ -277,10 +359,16 @@ export class WaitSession {
   }
 
   private complete(target: WaitTarget, now: number): void {
+    if (this.heldMs(now) >= REVEAL_AFTER_MS) this.latchReveal(now, 'waited');
+    const revealed = this.memory && this.revealedTarget;
     this.suspend(now);
     this.totals.targets += 1;
     this.totals.notes += target.pitches.length;
     if (this.clean) this.totals.right += target.pitches.length;
+    if (this.memory) {
+      this.totals.memoryTargets += 1;
+      if (this.clean && !revealed) this.totals.recalled += 1;
+    }
     this.judgements.push({
       at: target.at,
       note: target.notes[0] ?? null,
@@ -289,13 +377,16 @@ export class WaitSession {
       offsetMs: null,
       wrongs: this.targetWrongs,
       waitedMs: this.targetWaitedMs,
+      revealed,
     });
     this.targetWrongs = 0;
     this.targetWaitedMs = 0;
+    this.revealedTarget = false;
     console.info('dewidebug wait-for-me target done', {
       at: target.at,
       notes: target.pitches.length,
       firstTime: this.clean,
+      ...(this.memory ? { recalled: this.clean && !revealed, revealed } : {}),
     });
     this.cursor += 1;
     this.pressed.clear();

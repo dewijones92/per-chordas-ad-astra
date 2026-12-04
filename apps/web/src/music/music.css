@@ -210,6 +210,20 @@
   margin: 4px 10px;
 }
 
+.notation-memory-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 14px;
+  background: var(--bg);
+  font-weight: 800;
+  text-align: center;
+  pointer-events: none;
+}
+
 .notation-canvas {
   position: relative;
   width: max-content;

@@ -132,6 +132,7 @@ export function Notation({
   onZoom,
   height,
   drawing,
+  covered,
   marks,
 }: {
   xml: string;
@@ -149,6 +150,7 @@ export function Notation({
   onZoom: Dispatch<SetStateAction<number>>;
   height: number | null;
   drawing: boolean;
+  covered: boolean;
   marks: NotationMarks;
 }) {
   const [result, setResult] = useState<{
@@ -317,6 +319,11 @@ export function Notation({
         <span className="notation-zoom" title={tips.notation.zoom}>
           <ZoomControl zoom={zoom} onZoom={onZoom} testId="notation-zoom-level" />
         </span>
+      )}
+      {covered && (
+        <div className="notation-memory-cover" data-testid="notation-memory-cover">
+          {strings.playAlong.wait.memoryCover}
+        </div>
       )}
       {current && !barsAgree && drawing && (
         <p className="muted small-print notation-note">{strings.notation.barsDiffer}</p>

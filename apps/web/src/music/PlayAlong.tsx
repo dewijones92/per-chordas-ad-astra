@@ -118,7 +118,7 @@ import {
 } from './loop-range.ts';
 import { NoteValues } from '../ui/NoteValues.tsx';
 import { FallingMarks, type FallingMarksState } from './FallingMarks.tsx';
-import { suggestBySide } from './suggest-fingering.ts';
+import { suggestBySide, type HandSide } from './suggest-fingering.ts';
 import { chordLabels, type ChordLabel } from './chords.ts';
 import { applyHandChoice, HAND_CHOICES, handChoiceOf, hasHands } from './hand-choice.ts';
 import { handColourOf, handLayers } from './hand-timelines.ts';
@@ -154,6 +154,7 @@ import {
 import { barBadness, nextHeat, raisesBest, worstRun, type PassRecord } from './pass-record.ts';
 import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
+import { concealedFrom, playerSides } from './wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
 import type { PlayAlongPractice } from './practice-session.ts';
 import {
@@ -237,6 +238,9 @@ function FallingCanvas({
   expected,
   played,
   noteHits,
+  concealed,
+  concealFrom,
+  concealedSides,
   sustained,
   rhythmActive,
   advanceRhythm,
@@ -271,6 +275,9 @@ function FallingCanvas({
   expected: ReadonlySet<number>;
   played: ReadonlySet<number>;
   noteHits: ReadonlyMap<PerfNote, NoteGrade>;
+  concealed: ((note: PerfNote) => boolean) | null;
+  concealFrom: number | null;
+  concealedSides: ReadonlySet<HandSide> | null;
   sustained: boolean;
   rhythmActive: boolean;
   advanceRhythm: (position: number, nowMs: number) => void;
@@ -305,35 +312,34 @@ function FallingCanvas({
     [prefs.names, perf.keyFifths, transpose],
   );
   const muted = useMemo(() => new Set(mutedLanes), [mutedLanes]);
-  const handLayerList = useMemo(
-    () =>
-      handsOn
-        ? handLayers({
-            notes: perf.notes,
-            hidden,
-            laneOf: lanes.laneOf,
-            sideOf: (n) => sideOfNote(lanes, n),
-            userFingers,
-            suggested: fingerGuess,
-            transpose,
-            range,
-            tails: prefs.tails,
-            colourOf: (side) => handColourOf(side, lanes.lanes, colours),
-          })
-        : [],
-    [
-      handsOn,
-      perf,
+  const handLayerList = useMemo(() => {
+    if (!handsOn) return [];
+    const layers = handLayers({
+      notes: perf.notes,
       hidden,
-      lanes,
+      laneOf: lanes.laneOf,
+      sideOf: (n) => sideOfNote(lanes, n),
       userFingers,
-      fingerGuess,
+      suggested: fingerGuess,
       transpose,
       range,
-      prefs.tails,
-      colours,
-    ],
-  );
+      tails: prefs.tails,
+      colourOf: (side) => handColourOf(side, lanes.lanes, colours),
+    });
+    return concealedSides ? layers.filter((layer) => !concealedSides.has(layer.side)) : layers;
+  }, [
+    handsOn,
+    perf,
+    hidden,
+    lanes,
+    userFingers,
+    fingerGuess,
+    transpose,
+    range,
+    prefs.tails,
+    colours,
+    concealedSides,
+  ]);
 
   useEffect(() => {
     const el = canvas.current?.parentElement;
@@ -393,6 +399,7 @@ function FallingCanvas({
         expected,
         played,
         noteHits,
+        ...(concealed ? { concealed, concealFrom } : {}),
         hitPops,
         popLabels: units.rhythmPop,
         popNowMs: nowMs,
@@ -429,6 +436,7 @@ function FallingCanvas({
       el.dataset['hits'] = String(drawn.hits);
       el.dataset['missed'] = String(drawn.missed);
       el.dataset['pops'] = String(drawn.pops);
+      el.dataset['concealed'] = String(drawn.concealed);
       el.dataset['sustain'] = String(sustained);
       el.dataset['expected'] = [...expected].join(' ');
       el.dataset['played'] = [...played].join(' ');
@@ -465,6 +473,8 @@ function FallingCanvas({
     expected,
     played,
     noteHits,
+    concealed,
+    concealFrom,
     sustained,
     rhythmActive,
     advanceRhythm,
@@ -659,6 +669,7 @@ export function PlayAlong({
   onBitOpened,
   controlsSlot = null,
   onCompactChange,
+  scoreBeside = false,
 }: {
   pieceId: string;
   music: MusicRef;
@@ -669,6 +680,7 @@ export function PlayAlong({
   onBitOpened?: () => void;
   controlsSlot?: HTMLElement | null;
   onCompactChange?: (compact: boolean) => void;
+  scoreBeside?: boolean;
 }) {
   const loaded = usePerformance(pieceId, music.file);
   const perf = loaded.data?.perf;
@@ -1067,11 +1079,23 @@ export function PlayAlong({
     mutedLanes,
     transpose,
     anyKey: prefs.anyKey,
+    fromMemory: prefs.fromMemory,
     onPass: passSettled,
     playing,
   });
   const rhythmProbe = wait.rhythmProbe;
   const waitMine = wait.isMine;
+  const memoryConcealed = useMemo(
+    () => (waitMine ? concealedFrom(wait.concealFrom, waitMine) : null),
+    [waitMine, wait.concealFrom],
+  );
+  const memorySides = useMemo(
+    () =>
+      memoryConcealed && perf && lanes && waitMine
+        ? playerSides(perf.notes, waitMine, (n) => sideOfNote(lanes, n))
+        : null,
+    [memoryConcealed, perf, lanes, waitMine],
+  );
   const { jumpTo: waitJumpTo, beforePlay: waitBeforePlay, passCheck } = wait;
 
   useEffect(() => {
@@ -2266,6 +2290,11 @@ export function PlayAlong({
             console.info('dewidebug play-along any key chosen', { anyKey });
             updatePrefs((p) => ({ ...p, anyKey }));
           }}
+          onFromMemory={(fromMemory) => {
+            console.info('dewidebug play-along from memory chosen', { fromMemory, scoreBeside });
+            updatePrefs((p) => ({ ...p, fromMemory }));
+          }}
+          scoreBeside={scoreBeside}
         />
       ) : (
         <MidiStatusBar
@@ -3002,6 +3031,7 @@ export function PlayAlong({
             onZoom={setNotationZoom}
             height={drawMode ? null : notationHeight}
             drawing={drawMode}
+            covered={wait.memory && !drawMode}
             marks={{
               history: notationMarks.history,
               dispatch: notationMarks.dispatch,
@@ -3080,6 +3110,9 @@ export function PlayAlong({
         expected={wait.expected}
         played={wait.played}
         noteHits={wait.noteHits}
+        concealed={memoryConcealed}
+        concealFrom={wait.concealFrom}
+        concealedSides={memorySides}
         sustained={wait.sustained}
         rhythmActive={playMode === 'rhythm'}
         advanceRhythm={wait.advanceRhythm}

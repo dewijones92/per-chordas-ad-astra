@@ -390,3 +390,17 @@ an ending that has its own repeats) differ.
   still mean "I played the notes": the pass record carries `anyKey` (a pass is marked when any tap in it was judged on any
   key, or the mode was on when it ended) and `raisesBest` says no. The result card adds **👆 Timing only** while the box
   is ticked. No shortcut. Keys pressed while nothing is playing sound as themselves, as in every mode.
+  **🧠 From memory** (4 Dec 2026, [ADR 0024](../adr/0024-wait-for-me.md)): a checkbox on the Wait for me line, off to
+  start with, remembered per file and person (`PlayAlongPrefs.fromMemory`) and not offered in Rhythm. With it on, the
+  notes you have not played yet are hidden: the falling blocks of your notes from the current target onwards, their
+  names and fingering, the keys lit as they sound, the chord names from that moment on, the hands of the sides you play,
+  and the "play this" key outlines while you wait. The stave is covered by a banner that keeps its height, so nothing
+  moves; the PDF is **not** covered, so in Both (and Score) the Wait line adds "🧠 The PDF still shows the score:
+  switch to Notes to play from memory" while the box is ticked. Notes the other part plays stay visible. A wrong key, or
+  **four seconds held at one target** (time adds up across a pause), shows that target (its blocks, fingering and key
+  outlines; everything from the target after it stays hidden) and means "not recalled"; playing the target, a loop wrap,
+  a seek and Start again hide the next one again. The result card adds **🧠 N of M recalled from memory**, counted per target (a chord
+  once): a target counts when you played it with no wrong key and it was never shown. A shown target is marked in the pass
+  record, so its bar turns hot on the strip and the pass is not clean. Hidden notes cannot be picked on the falling notes.
+  No shortcut. The canvas reports `data-concealed` (the notes it left undrawn) and the Wait line `data-memory` and
+  `data-revealed` for the tests.

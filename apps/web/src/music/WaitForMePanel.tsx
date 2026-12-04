@@ -151,6 +151,8 @@ export function WaitForMeBar({
   onMidiSound,
   onMidiDevice,
   onAnyKey,
+  onFromMemory,
+  scoreBeside,
 }: {
   wait: WaitForMe;
   playing: boolean;
@@ -160,6 +162,8 @@ export function WaitForMeBar({
   onMidiSound: (on: boolean) => void;
   onMidiDevice: (deviceId: string | null) => void;
   onAnyKey: (on: boolean) => void;
+  onFromMemory: (on: boolean) => void;
+  scoreBeside: boolean;
 }) {
   const claimed = useClaimedSurface();
   const [from, to] = computerKeyRange(wait.base);
@@ -248,6 +252,8 @@ export function WaitForMeBar({
       data-notes={stats.notes}
       data-right={stats.right}
       data-wrong={stats.wrong}
+      data-memory={String(wait.memory)}
+      data-revealed={String(wait.revealed)}
       data-finished={String(wait.finished)}
       data-midi={wait.midi.state}
       data-sustain={String(wait.sustained)}
@@ -264,6 +270,23 @@ export function WaitForMeBar({
           seconds(stats.waitedMs),
         )}
       </span>
+      <label className="playalong-field" title={tips.playAlong.memory}>
+        <input
+          type="checkbox"
+          checked={wait.memory}
+          title={tips.playAlong.memory}
+          data-testid="wait-memory"
+          onChange={(e) => {
+            onFromMemory(e.target.checked);
+          }}
+        />
+        {strings.playAlong.wait.memory}
+      </label>
+      {wait.memory && scoreBeside && (
+        <span className="muted small-print" data-testid="wait-memory-use-notes">
+          {strings.playAlong.wait.memoryUseNotes}
+        </span>
+      )}
       <span className="spacer" />
       <MidiControls
         wait={wait}
@@ -372,6 +395,16 @@ export function WaitResult({
       <span data-testid="wait-result-waited">
         {strings.playAlong.wait.waited(seconds(stats.waitedMs))}
       </span>
+      {wait.memory && (
+        <span
+          title={tips.playAlong.memory}
+          data-testid="wait-result-recalled"
+          data-recalled={stats.recalled}
+          data-of={stats.memoryTargets}
+        >
+          {strings.playAlong.wait.recalled(stats.recalled, stats.memoryTargets)}
+        </span>
+      )}
       <button type="button" className="btn small" data-testid="wait-again" onClick={onAgain}>
         {strings.playAlong.wait.again}
       </button>

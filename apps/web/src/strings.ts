@@ -381,6 +381,11 @@ export const strings = {
         `✅ ${String(right)} of ${String(notes)} notes right first time`,
       wrongNotes: (count: number) => `❌ ${String(count)} wrong ${count === 1 ? 'note' : 'notes'}`,
       waited: (seconds: number) => `⏳ Waited ${String(seconds)} s`,
+      memory: '🧠 From memory',
+      memoryCover: '🧠 The stave is covered while you play from memory',
+      memoryUseNotes: '🧠 The PDF still shows the score: switch to Notes to play from memory',
+      recalled: (recalled: number, of: number) =>
+        `🧠 ${String(recalled)} of ${String(of)} recalled from memory`,
       again: '🔄 Start again',
     },
     rhythmBar: {
@@ -672,6 +677,8 @@ export const tips = {
     midiSustain: 'Sustain pedal is held down',
     anyKey:
       'Any key counts: tap the rhythm on any key and each tap is judged on timing alone, sounding the notes written at that moment; a tap with no note due is wrong and silent. A pass played this way never raises the best speed of a hard bit',
+    memory:
+      'From memory: the notes you have not played yet are hidden on the falling notes and the stave, with their fingering and key outlines. A wrong key, or four seconds stuck at a note, shows it and counts as not recalled. The PDF is not covered, so use the Notes view',
     rhythmResult: 'How that rhythm run went: accuracy, hits, best streak and misses',
     bias: 'The middle of how early or late your hits were, in real time at any speed; it includes any delay in your keyboard or speakers',
     waitResult: 'How that went: notes right first time, wrong notes and time spent waiting',

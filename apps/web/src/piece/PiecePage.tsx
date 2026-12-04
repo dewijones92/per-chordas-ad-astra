@@ -736,6 +736,7 @@ export function PiecePage({ id }: { id: string }) {
               openBit={linkedBit?.bit ?? null}
               controlsSlot={playBarSlot}
               onCompactChange={setPlayAlongFocus}
+              scoreBeside={viewMode === 'split'}
               onBitOpened={() => {
                 console.info('dewidebug piece opened on a hard bit; keeping the view', {
                   id,

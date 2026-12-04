@@ -70,6 +70,8 @@ export interface FallingView {
   selected?: string | null;
   expected?: ReadonlySet<number>;
   played?: ReadonlySet<number>;
+  concealed?: (n: PerfNote) => boolean;
+  concealFrom?: number | null;
   noteHits?: ReadonlyMap<PerfNote, NoteGrade>;
   hitPops?: readonly HitPop[];
   popLabels?: Readonly<Record<PopGrade, string>>;
@@ -239,6 +241,7 @@ export interface FallingDrawn {
   hits: number;
   missed: number;
   pops: number;
+  concealed: number;
 }
 
 export function fingerOf(
@@ -352,7 +355,7 @@ export function noteAt(view: FallingView, px: number, py: number): PerfNote | nu
   const top = view.position + g.notesHeight / Math.max(1, g.pxPerSecond);
   let hit: PerfNote | null = null;
   for (const n of visibleNotes(view.perf.notes, view.position, top, longestOf(view.perf))) {
-    if (view.hidden.has(view.laneOf(n))) continue;
+    if (view.hidden.has(view.laneOf(n)) || view.concealed?.(n)) continue;
     const b = blockOf(view, g, n);
     if (
       b &&
@@ -454,6 +457,7 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
   let suggestedDrawn = 0;
   let hitsDrawn = 0;
   let missedDrawn = 0;
+  let concealedCount = 0;
   const blocks: { pitch: number; x: number; y: number }[] = [];
   const labels: LabelJob[] = [];
   const onsets: Onset[] = [];
@@ -463,6 +467,10 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
     if (!block) continue;
     const colour = view.colours[view.laneOf(n)];
     if (!colour) continue;
+    if (view.concealed?.(n)) {
+      concealedCount += 1;
+      continue;
+    }
     const { key, keyUp, yBottom, h, x, w } = block;
     onsets.push({ start: n.start, lane: view.laneOf(n), left: x, right: x + w, y: yBottom });
     if (blocks.length < MAX_REPORTED_BLOCKS)
@@ -576,8 +584,10 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
 
   const chordsDrawn: string[] = [];
   let chordTop = Infinity;
+  const concealChordsFrom = view.concealFrom ?? Infinity;
   for (const chord of view.chords ?? []) {
     if (chord.start < position - 0.001) continue;
+    if (chord.start >= concealChordsFrom) break;
     if (chord.start > top + (CHORD_PX + 6) / Math.max(1, pxPerSecond)) break;
     const baseline = yOf(chord.start) - 2;
     if (baseline > chordTop - 2) continue;
@@ -640,6 +650,7 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
   const pressed = new Map<number, string>();
   for (const n of soundingAt(perf.notes, position, longest)) {
     if (view.hidden.has(view.laneOf(n)) || keyUpAt(n, view.tails) <= position) continue;
+    if (view.concealed?.(n)) continue;
     const colour = view.colours[view.laneOf(n)];
     if (colour) pressed.set(n.pitch + transpose, colour.fill);
   }
@@ -727,6 +738,7 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
     hits: hitsDrawn,
     missed: missedDrawn,
     pops: popsDrawn,
+    concealed: concealedCount,
   };
 }
 

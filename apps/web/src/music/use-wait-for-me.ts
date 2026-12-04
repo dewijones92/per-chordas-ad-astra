@@ -44,6 +44,9 @@ export interface WaitForMe {
   lastGrade: PopGrade | null;
   bias: TimingBias | null;
   anyKey: boolean;
+  memory: boolean;
+  revealed: boolean;
+  concealFrom: number | null;
   finished: boolean;
   isMine: ((note: PerfNote) => boolean) | null;
   pressScreen: (pitch: number) => void;
@@ -57,7 +60,15 @@ export interface WaitForMe {
   passCheck: (loop: Loop, accuracy: number) => PassCheck | null;
 }
 
-const EMPTY_WAIT_STATS: WaitStats = { targets: 0, notes: 0, right: 0, wrong: 0, waitedMs: 0 };
+const EMPTY_WAIT_STATS: WaitStats = {
+  targets: 0,
+  notes: 0,
+  right: 0,
+  wrong: 0,
+  waitedMs: 0,
+  recalled: 0,
+  memoryTargets: 0,
+};
 const EMPTY_RHYTHM_STATS: RhythmStats = {
   notes: 0,
   perfect: 0,
@@ -82,6 +93,7 @@ export function useWaitForMe(options: {
   mutedLanes: readonly number[];
   transpose: number;
   anyKey?: boolean;
+  fromMemory?: boolean;
   onPass?: (pass: PassRecord) => void;
   playing: boolean;
 }): WaitForMe {
@@ -96,10 +108,12 @@ export function useWaitForMe(options: {
     mutedLanes,
     transpose,
     anyKey = false,
+    fromMemory = false,
     onPass,
     playing,
   } = options;
   const tapAnyKey = mode === 'rhythm' && anyKey;
+  const memory = mode === 'wait' && fromMemory;
   const speedRef = useRef<() => number>(() => 1);
   useEffect(() => {
     speedRef.current = () => player?.speedNow() ?? 1;
@@ -254,6 +268,10 @@ export function useWaitForMe(options: {
     rhythmSession.setAnyPitch(tapAnyKey);
   }, [rhythmSession, tapAnyKey]);
 
+  useEffect(() => {
+    waitSession.setMemory(memory);
+  }, [waitSession, memory]);
+
   const onKeyRef = useRef<(e: KeyEvent) => void>(() => undefined);
   useEffect(() => {
     if (!player) return;
@@ -356,12 +374,13 @@ export function useWaitForMe(options: {
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(() => {
+      waitSession.checkReveal(performance.now());
       setTick((t) => t + 1);
     }, WAIT_REFRESH_MS);
     return () => {
       window.clearInterval(timer);
     };
-  }, [waiting]);
+  }, [waiting, waitSession]);
 
   const jumpTo = useCallback(
     (song: number) => {
@@ -438,6 +457,9 @@ export function useWaitForMe(options: {
     lastGrade: mode === 'rhythm' ? rhythmView.lastGrade : null,
     bias,
     anyKey: tapAnyKey,
+    memory,
+    revealed: memory && waitView.revealed,
+    concealFrom: memory ? waitView.concealFrom : null,
     finished: mode === 'wait' ? waitView.finished : mode === 'rhythm' ? rhythmView.finished : false,
     isMine,
     pressScreen: (pitch) => {

@@ -162,6 +162,21 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   falling notes only have to stay in view), and the sound of a tap, which is asserted through `keyDown`/`keyUp`, not
   heard.
 
+- From memory in Wait for me (4 Dec 2026, tests committed before the code; [ADR 0024](../adr/0024-wait-for-me.md)):
+  `apps/web/test/wait-for-me.test.ts` ("playing from memory": the keys to press and the notes from the current target on
+  are hidden, and nothing changes with the mode off; a wrong key shows the target; four seconds held shows it, on an
+  injected clock, and time adds up across a pause; recalled is counted per target, a chord once; a loop wrap, a seek and
+  Start again hide it again; a shown target is marked in the pass record and the pass is not clean; "which notes the
+  memory mode hides": `concealedFrom` and `playerSides`). `apps/web/test/falling-zoom.test.ts` (concealed notes, their
+  names, fingers and lit keys are not drawn and are counted; chord names are hidden from the concealed moment on; a
+  concealed note cannot be picked). `packages/shared/test/play-along-prefs.test.ts` (old prefs read as off, a
+  non-boolean refused). `e2e/wait-for-me.spec.ts`: memory on hides the notes (`data-concealed` above 0, `data-expected`
+  empty while waiting) and covers the stave without changing its height, a wrong key shows the target and the next one
+  is hidden again, Rhythm does not offer the box; holding at a note shows it after four seconds and the card says 0 of 1
+  recalled; playing a recorded run to the end with one wrong key says one fewer recalled than targets; Both says the PDF
+  still shows and Notes does not. Not covered: that the stave banner looks right (a screenshot has to be looked at after
+  a build), the Wait line's width with the PDF line at 1440 x 900, and a PDF being hidden (it is not).
+
 **Bugs found by reading the code, each with a test seen red first (4 Dec 2026):**
 
 - Rhythm loop (`apps/web/test/rhythm-loop.test.ts`, and the last test in `e2e/wait-for-me.spec.ts`): the real hook and

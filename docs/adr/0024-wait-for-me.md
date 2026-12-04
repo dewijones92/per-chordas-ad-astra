@@ -120,3 +120,27 @@ be driveable from a virtual piano.
     `onPass` (before the pass listener runs, as for the clean gate) and the listener skips the best-speed write.
   - The checkbox reads "👆 Any key counts". It sits at the end of the Rhythm status line, which at 1440 px still has
     about half its width free with it (screenshot, 4 Dec 2026), so it adds no row above the falling notes.
+- **From memory in Wait for me** (4 Dec 2026): a checkbox on the Wait line (`PlayAlongPrefs.fromMemory`, off to
+  start with, per file and person) hides the notes you have yet to play so you recall them. Dewi approved these
+  decisions on 4 Dec 2026: only the stave strip is covered (the PDF is not, and the Wait line says so in Both and
+  Score); a target is shown after 4 seconds held at it (fixed, not a setting) or a wrong key, and either means "not
+  recalled", counted per target with a chord once; no keyboard shortcut; Rhythm does not offer it (the notes there fall
+  on their own, so there is nothing to recall). The pass is not made clean by a shown target, and its bar turns hot.
+  - `WaitSession.setMemory(on)` and the pure state it adds: the reveal is latched per target (`revealedTarget`, cleared
+    by `jumpTo`, `reset`, a new target and a loop wrap), time held counts the waiting already done at the target plus
+    the current stretch, so it adds up across a pause, and `view()` returns `expected` empty until the target is
+    revealed, plus `concealFrom` (the current target's time, or the next target's once shown) and `revealed`. The hook
+    ticks the session every 500 ms while waiting so the reveal is not left to a key press. `complete()` adds the target
+    to `memoryTargets` and, when it was played clean and never shown, to `recalled`; the judgement carries `revealed`,
+    which `barBadness` and `check()` already treated as not clean.
+  - What is hidden is one predicate, `concealedFrom(from, mine)` (a note of yours that starts at or after `from`),
+    given to `drawFalling` as `FallingView.concealed` plus `concealFrom` for the chord names. `drawFalling` skips those
+    notes (blocks, tails, names, fingering, joins, lit keys, picking via `noteAt`) and counts them in
+    `FallingDrawn.concealed`. The hand layers of the sides you play (`playerSides`) are dropped while it applies.
+  - `Notation` takes `covered` and draws an absolutely positioned banner (`notation-memory-cover`) over its frame, so the
+    strip keeps the height it had and the bars and zoom control do not move; not while drawing.
+  - Layout: the checkbox is on the existing Wait line, and the PDF line only appears while the box is ticked, so the
+    falling canvas does not move for anyone who has not turned it on (the bar-edge and falling-draw e2e specs depend on
+    where it sits at 1440 x 900).
+  - Logged: `dewidebug from memory` (on or off), `dewidebug from memory reveal` (target time, why, held ms) and
+    `dewidebug play-along from memory chosen`.
