@@ -24,6 +24,10 @@ export class PlayAlongLog {
     this.lastActivity = now;
   }
 
+  get running(): boolean {
+    return this.runningSince !== null;
+  }
+
   noteSpeed(speed: number): void {
     this.maxSpeed = Math.max(this.maxSpeed, speed);
   }
@@ -83,6 +87,7 @@ export interface PracticeTarget {
 export class PlayAlongPractice {
   private readonly log = new PlayAlongLog();
   private target: PracticeTarget | null = null;
+  private speed = 1;
 
   attach(next: PracticeTarget, now: number): NewPracticeSession | null {
     const switched = this.target !== null && this.target.file !== next.file;
@@ -92,6 +97,7 @@ export class PlayAlongPractice {
   }
 
   play(now: number, speed: number): void {
+    this.speed = speed;
     this.log.play(now, speed);
   }
 
@@ -108,8 +114,16 @@ export class PlayAlongPractice {
   }
 
   flush(now: number): NewPracticeSession | null {
+    const wasPlaying = this.log.running;
     this.log.pause(now);
-    if (!this.target) return null;
-    return this.log.take(now, this.target);
+    const session = this.target ? this.log.take(now, this.target) : null;
+    if (wasPlaying) this.log.play(now, this.speed);
+    console.info('dewidebug play-along practice flushed', {
+      logged: session !== null,
+      durationSec: session?.durationSec ?? null,
+      resumed: wasPlaying,
+      speed: this.speed,
+    });
+    return session;
   }
 }

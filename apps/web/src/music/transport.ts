@@ -263,7 +263,9 @@ export class Transport<T extends Timed = Timed> {
         this.speed = speed;
         this.loop = next;
         if (this.wholePass !== null)
-          this.passes.push({ ctx: wrapCtx, speed: this.wholePass, loop });
+          this.passes = [...this.passes, { ctx: wrapCtx, speed: this.wholePass, loop }].slice(
+            -MAX_PENDING_WRAPS,
+          );
         this.wraps = [...this.wraps, { ctx: wrapCtx, loop, next }].slice(-MAX_PENDING_WRAPS);
         this.wholePass = speed;
         const lead = Math.max(0, this.loopLead?.(next.start, speed) ?? 0);
