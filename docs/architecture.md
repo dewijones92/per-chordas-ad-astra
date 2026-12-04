@@ -54,7 +54,8 @@ pushing → clean | push-failed`.
 - `find/`: Find a score (ADR 0026). `mutopia.ts` and `commons.ts` normalise each site's answer (pure), `polite-fetch.ts` is
   the only code that fetches (origin list, spacing, size caps), `service.ts` searches, previews and imports through
   `DataRepo`, `ttl-cache.ts` remembers answers; `create.ts` wires the origins from `FIND_*` settings.
-- `app.ts`: `/healthz` (open), trusted-network guard, `/api/*`, SPA with immutable hashed assets.
+- `app.ts`: `/healthz` (open), trusted-network guard, `/api/*`, SPA with immutable hashed assets. `http/serve-file.ts`
+  serves uploaded files with byte ranges, `nosniff` and a CSP `sandbox` (ADR 0006).
 
 ## Web
 

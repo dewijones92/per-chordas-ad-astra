@@ -33,6 +33,8 @@ export async function serveFile(c: Context, path: string, fileName: string): Pro
     'Content-Type': type,
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, no-cache',
+    'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': 'sandbox',
   });
   const rangeHeader = c.req.header('range');
   if (rangeHeader) {

@@ -2,7 +2,7 @@
 title: The Pi's Google gate is the only authentication
 status: accepted
 date: 2026-10-07
-updated: 2026-11-29
+updated: 2026-12-04
 ---
 
 # 0006 · The Google gate is the auth
@@ -25,3 +25,9 @@ the nginx network `172.21.0.0/16` on the Pi) and publishes no host port.
   expired session (`AuthExpiredError`), showing `🔒 Sign-in expired` on the sync pill instead of
   `📡 Server unreachable`; clicking the pill reloads the page so the gate signs the user back in on
   the same URL.
+- Since 4 Dec 2026 every uploaded file is served with `X-Content-Type-Options: nosniff` and
+  `Content-Security-Policy: sandbox` (whole, ranged and 416 alike). Files are same-origin behind the gate and `.mscx` and
+  `.musicxml` go out as `+xml` types, so a crafted XHTML upload opened directly could otherwise run script as the
+  signed-in user. The app only ever fetches these bytes (pdf.js, the loaders, `<audio>`) or downloads them
+  (`download` on the piece's file link); none is shown as a page, so nothing needs scripts from them. Opening a PDF
+  straight in a tab no longer shows it in the browser's viewer (a sandboxed PDF is not displayed inline); download it.
