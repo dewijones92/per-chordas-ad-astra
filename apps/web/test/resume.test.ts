@@ -10,8 +10,10 @@ import {
   rememberPieceScore,
   rememberScore,
   rememberTimer,
+  rememberTrouble,
   rememberViewMode,
   rememberZoom,
+  savedTrouble,
   savedViewMode,
   savedZoom,
   savedTimer,
@@ -188,5 +190,26 @@ describe('resume store', () => {
     expect(savedViewMode()).toBe('page');
     rememberViewMode('width');
     expect(savedViewMode()).toBe('width');
+  });
+
+  it('remembers which bars you find hard per file, and a clear is a stamped empty entry that other devices clear too', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+    const key = scoreKey('waltz', 'waltz.musicxml');
+    expect(savedTrouble(key)).toEqual({});
+    rememberTrouble(key, { '1': { heat: 0.51, plays: 2 }, '4': { heat: 0.3, plays: 1 } });
+    expect(savedTrouble(key)).toEqual({
+      '1': { heat: 0.51, plays: 2 },
+      '4': { heat: 0.3, plays: 1 },
+    });
+    expect(readResume().trouble[key]?.at).toBeGreaterThan(0);
+    expect(savedTrouble(scoreKey('other', 'other.musicxml'))).toEqual({});
+
+    rememberTrouble(key, {});
+    expect(savedTrouble(key)).toEqual({});
+    expect(readResume().trouble[key]).toMatchObject({ bars: {} });
+    expect(readResume().trouble[key]?.at).toBeGreaterThan(0);
   });
 });

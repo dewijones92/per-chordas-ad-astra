@@ -70,6 +70,49 @@ describe('view preferences', () => {
   });
 });
 
+describe('trouble spots', () => {
+  const bars = (heat: number, plays: number) => ({ at: 0, bars: { '3': { heat, plays } } });
+
+  it('merge newest-wins per file, whole entry at a time, and default to empty for older state', () => {
+    const a = ResumeState.parse({
+      trouble: {
+        'p/a.mscz': { at: 10, bars: { '1': { heat: 0.3, plays: 1 } } },
+        'p/b.mscz': { at: 50, bars: { '2': { heat: 0.6, plays: 4 } } },
+      },
+    });
+    const b = ResumeState.parse({
+      trouble: { 'p/a.mscz': { at: 30, bars: { '5': { heat: 0.8, plays: 9 } } } },
+    });
+    const merged = mergeResume(a, b);
+    expect(merged.trouble).toEqual({
+      'p/a.mscz': { at: 30, bars: { '5': { heat: 0.8, plays: 9 } } },
+      'p/b.mscz': { at: 50, bars: { '2': { heat: 0.6, plays: 4 } } },
+    });
+    expect(mergeResume(b, a)).toEqual(merged);
+    expect(ResumeState.parse({}).trouble).toEqual({});
+    expect(emptyResume().trouble).toEqual({});
+  });
+
+  it('lets a newer clear win over older heat', () => {
+    const heated = ResumeState.parse({
+      trouble: { 'p/a.mscz': { at: 10, bars: { '1': { heat: 0.9, plays: 5 } } } },
+    });
+    const cleared = ResumeState.parse({ trouble: { 'p/a.mscz': { at: 20, bars: {} } } });
+    expect(mergeResume(heated, cleared).trouble['p/a.mscz']).toEqual({ at: 20, bars: {} });
+  });
+
+  it('rejects a heat outside 0 to 1, a play count that is negative or over 9999, and a bar that is not a number', () => {
+    const parse = (entry: unknown) => () => ResumeState.parse({ trouble: { k: entry } });
+    expect(parse(bars(1, 9999))).not.toThrow();
+    expect(parse(bars(1.1, 1))).toThrow();
+    expect(parse(bars(-0.1, 1))).toThrow();
+    expect(parse(bars(0.5, -1))).toThrow();
+    expect(parse(bars(0.5, 10_000))).toThrow();
+    expect(parse(bars(0.5, 1.5))).toThrow();
+    expect(parse({ at: 0, bars: { 'bar two': { heat: 0.5, plays: 2 } } })).toThrow();
+  });
+});
+
 describe('practise-today stamps', () => {
   it('merge newest-wins per key, default to empty for older state, and are kept by the schema', () => {
     const a = ResumeState.parse({
