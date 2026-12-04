@@ -317,3 +317,73 @@ describe('waiting at a note', () => {
     expect(s.snapshot(300)).toEqual({ targets: 0, notes: 0, right: 0, wrong: 0, waitedMs: 0 });
   });
 });
+
+describe('judging the pass so far', () => {
+  const loop = { start: 0, end: 4 };
+  const targets = [
+    { at: 1, pitches: [60], notes: [] },
+    { at: 2, pitches: [60, 64], notes: [] },
+    { at: 3, pitches: [72], notes: [] },
+  ];
+  const open = (): WaitSession => {
+    const s = new WaitSession();
+    s.setTargets(targets, 0, 0);
+    return s;
+  };
+
+  it('calls a pass clean when every target was played with no wrong key', () => {
+    const s = open();
+    s.arrive(1000);
+    s.press(60, 1100, 1);
+    s.arrive(2000);
+    s.press(60, 2100, 2);
+    s.press(64, 2200, 2);
+    s.arrive(3000);
+    s.press(72, 3100, 3);
+    expect(s.check(loop)).toEqual({
+      clean: true,
+      whole: true,
+      judged: 3,
+      accuracy: 1,
+      empty: false,
+    });
+  });
+
+  it('does not call a pass clean when a wrong key was pressed, even one put right afterwards', () => {
+    const s = open();
+    s.arrive(1000);
+    s.press(61, 1100, 1);
+    s.press(60, 1200, 1);
+    expect(s.check(loop)).toMatchObject({ clean: false, whole: true, judged: 1, accuracy: 0 });
+  });
+
+  it('does not call a pass clean when a wrong key is pressed at the target still being waited for', () => {
+    const s = open();
+    s.arrive(1000);
+    s.press(61, 1100, 1);
+    expect(s.check(loop)).toMatchObject({ clean: false, judged: 0 });
+  });
+
+  it('does not call a pass whole that began after the span start', () => {
+    const s = open();
+    s.jumpTo(1.5, 0);
+    expect(s.check(loop)).toMatchObject({ clean: false, whole: false });
+  });
+
+  it('says so when none of the targets are inside the span', () => {
+    expect(open().check({ start: 10, end: 12 }).empty).toBe(true);
+  });
+
+  it('closes the pass with the span that ended and starts the next one at the new span start', () => {
+    const s = open();
+    const passes: PassRecord[] = [];
+    s.onPass = (pass) => passes.push(pass);
+    s.arrive(1000);
+    s.press(60, 1100, 1);
+    s.wrap({ start: 0, end: 1.5 }, 1200, { start: 1.5, end: 4 });
+    expect(passes).toHaveLength(1);
+    expect(passes[0]).toMatchObject({ from: 0, to: 1.5, ended: 'wrap' });
+    expect(s.limit()).toBe(2);
+    expect(s.check({ start: 1.5, end: 4 })).toMatchObject({ whole: true, judged: 0 });
+  });
+});

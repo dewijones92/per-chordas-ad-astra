@@ -104,6 +104,34 @@ it('asks the planner once per wrap even when the notes and the click both reach 
   player.dispose();
 });
 
+it('tells the gate which loop ended and which loop the next pass plays, when the wrap is scheduled and when it is played', async () => {
+  const wrapped = vi.fn<(ended: Loop, next: Loop) => void>();
+  const looped = vi.fn<(ended: Loop, next: Loop) => void>();
+  const player = new PianoPlayer(perf, vi.fn<(event: PlayerEvent) => void>());
+  player.setLoop(LOOP);
+  player.setWrapPlanner((_ctx, speed, loop) => ({
+    speed,
+    loop: loop.start === 0 ? NEXT_LOOP : loop,
+  }));
+  player.setGate({
+    limit: () => null,
+    wrapped,
+    looped,
+    held: () => undefined,
+    ended: () => undefined,
+  });
+  await player.play();
+
+  runUntil(FIRST_WRAP_AT - 0.5);
+  expect(wrapped).not.toHaveBeenCalled();
+  expect(looped).not.toHaveBeenCalled();
+
+  runUntil(FIRST_WRAP_AT + 0.14);
+  expect(wrapped.mock.calls).toEqual([[LOOP, NEXT_LOOP]]);
+  expect(looped.mock.calls).toEqual([[LOOP, NEXT_LOOP]]);
+  player.dispose();
+});
+
 it('ramps at the wrap as before when no planner is set', async () => {
   const onEvent = vi.fn<(event: PlayerEvent) => void>();
   const player = new PianoPlayer(perf, onEvent);

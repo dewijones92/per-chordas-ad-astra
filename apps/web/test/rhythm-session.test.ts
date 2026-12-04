@@ -140,6 +140,16 @@ describe('pass records', () => {
     expect(passes[1]?.judgements[0]?.offsetMs).toBeCloseTo(150, 6);
   });
 
+  it('starts the next pass at the new span start when the span changed at the wrap', () => {
+    const { s, passes } = open();
+    s.press(60, 1, 1, 0);
+    s.passEnded({ start: 0, end: 1.5 }, 5, { start: 1.5, end: 3 });
+    expect(passes[0]).toMatchObject({ from: 0, to: 1.5, ended: 'wrap' });
+    expect(passes[0]?.judgements.map((j) => [j.pitch, j.grade])).toEqual([[60, 'perfect']]);
+    expect(s.provisional(3)).toMatchObject({ index: 1, from: 1.5, judgements: [] });
+    expect(s.targetsBetween(1.5, 3)).toBe(2);
+  });
+
   it('settles the open pass when playback finishes or the player jumps away, but not an empty one', () => {
     const { s, passes } = open();
     s.jumpTo(0);

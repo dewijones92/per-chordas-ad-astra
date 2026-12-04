@@ -1,6 +1,10 @@
+import { makeMscx, PIANO_WALTZ } from '@pcaa/fixtures';
+import { GrowLoop } from '../src/music/grow-loop.ts';
+import { parseScoreText } from '../src/music/load.ts';
+import { loopSpan } from '../src/music/loop-range.ts';
 import { notationSpans, soundingIds } from '../src/music/notation-protocol.ts';
 import { scoreQuarter } from '../src/music/Notation.tsx';
-import type { Performance } from '../src/music/performance.ts';
+import { buildPerformance, type Performance } from '../src/music/performance.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { soundingAt, visibleNotes, maxNoteLength, geometry } from '../src/music/falling.ts';
 import { keyboardLayout, keyForPitch } from '../src/music/keyboard.ts';
@@ -431,6 +435,38 @@ describe('Transport', () => {
     expect(t.speedAt(lead + 1)).toBe(1);
     expect(t.speedAt(lead + 3)).toBe(0.5);
     expect(t.songAt(lead + 3)).toBeCloseTo(1.5);
+  });
+
+  it('widens the loop at the wrap from a grow step, keeping the speed and the place, with no restart', () => {
+    const lead = START_LEAD_SECONDS;
+    const waltz = buildPerformance(parseScoreText(makeMscx(PIANO_WALTZ, '4.50')));
+    const goal = { from: 0, to: 1 };
+    const grow = new GrowLoop();
+    const first = loopSpan(waltz, grow.begin(goal, 'bar', 'forward', waltz));
+    expect(first).toEqual({ start: 0, end: 1.5 });
+    if (!first) return;
+    const t = new Transport(waltz.notes, waltz.duration);
+    t.setSpeed(0.5, 0);
+    t.wrapPlan = (_ctx, speed, loop) => {
+      const wrap = grow.advance(true, goal, 'bar', 'forward', waltz);
+      return { speed, loop: loopSpan(waltz, wrap.to) ?? loop };
+    };
+    t.setLoop(first, 0);
+    t.play(0);
+    const scheduled = t.pump(0, 3.2, () => true);
+    expect(t.loop).toEqual({ start: 0, end: 3 });
+    expect(t.speed).toBe(0.5);
+    expect(grow.span).toEqual(goal);
+    expect(t.speedAt(lead + 1)).toBe(0.5);
+    expect(t.songAt(lead + 2.9)).toBeCloseTo(1.45, 1);
+    expect(t.songAt(lead + 3.1)).toBeCloseTo(0.05, 1);
+    expect(t.songAt(lead + 4)).toBeCloseTo(0.5, 1);
+    expect(t.takeWraps(lead + 3.01)).toEqual([{ start: 0, end: 1.5 }]);
+    expect(scheduled.filter((s) => s.note.start < 1.5 - 1e-9).length).toBeGreaterThan(0);
+    t.pump(3.2, 6, () => true);
+    expect(t.takeWrapped(lead + 9.1)).toEqual([
+      { ended: { start: 0, end: 3 }, next: { start: 0, end: 3 } },
+    ]);
   });
 
   it('reports each wrap with the loop that ended, and the pass that ran whole under the old loop', () => {

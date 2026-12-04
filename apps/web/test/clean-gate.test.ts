@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CleanGate,
+  judgePass,
   verdictText,
   type CleanDecision,
   type CleanProbe,
@@ -191,5 +192,36 @@ describe('the clean-pass gate', () => {
     expect(text({ verdict: 'back', to: 0.55 })).toContain('55%');
     expect(text({ clean: true, run: 1, needs: 2 })).toContain('1 of 2');
     expect(text({ verdict: 'advance', clean: true, to: 0.65 })).not.toBe(text({}));
+  });
+});
+
+describe('judging a pass by itself', () => {
+  it('says whether a pass that began at the loop start was clean, with the same threshold as the gate', () => {
+    expect(judgePass(LOOP, probe(clean), 0.9)).toEqual({
+      clean: true,
+      whole: true,
+      judged: 10,
+      accuracy: 1,
+      empty: false,
+    });
+    expect(judgePass(LOOP, probe(nineOfTen), 0.9)).toMatchObject({ clean: true, judged: 10 });
+    expect(judgePass(LOOP, probe(eightOfTen), 0.9)).toMatchObject({ clean: false, whole: true });
+    expect(judgePass(LOOP, probe(eightOfTen), 0.9).accuracy).toBeCloseTo(0.8);
+  });
+
+  it('never calls a pass clean that began after the loop start, or one with nothing judged', () => {
+    expect(judgePass(LOOP, probe(pass(['perfect', 'perfect'], 2)), 0.9)).toMatchObject({
+      clean: false,
+      whole: false,
+    });
+    expect(judgePass(LOOP, probe(pass([])), 0.9)).toMatchObject({
+      clean: false,
+      judged: 0,
+      empty: false,
+    });
+  });
+
+  it('says so when none of the notes in the span are yours, leaving the call to the caller', () => {
+    expect(judgePass(LOOP, probe(clean, 0), 0.9).empty).toBe(true);
   });
 });

@@ -66,6 +66,19 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.safeParse({ ...older, cleanMiss: 'stop' }).success).toBe(false);
   });
 
+  it('read from before growing the loop as off, a bar at a time, from the start, and keep what was chosen', () => {
+    expect(PlayAlongPrefs.parse(older)).toMatchObject({
+      grow: false,
+      growBy: 'bar',
+      growDir: 'forward',
+    });
+    expect(
+      PlayAlongPrefs.parse({ ...older, grow: true, growBy: 'beat', growDir: 'backward' }),
+    ).toMatchObject({ grow: true, growBy: 'beat', growDir: 'backward' });
+    expect(PlayAlongPrefs.safeParse({ ...older, growBy: 'half' }).success).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, growDir: 'inwards' }).success).toBe(false);
+  });
+
   it('have the same defaults as an empty parse of the older shape', () => {
     expect(PlayAlongPrefs.parse({ ...older, muted: [], position: 0 })).toEqual(DEFAULT_PLAY_ALONG);
   });
