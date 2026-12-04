@@ -408,7 +408,8 @@ an ending that has its own repeats) differ.
   sit on the play bar after Rhythm, in Fewer controls too. Record arms (`aria-pressed`); while the music plays, every
   key you press (MIDI, on-screen or computer piano; arming Record also starts the computer keys) is stored as
   `{ pitch, velocity, start, end }` in song seconds, so a take does not depend on the speed it was played at. Pause,
-  the end of the piece or pressing Record again stops it, and the take replaces the last one: one per file, in memory
+  the end of the piece or pressing Record again stops it and disarms Record, so the next Play does not record over the
+  take; the take replaces the last one: one per file, in memory
   only, lost on reload and dropped (with a log line) when the file, the transposition or the loop changes. With a loop
   only the last pass is kept (a key held over the wrap carries into it). A key pressed while paused, in a count-in or in
   Wait for me is heard but not recorded; Wait for me disables Record with a tip. The sustain pedal is ignored. **`Q`**

@@ -71,6 +71,7 @@ test('a take of three played notes shows as ghosts and can be heard again', asyn
   await expect(canvas(page)).toHaveAttribute('data-position', '0.000');
   await expect(canvas(page)).toHaveAttribute('data-ghosts', '3', { timeout: 10_000 });
 
+  await page.getByTestId('playalong-compact').click();
   await page.getByRole('button', { name: 'Mute Piano RH' }).click();
   await page.getByRole('button', { name: 'Mute Piano LH' }).click();
   const before = (await voices()).length;

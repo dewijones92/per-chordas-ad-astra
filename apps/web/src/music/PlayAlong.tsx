@@ -1161,6 +1161,8 @@ export function PlayAlong({
   });
   const endTake = useEffectEvent((active: PianoPlayer) => {
     setNotesSoFar(0);
+    setArmed(false);
+    console.info('dewidebug take record disarmed: the take ended');
     const done = recorder.finish(active.position());
     if (done.notes.length === 0) {
       console.info('dewidebug take empty: keeping the earlier take', { kept: taken !== null });
