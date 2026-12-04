@@ -45,8 +45,11 @@ outstanding the newest is shown, and each clears on its own success.
 
 If a save lands while a push is being rebased over a newer GitHub copy of the same file, git cannot always put the save
 back; the pill shows `Not committed` with the conflicting files in its tooltip, nothing more is committed (so conflict
-markers never reach the data repo), and the edit waits in `git stash` on the Pi until someone runs `git stash pop` and
-resolves it (4 Dec 2026).
+markers never reach the data repo), and the edit waits in `git stash` on the Pi until someone resolves the files, runs
+`git add` on them, then `git stash drop` (not `git stash pop`, which fails because the conflict is already in the working
+tree). A stash made by hand does not block commits, only a stash git made as an autostash. If the server restarts with
+the conflict still there, the status keeps the conflict message and the rebase onto GitHub waits until it is resolved
+(4 Dec 2026).
 
 Git commands are cut off after 120 s, but a push has 15 minutes so a big backlog of tracks can finish uploading on a
 slow connection (4 Dec 2026).
@@ -56,7 +59,8 @@ Server logs (`dewidebug sync …`) record every commit, push, retry and recovery
 
 Files: `apps/server/src/store/sync-engine.ts`, `apps/web/src/sync/*`.
 Tests: `apps/server/test/sync-engine.test.ts` (real bare remote: batching, outage then retry, rebase over
-remote edits, crash recovery, local mode), every e2e that reads the remote.
+remote edits, crash recovery, local mode, an autostash conflict and its recovery, a hand-made stash, the startup conflict
+message), every e2e that reads the remote.
 
 The data repo's `.gitignore` lists `.state/` (added by the server on start): server-side state such as
 "where you left off" lives there and is never committed.

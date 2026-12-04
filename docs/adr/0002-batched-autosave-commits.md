@@ -26,9 +26,13 @@ make an unreadable history; a Save button loses work.
   a backlog of 50 to 100 MB tracks on a slow uplink used to be killed at 120 s and restart from nothing on every retry.
 - The rebase uses `--autostash`, because a save can land between a commit and the rebase. If git cannot re-apply that
   stash over what GitHub changed, the working tree holds conflict markers and the edit sits in `git stash`. The engine
-  checks for unmerged paths or a leftover stash after the rebase, at every commit and at startup, and refuses to commit
-  (and so never runs `git add -A` over the markers): the status says so (`Not committed`, with the files in the
-  tooltip) until someone runs `git stash pop` on the Pi and resolves it (4 Dec 2026).
+  checks for unmerged paths or a leftover autostash entry (a stash whose message says "autostash"; one made by hand
+  does not count) after the rebase, at every commit and at startup, and refuses to commit (and so never runs
+  `git add -A` over the markers): the status says so (`Not committed`, with the files in the tooltip) until someone
+  resolves the files on the Pi, runs `git add` on them, then `git stash drop` (4 Dec 2026). `git stash pop` is the wrong
+  advice: the conflict is already in the working tree, so it fails with "needs merge". At startup a conflict is kept as
+  the status and the rebase onto GitHub is skipped, so the conflict message is not replaced by "Local and GitHub copies
+  have diverged".
 - The UI pill shows the real state: _Saving…_ → _Saved on Pi_ → _In GitHub_, or _GitHub unreachable_
   with the next retry time.
 

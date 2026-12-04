@@ -106,6 +106,7 @@ export class SyncEngine {
     const conflict = await this.autostashConflict();
     if (conflict) {
       this.lastError = conflict;
+      this.commitError = conflict;
       this.log.error(
         { conflict },
         'dewidebug sync init: an earlier rebase left conflicting edits, not committing the working tree',
@@ -118,7 +119,11 @@ export class SyncEngine {
       await this.git(['commit', '-q', '-m', 'Recover changes saved before a restart']);
     }
 
-    if (this.hasRemote && (await this.remoteBranchExists())) {
+    if (conflict) {
+      this.log.warn(
+        'dewidebug sync init: not rebasing onto GitHub while conflicting edits are in the working tree',
+      );
+    } else if (this.hasRemote && (await this.remoteBranchExists())) {
       try {
         await this.gate.exclusive(() => this.git(['rebase', '-q', `origin/${branch}`]));
       } catch (error) {
@@ -219,15 +224,12 @@ export class SyncEngine {
           { reason, descriptions: descriptions.length },
           'dewidebug sync commit skipped: working tree already matches HEAD',
         );
+        this.clearCommitError();
         return false;
       }
       const message = commitMessage(descriptions);
       await this.git(['commit', '-q', '-m', message]);
-      if (this.commitError) {
-        this.log.info({ previous: this.commitError }, 'dewidebug sync commit recovered');
-        if (this.lastError === this.commitError) this.lastError = null;
-        this.commitError = null;
-      }
+      this.clearCommitError();
       this.lastCommitAt = this.now().toISOString();
       this.unpushed += 1;
       this.log.info(
@@ -248,6 +250,13 @@ export class SyncEngine {
     } finally {
       this.activity = 'idle';
     }
+  }
+
+  private clearCommitError(): void {
+    if (!this.commitError) return;
+    this.log.info({ previous: this.commitError }, 'dewidebug sync commit recovered');
+    if (this.lastError === this.commitError) this.lastError = null;
+    this.commitError = null;
   }
 
   private async push(reason: string): Promise<void> {
@@ -348,10 +357,12 @@ export class SyncEngine {
       .split('\n')
       .map((line) => line.trim())
       .filter((line) => line !== '');
-    const stashed = (await this.git(['stash', 'list'])).stdout.trim() !== '';
+    const stashed = (await this.git(['stash', 'list', '--format=%gs'])).stdout
+      .split('\n')
+      .some((subject) => /autostash/i.test(subject));
     if (unmerged.length === 0 && !stashed) return null;
     const files = unmerged.length > 0 ? unmerged.join(', ') : 'files in the working tree';
-    return `Edits made while GitHub changed conflict with GitHub's copy (${files}); they are kept in the git stash on the Pi, so nothing is committed until someone runs git stash pop and resolves them`;
+    return `Edits made while GitHub changed conflict with GitHub's copy (${files}); they are kept in the git stash on the Pi, so nothing is committed until someone resolves the files, runs git add on them, then git stash drop`;
   }
 
   private async hasCommits(): Promise<boolean> {
