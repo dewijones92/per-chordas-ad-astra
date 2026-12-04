@@ -98,7 +98,9 @@ be driveable from a virtual piano.
   first; re-arming at schedule time made it walk the cursor across the whole loop and grade every later pass wrong.
 - **Pass records** (4 Dec 2026, [ADR 0032](0032-pass-records-and-wrap-plan.md)): both sessions keep each judgement of the
   open pass and announce a `PassRecord` when it closes (at a wrap, a finish or a jump). A Wait for me target now carries
-  its notes too (`WaitTarget` is `RhythmTarget`), and the hook is given the loop's start and end. The loop wrap is now
+  its notes too (`WaitTarget` is `RhythmTarget`), and the hook is not given the loop at all (corrected 4 Dec 2026: it
+  was briefly given the loop's start and end; the sessions are now told which loop ended and which follows at each wrap,
+  ADR 0032). The loop wrap is now
   reported by the transport itself with the loop that ended (a wrap plan may change the loop), and Rhythm reads the speed
   playing now from `PianoPlayer.speedNow()`.
 - **Clean-pass gate** (4 Dec 2026, [ADR 0032](0032-pass-records-and-wrap-plan.md)): in Rhythm with Speed up each loop,
