@@ -1,7 +1,7 @@
 ---
 title: Resume where you left off
 status: shipped
-updated: 2026-11-04
+updated: 2026-12-04
 ---
 
 # Resume where you left off
@@ -23,6 +23,11 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
 
 **Per person** (ADR 0019): with `OWNER_PERSON` set, each person signed in through the gate has their own resume
 state, so their last piece, play-along settings and zoom are their own.
+
+**In static builds** (ADR 0031) the state is `resume.json` in browser storage or Google Drive. A read that fails (a
+network error talking to Drive) is not treated as "nothing saved": the merge stops and writes nothing, the app keeps
+using this browser's copy and tries again at the next push. Only a file that is there but not valid is treated as empty
+(4 Dec 2026: any read error used to count as empty, and the merge then replaced the saved state with the incoming one).
 
 **Across devices**: the state lives on the Pi, outside git, and each entry's newest stamp wins
 ([ADR 0010](../adr/0010-resume-state-on-the-server.md)). Open on the laptop, carry on from the phone. Files:

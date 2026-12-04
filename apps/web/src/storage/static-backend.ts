@@ -9,6 +9,7 @@ import {
   FindImportResponse,
   FindSearchResponse,
   importFilename,
+  InvalidDataError,
   kindOfFile,
   MAX_SCORE_BYTES,
   mergeResume,
@@ -289,8 +290,17 @@ export class StaticStorageManager {
   async getResume(): Promise<ResumeState> {
     try {
       return await readJsonFromStore(this.activeStore, ['resume.json'], ResumeState, emptyResume);
-    } catch {
-      return emptyResume();
+    } catch (error) {
+      if (error instanceof InvalidDataError) {
+        console.warn('dewidebug resume.json is not valid; treating it as empty', {
+          error: error.message,
+        });
+        return emptyResume();
+      }
+      console.warn('dewidebug resume.json could not be read; not treating it as empty', {
+        error: String(error),
+      });
+      throw error;
     }
   }
 

@@ -71,7 +71,9 @@ branch or duplicate client-side data layer would cause drift.
    listing, and `dewidebug drive found the same name twice` is logged. Limit: a read-modify-write that `CoreRepo` does
    across `readText` and `writeText` of one JSON document still trusts the read cache until **Refresh from Drive**,
    so two devices editing the same document at once can overwrite each other (drawings are saved as changes, loops
-   per track and hard bits per bit for this reason; the resume state is the other whole document).
+   per track and hard bits per bit for this reason; the resume state is the other whole document). A resume read
+   that fails is surfaced, never taken for an empty state: `getResume` returns empty only for a file that is not
+   valid, so a Drive read that fails on the network cannot make the next merge overwrite the saved state.
 
 9. **The first connect copies what Drive lacks, and can be resumed** (found 4 Dec 2026). It used to copy the
    browser's pieces only when Drive held no pieces at all, so a copy that failed halfway, or a Drive that already
