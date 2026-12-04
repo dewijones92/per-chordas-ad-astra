@@ -956,11 +956,18 @@ test('ringing tails let go of the keys after the strike while the notes still ri
   await expect(canvas).toBeVisible();
   await expect.poll(pressed).toEqual(['48', '67']);
   await canvas.hover();
-  for (let i = 0; i < 40 && (await position(page)) < 0.28; i++) {
-    const before = await position(page);
-    await page.mouse.wheel(0, -8);
-    await expect.poll(() => position(page)).not.toBe(before);
-  }
+  const settled = async (): Promise<number> => {
+    let last = await position(page);
+    for (let i = 0; i < 20; i++) {
+      await page.waitForTimeout(150);
+      const now = await position(page);
+      if (now === last) return now;
+      last = now;
+    }
+    return last;
+  };
+  for (let i = 0; i < 40 && (await settled()) < 0.28; i++) await page.mouse.wheel(0, -8);
+  for (let i = 0; i < 40 && (await settled()) > 0.42; i++) await page.mouse.wheel(0, 3);
   expect(await position(page)).toBeGreaterThan(0.25);
   expect(await position(page)).toBeLessThan(0.45);
   await expect.poll(pressed).toEqual(['48', '67']);
@@ -1030,9 +1037,12 @@ async function saveOneBarBit(page: Page, index: number, name: string): Promise<v
   if ((await clear.count()) > 0) await clear.click();
   await clickBar(page, index);
   await page.getByRole('button', { name: 'From here' }).click();
-  await clickBar(page, index + 1);
-  await page.getByRole('button', { name: 'To here' }).click();
   const bar = String(index + 1);
+  const strip = page.getByTestId('playalong-bars');
+  const cell = Number(await strip.getAttribute('data-cell-width'));
+  await strip.click({ position: { x: cell * (index + 1.5), y: 10 } });
+  await expect(page.getByTestId('playalong-position')).not.toContainText(`📍 Bar ${bar} ·`);
+  await page.getByRole('button', { name: 'To here' }).click();
   await expect(page.getByTestId('playalong-loop')).toContainText(`Bars ${bar}–${bar}`);
   page.once('dialog', (d) => void d.accept(name));
   await page.getByTestId('save-hard-bit').click();
