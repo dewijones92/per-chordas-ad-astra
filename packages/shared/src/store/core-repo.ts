@@ -802,9 +802,7 @@ export class CoreRepo {
         ...own.map((b) => incoming.find((i) => i.id === b.id) ?? b),
         ...incoming.filter((i) => !own.some((b) => b.id === i.id)),
       ];
-      this.changes.markDirty(
-        `${describeHardBits(own, after)} in ${quote(piece.title)} (${file})`,
-      );
+      this.changes.markDirty(`${describeHardBits(own, after)} in ${quote(piece.title)} (${file})`);
       return {
         files: Object.fromEntries(
           Object.entries(next.files).map(([f, list]) => [f, hardBitsFor(person, list)]),

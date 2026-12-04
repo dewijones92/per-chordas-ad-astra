@@ -146,7 +146,7 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   `apps/web/test/static-backend.test.ts`): saving [a1], then [a1, x] from one device and [a1, y] from a stale one must
   leave a1, x and y (red before the fix: the stale list deleted x); `removeHardBit` removes one bit by id, keeps the
   rest, and removing a bit that is gone writes nothing; naming a bit again keeps its stored best speeds; `DELETE
-  …/hard-bits/<file>/<bit>` and the static `removeHardBit` do the same.
+…/hard-bits/<file>/<bit>` and the static `removeHardBit` do the same.
 - Static resume (`apps/web/test/static-resume.test.ts`): after a resume state with 'alpha' is saved, a merge whose read
   of `resume.json` fails with a network error must leave 'alpha' in place. Red before the fix because the failed read
   counted as an empty state and the merge wrote only the incoming 'beta'.
