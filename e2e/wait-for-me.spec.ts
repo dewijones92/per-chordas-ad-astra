@@ -11,6 +11,10 @@ const waltzXml = () => ({
 });
 
 const KB = 'kb1';
+interface PageMidi {
+  noteOn(id: string, pitch: number): boolean;
+  noteOff(id: string, pitch: number): boolean;
+}
 const panel = (page: Page) => page.getByTestId('wait-panel');
 const canvas = (page: Page) => page.getByTestId('playalong-canvas');
 const number = async (locator: Locator, attribute: string) =>
@@ -600,4 +604,67 @@ test('Rhythm mode flows without stopping, grades hits and misses, and shows a re
   await page.getByTestId('wait-again').click();
   await expect(rhythm).toHaveAttribute('data-notes', '0');
   await expect(rhythm).toHaveAttribute('data-missed', '0');
+});
+
+test('Rhythm mode in a loop grades the second pass like the first: nothing is missed or wrong when the loop starts over', async ({
+  page,
+}) => {
+  await open(page, 'Rhythm Loop', undefined, false);
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
+  await page.getByTestId('playalong-rhythm').click();
+  await expect(page.getByTestId('playalong-rhythm')).toHaveAttribute('aria-pressed', 'true');
+  const rhythm = page.getByTestId('rhythm-panel');
+  await expect(rhythm).toBeVisible();
+
+  await start(page);
+  await page.evaluate(
+    ({ id, targets, margin }) =>
+      new Promise<void>((resolve, reject) => {
+        const midi = (window as unknown as { __midi: PageMidi }).__midi;
+        const el = document.querySelector('[data-testid="playalong-canvas"]');
+        const deadline = performance.now() + 20_000;
+        let last = 0;
+        let next = 0;
+        let passes = 0;
+        const step = () => {
+          const position = Number(el?.getAttribute('data-position') ?? '0');
+          if (position + 0.5 < last) {
+            passes += 1;
+            next = 0;
+          }
+          last = position;
+          const target = targets[next];
+          if (target && position >= target.at + margin) {
+            for (const pitch of target.pitches) midi.noteOn(id, pitch);
+            for (const pitch of target.pitches) midi.noteOff(id, pitch);
+            next += 1;
+          }
+          if (passes >= 1 && next >= targets.length) resolve();
+          else if (performance.now() > deadline) reject(new Error('the loop never played twice'));
+          else requestAnimationFrame(step);
+        };
+        step();
+      }),
+    {
+      id: KB,
+      margin: 0.03,
+      targets: [
+        { at: 0, pitches: [43, 71] },
+        { at: 0.5, pitches: [59, 62, 67] },
+        { at: 1, pitches: [59, 62] },
+      ],
+    },
+  );
+
+  await expect(rhythm).toHaveAttribute('data-missed', '0');
+  await expect(rhythm).toHaveAttribute('data-wrong', '0');
+  const hits = async () =>
+    (await number(rhythm, 'data-perfect')) + (await number(rhythm, 'data-good'));
+  await expect.poll(hits, { timeout: 5000 }).toBe(14);
+  await expect(rhythm).toHaveAttribute('data-missed', '0');
+  await expect(rhythm).toHaveAttribute('data-wrong', '0');
+  await page.keyboard.press('Space');
 });
