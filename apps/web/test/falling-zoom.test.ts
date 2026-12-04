@@ -488,3 +488,75 @@ describe('rhythm visuals on the falling notes', () => {
     expect(texts.map((t) => t.text)).toEqual(expect.arrayContaining(['Perfect', 'Wrong']));
   });
 });
+
+describe('playing from memory on the falling notes', () => {
+  const early = note(60, 0.2, 0.6);
+  const upcoming = note(64, 1, 1.4);
+  const other = note(67, 1.2, 1.6);
+  const perf = perfOf([early, upcoming, other]);
+  const concealed = (n: PerfNote) => n.pitch !== 67 && n.start >= 1;
+  const guesses = new Map([
+    [early, 1],
+    [upcoming, 2],
+    [other, 3],
+  ]);
+  const memoryView = (): FallingView => ({
+    ...view(perf, DEFAULT_LOOK_AHEAD),
+    suggested: guesses,
+    concealed,
+    concealFrom: 1,
+  });
+
+  it('does not draw a concealed note, its name or its finger, and counts it', () => {
+    const { ctx, texts } = recordingContext();
+    const drawn = drawFalling(ctx, memoryView());
+    expect(drawn.concealed).toBe(1);
+    expect(drawn.blocks.map((b) => b.pitch)).toEqual([60, 67]);
+    expect(drawn.suggested).toBe(2);
+    const drawnText = texts.map((t) => t.text);
+    expect(drawnText).toEqual(expect.arrayContaining(['C', 'G', '1', '3']));
+    expect(drawnText).not.toContain('E');
+    expect(drawnText).not.toContain('2');
+  });
+
+  it('draws every note when nothing is concealed', () => {
+    const { ctx, texts } = recordingContext();
+    const drawn = drawFalling(ctx, { ...view(perf, DEFAULT_LOOK_AHEAD), suggested: guesses });
+    expect(drawn.concealed).toBe(0);
+    expect(drawn.blocks.map((b) => b.pitch)).toEqual([60, 64, 67]);
+    expect(texts.map((t) => t.text)).toEqual(expect.arrayContaining(['E', '2']));
+  });
+
+  it('does not light the key of a concealed note that is sounding at the position', () => {
+    const sounding = note(64, 0, 1);
+    const at = { ...view(perfOf([sounding]), DEFAULT_LOOK_AHEAD), position: 0.3 };
+    expect(drawFalling(recordingContext().ctx, at).pressed.has(64)).toBe(true);
+    const hidden = drawFalling(recordingContext().ctx, { ...at, concealed: () => true });
+    expect(hidden.pressed.has(64)).toBe(false);
+  });
+
+  it('hides chord names from the concealed moment on', () => {
+    const chords = [
+      { start: 0.5, name: 'Am' },
+      { start: 1.5, name: 'G7' },
+    ];
+    const open = drawFalling(recordingContext().ctx, {
+      ...view(perf, DEFAULT_LOOK_AHEAD),
+      chords,
+    });
+    expect(open.chords).toEqual(['Am', 'G7']);
+    const covered = drawFalling(recordingContext().ctx, { ...memoryView(), chords });
+    expect(covered.chords).toEqual(['Am']);
+  });
+
+  it('does not pick a concealed note under the pointer', () => {
+    const open = view(perf, DEFAULT_LOOK_AHEAD);
+    const g = geometry(open);
+    const key = g.layout.keys.find((k) => k.pitch === 64);
+    if (!key) throw new Error('no E4');
+    const x = key.x + key.width / 2;
+    const y = g.notesHeight - 1.2 * g.pxPerSecond;
+    expect(noteAt(open, x, y)?.pitch).toBe(64);
+    expect(noteAt({ ...open, concealed }, x, y)).toBeNull();
+  });
+});

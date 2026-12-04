@@ -947,3 +947,138 @@ test('bars you get wrong turn hot on the bar strip after two plays, the worst be
     )
     .toBe(true);
 });
+
+test('from memory hides your notes, their key outlines and the stave until you play them, and a wrong key shows them', async ({
+  page,
+}) => {
+  await open(page, 'Memory Hidden');
+  await turnOn(page);
+  await expect(page.getByTestId('notation-svg')).toBeVisible({ timeout: 30_000 });
+  const frame = page.getByTestId('notation-frame');
+  const cover = page.getByTestId('notation-memory-cover');
+  const before = await frame.boundingBox();
+  await expect(canvas(page)).toHaveAttribute('data-concealed', '0');
+  await expect(cover).toHaveCount(0);
+
+  await page.getByTestId('wait-memory').check();
+  await expect(cover).toBeVisible();
+  await expect(cover).toHaveText(strings.playAlong.wait.memoryCover);
+  const after = await frame.boundingBox();
+  expect(after?.height).toBe(before?.height);
+
+  await start(page);
+  await expect(panel(page)).toHaveAttribute('data-waiting', 'true', { timeout: 10_000 });
+  await expect(panel(page)).toHaveAttribute('data-expected', '');
+  await expect(canvas(page)).toHaveAttribute('data-expected', '');
+  await expect(panel(page)).toHaveAttribute('data-revealed', 'false');
+  const hidden = await number(canvas(page), 'data-concealed');
+  expect(hidden).toBeGreaterThan(0);
+
+  const midi = fakeMidi(page);
+  await midi.noteOn(KB, 61);
+  await midi.noteOff(KB, 61);
+  await expect(panel(page)).toHaveAttribute('data-wrong', '1');
+  await expect(panel(page)).toHaveAttribute('data-revealed', 'true');
+  await expect(panel(page)).toHaveAttribute('data-expected', '43 71');
+  await expect(canvas(page)).toHaveAttribute('data-expected', '43 71');
+  await expect.poll(() => number(canvas(page), 'data-concealed')).toBeLessThan(hidden);
+  await expect(cover).toBeVisible();
+
+  await midiChord(page)([43, 71]);
+  await expect.poll(() => number(panel(page), 'data-notes')).toBe(2);
+  await expect(panel(page)).toHaveAttribute('data-waiting', 'true', { timeout: 10_000 });
+  await expect(panel(page)).toHaveAttribute('data-revealed', 'false');
+  await expect(panel(page)).toHaveAttribute('data-expected', '');
+
+  await page.getByTestId('playalong-play').click();
+  await expect(page.getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('playalong-rhythm').click();
+  await expect(page.getByTestId('rhythm-panel')).toBeVisible();
+  await expect(page.getByTestId('wait-memory')).toHaveCount(0);
+  await expect(cover).toHaveCount(0);
+  await expect(canvas(page)).toHaveAttribute('data-concealed', '0');
+});
+
+test('holding at a note for four seconds shows it, and it does not count as recalled', async ({
+  page,
+}) => {
+  await open(page, 'Memory Waited');
+  await turnOn(page);
+  await page.getByTestId('wait-memory').check();
+  await start(page);
+  await expect(panel(page)).toHaveAttribute('data-waiting', 'true', { timeout: 10_000 });
+  await expect(panel(page)).toHaveAttribute('data-expected', '');
+  await expect(panel(page)).toHaveAttribute('data-expected', '43 71', { timeout: 10_000 });
+  await expect(panel(page)).toHaveAttribute('data-revealed', 'true');
+  await expect(panel(page)).toHaveAttribute('data-wrong', '0');
+
+  await midiChord(page)([43, 71]);
+  await expect.poll(() => number(panel(page), 'data-notes')).toBe(2);
+  await expect(panel(page)).toHaveAttribute('data-waiting', 'true', { timeout: 10_000 });
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'false');
+  const recalled = page.getByTestId('wait-result-recalled');
+  await expect(recalled).toHaveAttribute('data-of', '1');
+  await expect(recalled).toHaveAttribute('data-recalled', '0');
+  await expect(recalled).toHaveText(strings.playAlong.wait.recalled(0, 1));
+});
+
+test('playing from memory to the end says how many targets you recalled', async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, 'Memory Recall');
+  await turnOn(page);
+  const targets: number[][] = [];
+  await start(page);
+  await playToTheEnd(page, async (pitches) => {
+    targets.push(pitches);
+    await midiChord(page)(pitches);
+  });
+  await expect(panel(page)).toHaveAttribute('data-finished', 'true');
+  expect(targets.length).toBeGreaterThan(3);
+
+  await page.getByTestId('wait-memory').check();
+  await start(page);
+  const midi = fakeMidi(page);
+  let played = 0;
+  for (const [index, pitches] of targets.entries()) {
+    await expect(panel(page)).toHaveAttribute('data-waiting', 'true', { timeout: 15_000 });
+    await expect(panel(page)).toHaveAttribute('data-expected', '');
+    if (index === 1) {
+      await midi.noteOn(KB, 61);
+      await midi.noteOff(KB, 61);
+      await expect(panel(page)).toHaveAttribute('data-revealed', 'true');
+    }
+    await midiChord(page)(pitches);
+    played += pitches.length;
+    await expect(panel(page)).toHaveAttribute('data-notes', String(played));
+  }
+
+  await expect(panel(page)).toHaveAttribute('data-finished', 'true', { timeout: 15_000 });
+  const recalled = page.getByTestId('wait-result-recalled');
+  await expect(recalled).toHaveAttribute('data-of', String(targets.length));
+  await expect(recalled).toHaveAttribute('data-recalled', String(targets.length - 1));
+  await expect(recalled).toHaveText(
+    strings.playAlong.wait.recalled(targets.length - 1, targets.length),
+  );
+  await expect(canvas(page)).toHaveAttribute('data-concealed', '0');
+});
+
+test('in the Both view, from memory says the PDF is still showing, and in Notes it does not', async ({
+  page,
+}) => {
+  await installFakeMidi(page, { mode: 'allowed', devices: [{ id: KB, name: 'Fake Piano' }] });
+  await createPiece(page, 'Memory Both');
+  await page.getByTestId('upload-music').setInputFiles(waltzXml());
+  await expect(page.locator('[data-piece-view="split"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(canvas(page)).toBeVisible();
+  await turnOn(page);
+  const line = page.getByTestId('wait-memory-use-notes');
+  await expect(line).toHaveCount(0);
+
+  await page.getByTestId('wait-memory').check();
+  await expect(line).toHaveText(strings.playAlong.wait.memoryUseNotes);
+  await page.locator('[data-piece-view="notes"]').click();
+  await expect(page.locator('[data-piece-view="notes"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(line).toHaveCount(0);
+  await expect(page.getByTestId('wait-memory')).toBeChecked();
+});

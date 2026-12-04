@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { assignHands, handLanes, LEFT_OUT, thinOctaves } from '../src/music/hands.ts';
 import type { PassRecord } from '../src/music/pass-record.ts';
 import type { PerfNote } from '../src/music/performance.ts';
+import type { HandSide } from '../src/music/suggest-fingering.ts';
 import {
   CHORD_WINDOW_MS,
+  concealedFrom,
   EARLY_SECONDS,
   playerLanes,
+  playerSides,
   WaitSession,
   waitTargets,
 } from '../src/music/wait-for-me.ts';
@@ -314,7 +317,15 @@ describe('waiting at a note', () => {
     expect(s.finished).toBe(true);
     s.reset();
     expect(s.finished).toBe(false);
-    expect(s.snapshot(300)).toEqual({ targets: 0, notes: 0, right: 0, wrong: 0, waitedMs: 0 });
+    expect(s.snapshot(300)).toEqual({
+      targets: 0,
+      notes: 0,
+      right: 0,
+      wrong: 0,
+      waitedMs: 0,
+      recalled: 0,
+      memoryTargets: 0,
+    });
   });
 });
 
@@ -385,5 +396,174 @@ describe('judging the pass so far', () => {
     expect(passes[0]).toMatchObject({ from: 0, to: 1.5, ended: 'wrap' });
     expect(s.limit()).toBe(2);
     expect(s.check({ start: 1.5, end: 4 })).toMatchObject({ whole: true, judged: 0 });
+  });
+});
+
+describe('playing from memory', () => {
+  const targets = [
+    { at: 1, pitches: [60], notes: [] },
+    { at: 2, pitches: [60, 64, 67], notes: [] },
+    { at: 3, pitches: [72], notes: [] },
+  ];
+  const memorySession = (clock: () => number = () => 0): WaitSession => {
+    const s = new WaitSession(clock);
+    s.setTargets(targets, 0, 0);
+    s.setMemory(true);
+    return s;
+  };
+
+  it('hides the keys to press and everything from the next target on, until it is revealed', () => {
+    const s = memorySession();
+    s.arrive(1000);
+    expect(s.view()).toMatchObject({ waiting: true, concealFrom: 1, revealed: false, expected: [] });
+  });
+
+  it('shows nothing different while memory is off', () => {
+    const s = new WaitSession();
+    s.setTargets(targets, 0, 0);
+    s.arrive(1000);
+    expect(s.view()).toMatchObject({ concealFrom: null, revealed: false, expected: [60] });
+  });
+
+  it('hides nothing once every target has been played', () => {
+    const s = memorySession();
+    s.jumpTo(10, 0);
+    expect(s.view()).toMatchObject({ concealFrom: null, revealed: false });
+  });
+
+  it('reveals the target on a wrong key, showing its keys and hiding only what comes after it', () => {
+    const s = memorySession();
+    s.arrive(1000);
+    expect(s.press(61, 1100, 1)).toEqual({ kind: 'wrong' });
+    expect(s.view()).toMatchObject({ revealed: true, expected: [60], concealFrom: 2 });
+  });
+
+  it('reveals the target after four seconds held at it, and not a moment sooner', () => {
+    let now = 0;
+    const s = memorySession(() => now);
+    now = 1000;
+    s.arrive(1000);
+    now = 4999;
+    expect(s.view().revealed).toBe(false);
+    now = 5000;
+    expect(s.view()).toMatchObject({ revealed: true, expected: [60], concealFrom: 2 });
+  });
+
+  it('adds up the time held at a target across a pause', () => {
+    let now = 0;
+    const s = memorySession(() => now);
+    s.arrive(0);
+    s.suspend(3000);
+    now = 3000;
+    expect(s.view().revealed).toBe(false);
+    s.arrive(10_000);
+    now = 10_999;
+    expect(s.view().revealed).toBe(false);
+    now = 11_000;
+    expect(s.view().revealed).toBe(true);
+  });
+
+  it('counts a target as recalled only when it was played with no wrong key and no reveal', () => {
+    let now = 0;
+    const s = memorySession(() => now);
+    now = 1000;
+    s.arrive(1000);
+    s.press(60, 1200, 1);
+    expect(s.snapshot(1200)).toMatchObject({ memoryTargets: 1, recalled: 1 });
+    now = 2000;
+    s.arrive(2000);
+    s.press(61, 2100, 2);
+    s.press(60, 2200, 2);
+    s.press(64, 2210, 2);
+    s.press(67, 2220, 2);
+    expect(s.snapshot(2220)).toMatchObject({ memoryTargets: 2, recalled: 1 });
+    now = 3000;
+    s.arrive(3000);
+    now = 7000;
+    s.press(72, 7100, 3);
+    expect(s.snapshot(7100)).toMatchObject({ targets: 3, memoryTargets: 3, recalled: 1 });
+  });
+
+  it('counts a chord played cleanly once, not once per key', () => {
+    const s = memorySession();
+    s.jumpTo(2, 0);
+    s.arrive(2000);
+    s.press(60, 2100, 2);
+    s.press(64, 2110, 2);
+    s.press(67, 2120, 2);
+    expect(s.snapshot(2120)).toMatchObject({ memoryTargets: 1, recalled: 1 });
+  });
+
+  it('counts nothing as recalled while memory is off', () => {
+    const s = new WaitSession();
+    s.setTargets(targets, 0, 0);
+    s.arrive(1000);
+    s.press(60, 1100, 1);
+    expect(s.snapshot(1100)).toMatchObject({ targets: 1, memoryTargets: 0, recalled: 0 });
+  });
+
+  it('hides everything again from the new position after a loop wrap, a seek and Start again', () => {
+    const s = memorySession();
+    const reveal = (at: number) => {
+      s.arrive(at);
+      s.press(61, at + 10, s.limit() ?? 0);
+      expect(s.view().revealed).toBe(true);
+    };
+    reveal(1000);
+    s.wrap({ start: 0, end: 4 }, 1100);
+    expect(s.view()).toMatchObject({ revealed: false, concealFrom: 1, expected: [] });
+    reveal(2000);
+    s.jumpTo(2, 2100);
+    expect(s.view()).toMatchObject({ revealed: false, concealFrom: 2 });
+    reveal(3000);
+    s.reset();
+    expect(s.view().revealed).toBe(false);
+  });
+
+  it('marks a revealed target in the pass record, so its bar turns hot', () => {
+    const s = memorySession();
+    const passes: PassRecord[] = [];
+    s.onPass = (pass) => passes.push(pass);
+    s.arrive(1000);
+    s.press(60, 1100, 1);
+    s.arrive(2000);
+    s.press(61, 2100, 2);
+    s.press(60, 2200, 2);
+    s.press(64, 2210, 2);
+    s.press(67, 2220, 2);
+    s.finish(2300);
+    expect(passes).toHaveLength(1);
+    expect(passes[0]?.judgements.map((j) => j.revealed === true)).toEqual([false, true]);
+  });
+
+  it('does not call a pass clean when a target was revealed by waiting, even with no wrong key', () => {
+    const s = memorySession();
+    s.arrive(1000);
+    s.press(60, 5000, 1);
+    expect(s.check({ start: 0, end: 4 })).toMatchObject({ clean: false, judged: 1, accuracy: 0 });
+  });
+});
+
+describe('which notes the memory mode hides', () => {
+  const mine = (n: PerfNote) => n.staff === 0;
+
+  it('hides nothing when nothing is concealed from', () => {
+    expect(concealedFrom(null, mine)).toBeNull();
+  });
+
+  it('hides your notes from that moment on, and leaves earlier notes and other parts alone', () => {
+    const hide = concealedFrom(1, mine);
+    if (!hide) throw new Error('expected a predicate');
+    expect(hide(note(60, 1))).toBe(true);
+    expect(hide(note(60, 2.5))).toBe(true);
+    expect(hide(note(60, 0.5))).toBe(false);
+    expect(hide(note(40, 1.5, 1))).toBe(false);
+  });
+
+  it('names the hands whose notes are yours, so only their hand shapes are hidden', () => {
+    const sideOf = (n: PerfNote): HandSide => (n.pitch < 60 ? 'left' : 'right');
+    const notes = [note(72, 0), note(40, 0.5, 1)];
+    expect([...playerSides(notes, mine, sideOf)]).toEqual(['right']);
+    expect([...playerSides(notes, () => true, sideOf)].sort()).toEqual(['left', 'right']);
   });
 });
