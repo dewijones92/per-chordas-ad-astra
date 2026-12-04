@@ -15,6 +15,8 @@ function createSaves() {
     authExpired: false,
   };
   const listeners = new Set<Listener>();
+  const failed = new Map<string, string>();
+  const newestFailure = (): string | null => [...failed.values()].at(-1) ?? null;
   const emit = (next: SavesSnapshot) => {
     snapshot = next;
     listeners.forEach((l) => {
@@ -35,9 +37,17 @@ function createSaves() {
       emit({ ...snapshot, inFlight: snapshot.inFlight + 1 });
       try {
         const value = await promise;
+        const hadFailed = failed.delete(label);
+        if (hadFailed || failed.size > 0) {
+          console.info('dewidebug save succeeded', {
+            label,
+            clearedItsOwnFailure: hadFailed,
+            stillFailing: [...failed.keys()],
+          });
+        }
         emit({
           inFlight: snapshot.inFlight - 1,
-          lastError: null,
+          lastError: newestFailure(),
           lastSettledAt: Date.now(),
           authExpired: false,
         });
@@ -46,9 +56,13 @@ function createSaves() {
         const authExpired = error instanceof Error && error.name === 'AuthExpiredError';
         const message = error instanceof Error ? error.message : String(error);
         console.info('dewidebug save failed', { label, message, authExpired });
+        if (!authExpired) {
+          failed.delete(label);
+          failed.set(label, `Could not save ${label}: ${message}`);
+        }
         emit({
           inFlight: snapshot.inFlight - 1,
-          lastError: authExpired ? null : `Could not save ${label}: ${message}`,
+          lastError: newestFailure(),
           lastSettledAt: Date.now(),
           authExpired: authExpired || snapshot.authExpired,
         });

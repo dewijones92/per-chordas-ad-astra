@@ -150,6 +150,9 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
 - Static resume (`apps/web/test/static-resume.test.ts`): after a resume state with 'alpha' is saved, a merge whose read
   of `resume.json` fails with a network error must leave 'alpha' in place. Red before the fix because the failed read
   counted as an empty state and the merge wrote only the incoming 'beta'.
+- Status pill errors per kind of save (`apps/web/test/saves-per-label.test.ts`, `sync.test.ts` 'saves tracker'): a failed
+  'practice log' save must still be reported after a 'metronome' save succeeds (red before the fix: any success cleared
+  the error); with two failures outstanding the newest is shown and each clears only on its own label's success.
 
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.

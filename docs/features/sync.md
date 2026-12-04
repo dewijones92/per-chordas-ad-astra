@@ -38,6 +38,11 @@ The pill in the header:
 | Not committed                  | on the Pi's disk but git could not commit (e.g. a stale lock); retried with backoff, error in the tooltip |
 | Not saved / Server unreachable | the browser could not reach the server; the change is not safe                                            |
 
+A failed save keeps the pill red until that same kind of save (drawing, practice log, metronome, hard bits and so on)
+succeeds; a different kind succeeding no longer hides it (4 Dec 2026: any success used to clear every error, so a
+practice-log entry that never saved vanished from the pill when the next drawing saved). With several failures
+outstanding the newest is shown, and each clears on its own success.
+
 `/healthz` (open, no data) returns the version and the same sync status, for the deploy check.
 Server logs (`dewidebug sync …`) record every commit, push, retry and recovery.
 

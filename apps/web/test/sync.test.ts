@@ -87,10 +87,23 @@ describe('saves tracker', () => {
       'offline',
     );
     expect(saves.getSnapshot().lastError).toBe('Could not save drawing: offline');
-    await saves.track('again', Promise.resolve(2));
+    await saves.track('another kind', Promise.resolve(2));
+    expect(saves.getSnapshot().lastError).toBe('Could not save drawing: offline');
+    await saves.track('drawing', Promise.resolve(3));
     expect(saves.getSnapshot().lastError).toBeNull();
-    expect(seen).toEqual([1, 0, 1, 0, 1, 0]);
+    expect(seen).toEqual([1, 0, 1, 0, 1, 0, 1, 0]);
     unsubscribe();
+  });
+
+  it('shows the newest failure while several are outstanding and clears each on its own success', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await expect(saves.track('practice log', Promise.reject(new Error('a')))).rejects.toThrow();
+    await expect(saves.track('metronome', Promise.reject(new Error('b')))).rejects.toThrow();
+    expect(saves.getSnapshot().lastError).toBe('Could not save metronome: b');
+    await saves.track('metronome', Promise.resolve(1));
+    expect(saves.getSnapshot().lastError).toBe('Could not save practice log: a');
+    await saves.track('practice log', Promise.resolve(1));
+    expect(saves.getSnapshot().lastError).toBeNull();
   });
 
   it('marks authExpired instead of a generic save error on AuthExpiredError', async () => {
