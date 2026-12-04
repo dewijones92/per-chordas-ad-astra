@@ -1007,6 +1007,22 @@ describe('DataRepo hard bits', () => {
     expect(Object.keys((await repo.getHardBits(piece.id)).files)).toEqual(['b.mscz']);
   });
 
+  it('keeps a hard bit another device added when a stale list from this one arrives', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', name: 'Opening' })]);
+    await repo.putFileHardBits(piece.id, a.file, [
+      bit({ id: 'a1', name: 'Opening' }),
+      bit({ id: 'x', name: 'Fast run' }),
+    ]);
+    await repo.putFileHardBits(piece.id, a.file, [
+      bit({ id: 'a1', name: 'Opening' }),
+      bit({ id: 'y', name: 'Coda' }),
+    ]);
+    const stored = await repo.getHardBits(piece.id);
+    expect(stored.files['a.mscz']?.map((b) => b.id)).toEqual(['a1', 'x', 'y']);
+  });
+
   it('refuses hard bits for a file the piece does not have, or that end before they start', async () => {
     const piece = await repo.createPiece({ title: 'X' });
     const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
