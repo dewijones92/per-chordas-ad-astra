@@ -47,6 +47,9 @@ export async function installFakeMidi(page: Page, options: FakeMidiOptions): Pro
     const state = { requests: 0, delivered: 0, dropped: 0 };
     const midi = {
       state,
+      forgetRequests() {
+        state.requests = 0;
+      },
       plug(id: string, name: string) {
         inputs.set(id, makePort(id, name));
         access.onstatechange?.();
@@ -100,10 +103,12 @@ export interface FakeMidiPage {
   noteOff: (id: string, pitch: number) => Promise<boolean>;
   cc: (id: string, controller: number, value: number) => Promise<boolean>;
   requests: () => Promise<number>;
+  forgetRequests: () => Promise<void>;
 }
 
 interface Win {
   __midi: {
+    forgetRequests(): void;
     plug(id: string, name: string): void;
     unplug(id: string): void;
     noteOn(id: string, pitch: number): boolean;
@@ -143,5 +148,9 @@ export function fakeMidi(page: Page): FakeMidiPage {
         value,
       ] as const),
     requests: () => page.evaluate(() => (window as unknown as Win).__midi.state.requests),
+    forgetRequests: () =>
+      page.evaluate(() => {
+        (window as unknown as Win).__midi.forgetRequests();
+      }),
   };
 }

@@ -30,6 +30,7 @@ async function open(
 ): Promise<void> {
   await installFakeMidi(page, midi);
   await createPiece(page, title, { pdf: false });
+  await fakeMidi(page).forgetRequests();
   await page.getByTestId('upload-music').setInputFiles(waltzXml());
   await expect(canvas(page)).toBeVisible();
   await page.getByTestId('playalong-countin').uncheck();
