@@ -105,6 +105,25 @@ describe('static backend', () => {
     await expect(api.getPiece('does-not-exist')).rejects.toBeInstanceOf(ApiError);
   });
 
+  it('flushing on a page hide leaves the storage version alone, so the app is not remounted', async () => {
+    const api = createStaticApi();
+    const listener = vi.fn();
+    const unsubscribe = staticStorage.subscribe(listener);
+    const before = staticStorage.getSnapshot().version;
+    const kept = await api.flush('page-hidden', true);
+    const plain = await api.flush('page-hidden');
+    unsubscribe();
+    expect([kept.phase, plain.phase]).toEqual(['clean', 'clean']);
+    expect(staticStorage.getSnapshot().version).toBe(before);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
+  it('refreshing on purpose still bumps the storage version', () => {
+    const before = staticStorage.getSnapshot().version;
+    staticStorage.refresh();
+    expect(staticStorage.getSnapshot().version).toBe(before + 1);
+  });
+
   it('searches Wikimedia Commons and imports a score directly in the browser', async () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((input) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
