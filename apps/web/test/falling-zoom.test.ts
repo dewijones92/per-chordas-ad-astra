@@ -611,7 +611,7 @@ describe('the ghosts of a recorded take', () => {
     expect(drawFalling(recordingContext().ctx, base()).ghosts).toBe(0);
   });
 
-  it('counts the ghosts in the window that sit on the keyboard', () => {
+  it('counts the ghosts in the window, a pitch off the keys shown sitting on the edge key as a written note does', () => {
     const ghosts = [
       ghost(62, 1, 1.5),
       ghost(71, 2, 2.5),
@@ -619,7 +619,7 @@ describe('the ghosts of a recorded take', () => {
       ghost(60, 50, 51),
       ghost(60, -5, -4),
     ];
-    expect(drawFalling(recordingContext().ctx, { ...base(), ghosts }).ghosts).toBe(2);
+    expect(drawFalling(recordingContext().ctx, { ...base(), ghosts }).ghosts).toBe(3);
   });
 
   it('draws a ghost over the key of the pitch that was played, not the score transpose', () => {
