@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-02
+updated: 2026-12-04
 ---
 
 # Architecture
@@ -47,7 +47,9 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 - `store/git.ts`: `execFile` wrapper (no shell), SSH key and pinned known_hosts through `GIT_SSH_COMMAND`.
 - `store/sync-engine.ts`: one serial queue of git operations; phases `clean → dirty → committing →
 pushing → clean | push-failed`.
-- `store/data-repo.ts`: domain operations with per-key locks; each mutation calls `markDirty(description)`.
+- `store/data-repo.ts` (a thin wrapper over `CoreRepo` in `packages/shared`): domain operations with per-key locks, each
+  taking the repo gate's write once and never nested (a second write inside the first deadlocks against a waiting
+  commit); each mutation calls `markDirty(description)`.
 - `find/`: Find a score (ADR 0026). `mutopia.ts` and `commons.ts` normalise each site's answer (pure), `polite-fetch.ts` is
   the only code that fetches (origin list, spacing, size caps), `service.ts` searches, previews and imports through
   `DataRepo`, `ttl-cache.ts` remembers answers; `create.ts` wires the origins from `FIND_*` settings.

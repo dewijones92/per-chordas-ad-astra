@@ -393,9 +393,13 @@ export class CoreRepo {
   }
 
   async deletePiece(id: Slug): Promise<void> {
-    return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+    const piece = await this.locked(`piece:${id}`, async () => {
+      const existing = await this.getPiece(id);
       await this.store.removeTree(['pieces', id]);
+      this.log.info({ id }, 'dewidebug repo piece removed; pruning setlists under their own lock');
+      return existing;
+    });
+    try {
       await this.locked('setlists', async () => {
         const lists = await this.getSetlists();
         const pruned = {
@@ -407,8 +411,9 @@ export class CoreRepo {
         await writeJsonToStore(this.store, ['setlists.json'], pruned);
       });
       this.log.info({ id }, 'dewidebug repo piece deleted and removed from setlists');
+    } finally {
       this.changes.markDirty(`Delete piece ${quote(piece.title)}`);
-    });
+    }
   }
 
   async addScore(id: Slug, originalName: string, source: UploadSource): Promise<ScoreRef> {

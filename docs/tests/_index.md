@@ -121,6 +121,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
 - Static flush (`apps/web/test/static-backend.test.ts`): `api.flush('page-hidden', true)` and a plain flush leave the
   storage version and its subscribers alone, and the explicit `refresh()` still bumps it. Red before the fix because
   flush called `refresh()`, which remounts the whole app on every tab hide.
+- Delete piece and the repo gate (`apps/server/test/delete-piece-gate.test.ts`): `CoreRepo` over an in-memory store and
+  a real `RepoGate`; the piece removal is held, an exclusive section (the commit) is queued, the removal is released and
+  both must settle within a second, with the piece gone and its setlist entry pruned. Red before the fix because
+  `deletePiece` nested a second gate write inside its own, which waits for the queued exclusive section that waits for it.
 
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
