@@ -40,7 +40,13 @@ const position = async (page: Page) =>
 
 async function dragBars(page: Page, from: number, to: number): Promise<void> {
   const strip = page.getByTestId('playalong-bars');
-  const box = await strip.boundingBox();
+  let box = await strip.boundingBox();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(150);
+    const next = await strip.boundingBox();
+    if (box && next?.y === box.y && next.x === box.x) break;
+    box = next;
+  }
   if (!box) throw new Error('no bar strip');
   const cell = Number(await strip.getAttribute('data-cell-width'));
   await page.mouse.move(box.x + cell * (from + 0.5), box.y + 10);
