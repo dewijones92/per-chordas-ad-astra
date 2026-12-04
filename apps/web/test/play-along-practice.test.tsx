@@ -113,6 +113,7 @@ vi.mock('../src/music/player.ts', () => ({
     setRamp = vi.fn();
     setCountIn = vi.fn();
     setClick = vi.fn();
+    setClickGap = vi.fn();
     setInclude = vi.fn();
     setPassListener = vi.fn();
     setWrapPlanner = vi.fn();
@@ -150,6 +151,7 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
       sound: 'click',
       groove: 'rock',
       trainer: { enabled: false, stepBpm: 5, everyBars: 4, targetBpm: 120 },
+      gap: { enabled: false, play: 2, mute: 2 },
     },
     toggle: vi.fn(),
     setBpm: vi.fn(),
