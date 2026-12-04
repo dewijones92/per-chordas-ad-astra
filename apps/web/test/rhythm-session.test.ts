@@ -301,4 +301,13 @@ describe('any key counts', () => {
     expect(bias.hits).toBe(8);
     expect(bias.all).toBe(50);
   });
+
+  it('counts one tap on a chord once for the timing bias, however many pitches the chord holds', () => {
+    const chords = Array.from({ length: 4 }, (_, i) => [note(60, i + 1), note(64, i + 1)]).flat();
+    const { s } = open(...chords);
+    for (let i = 0; i < 4; i++) s.press(99, i + 1.05, 1, i);
+    expect(s.view().stats.notes).toBe(8);
+    expect(s.timed()).toHaveLength(4);
+    expect(timingBias(s.timed(), null).hits).toBe(4);
+  });
 });
