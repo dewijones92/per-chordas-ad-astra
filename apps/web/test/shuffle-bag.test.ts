@@ -184,6 +184,19 @@ describe('the shuffle shown on the page', () => {
     info.mockRestore();
   });
 
+  it('moves on once per wrap, however many times the same wrap is planned', () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const store = new ShuffleStore();
+    store.start(['a', 'b', 'c'], 2, IN_ORDER);
+    expect(store.advanceAt(10)).toEqual({ bit: 'a', pass: 2, left: 2 });
+    expect(store.advanceAt(10)).toEqual({ bit: 'a', pass: 2, left: 2 });
+    expect(store.advanceAt(10.0000001)).toEqual({ bit: 'a', pass: 2, left: 2 });
+    expect(store.advanceAt(12)).toEqual({ bit: 'b', pass: 1, left: 1 });
+    store.stop('done');
+    expect(store.advanceAt(14)).toBeNull();
+    info.mockRestore();
+  });
+
   it('turns itself off when a delete leaves fewer than two bits', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const store = new ShuffleStore();

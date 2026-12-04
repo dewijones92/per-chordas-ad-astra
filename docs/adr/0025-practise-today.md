@@ -2,7 +2,7 @@
 title: Practise today, a short list worked out from what the app already records
 status: accepted
 date: 2026-11-04
-updated: 2026-11-04
+updated: 2026-12-04
 ---
 
 # 0025 · Practise today: a ranked list on the Library, from recorded facts
@@ -41,6 +41,12 @@ repetition needs.
   and the URL is then replaced with the plain piece address, the chosen view saved.
 - **Done for today** hides one item until the next local day. If nothing is worth suggesting, the section is not
   drawn at all.
+
+- **Shuffle is the in-the-moment counterpart** (4 Dec 2026). Practise today says which bits to work on and when;
+  🔀 Shuffle in Play-along then plays the file's bits in a shuffled order, each for a chosen number of passes, so one
+  sitting visits every bit without picking each. It reads the same saved bits and writes the same facts: a bit it
+  plays is stamped as tried and can raise its best speed like any other (it neither reads nor changes the ranking).
+  Shuffle itself is session state, not recorded, so a reload starts with it off.
 
 ## Consequences
 

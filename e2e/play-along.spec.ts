@@ -1024,3 +1024,161 @@ test('grow the loop starts with one bar of the loop you set and adds one after e
     )
     .toBe(false);
 });
+
+async function saveOneBarBit(page: Page, index: number, name: string): Promise<void> {
+  const clear = page.getByTestId('playalong-clear-loop');
+  if ((await clear.count()) > 0) await clear.click();
+  await clickBar(page, index);
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, index + 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  const bar = String(index + 1);
+  await expect(page.getByTestId('playalong-loop')).toContainText(`Bars ${bar}–${bar}`);
+  page.once('dialog', (d) => void d.accept(name));
+  await page.getByTestId('save-hard-bit').click();
+  await expect(page.getByTestId('hard-bit').filter({ hasText: name })).toHaveCount(1);
+}
+
+async function heldPlayAlong(
+  page: Page,
+  pieceId: string,
+): Promise<{ shufflePasses?: number; grow?: boolean; ramp?: boolean; compact?: boolean } | null> {
+  const res = await page.request.get('/api/resume');
+  const state = (await res.json()) as {
+    playAlong?: Record<
+      string,
+      { shufflePasses?: number; grow?: boolean; ramp?: boolean; compact?: boolean } | undefined
+    >;
+  };
+  return state.playAlong?.[`${pieceId}/fixture-waltz.mscz`] ?? null;
+}
+
+test('shuffle plays each hard bit for its passes, moves on at the wrap without stopping, holds the speed and never repeats a bit', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Shuffle Study', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles(waltzMscz());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await page.getByTestId('playalong-countin').uncheck();
+  const shuffle = page.getByTestId('hard-bits-shuffle');
+  await expect(shuffle).toHaveCount(0);
+
+  await saveOneBarBit(page, 0, 'Bar one');
+  await expect(shuffle).toBeDisabled();
+  await expect(shuffle).toHaveAttribute('title', tips.playAlong.shuffleNeedsTwo);
+  await saveOneBarBit(page, 1, 'Bar two');
+  await expect(shuffle).toBeEnabled();
+  await expect(page.getByTestId('hard-bits-shuffle-passes')).toHaveCount(0);
+  await expect(page.getByTestId('hard-bits-shuffle-now')).toHaveCount(0);
+
+  await page.getByLabel('Play-along speed').fill('50');
+  await page.getByTestId('playalong-ramp').check();
+  await shuffle.click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('playalong-ramp')).toBeDisabled();
+  const passes = page.getByTestId('hard-bits-shuffle-passes');
+  await expect(passes).toHaveValue('3');
+  await passes.fill('1');
+  const now = page.getByTestId('hard-bits-shuffle-now');
+  await expect(now).toHaveAttribute('data-pass', '1');
+  await expect(now).toContainText('pass 1 of 1');
+  const first = (await now.getAttribute('data-bit')) ?? '';
+  const firstName = (await now.innerText()).includes('Bar one') ? 'Bar one' : 'Bar two';
+  const otherName = firstName === 'Bar one' ? 'Bar two' : 'Bar one';
+  const barsOf = (name: string) => (name === 'Bar one' ? 'Bars 1–1' : 'Bars 2–2');
+  await expect(page.getByTestId('playalong-loop')).toContainText(barsOf(firstName));
+
+  await page.getByTestId('playalong-compact').click();
+  await expect(
+    page.getByTestId('playalong-loop').getByTestId('hard-bits-shuffle-now'),
+  ).toBeVisible();
+  await page.getByTestId('playalong-compact').click();
+  await expect(page.getByTestId('hard-bits').getByTestId('hard-bits-shuffle-now')).toBeVisible();
+
+  await page.getByTestId('playalong-play').click();
+  await expect(now).not.toHaveAttribute('data-bit', first, { timeout: 15_000 });
+  await expect(now).toContainText(otherName);
+  await expect(page.getByTestId('playalong-loop')).toContainText(barsOf(otherName));
+  await expect(now).toHaveAttribute('data-bit', first, { timeout: 15_000 });
+  await expect(page.getByTestId('playalong-loop')).toContainText(barsOf(firstName));
+  await expect(page.getByTestId('playalong-speed')).toHaveValue('50');
+  await expect(page.getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('playalong-play').click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+  await expect(now).toHaveAttribute('data-bit', first);
+
+  await page
+    .getByTestId('hard-bit')
+    .filter({ hasText: otherName })
+    .getByRole('button', { name: otherName, exact: true })
+    .click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'false');
+  await expect(now).toHaveCount(0);
+  await expect(passes).toHaveCount(0);
+  await expect(page.getByTestId('playalong-ramp')).toBeEnabled();
+  await expect(page.getByTestId('playalong-loop')).toContainText(barsOf(otherName));
+
+  await shuffle.click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+  await passes.fill('3');
+  await page.getByTestId('playalong-clear-loop').click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('playalong-ramp').uncheck();
+  await page.getByLabel('Play-along speed').fill('100');
+  await page.getByTestId('playalong-countin').check();
+  await expect
+    .poll(
+      async () => {
+        const held = await heldPlayAlong(page, id);
+        return (
+          (held?.shufflePasses ?? 3) === 3 && (held?.ramp ?? false) === false && !held?.compact
+        );
+      },
+      { timeout: 15_000, message: 'waiting for the server to hold the shuffle settings reset' },
+    )
+    .toBe(true);
+});
+
+test('shuffle and grow the loop switch each other off, and a shuffle is never remembered as on', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Shuffle Grow Study', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles(waltzMscz());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await page.getByTestId('playalong-countin').uncheck();
+  await saveOneBarBit(page, 0, 'Bar one');
+  await saveOneBarBit(page, 1, 'Bar two');
+
+  const shuffle = page.getByTestId('hard-bits-shuffle');
+  const grow = page.getByTestId('playalong-grow');
+  await grow.check();
+  await expect(page.getByTestId('playalong-grow-by')).toBeVisible();
+  await shuffle.click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+  await expect(grow).not.toBeChecked();
+  await expect(page.getByTestId('playalong-grow-by')).toHaveCount(0);
+
+  await grow.check();
+  await expect(grow).toBeChecked();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('hard-bits-shuffle-now')).toHaveCount(0);
+
+  await grow.uncheck();
+  await shuffle.click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
+  await page.reload();
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await expect(page.getByTestId('hard-bits-shuffle')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('hard-bits-shuffle-now')).toHaveCount(0);
+
+  await page.getByTestId('playalong-countin').check();
+  await expect
+    .poll(
+      async () => {
+        const held = await heldPlayAlong(page, id);
+        return (held?.grow ?? false) === false;
+      },
+      { timeout: 15_000, message: 'waiting for the server to hold grow off' },
+    )
+    .toBe(true);
+});

@@ -292,6 +292,14 @@ export const strings = {
     growDir: { forward: '➡️ From the start', backward: '⬅️ From the end' },
     growNow: (span: string, goal: string) => `🌱 ${span} of ${goal}`,
     growWhole: '🌳 Whole loop',
+    shuffle: '🔀 Shuffle',
+    shufflePasses: '🔁',
+    shuffleNow: (name: string, pass: number, of: number, left: number) =>
+      `🔀 ${name} · pass ${String(pass)} of ${String(of)} · ${
+        left === 0
+          ? 'the last bit of this round'
+          : `${String(left)} ${left === 1 ? 'bit' : 'bits'} still to come`
+      }`,
     fullKeyboard: '🎹 All 88 keys',
     countIn: '🥁 Count-in',
     countInBar: '📏 A bar',
@@ -709,6 +717,12 @@ export const tips = {
     growDir: 'Add bars or beats after the start of the loop, or before its end',
     growUnjudged:
       'With no Rhythm or Wait for me on, nothing judges a pass, so the loop grows after every pass',
+    shuffle:
+      'Play your hard bits in a shuffled order, each one for the number of passes you choose and then the next, without stopping. Every bit comes up once before any comes round again. Picking a bit, changing the loop or pressing this again turns it off',
+    shuffleNeedsTwo: 'Save at least two hard bits to shuffle between them',
+    shuffleHoldsRamp:
+      'While hard bits shuffle the speed is held, so it does not speed up each loop',
+    shufflePasses: 'How many passes each hard bit gets before the shuffle moves on to the next',
     down: 'Transpose down a semitone',
     up: 'Transpose up a semitone',
     capo: (fret: number, key: string) =>
@@ -962,6 +976,7 @@ export const units = {
   upTo: 'up to',
   atLeast: 'at least',
   inARow: 'in a row',
+  passesEach: 'passes each',
   autoWhy: {
     noPianoStaves: 'this file has no piano staves',
     pianoStaves: 'this file has its own piano staves',

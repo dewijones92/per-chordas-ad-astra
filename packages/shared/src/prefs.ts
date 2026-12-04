@@ -97,6 +97,10 @@ export const GrowDir = z.enum(GROW_DIRS);
 export type GrowDir = z.infer<typeof GrowDir>;
 export const DEFAULT_GROW_DIR: GrowDir = 'forward';
 
+export const SHUFFLE_MIN_PASSES = 1;
+export const SHUFFLE_MAX_PASSES = 20;
+export const DEFAULT_SHUFFLE_PASSES = 3;
+
 export const MIN_LOOK_AHEAD = 1;
 export const MAX_LOOK_AHEAD = 20;
 export const DEFAULT_LOOK_AHEAD = 3;
@@ -160,6 +164,11 @@ export const PlayAlongPrefs = z.object({
   grow: z.boolean().default(false),
   growBy: GrowBy.default(DEFAULT_GROW_BY),
   growDir: GrowDir.default(DEFAULT_GROW_DIR),
+  shufflePasses: z
+    .int()
+    .min(SHUFFLE_MIN_PASSES)
+    .max(SHUFFLE_MAX_PASSES)
+    .default(DEFAULT_SHUFFLE_PASSES),
   names: z.boolean().default(false),
   notation: z.boolean().default(true),
   countIn: z.boolean().default(true),
@@ -206,6 +215,7 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   grow: false,
   growBy: DEFAULT_GROW_BY,
   growDir: DEFAULT_GROW_DIR,
+  shufflePasses: DEFAULT_SHUFFLE_PASSES,
   names: false,
   notation: true,
   countIn: true,

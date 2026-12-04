@@ -88,6 +88,19 @@ next)`, `WaitSession.wrap(loop, now, next)`; both default `next` to the loop, so
   A clean pass is judged about 0.15 s before the wrap, like the gate's, so a Rhythm note in that last window is not in
   the verdict. The span resets when a loop or hard bit is chosen, the goal or the settings change, grow is ticked again,
   or a seek lands outside the span; a pause keeps it.
+- **Shuffling hard bits is the fifth user** (4 Dec 2026). `music/shuffle-bag.ts` has the pure `nextBag` (a Fisher–Yates
+  shuffle of every bit id that never opens with the bit just played, the random function a parameter), `ShuffleRun`
+  (the bag, the pass count and `advance()`, returning `{ bit, pass, left }`) and `ShuffleStore`, the session state for
+  `useSyncExternalStore` (`useShuffleRun`). It is not a preference and is never saved. **Still one planner**: while
+  shuffling, `PlayAlong`'s single planner takes the shuffle branch before grow and the gate: it calls
+  `ShuffleStore.advanceAt(wrapAt)`, which advances once per wrap time (so the effect re-installing the planner inside
+  the 0.15 s window cannot skip a pass), and returns `{ speed, loop }` with the speed held and the loop the next bit's
+  (the same one while its passes last). With the clean gate on the planner still runs `CleanGate.plan` and ignores its
+  verdict, so the settled pass can still raise a hard bit's best speed. The loop preference follows the store through an
+  effect (about 0.15 s before the wrap) rather than the `loop` event, and the loop-goal effect does not re-seat the
+  judged sessions for a move the planner made (`consumeMove`), because the gate's `looped(ended, next)` already told them.
+  The pass listener matches a pass to its bit by the span it played, not by the current loop. Shuffle and grow are
+  exclusive: starting one stops the other.
 - `Judgement.revealed` is an optional field nothing sets yet: the idea that reveals a note will set it, and
   `barBadness` already counts it.
 - Not built, deliberately: a `'pause'` pass end. Pausing leaves the pass open and the next Play closes it as a jump,

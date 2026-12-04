@@ -241,6 +241,25 @@ keyboard from above, like the bird's-eye piano videos.
   box is a bare 🌱 at the end of that row (its full name is the accessible label and the tip), the readout shares the
   loop label's line and nothing was added that shows while the box is unticked. In Fewer controls the readout stays on
   the play bar and the box and choices are in the hidden settings. No shortcut.
+  **🔀 Shuffle** (4 Dec 2026, [ADR 0025](../adr/0025-practise-today.md) and
+  [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)) plays the file's saved hard bits in a shuffled order without
+  stopping. The button is at the end of the hard-bits row and appears once the file has a hard bit (greyed with a tip
+  until there are two, so the row is unchanged while there are none). Pressed, it picks a bit and sets its loop like
+  clicking the chip, leaving Play to you; each bit then plays for **🔁 N passes each** (1 to 20, 3 by default, remembered
+  per file and per person as `shufflePasses`; the field shows only while shuffling) and at the wrap after its last
+  pass the next bit's loop starts, with no restart. The order is a shuffled bag of every bit (Fisher–Yates), each once
+  per round, and a new round never opens with the bit just played, so a bit never repeats back to back unless it is
+  the only one. The line `🔀 Name · pass 2 of 3 · 2 bits still to come` (the last bit says so) sits at the end of the
+  hard-bits row, or beside the loop text on the play bar in Fewer controls. The speed is held: "Speed up each loop" is
+  greyed with a tip and its next-pass hint hidden while shuffling, and the clean-pass gate only judges, it does not
+  change the speed. A bit's best speed and its "tried" stamp work as before (the pass listener matches each pass to
+  its bit by the span it played). Shuffle is session state and is never saved as on. It turns off when you choose a hard
+  bit, set, move, switch off or clear the loop, press it again, or delete bits until fewer than two remain; deleting
+  the bit that is playing moves on at once, and a bit saved meanwhile joins the next round. Pausing keeps the place.
+  **Shuffle and 🌱 Grow the loop are exclusive**: turning one on turns the other off (logged as `dewidebug shuffle off`
+  or `dewidebug grow turned off`). No shortcut. Known edge: the next bit is chosen about 0.15 s before the wrap, so the
+  line and the loop text move that much early, so a pause inside that window leaves them on the next bit while the
+  position is still in the last bar of the previous one (not exercised by a test).
 - **Count-in and click**: 🥁 Count-in (on by default) plays clicks at the playing speed before the music starts:
   📏 A bar (after a pickup, the next full bar's beats) or, from the picker beside it, 1 to 16 beats (9 Nov 2026,
   Dewi: "one beat, one click intro"). With a 🔁 loop on, it plays again every time the loop goes back round: the

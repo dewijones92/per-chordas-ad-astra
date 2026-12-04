@@ -23,6 +23,8 @@ import {
   countInOf,
   COUNT_IN_MAX_BEATS,
   roundSpeed,
+  SHUFFLE_MAX_PASSES,
+  SHUFFLE_MIN_PASSES,
   SOLE_USER,
   speedPercent,
   stepSpeed,
@@ -97,6 +99,7 @@ import { capoFor, fitRange, keyName, noteName, signedSemitones, transposeFifths 
 import { BarStrip } from './BarStrip.tsx';
 import { isWhole } from './grow-loop.ts';
 import { useGrowLoop } from './use-grow-loop.ts';
+import { useShuffleRun } from './use-shuffle-run.ts';
 import { LoopContextMenu } from './LoopContextMenu.tsx';
 import {
   beatPoint,
@@ -151,7 +154,13 @@ import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
 import type { PlayAlongPractice } from './practice-session.ts';
-import { clampSpeed, rampNextPercent, sameLoopSpan, type Loop } from './transport.ts';
+import {
+  clampSpeed,
+  rampNextPercent,
+  sameLoopSpan,
+  type Loop,
+  type WrapDecision,
+} from './transport.ts';
 import './music.css';
 
 const CLICK_SLOP = 4;
@@ -999,6 +1008,8 @@ export function PlayAlong({
     epoch: growEpoch,
     reset: resetGrow,
   } = useGrowLoop(growGoal, growBy, growDir, perf);
+  const { store: shuffle, snapshot: shuffleSnapshot } = useShuffleRun();
+  const shuffling = shuffleSnapshot.on;
   const [cleanGate] = useState(() => new CleanGate());
   const [cleanShown, setCleanShown] = useState<{ decision: CleanDecision; loop: Loop } | null>(
     null,
@@ -1077,6 +1088,13 @@ export function PlayAlong({
   const growKey = growGoal ? `${growBy}:${growDir}` : 'off';
   useEffect(() => {
     if (!player) return;
+    if (shuffle.consumeMove()) {
+      console.info('dewidebug play-along loop goal follows the shuffle', {
+        start: waitLoopStart,
+        end: waitLoopEnd,
+      });
+      return;
+    }
     console.info('dewidebug play-along loop goal', {
       start: waitLoopStart,
       end: waitLoopEnd,
@@ -1085,7 +1103,7 @@ export function PlayAlong({
     });
     waitJumpTo(player.position());
     cleanGate.reset('loop changed');
-  }, [player, waitLoopStart, waitLoopEnd, growKey, growEpoch, waitJumpTo, cleanGate]);
+  }, [player, waitLoopStart, waitLoopEnd, growKey, growEpoch, waitJumpTo, cleanGate, shuffle]);
 
   useEffect(() => {
     player?.setTranspose(transpose);
@@ -1103,16 +1121,42 @@ export function PlayAlong({
     player?.setRamp(ramp);
   }, [player, prefs.ramp, prefs.rampStep, prefs.rampTarget, prefs.rampMode]);
 
+  const planShuffle = useEffectEvent((wrapAt: number, speed: number, loop: Loop): WrapDecision => {
+    if (cleanActive)
+      cleanGate.plan(
+        speed,
+        { step: prefs.rampStep, target: prefs.rampTarget, mode: prefs.rampMode },
+        loop,
+        rhythmProbe,
+        cleanSettings,
+      );
+    setCleanShown(null);
+    const step = shuffle.advanceAt(wrapAt);
+    const bit = step ? bits.find((b) => b.id === step.bit) : undefined;
+    const next = bit && perf ? loopSpan(perf, loopOf(bit)) : null;
+    console.info('dewidebug shuffle planned', {
+      wrapAt,
+      speed,
+      from: loop,
+      to: next,
+      bit: step?.bit ?? null,
+      pass: step?.pass ?? null,
+    });
+    return { speed, loop: next ?? loop };
+  });
+
   useEffect(() => {
-    if (!player || !perf || (!cleanActive && !growGoal)) return;
+    if (!player || !perf || (!cleanActive && !growGoal && !shuffling)) return;
     const ramp = { step: prefs.rampStep, target: prefs.rampTarget, mode: prefs.rampMode };
     const goalSpan = growGoal ? loopSpan(perf, growGoal) : null;
     console.info('dewidebug wrap planner on', {
       clean: cleanActive ? cleanSettings : null,
       grow: growGoal ? { goal: growGoal, by: growBy, dir: growDir } : null,
+      shuffle: shuffling,
       ramp,
     });
-    player.setWrapPlanner((_wrapAt, speed, loop) => {
+    player.setWrapPlanner((wrapAt, speed, loop) => {
+      if (shuffling) return planShuffle(wrapAt, speed, loop);
       if (growGoal && goalSpan && !sameLoopSpan(loop, goalSpan)) {
         const check = passCheck(loop, cleanSettings.accuracy);
         const clean = check === null || check.empty || check.clean;
@@ -1147,6 +1191,7 @@ export function PlayAlong({
     growBy,
     growDir,
     growLoop,
+    shuffling,
     playMode,
     passCheck,
     cleanGate,
@@ -1197,7 +1242,7 @@ export function PlayAlong({
     if (!player) return;
     player.setPassListener((speed, passLoop) => {
       const settled = cleanActive ? cleanGate.takeSettled() : null;
-      if (!loopNow) return;
+      if (!loopNow && !shuffling) return;
       if (growing && !sameLoopSpan(passLoop, waitLoop)) {
         console.info('dewidebug grow: best not considered, the pass was only part of the loop', {
           pass: passLoop,
@@ -1206,7 +1251,9 @@ export function PlayAlong({
         });
         return;
       }
-      const bit = bits.find((b) => sameLoop(b, loopNow));
+      const bit = shuffling
+        ? bits.find((b) => perf !== undefined && sameLoopSpan(loopSpan(perf, loopOf(b)), passLoop))
+        : bits.find((b) => sameLoop(b, loopNow));
       if (!bit) return;
       const hand = passHand.current;
       const best = bestFor(SOLE_USER, bit, hand);
@@ -1252,6 +1299,8 @@ export function PlayAlong({
     cleanGate,
     growing,
     waitLoop,
+    shuffling,
+    perf,
   ]);
 
   useEffect(() => {
@@ -1310,7 +1359,7 @@ export function PlayAlong({
     [player, perf, updatePrefs, waitJumpTo, resetClean, growLoop, resetGrow],
   );
 
-  const chooseBit = useCallback(
+  const selectBit = useCallback(
     (b: HardBit) => {
       console.info('dewidebug hard bit chosen', { name: b.name, from: b.from, to: b.to });
       const loop = loopOf(b);
@@ -1320,6 +1369,61 @@ export function PlayAlong({
       if (span && player && !player.playing) seekTo(span.start);
     },
     [updatePrefs, perf, player, seekTo, resetGrow],
+  );
+
+  const chooseBit = useCallback(
+    (b: HardBit) => {
+      shuffle.stop('a hard bit was chosen');
+      selectBit(b);
+    },
+    [shuffle, selectBit],
+  );
+
+  const toggleShuffle = useCallback(() => {
+    if (shuffling) {
+      shuffle.stop('the shuffle button was pressed');
+      return;
+    }
+    const step = shuffle.start(
+      bits.map((b) => b.id),
+      prefs.shufflePasses,
+    );
+    const first = step ? bits.find((b) => b.id === step.bit) : undefined;
+    if (!first) return;
+    if (prefs.grow) {
+      console.info('dewidebug grow turned off: the shuffle was turned on');
+      updatePrefs((p) => ({ ...p, grow: false }));
+    }
+    selectBit(first);
+  }, [shuffling, shuffle, bits, prefs.shufflePasses, prefs.grow, updatePrefs, selectBit]);
+
+  const setShufflePasses = useCallback(
+    (shufflePasses: number) => {
+      if (shuffling) shuffle.setPasses(shufflePasses);
+      updatePrefs((p) => ({ ...p, shufflePasses }));
+    },
+    [shuffling, shuffle, updatePrefs],
+  );
+
+  useEffect(() => {
+    if (!shuffleSnapshot.on || shuffleSnapshot.bit === null) return;
+    const bit = bits.find((b) => b.id === shuffleSnapshot.bit);
+    if (!bit) return;
+    const loop = loopOf(bit);
+    updatePrefs((p) =>
+      p.loopOn && p.loop !== null && sameLoop(p.loop, loop) ? p : { ...p, loop, loopOn: true },
+    );
+  }, [shuffleSnapshot.on, shuffleSnapshot.bit, bits, updatePrefs]);
+
+  useEffect(() => {
+    if (bitsLoaded) shuffle.sync(bits.map((b) => b.id));
+  }, [bits, bitsLoaded, shuffle]);
+
+  useEffect(
+    () => () => {
+      shuffle.stop('the score was closed or changed');
+    },
+    [shuffle, pieceId, music.file],
   );
 
   const openLinkedBit = useEffectEvent((wanted: HardBit | undefined) => {
@@ -1376,40 +1480,44 @@ export function PlayAlong({
   const chooseLoop = useCallback(
     (range: LoopRange, from: string) => {
       console.info('dewidebug play-along loop chosen', { ...range, from });
+      shuffle.stop('the loop was chosen');
       resetGrow('loop chosen');
       updatePrefs((p) => ({ ...p, loop: range, loopOn: true }));
       const span = perf ? loopSpan(perf, range) : null;
       if (span && player && !player.playing) seekTo(span.start);
     },
-    [perf, player, seekTo, updatePrefs, resetGrow],
+    [perf, player, seekTo, updatePrefs, resetGrow, shuffle],
   );
 
   const setLoopFrom = useCallback(
     (at: BeatPoint, source: string) => {
       if (!perf) return;
+      shuffle.stop('the loop start was moved');
       updatePrefs((p) => {
         const loop = loopFromPoint(perf, p.loop, at);
         console.info('dewidebug play-along loop from here', { at, loop, source });
         return { ...p, loop, loopOn: true };
       });
     },
-    [perf, updatePrefs],
+    [perf, updatePrefs, shuffle],
   );
 
   const setLoopTo = useCallback(
     (at: BeatPoint, source: string) => {
       if (!perf) return;
+      shuffle.stop('the loop end was moved');
       updatePrefs((p) => {
         const loop = loopToPoint(perf, p.loop, at);
         console.info('dewidebug play-along loop to here', { at, loop, source });
         return { ...p, loop, loopOn: true };
       });
     },
-    [perf, updatePrefs],
+    [perf, updatePrefs, shuffle],
   );
 
   const toggleLoopOn = useCallback(
     (source: string) => {
+      shuffle.stop('the loop was switched');
       updatePrefs((p) => {
         if (!p.loop) {
           console.info('dewidebug play-along loop toggle ignored: no loop set', { source });
@@ -1420,7 +1528,7 @@ export function PlayAlong({
         return { ...p, loopOn };
       });
     },
-    [updatePrefs],
+    [updatePrefs, shuffle],
   );
 
   const toggleCompact = useCallback(
@@ -1708,12 +1816,31 @@ export function PlayAlong({
               ),
             )
       : null;
+  const shuffleBit =
+    shuffleSnapshot.bit !== null ? bits.find((b) => b.id === shuffleSnapshot.bit) : undefined;
+  const shuffleLine =
+    shuffling && shuffleBit ? (
+      <span
+        className="muted"
+        data-testid="hard-bits-shuffle-now"
+        data-bit={shuffleBit.id}
+        data-pass={shuffleSnapshot.pass}
+      >
+        {strings.playAlong.shuffleNow(
+          shuffleBit.name,
+          shuffleSnapshot.pass,
+          shuffleSnapshot.passes,
+          shuffleSnapshot.left,
+        )}
+      </span>
+    ) : null;
   const loopControls = (
     <span className="playalong-field playalong-loop" data-testid="playalong-loop">
       <LoopSwitch
         on={prefs.loopOn && prefs.loop !== null}
         disabled={!prefs.loop}
         onChange={(loopOn) => {
+          shuffle.stop('the loop was switched');
           updatePrefs((p) => ({ ...p, loopOn }));
         }}
         testId="playalong-loop-on"
@@ -1732,6 +1859,7 @@ export function PlayAlong({
           {growReadout}
         </span>
       )}
+      {prefs.compact && shuffleLine}
       <button
         type="button"
         className="btn small ghost"
@@ -1762,6 +1890,7 @@ export function PlayAlong({
           aria-label={tips.playAlong.clearLoop}
           data-testid="playalong-clear-loop"
           onClick={() => {
+            shuffle.stop('the loop was cleared');
             updatePrefs((p) => ({ ...p, loop: null }));
           }}
         >
@@ -1917,16 +2046,21 @@ export function PlayAlong({
         </span>
         <span
           className="playalong-field playalong-ramp"
-          title={tips.playAlong.ramp(
-            speedPercent(prefs.rampStep),
-            speedPercent(prefs.rampTarget),
-            prefs.rampMode,
-          )}
+          title={
+            shuffling
+              ? tips.playAlong.shuffleHoldsRamp
+              : tips.playAlong.ramp(
+                  speedPercent(prefs.rampStep),
+                  speedPercent(prefs.rampTarget),
+                  prefs.rampMode,
+                )
+          }
         >
           <label className="playalong-field">
             <input
               type="checkbox"
               checked={prefs.ramp}
+              disabled={shuffling}
               data-testid="playalong-ramp"
               onChange={(e) => {
                 const ramp = e.target.checked;
@@ -1990,7 +2124,8 @@ export function PlayAlong({
                   {verdictText(verdict)}
                 </span>
               ) : (
-                nextRamp !== null && (
+                nextRamp !== null &&
+                !shuffling && (
                   <span
                     className="muted playalong-ramp-next"
                     data-testid="playalong-ramp-next"
@@ -2218,6 +2353,7 @@ export function PlayAlong({
             onChange={(e) => {
               const grow = e.target.checked;
               console.info('dewidebug play-along grow toggled', { grow });
+              if (grow) shuffle.stop('grow was turned on');
               updatePrefs((p) => ({ ...p, grow }));
             }}
           />
@@ -2341,6 +2477,34 @@ export function PlayAlong({
         >
           {strings.playAlong.clearHeat}
         </button>
+        {bits.length > 0 && (
+          <button
+            type="button"
+            className="btn small ghost"
+            aria-pressed={shuffling}
+            disabled={bits.length < 2 && !shuffling}
+            title={bits.length < 2 ? tips.playAlong.shuffleNeedsTwo : tips.playAlong.shuffle}
+            data-testid="hard-bits-shuffle"
+            onClick={toggleShuffle}
+          >
+            {strings.playAlong.shuffle}
+          </button>
+        )}
+        {shuffling && (
+          <span className="playalong-field">
+            <span>{strings.playAlong.shufflePasses}</span>
+            <CountInput
+              value={prefs.shufflePasses}
+              min={SHUFFLE_MIN_PASSES}
+              max={SHUFFLE_MAX_PASSES}
+              label={tips.playAlong.shufflePasses}
+              testId="hard-bits-shuffle-passes"
+              onChange={setShufflePasses}
+            />
+            <span className="muted">{units.passesEach}</span>
+          </span>
+        )}
+        {!prefs.compact && shuffleLine}
       </div>
       <div className="playalong-bar playalong-settings" data-testid="playalong-piece-row">
         <span className="playalong-field" data-testid="playalong-transpose">
@@ -2885,6 +3049,7 @@ export function PlayAlong({
           onSaveHardBit={saveCurrentLoopAsHardBit}
           onClearLoop={() => {
             console.info('dewidebug play-along loop cleared', { source: loopMenu.source });
+            shuffle.stop('the loop was cleared');
             updatePrefs((p) => ({ ...p, loop: null }));
           }}
           onClose={closeLoopMenu}
