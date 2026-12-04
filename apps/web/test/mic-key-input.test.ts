@@ -19,8 +19,7 @@ const D3_LOUD: Frame = [D3, 0.97, LOUD];
 const MUDDY: Frame = [A2, 0.5, LOUD];
 const QUIET: Frame = [A2, 0.97, 0.005];
 
-const repeat = (frame: Frame, times: number): Frame[] =>
-  Array.from({ length: times }, () => frame);
+const repeat = (frame: Frame, times: number): Frame[] => Array.from({ length: times }, () => frame);
 
 const feed = (tracker: MicNoteTracker, frames: readonly Frame[]): MicNoteEvent[] =>
   frames.flatMap(([hz, clarity, level]) => tracker.frame(hz, clarity, level));
@@ -118,9 +117,10 @@ describe('MicNoteTracker', () => {
   });
 
   it('does not take a one-frame blip, or notes that change every frame, for a note', () => {
-    const tracker = new MicNoteTracker();
-    expect(feed(tracker, [A2_LOUD, MUDDY, A2_LOUD, MUDDY, A2_LOUD])).toEqual([]);
-    expect(feed(tracker, [A2_LOUD, D3_LOUD, A2_LOUD, D3_LOUD, A2_LOUD, D3_LOUD])).toEqual([]);
+    expect(feed(new MicNoteTracker(), [A2_LOUD, MUDDY, A2_LOUD, MUDDY, A2_LOUD])).toEqual([]);
+    expect(
+      feed(new MicNoteTracker(), [A2_LOUD, D3_LOUD, A2_LOUD, D3_LOUD, A2_LOUD, D3_LOUD]),
+    ).toEqual([]);
   });
 
   it('is not shaken by a single octave slip inside a held note', () => {

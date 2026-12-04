@@ -152,7 +152,7 @@ be driveable from a virtual piano.
   completes it**. It is a source like the others, not a mode, and it is never on by itself: turning it on is a click
   (the browser then asks for permission), nothing is saved, and a reload starts with it off.
   - **One pipeline, two users.** `tuner/pitch-stream.ts` (`openPitchStream(label, { onFrame(hz, clarity, level),
-    onState })`, returning a close function) owns the `getUserMedia` constraints (echo cancelling, noise suppression
+onState })`, returning a close function) owns the `getUserMedia` constraints (echo cancelling, noise suppression
     and gain control off), the analyser, the pitchy detector, the two-full-window warm-up and the guard that releases
     a microphone that opens after it was closed. `useTuner` keeps its own smoothing and start guard on top of it;
     `MicKeyInput` keeps note tracking. `onFrame` is called every animation frame with the raw reading, so a consumer

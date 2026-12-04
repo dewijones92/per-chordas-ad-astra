@@ -700,8 +700,7 @@ export const tips = {
     bias: 'The middle of how early or late your hits were, in real time at any speed; it includes any delay in your keyboard or speakers',
     waitResult: 'How that went: notes right first time, wrong notes and time spent waiting',
     waitInputs: 'Where your playing comes from',
-    mic:
-      'Listen through the microphone and wait for the notes you play on a real guitar or piano, one note at a time. Only the note counts, not its octave, and one note of a chord is enough. Use headphones for the piano sound, or switch it off',
+    mic: 'Listen through the microphone and wait for the notes you play on a real guitar or piano, one note at a time. Only the note counts, not its octave, and one note of a chord is enough. Use headphones for the piano sound, or switch it off',
     micNotInRhythm:
       'The microphone hears a note 60 to 120 ms late, too slow to be graded in time, so it works in Wait for me only',
     micHeadphones:
