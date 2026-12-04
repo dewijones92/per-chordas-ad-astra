@@ -422,3 +422,20 @@ an ending that has its own repeats) differ.
   Wait for me and Rhythm have them) plus the take through the piano. Space or the button stops it. During a replay
   keys are heard but not judged or recorded, Rhythm and Wait for me grade nothing, a loop repeats at a fixed speed, and
   no pass is recorded, so nothing it plays can raise a hard bit's best speed.
+  **🎤 Microphone** (4 Dec 2026, [ADR 0024](../adr/0024-wait-for-me.md)): a button in the Wait for me bar, beside the MIDI
+  status, so it is there in Both and Notes and in Fewer controls; there is no keyboard shortcut. It lets you play the
+  piece on a real guitar or piano and have Wait for me hear it: while the music is held at a note, the note you play
+  moves it on. It is **never on by itself** (turning it on is a click, and the browser asks for permission), nothing is
+  saved, and it is let go at once when you turn it off, choose Rhythm or turn Wait for me off, or leave the page. In
+  **Rhythm the button is disabled** with a tip (pitch detection is 60 to 120 ms late, too slow to grade in time). The
+  octave does not matter: a heard A counts as whichever A the music asks for. **Any one note of a chord completes it**
+  while the microphone is on (the card still counts all the chord's notes as played); a note whose name is not in the
+  target counts as a wrong note. It hears one note at a time, so a strummed chord is not read. A note starts when the
+  same pitch is read on two frames in a row, clearly and loudly enough, and ends after three weak frames; playing the
+  same note again is noticed once the sound has faded and been struck again, so let it fade a little between repeats.
+  It never sounds the piano (you hear your own instrument, and the piano sample would feed back into the microphone):
+  wear headphones if the app's piano sound comes from speakers, or mute it. A status beside the button reads
+  `⏳ Asking for the microphone…`, `✅ Listening · A2` (the note it hears) or `❌ Microphone unavailable: …`. The button
+  is `data-testid="wait-mic"` (`aria-pressed`, `data-mic` = `off`, `asking`, `listening` or `unavailable`) and the status
+  `wait-mic-status`. **Not yet tried on a real guitar**: the e2e feeds it a 110 Hz test tone, which proves the plumbing,
+  not the detection or the thresholds.

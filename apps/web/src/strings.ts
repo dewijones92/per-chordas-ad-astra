@@ -370,6 +370,10 @@ export const strings = {
         `⚠️ MIDI could not start (${error}); the on-screen keys and your computer keyboard still work`,
       midiNone: '🔌 No MIDI keyboard yet: plug one in and it connects by itself',
       midiDevices: (names: string) => `🎹 MIDI keyboard: ${names}`,
+      mic: '🎤 Microphone',
+      micAsking: '⏳ Asking for the microphone…',
+      micListening: (note: string | null) =>
+        note === null ? '✅ Listening' : `✅ Listening · ${note}`,
       computerKeys: (from: string, to: string) =>
         `⌨️ Computer keys play ${from} to ${to} (Z and X move the octave)`,
       keysOnScore:
@@ -696,6 +700,12 @@ export const tips = {
     bias: 'The middle of how early or late your hits were, in real time at any speed; it includes any delay in your keyboard or speakers',
     waitResult: 'How that went: notes right first time, wrong notes and time spent waiting',
     waitInputs: 'Where your playing comes from',
+    mic:
+      'Listen through the microphone and wait for the notes you play on a real guitar or piano, one note at a time. Only the note counts, not its octave, and one note of a chord is enough. Use headphones for the piano sound, or switch it off',
+    micNotInRhythm:
+      'The microphone hears a note 60 to 120 ms late, too slow to be graded in time, so it works in Wait for me only',
+    micHeadphones:
+      'The microphone also hears the app’s own piano sound from your speakers: wear headphones, or mute the piano sound',
     showHands:
       'Two see-through hands drawn over the keyboard that glide to each new position, with the finger numbers on the fingertips, and a finger that dips and lights up when it presses; the fingers are the same ones as the numbers on the falling notes',
     suggestName: 'Suggested fingering',

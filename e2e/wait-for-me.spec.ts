@@ -10,6 +10,38 @@ const waltzXml = () => ({
   buffer: Buffer.from(makeMusicXml(PIANO_WALTZ)),
 });
 
+const aLineXml = () => ({
+  name: 'Fixture A Line.musicxml',
+  mimeType: 'application/xml',
+  buffer: Buffer.from(
+    makeMusicXml({
+      title: 'Fixture A Line',
+      tempo: 120,
+      time: [3, 4],
+      fifths: 0,
+      parts: [{ name: 'Piano', staves: 2 }],
+      measures: [
+        {
+          staves: [
+            [
+              { pitches: [69], dur: 'quarter' },
+              { pitches: [71], dur: 'quarter' },
+              { pitches: [72], dur: 'quarter' },
+            ],
+            [{ dur: 'half', dots: 1 }],
+          ],
+        },
+        {
+          staves: [
+            [{ pitches: [74], dur: 'half', dots: 1 }],
+            [{ pitches: [50], dur: 'half', dots: 1 }],
+          ],
+        },
+      ],
+    }),
+  ),
+});
+
 const KB = 'kb1';
 interface PageMidi {
   noteOn(id: string, pitch: number): boolean;
@@ -27,11 +59,12 @@ async function open(
   title: string,
   midi: FakeMidiOptions = { mode: 'allowed', devices: [{ id: KB, name: 'Fake Piano' }] },
   collapse = true,
+  music: () => ReturnType<typeof waltzXml> = waltzXml,
 ): Promise<void> {
   await installFakeMidi(page, midi);
   await createPiece(page, title, { pdf: false });
   await fakeMidi(page).forgetRequests();
-  await page.getByTestId('upload-music').setInputFiles(waltzXml());
+  await page.getByTestId('upload-music').setInputFiles(music());
   await expect(canvas(page)).toBeVisible();
   await page.getByTestId('playalong-countin').uncheck();
   if (!collapse) return;
@@ -1086,4 +1119,141 @@ test('in the Both view, from memory says the PDF is still showing, and in Notes 
   await expect(page.locator('[data-piece-view="notes"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(line).toHaveCount(0);
   await expect(page.getByTestId('wait-memory')).toBeChecked();
+});
+
+const micToggle = (page: Page) => page.getByTestId('wait-mic');
+const micStatus = (page: Page) => page.getByTestId('wait-mic-status');
+
+async function watchMicrophone(
+  page: Page,
+): Promise<() => Promise<{ opened: number; live: number }>> {
+  await page.addInitScript(() => {
+    const streams: MediaStream[] = [];
+    (window as unknown as { micStreams: MediaStream[] }).micStreams = streams;
+    const media = navigator.mediaDevices as MediaDevices | undefined;
+    if (!media) return;
+    const ask = media.getUserMedia.bind(media);
+    media.getUserMedia = async (constraints) => {
+      const stream = await ask(constraints);
+      streams.push(stream);
+      return stream;
+    };
+  });
+  return () =>
+    page.evaluate(() => {
+      const streams = (window as unknown as { micStreams: MediaStream[] }).micStreams;
+      return {
+        opened: streams.length,
+        live: streams.filter((s) => s.getTracks().some((t) => t.readyState === 'live')).length,
+      };
+    });
+}
+
+test('the microphone hears an A while the music waits at an A and moves it on, silently', async ({
+  page,
+}) => {
+  const voices = await watchVoices(page);
+  const microphone = await watchMicrophone(page);
+  await open(page, 'Mic Wait', undefined, true, aLineXml);
+  await turnOn(page);
+  await expect(micToggle(page)).toBeEnabled();
+  await expect(micToggle(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(micStatus(page)).toHaveCount(0);
+
+  await start(page);
+  expect(await waitingAt(page)).toEqual([69]);
+  const stopped = await number(canvas(page), 'data-position');
+  await page.waitForTimeout(700);
+  expect(await number(canvas(page), 'data-position')).toBe(stopped);
+  await expect(panel(page)).toHaveAttribute('data-notes', '0');
+  expect(await microphone()).toEqual({ opened: 0, live: 0 });
+  const before = (await voices()).length;
+
+  await micToggle(page).click();
+  await expect(micToggle(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => number(panel(page), 'data-notes'), { timeout: 15_000 }).toBe(1);
+  await expect(panel(page)).toHaveAttribute('data-right', '1');
+  await expect(panel(page)).toHaveAttribute('data-wrong', '0');
+  await expect(micStatus(page)).toHaveText(strings.playAlong.wait.micListening('A2'));
+  await expect
+    .poll(() => number(canvas(page), 'data-position'), { timeout: 5000 })
+    .toBeGreaterThan(0.2);
+  expect(await microphone()).toEqual({ opened: 1, live: 1 });
+  await page.waitForTimeout(300);
+  expect((await voices()).length).toBe(before);
+
+  await micToggle(page).click();
+  await expect(micToggle(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(micStatus(page)).toHaveCount(0);
+  await expect.poll(async () => (await microphone()).live).toBe(0);
+  expect((await microphone()).opened).toBe(1);
+});
+
+test('the microphone is let go when Rhythm is chosen, is not offered there, and never returns by itself', async ({
+  page,
+}) => {
+  const microphone = await watchMicrophone(page);
+  await open(page, 'Mic Modes', undefined, true, aLineXml);
+  await turnOn(page);
+  await start(page);
+  await waitingAt(page);
+  await micToggle(page).click();
+  await expect.poll(async () => (await microphone()).live).toBe(1);
+
+  await page.getByTestId('playalong-rhythm').click();
+  await expect(page.getByTestId('rhythm-panel')).toBeVisible();
+  await expect.poll(async () => (await microphone()).live).toBe(0);
+  await expect(micToggle(page)).toBeDisabled();
+  await expect(micToggle(page)).toHaveAttribute('title', tips.playAlong.micNotInRhythm);
+  await expect(micToggle(page)).toHaveAttribute('aria-pressed', 'false');
+  await expect(micStatus(page)).toHaveCount(0);
+
+  await page.getByTestId('playalong-wait').click();
+  await expect(panel(page)).toBeVisible();
+  await expect(micToggle(page)).toBeEnabled();
+  await expect(micToggle(page)).toHaveAttribute('aria-pressed', 'false');
+  await page.waitForTimeout(500);
+  expect(await microphone()).toEqual({ opened: 1, live: 0 });
+
+  await micToggle(page).click();
+  await expect.poll(async () => (await microphone()).live).toBe(1);
+  await page.getByTestId('playalong-wait').click();
+  await expect(panel(page)).toHaveCount(0);
+  await expect.poll(async () => (await microphone()).live).toBe(0);
+  await expect(micToggle(page)).toHaveCount(0);
+});
+
+test('leaving the piece lets the microphone go at once', async ({ page }) => {
+  const microphone = await watchMicrophone(page);
+  await open(page, 'Mic Leave', undefined, true, aLineXml);
+  await turnOn(page);
+  await start(page);
+  await waitingAt(page);
+  await micToggle(page).click();
+  await expect.poll(async () => (await microphone()).live).toBe(1);
+
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible();
+  await expect.poll(async () => (await microphone()).live).toBe(0);
+  expect((await microphone()).opened).toBe(1);
+});
+
+test('the microphone toggle is in the Both and Notes views, with more or fewer controls', async ({
+  page,
+}) => {
+  await installFakeMidi(page, { mode: 'allowed', devices: [{ id: KB, name: 'Fake Piano' }] });
+  await createPiece(page, 'Mic Views');
+  await page.getByTestId('upload-music').setInputFiles(aLineXml());
+  await expect(canvas(page)).toBeVisible();
+  await turnOn(page);
+  for (const view of ['split', 'notes']) {
+    const choice = page.locator(`[data-piece-view="${view}"]`);
+    await choice.click();
+    await expect(choice).toHaveAttribute('aria-pressed', 'true');
+    await expect(micToggle(page)).toBeVisible();
+    await page.getByTestId('playalong-compact').click();
+    await expect(micToggle(page)).toBeVisible();
+    await page.getByTestId('playalong-compact').click();
+    await expect(micToggle(page)).toBeVisible();
+  }
 });

@@ -38,6 +38,8 @@ export interface WaitView {
 
 export type RevealWhy = 'wrong' | 'waited';
 
+export type WaitNeed = 'all' | 'any';
+
 export type PressOutcome =
   | { kind: 'ignored'; why: 'nothing-to-play' | 'too-early' }
   | { kind: 'correct'; done: boolean }
@@ -106,6 +108,7 @@ export class WaitSession {
   private targetWaitedMs = 0;
   private memory = false;
   private revealedTarget = false;
+  private need: WaitNeed = 'all';
   finished = false;
   onPass: ((pass: PassRecord) => void) | null = null;
 
@@ -147,6 +150,17 @@ export class WaitSession {
     this.revealedTarget = false;
     console.info('dewidebug from memory', { on });
     this.changed();
+  }
+
+  setNeed(need: WaitNeed): void {
+    if (this.need === need) return;
+    this.need = need;
+    console.info('dewidebug wait-for-me need', { need });
+    this.changed();
+  }
+
+  wanted(): readonly number[] {
+    return this.targets[this.cursor]?.pitches ?? [];
   }
 
   checkReveal(now: number): void {
@@ -323,7 +337,7 @@ export class WaitSession {
       return { kind: 'wrong' };
     }
     this.pressed.set(pitch, now);
-    const done = target.pitches.every((p) => this.pressed.has(p));
+    const done = this.need === 'any' || target.pitches.every((p) => this.pressed.has(p));
     if (done) this.complete(target, now);
     this.changed();
     return { kind: 'correct', done };

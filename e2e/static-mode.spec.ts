@@ -89,8 +89,9 @@ test('static build runs with zero backend under a GitHub Pages subpath and persi
     const privacy = await page.request.get(`${url}privacy.html`);
     expect(privacy.status()).toBe(200);
     const privacyText = await privacy.text();
-    expect(privacyText).toContain('Last updated 2 December 2026');
+    expect(privacyText).toContain('Last updated 4 December 2026');
     expect(privacyText).toContain('Limited Use');
+    expect(privacyText).toContain('recorded, saved, or sent anywhere');
 
     await page.getByTestId('new-piece').click();
     const dialog = page.getByTestId('new-piece-dialog');

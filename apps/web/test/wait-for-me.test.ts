@@ -572,3 +572,65 @@ describe('which notes the memory mode hides', () => {
     expect([...playerSides(notes, () => true, sideOf)].sort()).toEqual(['left', 'right']);
   });
 });
+
+describe('needing any one note of a chord (the microphone)', () => {
+  const session = (): WaitSession => {
+    const s = new WaitSession();
+    s.setTargets(
+      [
+        { at: 1, pitches: [60], notes: [] },
+        { at: 2, pitches: [60, 64, 67], notes: [] },
+        { at: 3, pitches: [72], notes: [] },
+      ],
+      0,
+      0,
+    );
+    return s;
+  };
+
+  it('needs every key of a chord by default', () => {
+    const s = session();
+    s.jumpTo(2, 0);
+    s.arrive(0);
+    expect(s.press(64, 10, 2)).toEqual({ kind: 'correct', done: false });
+    expect(s.limit()).toBe(2);
+  });
+
+  it('completes a chord on any one of its notes once any is asked for', () => {
+    const s = session();
+    s.setNeed('any');
+    s.jumpTo(2, 0);
+    s.arrive(0);
+    expect(s.press(64, 10, 2)).toEqual({ kind: 'correct', done: true });
+    expect(s.limit()).toBe(3);
+    expect(s.snapshot(10)).toMatchObject({ targets: 1, notes: 3, right: 3, wrong: 0 });
+  });
+
+  it('still counts a note that is not in the chord as wrong, and does not move on', () => {
+    const s = session();
+    s.setNeed('any');
+    s.jumpTo(2, 0);
+    s.arrive(0);
+    expect(s.press(61, 10, 2)).toEqual({ kind: 'wrong' });
+    expect(s.limit()).toBe(2);
+    expect(s.snapshot(10)).toMatchObject({ targets: 0, wrong: 1 });
+  });
+
+  it('goes back to needing every key when all is asked for again', () => {
+    const s = session();
+    s.setNeed('any');
+    s.setNeed('all');
+    s.jumpTo(2, 0);
+    s.arrive(0);
+    expect(s.press(64, 10, 2)).toEqual({ kind: 'correct', done: false });
+  });
+
+  it('says which pitches the current target wants, waiting or not', () => {
+    const s = session();
+    expect(s.wanted()).toEqual([60]);
+    s.jumpTo(2, 0);
+    expect(s.wanted()).toEqual([60, 64, 67]);
+    s.jumpTo(10, 0);
+    expect(s.wanted()).toEqual([]);
+  });
+});

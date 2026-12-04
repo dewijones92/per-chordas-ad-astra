@@ -6,6 +6,7 @@ import { ComputerKeyInput } from './computer-key-input.ts';
 import { DEFAULT_BASE } from './computer-keys.ts';
 import { sideOfNote, type Lanes } from './hands.ts';
 import { ScreenKeyInput, type KeyEvent, type KeySource } from './key-input.ts';
+import { MicKeyInput, type MicStatus } from './mic-key-input.ts';
 import { MidiKeyInput, type MidiDevice, type MidiStatus } from './midi-input.ts';
 import type { PerfNote, Performance } from './performance.ts';
 import type { PianoPlayer, PlayGate } from './player.ts';
@@ -29,10 +30,14 @@ import type { Loop } from './transport.ts';
 import { playerLanes, WaitSession, waitTargets, type WaitStats } from './wait-for-me.ts';
 
 const WAIT_REFRESH_MS = 500;
+const MIC_RELEASED_BY_MODE_OR_PAGE = 'mode changed or page left';
 
 export interface WaitForMe {
   mode: PlayMode;
   midi: MidiStatus;
+  mic: MicStatus;
+  micOn: boolean;
+  setMic: (on: boolean) => void;
   ports: readonly MidiDevice[];
   sustained: boolean;
   base: number;
@@ -146,6 +151,11 @@ export function useWaitForMe(options: {
   const rhythmVersion = useSyncExternalStore(rhythmSession.subscribe, rhythmSession.getVersion);
   const [tick, setTick] = useState(0);
   const [midi, setMidi] = useState<MidiStatus>({ state: 'off' });
+  const [micWanted, setMicWanted] = useState(false);
+  const [mic, setMicStatus] = useState<MicStatus>({ state: 'off' });
+  const micWhy = useRef(MIC_RELEASED_BY_MODE_OR_PAGE);
+  if (micWanted && mode !== 'wait') setMicWanted(false);
+  const micOn = micWanted && mode === 'wait' && player !== null;
   const [ports, setPorts] = useState<readonly MidiDevice[]>([]);
   const [sustained, setSustained] = useState(false);
   const [base, setBase] = useState(DEFAULT_BASE);
@@ -284,7 +294,9 @@ export function useWaitForMe(options: {
     if (!player) return;
     const sources = new Map<number, Set<KeySource>>();
     const tapped = new Map<number, readonly number[]>();
+    const sounded = new Set<number>();
     const heard = (pitch: number, velocity: number) => {
+      sounded.add(pitch);
       player.keyDown(pitch, velocity);
       const take = recorderRef.current;
       if (!take?.open || modeRef.current === 'wait') return;
@@ -296,6 +308,7 @@ export function useWaitForMe(options: {
       take.down(pitch, velocity, player.position());
     };
     const letGo = (pitch: number) => {
+      sounded.delete(pitch);
       player.keyUp(pitch);
       const take = recorderRef.current;
       if (take?.open) take.up(pitch, player.position());
@@ -308,7 +321,7 @@ export function useWaitForMe(options: {
         setPlayed(new Set(sources.keys()));
         const currentMode = modeRef.current;
         const tapping = currentMode === 'rhythm' && rhythmSession.anyKey && player.judging;
-        if (!tapping) heard(e.pitch, e.velocity);
+        if (!tapping && e.source !== 'mic') heard(e.pitch, e.velocity);
         if (currentMode === 'off') return;
         if (!player.judging) {
           console.info('dewidebug play mode key not judged: not playing', {
@@ -353,7 +366,7 @@ export function useWaitForMe(options: {
       if (modeRef.current === 'wait') waitSession.release(e.pitch);
       const released = tapped.get(e.pitch) ?? [e.pitch];
       tapped.delete(e.pitch);
-      for (const pitch of released) letGo(pitch);
+      for (const pitch of released) if (sounded.has(pitch)) letGo(pitch);
     };
     onKeyRef.current = onKey;
     const midiInput = new MidiKeyInput(setMidi, undefined, {
@@ -376,6 +389,28 @@ export function useWaitForMe(options: {
       setPlayed(NONE);
     };
   }, [player, waitSession, rhythmSession, screen]);
+
+  useEffect(() => {
+    if (!micOn) return;
+    const input = new MicKeyInput({
+      wanted: () => waitSession.wanted(),
+      onStatus: setMicStatus,
+    });
+    waitSession.setNeed('any');
+    input.start((e) => {
+      onKeyRef.current(e);
+    });
+    return () => {
+      input.stop(micWhy.current);
+      micWhy.current = MIC_RELEASED_BY_MODE_OR_PAGE;
+      waitSession.setNeed('all');
+    };
+  }, [micOn, waitSession]);
+
+  const setMic = useCallback((on: boolean) => {
+    if (!on) micWhy.current = 'turned off';
+    setMicWanted(on);
+  }, []);
 
   const armed = recorder !== null;
   useEffect(() => {
@@ -469,6 +504,9 @@ export function useWaitForMe(options: {
   return {
     mode,
     midi,
+    mic,
+    micOn,
+    setMic,
     ports,
     sustained,
     base,

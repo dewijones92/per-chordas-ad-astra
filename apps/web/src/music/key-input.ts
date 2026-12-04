@@ -1,4 +1,4 @@
-export type KeySource = 'midi' | 'screen' | 'computer';
+export type KeySource = 'midi' | 'screen' | 'computer' | 'mic';
 
 export interface KeyEvent {
   kind: 'down' | 'up';

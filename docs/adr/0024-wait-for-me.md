@@ -1,5 +1,5 @@
 ---
-title: Wait for me: the falling notes stop at your notes until you play them, from MIDI, the screen or the computer keyboard
+title: Wait for me: the falling notes stop at your notes until you play them, from MIDI, the screen, the computer keyboard or the microphone
 status: accepted
 date: 2026-11-04
 updated: 2026-12-04
@@ -16,7 +16,8 @@ be driveable from a virtual piano.
 
 ## Decision
 
-- **One seam for playing, three sources.** `key-input.ts` defines `KeyEvent` (`down` or `up`, a sounding pitch, a
+- **One seam for playing, three sources** (a fourth, the microphone, was added on 4 Dec 2026: see the last bullet
+  below). `key-input.ts` defines `KeyEvent` (`down` or `up`, a sounding pitch, a
   velocity, where it came from) and `KeyInput` (`start(handler)`, `stop()`). The sources are Web MIDI
   (`midi-input.ts`), the on-screen keys (`ScreenKeyInput`, fed by the falling-notes canvas) and the computer keyboard
   (`computer-key-input.ts`). `use-wait-for-me.ts` starts all three while the mode is on and handles their events in
@@ -144,3 +145,48 @@ be driveable from a virtual piano.
     where it sits at 1440 x 900).
   - Logged: `dewidebug from memory` (on or off), `dewidebug from memory reveal` (target time, why, held ms) and
     `dewidebug play-along from memory chosen`.
+- **Microphone as a fourth source** (4 Dec 2026): a `🎤 Microphone` button in the Wait for me bar listens through the
+  computer's microphone, so single-note lines can be played on a real guitar or piano. Dewi approved these defaults on
+  4 Dec 2026: it is for **Wait for me only** (in Rhythm the button is disabled with a tip, because pitch detection
+  is 60 to 120 ms late and cannot be graded in time), the **octave does not matter**, and **any one note of a chord
+  completes it**. It is a source like the others, not a mode, and it is never on by itself: turning it on is a click
+  (the browser then asks for permission), nothing is saved, and a reload starts with it off.
+  - **One pipeline, two users.** `tuner/pitch-stream.ts` (`openPitchStream(label, { onFrame(hz, clarity, level),
+    onState })`, returning a close function) owns the `getUserMedia` constraints (echo cancelling, noise suppression
+    and gain control off), the analyser, the pitchy detector, the two-full-window warm-up and the guard that releases
+    a microphone that opens after it was closed. `useTuner` keeps its own smoothing and start guard on top of it;
+    `MicKeyInput` keeps note tracking. `onFrame` is called every animation frame with the raw reading, so a consumer
+    can count weak frames; `isUsablePitch` is the tuner's test (clarity 0.9, 40 to 1400 Hz).
+  - **Notes from frames** (`MicNoteTracker`, pure, `music/mic-key-input.ts`). A note starts when the same rounded MIDI
+    note is read on two frames running with clarity of at least 0.9, a level (RMS) above 0.01 and a pitch in range,
+    and it is either not the note already sounding or the level dipped under 70% of its peak and rose again by 40%
+    (a repeated note). A different note takes over once it has been seen twice, ending the old one first. A note ends
+    after three weak frames running (unclear, quiet or out of range). The thresholds are named constants (`MIC_*`)
+    chosen by reasoning, not by trying a real guitar; a repeated note that never dips under 70% of its peak is not
+    heard as a new one.
+  - **Same seam.** `MicKeyInput` implements `KeyInput` with a new `KeySource` `'mic'`, and `use-wait-for-me.ts` starts
+    it while the button is on and Wait for me is on, and handles its events in the one `onKey`. **A mic event never
+    sounds the piano** (`player.keyDown` is not called: you hear your own instrument, and the samples would feed back
+    into the microphone); the hook tracks which pitches it did sound, so a key released last by the microphone cannot
+    leave another source's note stuck. The key it reports does light on the on-screen keys.
+  - **Octave and chords.** At note start the heard note is reported as the wanted pitch with the same note name
+    (`pitchAs`, nearest octave, the lower on a tie) among the current target's pitches (`WaitSession.wanted()`); a note
+    whose name is not wanted is reported as itself and counts as a wrong note. While the microphone is on the hook sets
+    `WaitSession.setNeed('any')`, so one pitch completes a chord (the card still counts all of the chord's notes);
+    off, or when it is released, the need goes back to `'all'` for every source.
+  - **Judged as always.** Only while the transport is held at a target or inside the early window; a note heard
+    while paused or counting in is logged and not judged.
+  - **Released at once** by the button, by leaving Wait for me (a choice of Rhythm or switching the mode off) and by
+    leaving the page. Choosing Rhythm also clears the request, so going back to Wait for me does not turn the
+    microphone on again.
+  - **Where the button is.** Beside the MIDI status in the Wait for me and Rhythm bars, so in Both and Notes and with
+    Fewer controls; with neither mode on there is no bar and so no button. A status next to it reads
+    `⏳ Asking for the microphone…`, `✅ Listening · A2` (the note heard) or `❌ Microphone unavailable: …` (the
+    tuner's string); its tip recommends headphones, because speakers playing the piano sound would be heard by the
+    microphone. No shortcut.
+  - Logged: `dewidebug mic source` (`asking`, `listening`, `unavailable`), `dewidebug mic note` (MIDI note, Hz, clarity,
+    level and the pitch it counted as, once per note and not per frame) and `dewidebug mic released` (why). The
+    stream's own lines are `dewidebug mic source listening` and the like, and the tuner's keep their `tuner` names.
+  - Privacy: `public/privacy.html` says the sound is processed on the device and never recorded, saved or sent.
+  - Limits: single notes only (pitch detection is monophonic, so a strummed chord is not heard as its notes), and a
+    test tone proves the plumbing rather than the detection: **check with a real guitar** before relying on it.

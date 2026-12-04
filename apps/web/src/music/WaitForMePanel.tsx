@@ -2,6 +2,7 @@ import { useClaimedSurface, type DrawingSurface } from '../annotate/use-drawing.
 import { strings, tips, units } from '../strings.ts';
 import { computerKeyRange } from './computer-keys.ts';
 import { noteName } from './keys.ts';
+import type { MicStatus } from './mic-key-input.ts';
 import type { MidiStatus } from './midi-input.ts';
 import { BIAS_ON_BEAT_MS } from './pass-record.ts';
 import type { WaitForMe } from './use-wait-for-me.ts';
@@ -23,6 +24,51 @@ function midiText(status: MidiStatus): string {
         ? strings.playAlong.wait.midiNone
         : strings.playAlong.wait.midiDevices(status.devices.join(', '));
   }
+}
+
+function micText(status: MicStatus): string {
+  switch (status.state) {
+    case 'off':
+      return '';
+    case 'asking':
+      return strings.playAlong.wait.micAsking;
+    case 'listening':
+      return strings.playAlong.wait.micListening(status.note);
+    case 'unavailable':
+      return strings.tuner.micUnavailable(status.error);
+  }
+}
+
+function MicControl({ wait }: { wait: WaitForMe }) {
+  const inRhythm = wait.mode === 'rhythm';
+  const text = micText(wait.mic);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn small ghost"
+        aria-pressed={wait.micOn}
+        disabled={inRhythm}
+        title={inRhythm ? tips.playAlong.micNotInRhythm : tips.playAlong.mic}
+        data-testid="wait-mic"
+        data-mic={wait.mic.state}
+        onClick={() => {
+          wait.setMic(!wait.micOn);
+        }}
+      >
+        {strings.playAlong.wait.mic}
+      </button>
+      {text !== '' && (
+        <span
+          className="muted small-print"
+          title={tips.playAlong.micHeadphones}
+          data-testid="wait-mic-status"
+        >
+          {text}
+        </span>
+      )}
+    </>
+  );
 }
 
 const seconds = (ms: number): number => Math.round(ms / 1000);
@@ -216,6 +262,7 @@ export function WaitForMeBar({
           {strings.playAlong.rhythmBar.anyKey}
         </label>
         <span className="spacer" />
+        <MicControl wait={wait} />
         <MidiControls
           wait={wait}
           midiSound={midiSound}
@@ -288,6 +335,7 @@ export function WaitForMeBar({
         </span>
       )}
       <span className="spacer" />
+      <MicControl wait={wait} />
       <MidiControls
         wait={wait}
         midiSound={midiSound}

@@ -14,7 +14,7 @@ hang fails the step and uploads the Playwright report; on 4 Dec 2026 a hang ran 
 instead, and GitHub kept neither the log nor the report.
 
 **Exempt from the unit coverage gate, covered by e2e instead** (listed in `vitest.config.ts`): React
-components (`*.tsx`), the Web Audio metronome engine, the microphone hook, the Play-along sample player, the annotation autosave hook,
+components (`*.tsx`), the Web Audio metronome engine, the microphone hook and its shared pitch stream (`pitch-stream.ts`, whose pure helpers are unit tested), the Play-along sample player, the annotation autosave hook,
 the pdf.js loader, the sync polling hook, and the server's `main.ts`/`log.ts` wiring. These are thin
 adapters over browser or process APIs; their logic lives in pure modules that are unit tested.
 
@@ -190,6 +190,35 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   three voices; `Q` arms Record, and Wait for me disables it. Not covered: how the ghosts look (a screenshot has to be
   looked at after a build), the play bar not wrapping at 1440 x 900 with the two new buttons, a take recorded over a
   loop in the browser, and replay in Wait for me.
+- Microphone as a key source (4 Dec 2026, [ADR 0024](../adr/0024-wait-for-me.md)): `apps/web/test/mic-key-input.test.ts`
+  (`MicNoteTracker`: a note needs the same pitch on two frames and is not started by one; a steady note is started once;
+  it ends on the third weak frame, muddy or quiet, and not on two or on a weak run broken by a good frame; a different
+  note takes over after two frames, ending the old one first; a repeated note starts only after the level dipped and
+  rose, not on a wobble or a plain fade, and the same note after silence starts again; unclear, quiet and out-of-range
+  readings make nothing; a one-frame blip, alternating notes and a single octave slip make nothing; `reset` forgets the
+  note. `pitchAs`: the wanted pitch with the same name in any octave, the nearest octave, the lower on a tie, the chord's
+  matching note, and a name nobody wanted left as it was. `MicKeyInput` on a fake pitch stream: asking then listening
+  with the live note, the heard A reported as the wanted A with source `mic` and a key up when it ends, a note nobody
+  wanted reported as itself, what is wanted read when the note starts, a repeated note as up then down, a refusal said
+  and retried, stop releasing the stream and a held note at once, a stop before it opened closing the stream and
+  ignoring a late refusal, one open however many starts, and the `mic note` and `mic released` log lines).
+  `apps/web/test/wait-for-me.test.ts` ("needing any one note of a chord": every key by default, one note of a chord
+  completes it with `any` and counts all its notes, a note not in the chord is still wrong, back to `all`, and
+  `wanted()` names the target's pitches). `apps/web/test/pitch-stream.test.ts` (what counts as a reading, the RMS level,
+  the raw constraints, a microphone that opens after close is released and says nothing, a refusal reaches the
+  handler, a browser with no microphone support is reported and does not throw); `apps/web/test/use-tuner.test.ts`
+  still holds the tuner to one request per double click and a release if stopped before it opens, after the factoring.
+  `e2e/wait-for-me.spec.ts` (fixture `aLineXml`, whose first note is an A; the config already feeds Chromium a 110 Hz
+  A2 tone as the fake microphone for every spec, so each test turns the microphone on only after the music is
+  holding at the A): the toggle starts off and no microphone is opened by itself; turning it on while held at the A
+  moves the music on with one note right and none wrong, shows `✅ Listening · A2`, opens exactly one stream, sounds
+  nothing new (the voice count does not change) and turning it off ends the stream's tracks; choosing Rhythm lets the
+  stream go, disables the toggle with its tip, and returning to Wait for me does not turn it on again; turning Wait for
+  me off lets it go and removes the toggle; going back to the library lets it go; the toggle is visible in the Both and
+  Notes views with more or fewer controls. `e2e/static-mode.spec.ts` now expects the privacy page's new date and the
+  microphone line. Not covered: detection of a real instrument (a test tone proves the plumbing, not the thresholds;
+  check with a real guitar), the Score view (the play-along is not shown there), that the Wait line does not wrap at 1440
+  x 900 with the new button (not measured; look at it), and the sound of the piano staying silent beyond the voice count.
 
 **Bugs found by reading the code, each with a test seen red first (4 Dec 2026):**
 
