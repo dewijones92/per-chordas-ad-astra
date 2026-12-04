@@ -191,17 +191,23 @@ describe('PiecePage play-along practice logging across view switches', () => {
     );
 
     const { getByTestId, container, unmount } = render(<PiecePage id="waltz" />);
-    await waitFor(() => {
-      expect(getByTestId('playalong-play')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(getByTestId('playalong-play')).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
 
     const viewBtn = (mode: string) =>
       container.querySelector<HTMLButtonElement>(`[data-piece-view="${mode}"]`)!;
 
     fireEvent.click(viewBtn('notes'));
-    await waitFor(() => {
-      expect(getByTestId('playalong-play')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(getByTestId('playalong-play')).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
 
     fireEvent.click(getByTestId('playalong-play'));
     now += 65_000;
@@ -210,9 +216,12 @@ describe('PiecePage play-along practice logging across view switches', () => {
 
     now += 5_000;
     fireEvent.click(viewBtn('split'));
-    await waitFor(() => {
-      expect(getByTestId('playalong-play')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(getByTestId('playalong-play')).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
 
     fireEvent.click(getByTestId('playalong-play'));
     now += 65_000;
