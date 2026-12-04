@@ -1130,9 +1130,7 @@ test('shuffle plays each hard bit for its passes, moves on at the wrap without s
     .poll(
       async () => {
         const held = await heldPlayAlong(page, id);
-        return (
-          (held?.shufflePasses ?? 3) === 3 && (held?.ramp ?? false) === false && !held?.compact
-        );
+        return (held?.shufflePasses ?? 3) === 3 && !(held?.ramp ?? false) && !held?.compact;
       },
       { timeout: 15_000, message: 'waiting for the server to hold the shuffle settings reset' },
     )
@@ -1176,7 +1174,7 @@ test('shuffle and grow the loop switch each other off, and a shuffle is never re
     .poll(
       async () => {
         const held = await heldPlayAlong(page, id);
-        return (held?.grow ?? false) === false;
+        return !(held?.grow ?? false);
       },
       { timeout: 15_000, message: 'waiting for the server to hold grow off' },
     )

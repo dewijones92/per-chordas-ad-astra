@@ -735,6 +735,18 @@ export function PlayAlong({
     drawMode,
     sharedTools,
   );
+  const updatePrefs = useCallback(
+    (update: (p: PlayAlongPrefs) => PlayAlongPrefs) => {
+      setPrefs((current) => {
+        const next = update(current);
+        rememberPlayAlong(key, next);
+        return next;
+      });
+    },
+    [key],
+  );
+  const { store: shuffle, snapshot: shuffleSnapshot } = useShuffleRun();
+  const shuffling = shuffleSnapshot.on;
   const hardBits = useAsync(() => api.getHardBits(pieceId), `hard-bits:${pieceId}`);
   const bitsLoaded = hardBits.data !== undefined;
   const bits = useMemo(() => hardBits.data?.files[music.file] ?? [], [hardBits.data, music.file]);
@@ -770,6 +782,16 @@ export function PlayAlong({
         });
         return;
       }
+      const remaining = bits.filter((b) => b.id !== bitId);
+      shuffle.sync(remaining.map((b) => b.id));
+      const shuffled = shuffle.getSnapshot();
+      const shuffledBit = shuffled.on ? remaining.find((b) => b.id === shuffled.bit) : undefined;
+      if (shuffledBit) {
+        const loop = loopOf(shuffledBit);
+        updatePrefs((p) =>
+          p.loopOn && p.loop !== null && sameLoop(p.loop, loop) ? p : { ...p, loop, loopOn: true },
+        );
+      }
       setHardBitsData((data) => ({
         files: {
           ...(data?.files ?? {}),
@@ -784,7 +806,7 @@ export function PlayAlong({
         reloadHardBits();
       });
     },
-    [bitsLoaded, pieceId, music.file, setHardBitsData, reloadHardBits],
+    [bitsLoaded, bits, shuffle, updatePrefs, pieceId, music.file, setHardBitsData, reloadHardBits],
   );
   const readout = useRef<HTMLSpanElement>(null);
   const barDocked = prefs.compact && controlsSlot !== null;
@@ -805,17 +827,6 @@ export function PlayAlong({
     const data = loaded.data;
     return data ? staveSourceXml(data.score, data.text, NO_FINGERS) : null;
   }, [loaded.data]);
-
-  const updatePrefs = useCallback(
-    (update: (p: PlayAlongPrefs) => PlayAlongPrefs) => {
-      setPrefs((current) => {
-        const next = update(current);
-        rememberPlayAlong(key, next);
-        return next;
-      });
-    },
-    [key],
-  );
 
   const setLookAhead = useCallback(
     (action: SetStateAction<number>) => {
@@ -1008,8 +1019,6 @@ export function PlayAlong({
     epoch: growEpoch,
     reset: resetGrow,
   } = useGrowLoop(growGoal, growBy, growDir, perf);
-  const { store: shuffle, snapshot: shuffleSnapshot } = useShuffleRun();
-  const shuffling = shuffleSnapshot.on;
   const [cleanGate] = useState(() => new CleanGate());
   const [cleanShown, setCleanShown] = useState<{ decision: CleanDecision; loop: Loop } | null>(
     null,
@@ -1134,6 +1143,14 @@ export function PlayAlong({
     const step = shuffle.advanceAt(wrapAt);
     const bit = step ? bits.find((b) => b.id === step.bit) : undefined;
     const next = bit && perf ? loopSpan(perf, loopOf(bit)) : null;
+    if (bit) {
+      const bitLoop = loopOf(bit);
+      updatePrefs((p) =>
+        p.loopOn && p.loop !== null && sameLoop(p.loop, bitLoop)
+          ? p
+          : { ...p, loop: bitLoop, loopOn: true },
+      );
+    }
     console.info('dewidebug shuffle planned', {
       wrapAt,
       speed,
@@ -1404,16 +1421,6 @@ export function PlayAlong({
     },
     [shuffling, shuffle, updatePrefs],
   );
-
-  useEffect(() => {
-    if (!shuffleSnapshot.on || shuffleSnapshot.bit === null) return;
-    const bit = bits.find((b) => b.id === shuffleSnapshot.bit);
-    if (!bit) return;
-    const loop = loopOf(bit);
-    updatePrefs((p) =>
-      p.loopOn && p.loop !== null && sameLoop(p.loop, loop) ? p : { ...p, loop, loopOn: true },
-    );
-  }, [shuffleSnapshot.on, shuffleSnapshot.bit, bits, updatePrefs]);
 
   useEffect(() => {
     if (bitsLoaded) shuffle.sync(bits.map((b) => b.id));

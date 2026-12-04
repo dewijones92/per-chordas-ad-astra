@@ -96,8 +96,10 @@ next)`, `WaitSession.wrap(loop, now, next)`; both default `next` to the loop, so
   `ShuffleStore.advanceAt(wrapAt)`, which advances once per wrap time (so the effect re-installing the planner inside
   the 0.15 s window cannot skip a pass), and returns `{ speed, loop }` with the speed held and the loop the next bit's
   (the same one while its passes last). With the clean gate on the planner still runs `CleanGate.plan` and ignores its
-  verdict, so the settled pass can still raise a hard bit's best speed. The loop preference follows the store through an
-  effect (about 0.15 s before the wrap) rather than the `loop` event, and the loop-goal effect does not re-seat the
+  verdict, so the settled pass can still raise a hard bit's best speed. The planner also sets the loop preference to the
+  next bit's loop as it moves (about 0.15 s before the wrap, not at the `loop` event, which carries no loop; an effect
+  copying the store into the preference was rejected as setState in an effect), deleting a hard bit does the same from
+  its handler, and the loop-goal effect does not re-seat the
   judged sessions for a move the planner made (`consumeMove`), because the gate's `looped(ended, next)` already told them.
   The pass listener matches a pass to its bit by the span it played, not by the current loop. Shuffle and grow are
   exclusive: starting one stops the other.
