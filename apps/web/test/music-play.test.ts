@@ -3,6 +3,7 @@ import { GrowLoop } from '../src/music/grow-loop.ts';
 import { parseScoreText } from '../src/music/load.ts';
 import { loopSpan } from '../src/music/loop-range.ts';
 import { notationSpans, soundingIds } from '../src/music/notation-protocol.ts';
+import { ShuffleRun } from '../src/music/shuffle-bag.ts';
 import { scoreQuarter } from '../src/music/Notation.tsx';
 import { buildPerformance, type Performance } from '../src/music/performance.ts';
 import { describe, expect, it, vi } from 'vitest';
@@ -466,6 +467,44 @@ describe('Transport', () => {
     t.pump(3.2, 6, () => true);
     expect(t.takeWrapped(lead + 9.1)).toEqual([
       { ended: { start: 0, end: 3 }, next: { start: 0, end: 3 } },
+    ]);
+  });
+
+  it('moves on to the next shuffled hard bit after its passes at the wrap, holding the speed and the pace, with no restart', () => {
+    const lead = START_LEAD_SECONDS;
+    const first: Loop = { start: 0, end: 1 };
+    const second: Loop = { start: 2, end: 3 };
+    const loops = new Map<string, Loop>([
+      ['a', first],
+      ['b', second],
+    ]);
+    const run = new ShuffleRun(['a', 'b'], 2, () => 0.99);
+    expect(run.step).toEqual({ bit: 'a', pass: 1, left: 1 });
+    const t = new Transport(notes, 4);
+    t.setSpeed(0.5, 0);
+    t.wrapPlan = (_ctx, speed, loop) => ({
+      speed,
+      loop: loops.get(run.advance().bit) ?? loop,
+    });
+    t.setLoop(first, 0);
+    t.play(0);
+    const scheduled = t.pump(0, 6.5, () => true);
+    expect(run.step).toEqual({ bit: 'b', pass: 2, left: 0 });
+    expect(t.loop).toEqual(second);
+    expect(t.speed).toBe(0.5);
+    expect(scheduled.map((s) => [s.note.pitch, Number((s.when - lead).toFixed(3))])).toEqual([
+      [60, 0],
+      [60, 2],
+      [64, 4],
+      [64, 6],
+    ]);
+    expect(t.speedAt(lead + 5)).toBe(0.5);
+    expect(t.songAt(lead + 3)).toBeCloseTo(0.5);
+    expect(t.songAt(lead + 5)).toBeCloseTo(2.5);
+    expect(t.takeWrapped(lead + 6.1)).toEqual([
+      { ended: first, next: first },
+      { ended: first, next: second },
+      { ended: second, next: second },
     ]);
   });
 

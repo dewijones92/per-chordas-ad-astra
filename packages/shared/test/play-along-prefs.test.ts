@@ -79,6 +79,14 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.safeParse({ ...older, growDir: 'inwards' }).success).toBe(false);
   });
 
+  it('read from before shuffling hard bits as three passes each, keep what was chosen, and refuse a count outside 1 to 20', () => {
+    expect(PlayAlongPrefs.parse(older).shufflePasses).toBe(3);
+    expect(PlayAlongPrefs.parse({ ...older, shufflePasses: 7 }).shufflePasses).toBe(7);
+    expect(PlayAlongPrefs.safeParse({ ...older, shufflePasses: 0 }).success).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, shufflePasses: 21 }).success).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, shufflePasses: 2.5 }).success).toBe(false);
+  });
+
   it('have the same defaults as an empty parse of the older shape', () => {
     expect(PlayAlongPrefs.parse({ ...older, muted: [], position: 0 })).toEqual(DEFAULT_PLAY_ALONG);
   });
