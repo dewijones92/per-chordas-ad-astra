@@ -280,6 +280,9 @@ export function WaitResult({
 }) {
   if (wait.mode === 'rhythm') {
     const { rhythmStats: r, bias } = wait;
+    const allBias = bias?.all ?? null;
+    const rightBias = bias?.right ?? null;
+    const leftBias = bias?.left ?? null;
     const judged = r.notes + r.wrong;
     if (playing || judged === 0) return null;
     const accuracy = accuracyPercent(r.accuracy, judged);
@@ -299,23 +302,19 @@ export function WaitResult({
         <span data-testid="rhythm-result-accuracy">
           {strings.playAlong.rhythmBar.accuracy(accuracy)}
         </span>
-        {bias !== null && bias.all !== null && (
-          <span
-            title={tips.playAlong.bias}
-            data-testid="rhythm-result-bias"
-            data-bias-ms={bias.all}
-          >
-            {biasLine(bias.all)}
+        {allBias !== null && (
+          <span title={tips.playAlong.bias} data-testid="rhythm-result-bias" data-bias-ms={allBias}>
+            {biasLine(allBias)}
           </span>
         )}
-        {bias !== null && bias.right !== null && bias.left !== null && (
+        {rightBias !== null && leftBias !== null && (
           <span
             title={tips.playAlong.bias}
             data-testid="rhythm-result-hand-bias"
-            data-bias-right={bias.right}
-            data-bias-left={bias.left}
+            data-bias-right={rightBias}
+            data-bias-left={leftBias}
           >
-            {strings.playAlong.rhythmBar.handBias(biasWord(bias.right), biasWord(bias.left))}
+            {strings.playAlong.rhythmBar.handBias(biasWord(rightBias), biasWord(leftBias))}
           </span>
         )}
         <span data-testid="rhythm-result-hits">
