@@ -2,14 +2,21 @@ import { vi } from 'vitest';
 
 export const PUMP_MS = 25;
 
+export interface StartedOscillator {
+  hz: number;
+  at: number;
+}
+
 export interface FakeAudio {
   clock: { now: number };
   handle: { pump: (() => void) | null };
+  starts: StartedOscillator[];
 }
 
 export function installFakeAudio(startAt: number): FakeAudio {
   const clock = { now: startAt };
   const handle: FakeAudio['handle'] = { pump: null };
+  const starts: StartedOscillator[] = [];
   vi.stubGlobal(
     'AudioContext',
     class {
@@ -17,12 +24,19 @@ export function installFakeAudio(startAt: number): FakeAudio {
       get currentTime() {
         return clock.now;
       }
-      createOscillator = () => ({
-        connect: vi.fn(),
-        frequency: { value: 0 },
-        start: vi.fn(),
-        stop: vi.fn(),
-      });
+      createOscillator = () => {
+        const frequency = { value: 0 };
+        return {
+          type: 'sine',
+          connect: vi.fn((node: unknown) => node),
+          addEventListener: vi.fn(),
+          frequency,
+          start: vi.fn((at: number) => {
+            starts.push({ hz: frequency.value, at });
+          }),
+          stop: vi.fn(),
+        };
+      };
       createGain = () => ({
         connect: vi.fn(),
         disconnect: vi.fn(),
@@ -31,6 +45,7 @@ export function installFakeAudio(startAt: number): FakeAudio {
           cancelScheduledValues: vi.fn(),
           setValueAtTime: vi.fn(),
           linearRampToValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn(),
           setTargetAtTime: vi.fn(),
         },
       });
@@ -44,5 +59,5 @@ export function installFakeAudio(startAt: number): FakeAudio {
     handle.pump = fn;
     return 1;
   }) as typeof window.setInterval);
-  return { clock, handle };
+  return { clock, handle, starts };
 }

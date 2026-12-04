@@ -796,6 +796,7 @@ describe('DataRepo metronome settings', () => {
     accentFirstBeat: true,
     trainer: { enabled: false, stepBpm: 5, everyBars: 4, maxBpm: 160 },
   };
+  const noGap = { enabled: false, play: 2, mute: 2 };
 
   beforeEach(async () => {
     ({ path: dir, cleanup } = await tempDir());
@@ -809,7 +810,7 @@ describe('DataRepo metronome settings', () => {
     const at = Date.parse('2026-10-14T10:00:00.000Z');
     const saved = await repo.putMetronome({ settings, at });
     expect(saved).toEqual({
-      metronome: { ...settings, sound: 'click', groove: 'rock' },
+      metronome: { ...settings, sound: 'click', groove: 'rock', gap: noGap },
       updatedAt: '2026-10-14T10:00:00.000Z',
     });
     expect(changes.descriptions.at(-1)).toBe('Save metronome settings');
@@ -840,6 +841,37 @@ describe('DataRepo metronome settings', () => {
     expect(changes.descriptions.at(-1)).toBe(
       'Metronome: beatsPerBar 4 → 3, sound click → drums, groove rock → waltz',
     );
+  });
+
+  it('describes a gap click change in the commit message, and reads a settings.json written before it', async () => {
+    await writeFile(
+      join(dir, 'settings.json'),
+      JSON.stringify({ metronome: settings, updatedAt: '2026-10-14T10:00:00.000Z' }),
+    );
+    expect((await repo.getSettings())?.metronome.gap).toEqual(noGap);
+    await repo.putMetronome({
+      settings: { ...settings, gap: { enabled: true, play: 3, mute: 1 } },
+      at: Date.parse('2026-10-15T10:00:00.000Z'),
+    });
+    expect(changes.descriptions.at(-1)).toBe(
+      'Metronome: gap.enabled false → true, gap.play 2 → 3, gap.mute 2 → 1',
+    );
+    expect((await repo.getSettings())?.metronome.gap).toEqual({ enabled: true, play: 3, mute: 1 });
+  });
+
+  it('refuses a gap click out of range', async () => {
+    await expect(
+      repo.putMetronome({
+        settings: { ...settings, gap: { enabled: true, play: 0, mute: 1 } },
+        at: 1,
+      }),
+    ).rejects.toThrow();
+    await expect(
+      repo.putMetronome({
+        settings: { ...settings, gap: { enabled: true, play: 1, mute: 17 } },
+        at: 1,
+      }),
+    ).rejects.toThrow();
   });
 
   it('keeps newer stored settings over an older save, and skips a save that changes nothing', async () => {

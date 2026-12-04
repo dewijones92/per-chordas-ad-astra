@@ -35,6 +35,31 @@ describe('metronome settings store', () => {
     localStorage.setItem('pcaa.metronome.v2', JSON.stringify({ settings: { bpm: 'fast' } }));
     expect(loadSettings()).toEqual({ settings: defaultSettings(), at: 0 });
   });
+
+  it('gives settings saved before the gap click the default gap, off, two bars on and two off', () => {
+    const { gap: _gap, ...before } = { ...defaultSettings(), bpm: 111 };
+    localStorage.setItem('pcaa.metronome.v2', JSON.stringify({ settings: before, at: 9 }));
+    expect(loadSettings()).toEqual({
+      settings: { ...defaultSettings(), bpm: 111, gap: { enabled: false, play: 2, mute: 2 } },
+      at: 9,
+    });
+  });
+
+  it('keeps a chosen gap, fills in what a partial one lacks, and drops one that makes no sense', () => {
+    const store = (gap: unknown) =>
+      localStorage.setItem(
+        'pcaa.metronome.v2',
+        JSON.stringify({ settings: { ...defaultSettings(), gap }, at: 3 }),
+      );
+    store({ enabled: true, play: 3, mute: 1 });
+    expect(loadSettings().settings.gap).toEqual({ enabled: true, play: 3, mute: 1 });
+    store({ enabled: true });
+    expect(loadSettings().settings.gap).toEqual({ enabled: true, play: 2, mute: 2 });
+    store({ enabled: true, play: 0, mute: 99 });
+    expect(loadSettings().settings.gap).toEqual({ enabled: false, play: 2, mute: 2 });
+    store('quiet');
+    expect(loadSettings().settings.gap).toEqual({ enabled: false, play: 2, mute: 2 });
+  });
 });
 
 describe('reconcile with the data repo', () => {
@@ -60,6 +85,13 @@ describe('reconcile with the data repo', () => {
     expect(
       reconcile({ settings: fast, at: 0 }, { metronome: slow, updatedAt: iso(1000) }, 99),
     ).toEqual({ kind: 'adopt', stamped: { settings: slow, at: 1000 } });
+  });
+
+  it('treats a gap change as a change worth pushing', () => {
+    const quiet = { ...fast, gap: { enabled: true, play: 1, mute: 1 } };
+    expect(
+      reconcile({ settings: quiet, at: 2000 }, { metronome: fast, updatedAt: iso(1000) }, 99),
+    ).toEqual({ kind: 'push', save: { settings: quiet, at: 2000 } });
   });
 
   it('pushes a newer local change, and does nothing when both agree', () => {

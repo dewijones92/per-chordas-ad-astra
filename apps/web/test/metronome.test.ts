@@ -3,6 +3,7 @@ import {
   bpmForBar,
   clampBpm,
   defaultSettings,
+  tickSounds,
   TickScheduler,
   type MetronomeSettings,
 } from '../src/metronome/scheduler.ts';
@@ -124,5 +125,66 @@ describe('changing tempo while running', () => {
     );
     const next = resumed.next();
     expect(next).toMatchObject({ bar: 1, beat: 2, kind: 'beat', bpm: 71 });
+  });
+});
+
+describe('gap click', () => {
+  const gap = { enabled: true, play: 1, mute: 2 };
+  const twoBeats = { bpm: 120, beatsPerBar: 2 };
+
+  it('is off by default, two bars on and two off, so every tick sounds', () => {
+    expect(defaultSettings().gap).toEqual({ enabled: false, play: 2, mute: 2 });
+    const s = settings(twoBeats);
+    expect(new TickScheduler(s, 0).until(8).every((tick) => tickSounds(tick, s))).toBe(true);
+  });
+
+  it('keeps every tick, bar and time, and only the sounding bars make a click', () => {
+    const plain = new TickScheduler(settings(twoBeats), 0).until(6);
+    const s = settings({ ...twoBeats, gap });
+    const gapped = new TickScheduler(s, 0).until(6);
+    expect(gapped.map((t) => t.time)).toEqual(plain.map((t) => t.time));
+    expect(gapped.map((t) => [t.bar, t.beat, t.kind])).toEqual(
+      plain.map((t) => [t.bar, t.beat, t.kind]),
+    );
+    expect(gapped.filter((t) => tickSounds(t, s)).map((t) => [t.bar, t.beat])).toEqual([
+      [0, 0],
+      [0, 1],
+      [3, 0],
+      [3, 1],
+    ]);
+    expect(gapped.filter((t) => !tickSounds(t, s)).map((t) => t.bar)).toEqual([
+      1, 1, 2, 2, 4, 4, 5, 5,
+    ]);
+  });
+
+  it('opens with sounding bars, and goes quiet from the bar after the ones that play', () => {
+    const s = settings({ ...twoBeats, gap: { enabled: true, play: 2, mute: 1 } });
+    const bars = new TickScheduler(s, 0).until(4).filter((t) => t.beat === 0);
+    expect(bars.map((t) => tickSounds(t, s))).toEqual([true, true, false, true]);
+  });
+
+  it('is silent for drums too, whatever the sound', () => {
+    const drums = settings({ ...twoBeats, sound: 'drums', gap });
+    const ticks = new TickScheduler(drums, 0).until(2);
+    expect(ticks.map((t) => tickSounds(t, drums))).toEqual([true, true, false, false]);
+  });
+
+  it('leaves the speed trainer alone', () => {
+    const trainer = { enabled: true, stepBpm: 60, everyBars: 1, maxBpm: 240 };
+    const plain = new TickScheduler(settings({ bpm: 60, beatsPerBar: 1, trainer }), 0).until(3);
+    const gapped = new TickScheduler(settings({ bpm: 60, beatsPerBar: 1, trainer, gap }), 0).until(
+      3,
+    );
+    expect(gapped.map((t) => [t.time, t.bpm])).toEqual(plain.map((t) => [t.time, t.bpm]));
+    expect(gapped.map((t) => t.bpm)).toContain(240);
+  });
+
+  it('keeps counting bars from the same place when the tempo is changed while it runs', () => {
+    const first = new TickScheduler(settings({ ...twoBeats, gap }), 0);
+    first.until(3.2);
+    const faster = settings({ ...twoBeats, bpm: 130, gap });
+    const next = new TickScheduler(faster, first.peekTime(), first.position()).next();
+    expect(next).toMatchObject({ bar: 3, beat: 1 });
+    expect(tickSounds(next, faster)).toBe(true);
   });
 });
