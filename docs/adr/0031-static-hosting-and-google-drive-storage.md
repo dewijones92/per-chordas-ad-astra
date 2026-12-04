@@ -61,6 +61,18 @@ branch or duplicate client-side data layer would cause drift.
    buffer (the Drive caches are read caches). `use-annotations` calls `flush('page-hidden')` on every tab
    hide, so a refresh there remounted the whole app each time (found 4 Dec 2026).
 
+8. **Several devices can write to one Drive folder, so writes are serialised and appends re-read** (found 4 Dec
+   2026). `GoogleDriveFileStore` keeps a read cache until `clearCache`, so an `appendLine` that read its cached copy
+   and wrote the whole file back dropped every line another device had added since (a practice log kept open on two
+   devices lost lines). Now every write, append and remove of one path goes through a per-path queue, so two
+   overlapping first writes create one file; an append asks Drive for the current file immediately before writing; a
+   first write looks once more for a file made elsewhere before it creates one. Two files of the same name (two
+   devices created it at once) are resolved by taking the newest modified one, in both a single lookup and a folder
+   listing, and `dewidebug drive found the same name twice` is logged. Limit: a read-modify-write that `CoreRepo` does
+   across `readText` and `writeText` of one JSON document still trusts the read cache until **Refresh from Drive**,
+   so two devices editing the same document at once can overwrite each other (drawings are saved as changes and
+   loops per track for this reason; the resume state is the other whole document).
+
 ## Consequences
 
 - Zero duplicated domain code between the Pi server and the public static app.

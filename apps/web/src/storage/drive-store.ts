@@ -89,6 +89,7 @@ export class GoogleDriveFileStore implements FileStore {
   private readonly nodes = new Map<string, DriveNode | null>();
   private readonly dirLists = new Map<string, Map<string, DriveNode>>();
   private readonly folderLocks = new Map<string, Promise<string>>();
+  private readonly pathQueues = new Map<string, Promise<void>>();
   private readonly textCache = new Map<string, string | null>();
   private readonly bytesCache = new Map<string, Uint8Array | null>();
 
@@ -111,32 +112,29 @@ export class GoogleDriveFileStore implements FileStore {
   async readText(parts: readonly string[]): Promise<string | null> {
     const key = keyOf(parts);
     if (this.textCache.has(key)) return this.textCache.get(key) ?? null;
-    const node = await this.findNode(parts);
-    if (!node || node.isFolder) {
-      this.textCache.set(key, null);
-      return null;
-    }
-    const res = await this.authorizedFetch(`${DRIVE_API}/${encodeURIComponent(node.id)}?alt=media`);
-    if (res.status === 404) {
-      this.textCache.set(key, null);
-      return null;
-    }
-    if (!res.ok) throw new Error(`Google Drive read failed (${String(res.status)})`);
-    const text = await res.text();
-    this.textCache.set(key, text);
-    return text;
+    return this.downloadText(key, await this.findNode(parts));
   }
 
   async writeText(parts: readonly string[], text: string): Promise<void> {
     const bytes = new TextEncoder().encode(text);
-    await this.writeBytes(parts, bytes);
-    this.textCache.set(keyOf(parts), text);
+    await this.serialised(keyOf(parts), () => this.writeBytesLocked(parts, bytes, text));
   }
 
   async appendLine(parts: readonly string[], line: string): Promise<void> {
-    const existing = await this.readText(parts);
-    const lead = existing && existing.length > 0 && !existing.endsWith('\n') ? '\n' : '';
-    await this.writeText(parts, `${existing ?? ''}${lead}${line}\n`);
+    const key = keyOf(parts);
+    await this.serialised(key, async () => {
+      const cached = this.textCache.get(key);
+      const current = await this.downloadText(key, await this.refreshNode(parts));
+      console.info('dewidebug drive append re-read before writing', {
+        key,
+        cachedLength: cached?.length ?? null,
+        currentLength: current?.length ?? null,
+        changedElsewhere: cached !== undefined && cached !== current,
+      });
+      const lead = current && current.length > 0 && !current.endsWith('\n') ? '\n' : '';
+      const text = `${current ?? ''}${lead}${line}\n`;
+      await this.writeBytesLocked(parts, new TextEncoder().encode(text), text);
+    });
   }
 
   async readBytes(parts: readonly string[]): Promise<Uint8Array | null> {
@@ -164,21 +162,23 @@ export class GoogleDriveFileStore implements FileStore {
     rules: UploadRules,
   ): Promise<number> {
     const bytes = await readUploadBytes(source, rules);
-    await this.writeBytes(parts, bytes);
+    await this.serialised(keyOf(parts), () => this.writeBytesLocked(parts, bytes));
     return bytes.byteLength;
   }
 
   async remove(parts: readonly string[]): Promise<void> {
     const key = keyOf(parts);
-    const node = await this.findNode(parts);
-    this.evictPath(parts);
-    if (!node) return;
-    const res = await this.authorizedFetch(`${DRIVE_API}/${encodeURIComponent(node.id)}`, {
-      method: 'DELETE',
+    await this.serialised(key, async () => {
+      const node = await this.findNode(parts);
+      this.evictPath(parts);
+      if (!node) return;
+      const res = await this.authorizedFetch(`${DRIVE_API}/${encodeURIComponent(node.id)}`, {
+        method: 'DELETE',
+      });
+      if (!res.ok && res.status !== 404) {
+        throw new Error(`Google Drive delete failed (${String(res.status)}) for ${key}`);
+      }
     });
-    if (!res.ok && res.status !== 404) {
-      throw new Error(`Google Drive delete failed (${String(res.status)}) for ${key}`);
-    }
   }
 
   async removeTree(parts: readonly string[]): Promise<void> {
@@ -200,14 +200,75 @@ export class GoogleDriveFileStore implements FileStore {
     return [...children.keys()].sort();
   }
 
-  private async writeBytes(parts: readonly string[], bytes: Uint8Array): Promise<void> {
+  private serialised<T>(key: string, task: () => Promise<T>): Promise<T> {
+    const previous = this.pathQueues.get(key);
+    if (previous) console.info('dewidebug drive write waits for the one in flight', { key });
+    const run = (previous ?? Promise.resolve()).then(task);
+    const settled = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    this.pathQueues.set(key, settled);
+    void settled.then(() => {
+      if (this.pathQueues.get(key) === settled) this.pathQueues.delete(key);
+    });
+    return run;
+  }
+
+  private async downloadText(key: string, node: DriveNode | null): Promise<string | null> {
+    if (!node || node.isFolder) {
+      this.textCache.set(key, null);
+      return null;
+    }
+    const res = await this.authorizedFetch(`${DRIVE_API}/${encodeURIComponent(node.id)}?alt=media`);
+    if (res.status === 404) {
+      this.textCache.set(key, null);
+      return null;
+    }
+    if (!res.ok) throw new Error(`Google Drive read failed (${String(res.status)})`);
+    const text = await res.text();
+    this.textCache.set(key, text);
+    return text;
+  }
+
+  private async refreshNode(parts: readonly string[]): Promise<DriveNode | null> {
+    const key = keyOf(parts);
+    const parentParts = parts.slice(0, -1);
+    const name = parts[parts.length - 1];
+    if (!name) return null;
+    const parentId = await this.findFolderId(parentParts);
+    if (parentId === null) {
+      this.nodes.set(key, null);
+      return null;
+    }
+    const found = await this.querySingleChild(parentId, name, false);
+    this.nodes.set(key, found);
+    const listed = this.dirLists.get(keyOf(parentParts));
+    if (found) listed?.set(name, found);
+    else listed?.delete(name);
+    return found;
+  }
+
+  private async writeBytesLocked(
+    parts: readonly string[],
+    bytes: Uint8Array,
+    text?: string,
+  ): Promise<void> {
     if (parts.length === 0) throw new Error('Cannot write to root folder');
     const key = keyOf(parts);
     const parentParts = parts.slice(0, -1);
     const fileName = parts[parts.length - 1];
     if (!fileName) throw new Error('Missing file name');
     const parentId = await this.ensureFolder(parentParts);
-    const existing = await this.findNode(parts);
+    let existing = await this.findNode(parts);
+    if (existing === null) {
+      existing = await this.refreshNode(parts);
+      if (existing !== null) {
+        console.info('dewidebug drive first write found a file made elsewhere; updating it', {
+          key,
+        });
+      }
+    }
     const mimeType = mimeForFile(fileName);
     if (existing && !existing.isFolder) {
       const res = await this.authorizedFetch(
@@ -238,7 +299,8 @@ export class GoogleDriveFileStore implements FileStore {
       this.dirLists.get(parentKey)?.set(fileName, node);
     }
     this.bytesCache.set(key, bytes);
-    this.textCache.delete(key);
+    if (text === undefined) this.textCache.delete(key);
+    else this.textCache.set(key, text);
   }
 
   private async authorizedFetch(url: string, init: RequestInit = {}): Promise<Response> {
@@ -338,6 +400,7 @@ export class GoogleDriveFileStore implements FileStore {
     const cached = this.dirLists.get(folderKey);
     if (cached) return cached;
     const children = new Map<string, DriveNode>();
+    let duplicates = 0;
     let pageToken: string | undefined;
     do {
       const q = `'${escapeQueryValue(folderId)}' in parents and trashed = false`;
@@ -345,21 +408,29 @@ export class GoogleDriveFileStore implements FileStore {
       url.searchParams.set('q', q);
       url.searchParams.set('fields', 'nextPageToken,files(id,name,mimeType)');
       url.searchParams.set('pageSize', '1000');
-      url.searchParams.set('orderBy', 'name');
+      url.searchParams.set('orderBy', 'name,modifiedTime desc');
       if (pageToken) url.searchParams.set('pageToken', pageToken);
       const res = await this.authorizedFetch(url.href);
       if (!res.ok) throw new Error(`Google Drive list failed (${String(res.status)})`);
       const body = DriveList.parse(await res.json());
       for (const item of body.files) {
-        const node: DriveNode = { id: item.id, isFolder: item.mimeType === FOLDER_MIME };
-        if (!children.has(item.name)) {
-          children.set(item.name, node);
-          const childKey = folderKey === '' ? item.name : `${folderKey}/${item.name}`;
-          this.nodes.set(childKey, node);
+        if (children.has(item.name)) {
+          duplicates += 1;
+          continue;
         }
+        const node: DriveNode = { id: item.id, isFolder: item.mimeType === FOLDER_MIME };
+        children.set(item.name, node);
+        const childKey = folderKey === '' ? item.name : `${folderKey}/${item.name}`;
+        this.nodes.set(childKey, node);
       }
       pageToken = body.nextPageToken;
     } while (pageToken);
+    if (duplicates > 0) {
+      console.warn('dewidebug drive folder lists a name more than once; using the newest', {
+        folder: folderKey,
+        duplicates,
+      });
+    }
     this.dirLists.set(folderKey, children);
     return children;
   }
@@ -380,11 +451,20 @@ export class GoogleDriveFileStore implements FileStore {
     const url = new URL(DRIVE_API);
     url.searchParams.set('q', clauses.join(' and '));
     url.searchParams.set('fields', 'files(id,name,mimeType)');
-    url.searchParams.set('pageSize', '1');
+    url.searchParams.set('pageSize', '2');
+    url.searchParams.set('orderBy', 'modifiedTime desc');
     const res = await this.authorizedFetch(url.href);
     if (!res.ok) throw new Error(`Google Drive query failed (${String(res.status)})`);
     const body = DriveList.parse(await res.json());
     const first = body.files[0];
+    if (body.files.length > 1) {
+      console.warn('dewidebug drive found the same name twice; using the newest', {
+        name,
+        parentId,
+        foldersOnly,
+        chosen: first?.id ?? null,
+      });
+    }
     return first ? { id: first.id, isFolder: first.mimeType === FOLDER_MIME } : null;
   }
 

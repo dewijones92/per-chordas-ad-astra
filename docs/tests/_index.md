@@ -126,6 +126,13 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   both must settle within a second, with the piece gone and its setlist entry pruned. Red before the fix because
   `deletePiece` nested a second gate write inside its own, which waits for the queued exclusive section that waits for it.
 
+- Drive with more than one writer (`apps/web/test/drive-store.test.ts`, the Drive fake now in
+  `apps/web/test/fake-drive.ts` with a modified time and `orderBy`): a phone that read the practice log earlier appends
+  after the laptop's line and a fresh store must read all three lines; two overlapping writes to a new path make one
+  file; two overlapping appends to a new file keep both lines; two files of one name read as the newest. Red before the
+  fix because appends wrote back the cached copy, nothing queued writes per path, and `pageSize=1` took whichever file
+  Drive listed first.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 

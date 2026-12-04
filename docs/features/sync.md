@@ -15,6 +15,11 @@ In static builds every save is written straight to IndexedDB or Drive and awaite
 **Refresh from Drive** button, connecting and disconnecting bump that version, which remounts the app on purpose
 (4 Dec 2026: a tab hide used to do it, which stopped play, dropped undo history and downloaded Drive files again).
 
+Google Drive is a file store several devices can write to at once (ADR 0031, decision 8): writes to one path run one
+at a time, appends (the practice log) re-read the file from Drive just before writing so another device's lines are
+kept, a first write checks once more for a file made elsewhere, and when two files share a name the newest is used.
+Everything else a device read stays cached until **Refresh from Drive**.
+
 The pill in the header:
 
 | Pill                           | Meaning                                                                                                   |

@@ -188,6 +188,9 @@ With no `DATA_REMOTE` it keeps a local-only git repo (dev mode).
   window was staged into the commit under another change's message, and its own message was lost (4 Nov 2026).
 - **Never send a whole document to change one part of it.** Loops were saved as the full `loops.json` from client
   state, so a save before the load (or after a track was removed) wiped other tracks' loops; it is per track now.
+- **A cached read is not the current file on Google Drive.** `GoogleDriveFileStore` keeps reads until Refresh, so an
+  append written back from its cache dropped the lines another device had added. Appends re-read first and writes to
+  one path are queued (ADR 0031, decision 8); do the same for any new whole-file read-modify-write there.
 - **After a failed save, keep the last _confirmed_ version, not null.** One 502 used to stop every later drawing
   save, silently.
 - **Only user intent records a resume position.** A restore scroll re-stamped stale positions as newest.
