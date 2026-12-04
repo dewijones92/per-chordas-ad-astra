@@ -415,7 +415,12 @@ describe('playing from memory', () => {
   it('hides the keys to press and everything from the next target on, until it is revealed', () => {
     const s = memorySession();
     s.arrive(1000);
-    expect(s.view()).toMatchObject({ waiting: true, concealFrom: 1, revealed: false, expected: [] });
+    expect(s.view()).toMatchObject({
+      waiting: true,
+      concealFrom: 1,
+      revealed: false,
+      expected: [],
+    });
   });
 
   it('shows nothing different while memory is off', () => {
