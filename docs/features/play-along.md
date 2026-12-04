@@ -413,9 +413,9 @@ an ending that has its own repeats) differ.
   only, lost on reload and dropped (with a log line) when the file, the transposition or the loop changes. With a loop
   only the last pass is kept (a key held over the wrap carries into it). A key pressed while paused, in a count-in or in
   Wait for me is heard but not recorded; Wait for me disables Record with a tip. The sustain pedal is ignored. **`Q`**
-  toggles Record ([ADR 0020](../adr/0020-one-shortcut-table.md)). A status line appears on the bar only while
+  toggles Record ([ADR 0020](../adr/0020-one-shortcut-table.md)). A status sits beside 🎧 My take on the play bar only while
   recording (`⏺️ Recording: 12 notes`) or when a take exists (`✅ Take: 42 notes over 0:18`); it carries `data-state`
-  (`recording` or `ready`) and `data-notes`. While a take exists its notes are drawn on the falling notes as teal
+  (`recording` or `ready`) and `data-notes`. It never adds a line to the bar, so the notes below do not jump when recording starts (the e2e pins the bar height). While a take exists its notes are drawn on the falling notes as teal
   outlined blocks with no fill, over the key that sounded, beside the written blocks (the canvas reports `data-ghosts`,
   the number drawn in the look-ahead window). **🎧 My take** (disabled until a take exists, and while recording) plays
   from where the take began at the current speed: the written parts as they are set (the lanes you play stay muted as

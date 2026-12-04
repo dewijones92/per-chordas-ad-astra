@@ -2143,6 +2143,27 @@ export function PlayAlong({
         >
           {strings.playAlong.myTake}
         </button>
+        {recording ? (
+          <span
+            className="playalong-take-status"
+            data-testid="playalong-take-status"
+            data-state="recording"
+            data-notes={notesSoFar}
+            role="status"
+          >
+            {strings.playAlong.recording(notesSoFar)}
+          </span>
+        ) : liveTake ? (
+          <span
+            className="playalong-take-status"
+            data-testid="playalong-take-status"
+            data-state="ready"
+            data-notes={liveTake.notes.length}
+            role="status"
+          >
+            {strings.playAlong.takeReady(liveTake.notes.length, clock(liveTake.to - liveTake.from))}
+          </span>
+        ) : null}
         <span className="spacer" />
         <span
           className="playalong-field"
@@ -2384,27 +2405,6 @@ export function PlayAlong({
         >
           {prefs.compact ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
         </button>
-        {recording ? (
-          <span
-            className="playalong-take-status"
-            data-testid="playalong-take-status"
-            data-state="recording"
-            data-notes={notesSoFar}
-            role="status"
-          >
-            {strings.playAlong.recording(notesSoFar)}
-          </span>
-        ) : liveTake ? (
-          <span
-            className="playalong-take-status"
-            data-testid="playalong-take-status"
-            data-state="ready"
-            data-notes={liveTake.notes.length}
-            role="status"
-          >
-            {strings.playAlong.takeReady(liveTake.notes.length, clock(liveTake.to - liveTake.from))}
-          </span>
-        ) : null}
       </div>
       {playMode !== 'off' ? (
         <WaitForMeBar
