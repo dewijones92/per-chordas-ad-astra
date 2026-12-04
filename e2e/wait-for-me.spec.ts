@@ -766,13 +766,15 @@ test('the clean-pass gate holds the speed and the best speed after a pass nobody
   await page.getByTestId('playalong-ramp').uncheck();
 });
 
-interface TroubleOnServer {
-  [file: string]: { at: number; bars: Record<string, { heat: number; plays: number }> };
-}
+type TroubleOnServer = Record<
+  string,
+  { at: number; bars: Record<string, { heat: number; plays: number }> }
+>;
 
-async function troubleOnServer(page: Page): Promise<TroubleOnServer> {
+async function troubleOnServer(page: Page, pieceId: string): Promise<TroubleOnServer> {
   const res = await page.request.get('/api/resume');
-  return ((await res.json()) as { trouble?: TroubleOnServer }).trouble ?? {};
+  const all = ((await res.json()) as { trouble?: TroubleOnServer }).trouble ?? {};
+  return Object.fromEntries(Object.entries(all).filter(([key]) => key.startsWith(`${pieceId}/`)));
 }
 
 test('bars you get wrong turn hot on the bar strip after two plays, the worst become a hard bit, and clearing wipes them', async ({
@@ -791,7 +793,8 @@ test('bars you get wrong turn hot on the bar strip after two plays, the worst be
   await expect(page.getByTestId('clear-heat')).toBeDisabled();
 
   const missInBarTwo = async (wrongsSoFar: number) => {
-    await expect(panel(page)).toHaveAttribute('data-expected', '50 67', { timeout: 10_000 });
+    await expect(panel(page)).toHaveAttribute('data-waiting', 'true', { timeout: 10_000 });
+    expect(await waitingAt(page)).not.toContain(61);
     await midi.noteOn(KB, 61);
     await midi.noteOff(KB, 61);
     await expect(panel(page)).toHaveAttribute('data-wrong', String(wrongsSoFar));
@@ -817,7 +820,10 @@ test('bars you get wrong turn hot on the bar strip after two plays, the worst be
 
   await expect
     .poll(
-      async () => Object.values(await troubleOnServer(page)).map((t) => t.bars['1']?.plays ?? 0),
+      async () =>
+        Object.values(await troubleOnServer(page, 'trouble-spots')).map(
+          (t) => t.bars['1']?.plays ?? 0,
+        ),
       { timeout: 15_000, message: 'waiting for the server to hold bar 2 as played twice' },
     )
     .toContain(2);
@@ -850,7 +856,7 @@ test('bars you get wrong turn hot on the bar strip after two plays, the worst be
   await expect
     .poll(
       async () => {
-        const saved = Object.values(await troubleOnServer(page));
+        const saved = Object.values(await troubleOnServer(page, 'trouble-spots'));
         return saved.length > 0 && saved.every((t) => Object.keys(t.bars).length === 0);
       },
       { timeout: 15_000, message: 'waiting for the server to hold the cleared trouble spots' },
