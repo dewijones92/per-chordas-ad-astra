@@ -9,6 +9,7 @@ import { ScreenKeyInput, type KeyEvent, type KeySource } from './key-input.ts';
 import { MidiKeyInput, type MidiDevice, type MidiStatus } from './midi-input.ts';
 import type { PerfNote, Performance } from './performance.ts';
 import type { PianoPlayer, PlayGate } from './player.ts';
+import type { TakeRecorder } from './take.ts';
 import {
   RhythmSession,
   rhythmTargets,
@@ -95,6 +96,7 @@ export function useWaitForMe(options: {
   anyKey?: boolean;
   fromMemory?: boolean;
   onPass?: (pass: PassRecord) => void;
+  recorder?: TakeRecorder | null;
   playing: boolean;
 }): WaitForMe {
   const {
@@ -110,6 +112,7 @@ export function useWaitForMe(options: {
     anyKey = false,
     fromMemory = false,
     onPass,
+    recorder = null,
     playing,
   } = options;
   const tapAnyKey = mode === 'rhythm' && anyKey;
@@ -124,6 +127,10 @@ export function useWaitForMe(options: {
   useEffect(() => {
     onPassRef.current = onPass;
   }, [onPass]);
+  const recorderRef = useRef(recorder);
+  useEffect(() => {
+    recorderRef.current = recorder;
+  }, [recorder]);
   useEffect(() => {
     const forward = (pass: PassRecord) => {
       onPassRef.current?.(pass);
@@ -277,6 +284,22 @@ export function useWaitForMe(options: {
     if (!player) return;
     const sources = new Map<number, Set<KeySource>>();
     const tapped = new Map<number, readonly number[]>();
+    const heard = (pitch: number, velocity: number) => {
+      player.keyDown(pitch, velocity);
+      const take = recorderRef.current;
+      if (!take?.open || modeRef.current === 'wait') return;
+      if (!player.judging) {
+        console.info('dewidebug take key not recorded: not playing', { pitch });
+        return;
+      }
+      player.deliverDueBeforeJudging();
+      take.down(pitch, velocity, player.position());
+    };
+    const letGo = (pitch: number) => {
+      player.keyUp(pitch);
+      const take = recorderRef.current;
+      if (take?.open) take.up(pitch, player.position());
+    };
     const onKey = (e: KeyEvent) => {
       const held = sources.get(e.pitch) ?? new Set<KeySource>();
       if (e.kind === 'down') {
@@ -285,7 +308,7 @@ export function useWaitForMe(options: {
         setPlayed(new Set(sources.keys()));
         const currentMode = modeRef.current;
         const tapping = currentMode === 'rhythm' && rhythmSession.anyKey && player.judging;
-        if (!tapping) player.keyDown(e.pitch, e.velocity);
+        if (!tapping) heard(e.pitch, e.velocity);
         if (currentMode === 'off') return;
         if (!player.judging) {
           console.info('dewidebug play mode key not judged: not playing', {
@@ -311,7 +334,7 @@ export function useWaitForMe(options: {
         const sounding = tapping ? (press.target?.pitches ?? []) : null;
         if (sounding) {
           tapped.set(e.pitch, [...new Set([...(tapped.get(e.pitch) ?? []), ...sounding])]);
-          for (const pitch of sounding) player.keyDown(pitch, e.velocity);
+          for (const pitch of sounding) heard(pitch, e.velocity);
         }
         console.info('dewidebug rhythm key', {
           pitch: e.pitch,
@@ -330,7 +353,7 @@ export function useWaitForMe(options: {
       if (modeRef.current === 'wait') waitSession.release(e.pitch);
       const released = tapped.get(e.pitch) ?? [e.pitch];
       tapped.delete(e.pitch);
-      for (const pitch of released) player.keyUp(pitch);
+      for (const pitch of released) letGo(pitch);
     };
     onKeyRef.current = onKey;
     const midiInput = new MidiKeyInput(setMidi, undefined, {
@@ -354,8 +377,9 @@ export function useWaitForMe(options: {
     };
   }, [player, waitSession, rhythmSession, screen]);
 
+  const armed = recorder !== null;
   useEffect(() => {
-    if (!active || !player) return;
+    if (!(active || armed) || !player) return;
     const computer = new ComputerKeyInput(setBase, drawingClaimed);
     computer.start((e) => {
       onKeyRef.current(e);
@@ -363,7 +387,7 @@ export function useWaitForMe(options: {
     return () => {
       computer.stop();
     };
-  }, [active, player]);
+  }, [active, armed, player]);
 
   useEffect(() => {
     if (mode !== 'wait') return;

@@ -144,6 +144,7 @@ import { toMusicXml } from './to-musicxml.ts';
 import { download, exportName, performanceToMidi, transposeMusicXml } from './export.ts';
 import { barAt, buildPerformance, type Performance, type PerfNote } from './performance.ts';
 import { PianoPlayer, type PlayerEvent } from './player.ts';
+import { TakeRecorder, type Take, type TakeNote } from './take.ts';
 import {
   accuracyPercent,
   CleanGate,
@@ -245,6 +246,7 @@ function FallingCanvas({
   rhythmActive,
   advanceRhythm,
   activePops,
+  ghosts,
   onKeyDown,
   onKeyUp,
   overlay,
@@ -282,6 +284,7 @@ function FallingCanvas({
   rhythmActive: boolean;
   advanceRhythm: (position: number, nowMs: number) => void;
   activePops: (nowMs: number) => HitPop[];
+  ghosts: readonly TakeNote[] | null;
   onKeyDown: ((pitch: number) => void) | null;
   onKeyUp: (pitch: number) => void;
   overlay: ReactNode;
@@ -405,6 +408,7 @@ function FallingCanvas({
         popNowMs: nowMs,
         sustained,
         rhythmActive,
+        ...(ghosts ? { ghosts } : {}),
         width: size.width,
         height: size.height,
       };
@@ -437,6 +441,7 @@ function FallingCanvas({
       el.dataset['missed'] = String(drawn.missed);
       el.dataset['pops'] = String(drawn.pops);
       el.dataset['concealed'] = String(drawn.concealed);
+      el.dataset['ghosts'] = String(drawn.ghosts);
       el.dataset['sustain'] = String(sustained);
       el.dataset['expected'] = [...expected].join(' ');
       el.dataset['played'] = [...played].join(' ');
@@ -479,6 +484,7 @@ function FallingCanvas({
     rhythmActive,
     advanceRhythm,
     activePops,
+    ghosts,
   ]);
 
   const drag = useRef<{ x: number; y: number; position: number; moved: boolean } | null>(null);
@@ -722,6 +728,11 @@ export function PlayAlong({
     [perf, key],
   );
   const [playing, setPlaying] = useState(false);
+  const [armed, setArmed] = useState(false);
+  const [recorder] = useState(() => new TakeRecorder());
+  const [taken, setTaken] = useState<{ take: Take; key: string } | null>(null);
+  const [replaying, setReplaying] = useState(false);
+  const [notesSoFar, setNotesSoFar] = useState(0);
   const [samples, setSamples] = useState<string | null>(null);
   const [barIndex, setBarIndex] = useState(0);
   const [drawMode, setDrawMode] = useState(false);
@@ -966,7 +977,10 @@ export function PlayAlong({
   const player = useMemo(() => {
     if (!perf) return null;
     const onEvent = (event: PlayerEvent) => {
-      if (event.kind === 'state') setPlaying(event.playing);
+      if (event.kind === 'state') {
+        setPlaying(event.playing);
+        setReplaying(event.playing && instance.replayingTake);
+      }
       if (event.kind === 'samples') {
         setSamples(
           event.error
@@ -980,6 +994,7 @@ export function PlayAlong({
         console.info('dewidebug play-along ended; back to the start');
       }
       if (event.kind === 'loop') {
+        recorder.wrap(event.position);
         updatePrefs((p) => {
           if (Math.abs(p.speed - event.speed) < 1e-9) return p;
           console.info('dewidebug play-along loop sped up', { from: p.speed, to: event.speed });
@@ -987,8 +1002,9 @@ export function PlayAlong({
         });
       }
     };
-    return new PianoPlayer(perf, onEvent);
-  }, [perf, updatePrefs]);
+    const instance = new PianoPlayer(perf, onEvent);
+    return instance;
+  }, [perf, updatePrefs, recorder]);
 
   useEffect(() => {
     if (!player || !perf) return;
@@ -1003,6 +1019,8 @@ export function PlayAlong({
   }, [player, perf, key]);
 
   const playMode = playModeOf(prefs);
+  const recordAllowed = playMode !== 'wait';
+  const recording = armed && recordAllowed && playing && !replaying;
   const loopBar = activeLoop(prefs);
   const waitLoopSpan = perf ? loopSpan(perf, loopBar) : null;
   const waitLoopStart = waitLoopSpan?.start ?? null;
@@ -1081,6 +1099,7 @@ export function PlayAlong({
     anyKey: prefs.anyKey,
     fromMemory: prefs.fromMemory,
     onPass: passSettled,
+    recorder: armed && recordAllowed ? recorder : null,
     playing,
   });
   const rhythmProbe = wait.rhythmProbe;
@@ -1125,6 +1144,41 @@ export function PlayAlong({
       loopStart !== null && loopEnd !== null ? { start: loopStart, end: loopEnd } : null,
     );
   }, [player, loopStart, loopEnd]);
+
+  const takeKey = `${music.file}|${String(transpose)}|${String(loopStart)}|${String(loopEnd)}`;
+  if (taken && taken.key !== takeKey) {
+    console.info('dewidebug take dropped', {
+      why: 'the file, the transposition or the loop changed',
+      was: taken.key,
+      now: takeKey,
+    });
+    setTaken(null);
+  }
+  const liveTake = taken?.key === takeKey ? taken.take : null;
+  const beginTake = useEffectEvent((active: PianoPlayer) => {
+    const loop = loopStart !== null && loopEnd !== null ? { start: loopStart, end: loopEnd } : null;
+    recorder.begin({ from: active.position(), speed: active.speedNow(), loop, transpose });
+  });
+  const endTake = useEffectEvent((active: PianoPlayer) => {
+    setNotesSoFar(0);
+    const done = recorder.finish(active.position());
+    if (done.notes.length === 0) {
+      console.info('dewidebug take empty: keeping the earlier take', { kept: taken !== null });
+      return;
+    }
+    setTaken({ take: done, key: takeKey });
+  });
+  useEffect(() => {
+    if (!player || !recording) return;
+    beginTake(player);
+    const timer = window.setInterval(() => {
+      setNotesSoFar(recorder.count);
+    }, 200);
+    return () => {
+      window.clearInterval(timer);
+      endTake(player);
+    };
+  }, [player, recording, recorder]);
 
   const growKey = growGoal ? `${growBy}:${growDir}` : 'off';
   useEffect(() => {
@@ -1410,6 +1464,34 @@ export function PlayAlong({
     }
   }, [player, updatePrefs, waitBeforePlay, cleanGate]);
 
+  const toggleRecord = useCallback(
+    (how: 'button' | 'key') => {
+      if (!recordAllowed) {
+        console.info('dewidebug take record refused: Wait for me does not record', { how });
+        return;
+      }
+      console.info('dewidebug take record', { armed: !armed, how });
+      setArmed(!armed);
+    },
+    [armed, recordAllowed],
+  );
+
+  const replayTake = useCallback(() => {
+    if (!player) return;
+    if (replaying) {
+      toggle();
+      return;
+    }
+    if (!liveTake) {
+      console.info('dewidebug take replay refused: there is no take');
+      return;
+    }
+    setDrawMode(false);
+    player.replayTake(liveTake).catch((error: unknown) => {
+      console.warn('dewidebug take replay could not start', { error: String(error) });
+    });
+  }, [player, replaying, liveTake, toggle]);
+
   const seekTo = useCallback(
     (seconds: number) => {
       if (!player || !perf) return;
@@ -1502,10 +1584,10 @@ export function PlayAlong({
 
   const loopBitId = loopNow ? (bits.find((b) => sameLoop(b, loopNow))?.id ?? null) : null;
   useEffect(() => {
-    if (!playing || loopBitId === null) return;
+    if (!playing || replaying || loopBitId === null) return;
     console.info('dewidebug hard bit tried', { id: loopBitId });
     rememberBitTried(pieceId, music.file, loopBitId);
-  }, [playing, loopBitId, pieceId, music.file]);
+  }, [playing, replaying, loopBitId, pieceId, music.file]);
 
   const pausedAt = prefs.position;
   const notationPosition = useCallback(
@@ -1791,6 +1873,9 @@ export function PlayAlong({
       } else if (shortcut === 'toggleCompact') {
         if (e.repeat) return;
         toggleCompact('key');
+      } else if (shortcut === 'recordTake') {
+        if (e.repeat) return;
+        toggleRecord('key');
       }
     };
     document.addEventListener('keydown', onKey);
@@ -1805,6 +1890,7 @@ export function PlayAlong({
     setLoopTo,
     toggleLoopOn,
     toggleCompact,
+    toggleRecord,
     perf,
     player,
     prefs.position,
@@ -2030,6 +2116,30 @@ export function PlayAlong({
           }}
         >
           {strings.playAlong.rhythm}
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          aria-pressed={armed && recordAllowed}
+          disabled={!recordAllowed}
+          title={recordAllowed ? tips.playAlong.record : tips.playAlong.recordNotInWait}
+          data-testid="playalong-record"
+          onClick={() => {
+            toggleRecord('button');
+          }}
+        >
+          {strings.playAlong.record}
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          aria-pressed={replaying}
+          disabled={(!liveTake && !replaying) || recording}
+          title={liveTake || replaying ? tips.playAlong.myTake : tips.playAlong.myTakeEmpty}
+          data-testid="playalong-take"
+          onClick={replayTake}
+        >
+          {strings.playAlong.myTake}
         </button>
         <span className="spacer" />
         <span
@@ -2272,6 +2382,27 @@ export function PlayAlong({
         >
           {prefs.compact ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
         </button>
+        {recording ? (
+          <span
+            className="playalong-take-status"
+            data-testid="playalong-take-status"
+            data-state="recording"
+            data-notes={notesSoFar}
+            role="status"
+          >
+            {strings.playAlong.recording(notesSoFar)}
+          </span>
+        ) : liveTake ? (
+          <span
+            className="playalong-take-status"
+            data-testid="playalong-take-status"
+            data-state="ready"
+            data-notes={liveTake.notes.length}
+            role="status"
+          >
+            {strings.playAlong.takeReady(liveTake.notes.length, clock(liveTake.to - liveTake.from))}
+          </span>
+        ) : null}
       </div>
       {playMode !== 'off' ? (
         <WaitForMeBar
@@ -3117,6 +3248,7 @@ export function PlayAlong({
         rhythmActive={playMode === 'rhythm'}
         advanceRhythm={wait.advanceRhythm}
         activePops={wait.activePops}
+        ghosts={liveTake ? liveTake.notes : null}
         onKeyDown={wait.pressScreen}
         onKeyUp={wait.releaseScreen}
         overlay={

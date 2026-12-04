@@ -12,6 +12,7 @@ export type Shortcut =
   | 'loopToHere'
   | 'toggleLoop'
   | 'toggleCompact'
+  | 'recordTake'
   | 'previousPage'
   | 'nextPage'
   | 'tempoUp'
@@ -29,6 +30,7 @@ const BINDINGS: Readonly<Record<string, Shortcut>> = {
   n: 'loopToHere',
   b: 'toggleLoop',
   c: 'toggleCompact',
+  q: 'recordTake',
   ArrowLeft: 'previousPage',
   PageUp: 'previousPage',
   ArrowRight: 'nextPage',
@@ -82,6 +84,7 @@ export const KEYS_HELP: readonly string[] = [
   strings.keys.bars,
   strings.keys.loop,
   strings.keys.compact,
+  strings.keys.take,
   strings.keys.piano,
   strings.keys.fingers,
   strings.keys.pages,

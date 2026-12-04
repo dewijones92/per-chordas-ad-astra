@@ -404,3 +404,20 @@ an ending that has its own repeats) differ.
   record, so its bar turns hot on the strip and the pass is not clean. Hidden notes cannot be picked on the falling notes.
   No shortcut. The canvas reports `data-concealed` (the notes it left undrawn) and the Wait line `data-memory` and
   `data-revealed` for the tests.
+  **⏺️ Record a take** (4 Dec 2026, [ADR 0033](../adr/0033-takes-are-not-saved.md)): **⏺️ Record** and **🎧 My take**
+  sit on the play bar after Rhythm, in Fewer controls too. Record arms (`aria-pressed`); while the music plays, every
+  key you press (MIDI, on-screen or computer piano; arming Record also starts the computer keys) is stored as
+  `{ pitch, velocity, start, end }` in song seconds, so a take does not depend on the speed it was played at. Pause,
+  the end of the piece or pressing Record again stops it, and the take replaces the last one: one per file, in memory
+  only, lost on reload and dropped (with a log line) when the file, the transposition or the loop changes. With a loop
+  only the last pass is kept (a key held over the wrap carries into it). A key pressed while paused, in a count-in or in
+  Wait for me is heard but not recorded; Wait for me disables Record with a tip. The sustain pedal is ignored. **`Q`**
+  toggles Record ([ADR 0020](../adr/0020-one-shortcut-table.md)). A status line appears on the bar only while
+  recording (`⏺️ Recording: 12 notes`) or when a take exists (`✅ Take: 42 notes over 0:18`); it carries `data-state`
+  (`recording` or `ready`) and `data-notes`. While a take exists its notes are drawn on the falling notes as teal
+  outlined blocks with no fill, over the key that sounded, beside the written blocks (the canvas reports `data-ghosts`,
+  the number drawn in the look-ahead window). **🎧 My take** (disabled until a take exists, and while recording) plays
+  from where the take began at the current speed: the written parts as they are set (the lanes you play stay muted as
+  Wait for me and Rhythm have them) plus the take through the piano. Space or the button stops it. During a replay
+  keys are heard but not judged or recorded, Rhythm and Wait for me grade nothing, a loop repeats at a fixed speed, and
+  no pass is recorded, so nothing it plays can raise a hard bit's best speed.

@@ -18,6 +18,7 @@ import { playClick } from '../metronome/click.ts';
 import { countInHits } from '../drums/grooves.ts';
 import { clickIsHeard, hitsForClick, levelAt, timeHits, type TimedHit } from './click-hits.ts';
 import { playDrum } from '../drums/voices.ts';
+import type { Take, TakeNote } from './take.ts';
 import {
   START_LEAD_SECONDS,
   Transport,
@@ -129,6 +130,8 @@ export class PianoPlayer {
   private manifest: SampleManifest | null = null;
   private readonly transport: Transport<PerfNote>;
   private readonly clicks: Transport<PerfClick>;
+  private takeTransport: Transport<TakeNote> | null = null;
+  private replaying = false;
   private clickOn = false;
   private countIn: CountIn = 0;
   private perBeat: PerBeat = 'auto';
@@ -176,18 +179,57 @@ export class PianoPlayer {
     this.clicks.loopLead = lead;
     this.transport.onWrap = (at, seconds, ended, next) => {
       this.wrapPending = true;
-      this.gate?.wrapped(ended, next);
+      this.liveGate?.wrapped(ended, next);
       if (seconds > 0) this.countInAt(at, this.transport.loop?.start ?? 0, this.transport.speed);
     };
   }
 
-  private both(apply: (t: Transport<PerfNote> | Transport<PerfClick>) => void): void {
+  private both(
+    apply: (t: Transport<PerfNote> | Transport<PerfClick> | Transport<TakeNote>) => void,
+  ): void {
     apply(this.transport);
     apply(this.clicks);
+    if (this.replaying && this.takeTransport) apply(this.takeTransport);
   }
 
   get playing(): boolean {
     return this.transport.playing;
+  }
+
+  get replayingTake(): boolean {
+    return this.replaying;
+  }
+
+  async replayTake(take: Take): Promise<void> {
+    this.pause();
+    const mine = new Transport<TakeNote>(take.notes, this.perf.duration);
+    mine.speed = this.transport.speed;
+    mine.loop = this.transport.loop;
+    mine.loopLead = this.transport.loopLead;
+    this.takeTransport = mine;
+    this.replaying = true;
+    this.planned = null;
+    this.both((t) => {
+      t.wrapPlan = (wrapCtx, speed, loop) => this.planWrap(wrapCtx, speed, loop);
+    });
+    console.info('dewidebug take replay', {
+      notes: take.notes.length,
+      from: take.from.toFixed(3),
+      to: take.to.toFixed(3),
+      speed: this.transport.speed,
+      loop: this.transport.loop,
+    });
+    this.seek(take.from);
+    await this.play();
+    if (!this.transport.playing && this.heldAt === null) this.endReplay();
+  }
+
+  private endReplay(): void {
+    if (!this.replaying) return;
+    console.info('dewidebug take replay ended');
+    this.replaying = false;
+    this.takeTransport = null;
+    this.setWrapPlanner(this.wrapPlanner);
   }
 
   get starting(): boolean {
@@ -203,8 +245,13 @@ export class PianoPlayer {
   }
 
   get judging(): boolean {
+    if (this.replaying) return false;
     const ctx = this.ctx;
     return this.heldAt !== null || (ctx !== null && this.transport.running(ctx.currentTime));
+  }
+
+  private get liveGate(): PlayGate | null {
+    return this.replaying ? null : this.gate;
   }
 
   startPosition(): number {
@@ -213,7 +260,7 @@ export class PianoPlayer {
 
   setGate(gate: PlayGate | null): void {
     this.gate = gate;
-    const limit = gate ? () => gate.limit() : null;
+    const limit = gate ? () => (this.replaying ? null : gate.limit()) : null;
     this.transport.limit = limit;
     this.clicks.limit = limit;
     console.info('dewidebug play-along gate', { on: gate !== null, held: this.heldAt });
@@ -366,11 +413,15 @@ export class PianoPlayer {
       this.onEvent({ kind: 'state', playing: false });
       return;
     }
-    if (!this.ctx || !this.transport.playing) return;
+    if (!this.ctx || !this.transport.playing) {
+      this.endReplay();
+      return;
+    }
     const at = this.ctx.currentTime;
     this.both((t) => {
       t.pause(at);
     });
+    this.endReplay();
     this.stopPump();
     this.silence();
     stopAll(this.countInClicks, at);
@@ -402,6 +453,7 @@ export class PianoPlayer {
     const at = this.ctx?.currentTime ?? 0;
     const changed = this.transport.setSpeed(speed, at);
     this.clicks.setSpeed(speed, at);
+    if (this.replaying) this.takeTransport?.setSpeed(speed, at);
     if (changed && this.transport.playing)
       console.info('dewidebug play-along speed changed while playing', {
         speed,
@@ -418,9 +470,10 @@ export class PianoPlayer {
   setWrapPlanner(planner: WrapPlanner | null): void {
     this.wrapPlanner = planner;
     this.planned = null;
-    const plan = planner
-      ? (wrapCtx: number, speed: number, loop: Loop) => this.planWrap(wrapCtx, speed, loop)
-      : null;
+    const plan =
+      planner !== null || this.replaying
+        ? (wrapCtx: number, speed: number, loop: Loop) => this.planWrap(wrapCtx, speed, loop)
+        : null;
     this.both((t) => {
       t.wrapPlan = plan;
     });
@@ -430,8 +483,9 @@ export class PianoPlayer {
   private planWrap(wrapCtx: number, speed: number, loop: Loop): WrapDecision {
     const key = wrapCtx.toFixed(6);
     if (this.planned?.key === key) return this.planned.decision;
-    const decision =
-      this.wrapPlanner?.(wrapCtx, speed, loop) ?? this.transport.defaultWrapPlan(speed, loop);
+    const decision = this.replaying
+      ? { speed, loop }
+      : (this.wrapPlanner?.(wrapCtx, speed, loop) ?? this.transport.defaultWrapPlan(speed, loop));
     console.info('dewidebug wrap plan', {
       from: speed,
       to: decision.speed,
@@ -483,6 +537,7 @@ export class PianoPlayer {
     const at = this.ctx?.currentTime ?? 0;
     const changed = this.transport.setLoop(loop, at);
     this.clicks.setLoop(loop, at);
+    if (this.replaying) this.takeTransport?.setLoop(loop, at);
     if (!changed) {
       console.info('dewidebug play-along loop unchanged', { loop });
       return;
@@ -508,6 +563,7 @@ export class PianoPlayer {
   }
 
   dispose(): void {
+    this.endReplay();
     this.stopPump();
     this.silence();
     this.heldAt = null;
@@ -562,7 +618,15 @@ export class PianoPlayer {
       for (const s of this.transport.pump(ctx.currentTime, HORIZON_SECONDS, this.include)) {
         this.voice(s.note, s.when, s.duration);
       }
-      const limit = this.gate?.limit() ?? null;
+      if (this.replaying && this.takeTransport) {
+        const mine = this.takeTransport;
+        for (const s of mine.pump(ctx.currentTime, HORIZON_SECONDS, () => true)) {
+          this.takeVoice(s.note, s.when, s.duration);
+        }
+        mine.takePasses(ctx.currentTime);
+        mine.takeWrapped(ctx.currentTime);
+      }
+      const limit = this.liveGate?.limit() ?? null;
       if (
         limit !== null &&
         !this.wrapPending &&
@@ -577,11 +641,13 @@ export class PianoPlayer {
         this.both((t) => {
           t.pause(at);
         });
+        const gate = this.liveGate;
+        this.endReplay();
         this.stopPump();
         console.info('dewidebug play-along reached the end');
         this.onEvent({ kind: 'state', playing: false });
         this.onEvent({ kind: 'ended' });
-        this.gate?.ended();
+        gate?.ended();
       }
     };
     tick();
@@ -600,16 +666,21 @@ export class PianoPlayer {
         ended,
         next,
         to: position.toFixed(2),
-        gate: this.gate !== null,
+        gate: this.liveGate !== null,
+        replaying: this.replaying,
         via,
       });
       this.wrapPending = false;
-      this.gate?.looped(ended, next);
+      this.liveGate?.looped(ended, next);
       this.onEvent({ kind: 'loop', position, speed: this.transport.speedAt(now) });
     }
     for (const pass of this.transport.takePasses(now)) {
-      console.info('dewidebug play-along whole loop pass', { ...pass, via });
-      this.passListener(pass.speed, pass.loop);
+      console.info('dewidebug play-along whole loop pass', {
+        ...pass,
+        replaying: this.replaying,
+        via,
+      });
+      if (!this.replaying) this.passListener(pass.speed, pass.loop);
     }
   }
 
@@ -665,6 +736,13 @@ export class PianoPlayer {
     if (!ctx) return;
     const start = Math.max(when, ctx.currentTime);
     this.sound(note.pitch + this.transpose, note.velocity, start, start + duration, this.voices);
+  }
+
+  private takeVoice(note: TakeNote, when: number, duration: number): void {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const start = Math.max(when, ctx.currentTime);
+    this.sound(note.pitch, note.velocity, start, start + duration, this.voices);
   }
 
   private silenceLive(): void {

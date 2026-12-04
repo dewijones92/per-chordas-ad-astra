@@ -2,7 +2,7 @@
 title: One shortcut table; Space plays whatever is on screen
 status: accepted
 date: 2026-11-04
-updated: 2026-11-29
+updated: 2026-12-04
 ---
 
 # 0020 · One shortcut table; Space plays whatever is on screen
@@ -51,3 +51,9 @@ controls in Play-along and Score views) to the single shortcut table and ⌨️ 
 `O` (drawing ellipse) and `L` (drawing line) were intentionally avoided so the shortcut table stays completely disjoint
 from both the computer-keyboard piano (`computer-keys.ts`) and the drawing tool keys (`annotate/tools.ts`); unit tests
 enforce both disjointness invariants.
+
+## Update, 4 Dec 2026: `Q` records a take
+
+Added `Q` (`recordTake`: arm or disarm ⏺️ Record, ADR 0033) to the table and the ⌨️ Keys help. `Q` is neither a
+computer-piano key (`KeyQ` is unmapped) nor a drawing tool key, and `shortcuts.test.ts` checks both. It does nothing
+while Wait for me is on, where recording is not offered.

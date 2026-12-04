@@ -370,6 +370,12 @@
   pointer-events: none;
 }
 
+.playalong-take-status {
+  flex-basis: 100%;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
 .playalong-wait {
   background: var(--sun-wash);
 }

@@ -39,6 +39,7 @@ updated: 2026-12-04
 | [0027](0027-drawing-on-the-falling-notes.md)                | Drawing on the falling notes: pinned to a written pitch and a bar, falling with it        | accepted           |
 | [0032](0032-pass-records-and-wrap-plan.md)                  | Pass records from both judged modes, and a plan made at each loop wrap                    | accepted           |
 | [0031](0031-static-hosting-and-google-drive-storage.md)     | Static hosting on GitHub Pages with browser (IndexedDB) and Google Drive storage          | accepted           |
+| [0033](0033-takes-are-not-saved.md)                         | A take is kept in memory only: one per file, lost on reload                               | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

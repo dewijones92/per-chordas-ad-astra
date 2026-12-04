@@ -67,6 +67,7 @@ export const strings = {
     bars: '⏮️ , and .: previous or next bar',
     loop: '🔁 I and N: loop from here / to here; B: loop on or off',
     compact: '🔼 C: fewer or more controls',
+    take: '⏺️ Q: record a take on or off (not in Wait for me)',
     piano:
       '🎹 With Wait for me on: A W S E D F T G Y H U J play C to B (K stays play and pause); Z and X move the octave. After a click on the score they pick its drawing tools until you click the falling notes or press Play',
     fingers:
@@ -351,6 +352,10 @@ export const strings = {
     suggest: '🤖 Suggested fingering',
     waitForMe: '🎹 Wait for me',
     rhythm: '🎮 Rhythm',
+    record: '⏺️ Record',
+    myTake: '🎧 My take',
+    recording: (notes: number) => `⏺️ Recording: ${String(notes)} notes`,
+    takeReady: (notes: number, time: string) => `✅ Take: ${String(notes)} notes over ${time}`,
     midiSoundOn: '🔊 Piano sound',
     midiSoundOff: '🔇 Piano muted',
     midiAllDevices: '🎹 All MIDI keyboards',
@@ -671,6 +676,14 @@ export const tips = {
       'The falling notes stop at each note or chord of yours until you play it, then carry on; play on a MIDI keyboard, the on-screen keys or your computer keyboard. With nothing muted you play every note you can see; mute a hand to play just that one, and a hidden hand is left to the app',
     rhythm:
       'Continuous rhythm mode: the music keeps moving and grades each note you play in real time as Perfect, Early, Late or Missed, tracking your streak and accuracy',
+    record:
+      'Record what you play while the piece plays, from a MIDI keyboard, the on-screen keys or your computer keyboard; it replaces the last take, and with a loop only the last pass is kept. Press again to stop, or press Pause; Q does the same',
+    recordNotInWait:
+      'Wait for me stops the music for you, so there is nothing to time a take against; switch it off, or use Rhythm, to record',
+    myTake:
+      'Hear your last take with the other parts, at the current speed; Space or this button stops it. Your notes show as teal outlines on the falling notes',
+    myTakeEmpty:
+      'Nothing recorded yet: press Record, play the piece and play some notes, then Pause. A take is forgotten when you change the transposition or the loop, or reload',
     midiSound:
       'Play live keys through the browser piano; mute this if your digital piano already has its own speakers',
     midiDevice: 'Choose which connected MIDI keyboard to listen to',

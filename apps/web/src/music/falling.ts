@@ -12,6 +12,7 @@ import { noteKey } from './model.ts';
 import type { ChordLabel } from './chords.ts';
 import { drawHands } from './hand-draw.ts';
 import type { HandLayer } from './hand-pose.ts';
+import type { TakeNote } from './take.ts';
 import {
   POP_DURATION_MS,
   WRONG_FLASH_MS,
@@ -45,8 +46,10 @@ export const MISSED_COLOUR = '#d92d4a';
 export const WRONG_KEY_COLOUR = '#ff5d73';
 export const STRIKE_LINE_RHYTHM = '#6d3df2';
 export const POP_PX = 11;
+export const GHOST_COLOUR = '#13b9a6';
+export const GHOST_LINE_PX = 3;
 
-export function keyUpAt(n: PerfNote, tails: boolean): number {
+export function keyUpAt(n: Pick<PerfNote, 'start' | 'end'>, tails: boolean): number {
   return tails ? Math.min(n.end, n.start + STRIKE_SECONDS) : n.end;
 }
 
@@ -78,6 +81,7 @@ export interface FallingView {
   popNowMs?: number;
   sustained?: boolean;
   rhythmActive?: boolean;
+  ghosts?: readonly TakeNote[];
   width: number;
   height: number;
 }
@@ -242,6 +246,7 @@ export interface FallingDrawn {
   missed: number;
   pops: number;
   concealed: number;
+  ghosts: number;
 }
 
 export function fingerOf(
@@ -334,11 +339,16 @@ interface Block {
   w: number;
 }
 
-function blockOf(view: FallingView, g: Geometry, n: PerfNote): Block | null {
-  const key = keyForPitch(g.layout, n.pitch + view.transpose, view.range);
+function blockOf(
+  view: FallingView,
+  g: Geometry,
+  n: Pick<PerfNote, 'pitch' | 'start' | 'end'>,
+  played = false,
+): Block | null {
+  const key = keyForPitch(g.layout, played ? n.pitch : n.pitch + view.transpose, view.range);
   if (!key) return null;
   const yOf = (t: number) => g.notesHeight - (t - view.position) * g.pxPerSecond;
-  const keyUp = keyUpAt(n, view.tails);
+  const keyUp = played ? n.end : keyUpAt(n, view.tails);
   const yBottom = yOf(n.start);
   return {
     key,
@@ -543,6 +553,20 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
     });
   }
 
+  let ghostsDrawn = 0;
+  for (const ghost of view.ghosts ?? []) {
+    if (ghost.end <= position || ghost.start >= top) continue;
+    const block = blockOf(view, g, ghost, true);
+    if (!block) continue;
+    ctx.save();
+    ctx.strokeStyle = GHOST_COLOUR;
+    ctx.lineWidth = GHOST_LINE_PX;
+    roundRect(ctx, block.x, block.yBottom - block.h, block.w, block.h, Math.min(6, block.w / 3));
+    ctx.stroke();
+    ctx.restore();
+    ghostsDrawn += 1;
+  }
+
   const joins = drawJoins(ctx, onsets);
 
   const taken = new Map<number, [number, number][]>();
@@ -739,6 +763,7 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
     missed: missedDrawn,
     pops: popsDrawn,
     concealed: concealedCount,
+    ghosts: ghostsDrawn,
   };
 }
 

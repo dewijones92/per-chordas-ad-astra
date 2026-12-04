@@ -176,6 +176,20 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   recalled; playing a recorded run to the end with one wrong key says one fewer recalled than targets; Both says the PDF
   still shows and Notes does not. Not covered: that the stave banner looks right (a screenshot has to be looked at after
   a build), the Wait line's width with the PDF line at 1440 x 900, and a PDF being hidden (it is not).
+- Record a take (4 Dec 2026, [ADR 0033](../adr/0033-takes-are-not-saved.md)): `apps/web/test/take.test.ts` (the pure
+  `TakeRecorder`: key down paired with key up in song seconds, notes listed by start, a key pressed twice, a key up with
+  no key down, a stuck key closed where the take finishes, the count including held keys, only the last loop pass kept
+  and a key held over the wrap reopened at the wrap), `apps/web/test/take-play.test.ts` (the real `PianoPlayer` on a fake
+  audio clock: each take note scheduled at its own time counted from where the take began, stretched at 50% speed, at the
+  pitch played whatever the transpose, silent after Pause and absent from a later normal Play),
+  `apps/web/test/falling-zoom.test.ts` (ghosts: none without a take, counted only inside the window and on the keyboard,
+  drawn over the key of the pitch played and not the score's transpose, outlined in teal, drawn for a hidden lane) and
+  `apps/web/test/shortcuts.test.ts` (`Q` maps to `recordTake`, is free of the computer-piano keys and the tool keys).
+  `e2e/take.spec.ts`: three fake-MIDI notes recorded in Rhythm mode at 50% speed, the status reads `recording` with 3
+  notes and then `ready` with 3, `data-ghosts` is 3 after a rewind, and with both hands muted My take sounds exactly
+  three voices; `Q` arms Record, and Wait for me disables it. Not covered: how the ghosts look (a screenshot has to be
+  looked at after a build), the play bar not wrapping at 1440 x 900 with the two new buttons, a take recorded over a
+  loop in the browser, and replay in Wait for me.
 
 **Bugs found by reading the code, each with a test seen red first (4 Dec 2026):**
 
