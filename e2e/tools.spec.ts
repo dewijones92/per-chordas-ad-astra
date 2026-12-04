@@ -155,8 +155,8 @@ test('the gap click goes quiet for the bars you choose while the beats keep movi
   await expect(play).toHaveValue('1');
   await expect(mute).toHaveValue('2');
 
-  await enabled.uncheck();
   await play.fill('2');
+  await enabled.uncheck();
   await page.locator('.tempo-slider').fill(startBpm.trim());
   await gapInRemote({ enabled: false, play: 2, mute: 2 });
   await eventuallyInRemote('settings.json', (t) => t.includes(`"bpm": ${startBpm.trim()}`));
