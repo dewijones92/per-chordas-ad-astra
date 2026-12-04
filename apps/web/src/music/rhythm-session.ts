@@ -1,6 +1,7 @@
 import { onsetGroups } from './hands.ts';
 import { passAccuracy, type Judgement, type PassEnd, type PassRecord } from './pass-record.ts';
 import type { PerfNote } from './performance.ts';
+import type { PassAhead } from './transport.ts';
 
 export const PERFECT_SECONDS = 0.08;
 export const GOOD_SECONDS = 0.18;
@@ -58,6 +59,17 @@ export function rhythmTargets(
   return targets;
 }
 
+export function withinEarlyWindow(ahead: PassAhead): boolean {
+  return ahead.seconds <= GOOD_SECONDS + TIMING_EPSILON;
+}
+
+interface EarlyCredit {
+  target: RhythmTarget;
+  pitch: number;
+  grade: NoteGrade;
+  judgement: Judgement;
+}
+
 function notesAt(target: RhythmTarget, pitch: number): PerfNote[] {
   const offset = (target.pitches[0] ?? 0) - Math.min(...target.notes.map((n) => n.pitch));
   return target.notes.filter((n) => n.pitch + offset === pitch);
@@ -92,6 +104,8 @@ export class RhythmSession {
   private lastSpeed = 1;
   private anyPitch = false;
   private anyUsed = false;
+  private upcoming: EarlyCredit[] = [];
+  private readonly earlyJudged = new Map<RhythmTarget, Set<number>>();
   onPass: ((pass: PassRecord) => void) | null = null;
 
   get anyKey(): boolean {
@@ -187,8 +201,28 @@ export class RhythmSession {
     this.pops = [];
     this.lastGrade = null;
     this.finished = false;
+    this.upcoming = [];
+    this.earlyJudged.clear();
     console.info('dewidebug rhythm seek', { song, cursor: this.cursor });
     this.changed();
+  }
+
+  private adopt(credits: readonly EarlyCredit[], from: number): void {
+    const adopted = credits.filter((c) => c.target.at >= from - SEEK_SLACK);
+    for (const { target, pitch, grade, judgement } of adopted) {
+      const pitches = this.judged.get(target) ?? new Set<number>();
+      pitches.add(pitch);
+      this.judged.set(target, pitches);
+      for (const n of notesAt(target, pitch)) this.hits.set(n, grade);
+      this.judgements.push(judgement);
+    }
+    if (credits.length > 0)
+      console.info('dewidebug rhythm early presses adopted by the next pass', {
+        from,
+        credited: credits.length,
+        adopted: adopted.length,
+      });
+    if (adopted.length > 0) this.changed();
   }
 
   private record(
@@ -197,6 +231,7 @@ export class RhythmSession {
     grade: PopGrade,
     nowMs: number,
     pressed?: { position: number; speed: number },
+    deferred = false,
   ): void {
     const stats = this.totals;
     const judgement: Judgement = {
@@ -211,14 +246,22 @@ export class RhythmSession {
       wrongs: 0,
       waitedMs: 0,
     };
-    this.judgements.push(judgement);
     if (judgement.offsetMs !== null) this.timedHits.push(judgement);
-    if (target && grade !== 'wrong') {
-      const pitches = this.judged.get(target) ?? new Set<number>();
-      pitches.add(pitch);
-      this.judged.set(target, pitches);
-      for (const n of notesAt(target, pitch)) this.hits.set(n, grade);
+    if (deferred && target && (grade === 'perfect' || grade === 'early')) {
+      this.upcoming.push({ target, pitch, grade, judgement });
+      const taken = this.earlyJudged.get(target) ?? new Set<number>();
+      taken.add(pitch);
+      this.earlyJudged.set(target, taken);
       stats.notes++;
+    } else {
+      this.judgements.push(judgement);
+      if (target && grade !== 'wrong') {
+        const pitches = this.judged.get(target) ?? new Set<number>();
+        pitches.add(pitch);
+        this.judged.set(target, pitches);
+        for (const n of notesAt(target, pitch)) this.hits.set(n, grade);
+        stats.notes++;
+      }
     }
     if (grade === 'wrong') stats.wrong++;
     else if (grade === 'missed') stats.missed++;
@@ -263,8 +306,10 @@ export class RhythmSession {
       nextStart: next.start,
       missed,
     });
+    const carried = this.upcoming;
     this.closePass('wrap', loop.end);
     this.rewindTo(next.start);
+    this.adopt(carried, next.start);
   }
 
   private openPitches(target: RhythmTarget): number[] {
@@ -280,7 +325,64 @@ export class RhythmSession {
     return this.judge(pitch, position, speed, nowMs).grade;
   }
 
-  judge(pitch: number, position: number, speed: number, nowMs: number): PressResult {
+  pressAhead(pitch: number, ahead: PassAhead, nowMs: number): PressResult | null {
+    if (!withinEarlyWindow(ahead)) return null;
+    return this.credit(pitch, ahead, nowMs);
+  }
+
+  private takenFor(ahead: PassAhead): ReadonlyMap<RhythmTarget, Set<number>> {
+    return ahead.pending ? this.earlyJudged : this.judged;
+  }
+
+  private credit(pitch: number, ahead: PassAhead, nowMs: number): PressResult | null {
+    const position = ahead.start - ahead.seconds * ahead.speed;
+    const limit = position + (GOOD_SECONDS + TIMING_EPSILON) * ahead.speed;
+    const taken = this.takenFor(ahead);
+    const open = (t: RhythmTarget) => t.pitches.filter((p) => !taken.get(t)?.has(p));
+    let closest: RhythmTarget | null = null;
+    let distance = Infinity;
+    for (const t of this.targets) {
+      if (t.at < ahead.start - SEEK_SLACK) continue;
+      if (t.at > limit) break;
+      const takes = this.anyPitch ? open(t).length > 0 : open(t).includes(pitch);
+      const delta = Math.abs((position - t.at) / ahead.speed);
+      if (takes && delta < distance) {
+        closest = t;
+        distance = delta;
+      }
+    }
+    if (!closest) {
+      console.info('dewidebug rhythm early press matched nothing in the next pass', {
+        pitch,
+        start: ahead.start,
+        seconds: ahead.seconds,
+        pending: ahead.pending,
+      });
+      return null;
+    }
+    const grade: NoteGrade = distance <= PERFECT_SECONDS + TIMING_EPSILON ? 'perfect' : 'early';
+    const pitches = this.anyPitch ? open(closest) : [pitch];
+    for (const p of pitches)
+      this.record(closest, p, grade, nowMs, { position, speed: ahead.speed }, ahead.pending);
+    if (this.anyPitch && !ahead.pending) this.anyUsed = true;
+    console.info('dewidebug rhythm early press credited to the next pass', {
+      pitch,
+      grade,
+      target: closest.at,
+      secondsBefore: ahead.seconds,
+      pending: ahead.pending,
+    });
+    this.changed();
+    return { grade, target: closest };
+  }
+
+  judge(
+    pitch: number,
+    position: number,
+    speed: number,
+    nowMs: number,
+    ahead: PassAhead | null = null,
+  ): PressResult {
     this.advance(position, speed, nowMs);
     let closest: RhythmTarget | null = null;
     let distance = Infinity;
@@ -292,6 +394,10 @@ export class RhythmSession {
         closest = t;
         distance = delta;
       }
+    }
+    if (!closest && ahead && withinEarlyWindow(ahead)) {
+      const early = this.credit(pitch, ahead, nowMs);
+      if (early) return early;
     }
     let grade: PopGrade = 'wrong';
     if (closest)
@@ -326,6 +432,8 @@ export class RhythmSession {
     this.judgements = [];
     this.anyUsed = false;
     this.timedHits = [];
+    this.upcoming = [];
+    this.earlyJudged.clear();
     this.passIndex = 0;
     this.cursor = 0;
     this.totals = emptyStats();

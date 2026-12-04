@@ -231,6 +231,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   pass's first target: it must grade perfect, the first pass must close as a wrap, and the pump must not deliver the wrap
   again. Red before the fix because the press was judged by the session still on the old pass (graded wrong), which on
   a slow CI runner failed `e2e/wait-for-me.spec.ts` ("Rhythm mode in a loop grades the second pass like the first").
+  Two more press the loop's downbeat 30 ms before the pass starts, one 30 ms before the played wrap (no count-in) and
+  one 30 ms before a count-in ends: each must grade perfect or early and leave nothing missed or wrong afterwards. Red
+  before the fix because the first was graded wrong and the pass's first note then missed, and the second was dropped
+  because the player was not judging during the count-in.
 - Static flush (`apps/web/test/static-backend.test.ts`): `api.flush('page-hidden', true)` and a plain flush leave the
   storage version and its subscribers alone, and the explicit `refresh()` still bumps it. Red before the fix because
   flush called `refresh()`, which remounts the whole app on every tab hide.

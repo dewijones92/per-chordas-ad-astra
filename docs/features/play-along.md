@@ -369,6 +369,10 @@ an ending that has its own repeats) differ.
   a loop target nobody played counts as missed as the pass ends. The wrap and the loop that ended come from the
   transport (`takeWraps`), and the transport can be given a wrap plan that chooses the next pass's speed and loop at
   each wrap ([ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)); with none it ramps as before.
+  **An early downbeat counts** (4 Dec 2026): a press up to 180 ms before a pass starts is judged against that pass's first
+  notes, with or without a count-in (during one the key is judged although the music has not started), and graded Early
+  or Perfect with its true offset, so playing the first note a little early no longer turns it into a wrong key plus a
+  missed note. A key that fits a note of the pass still playing is judged there first.
   **🐇 Timing bias** (4 Dec 2026): the Rhythm result card (on pause or finish) gains a line saying whether you rush or
   drag: `🐇 You rush by about 45 ms`, `🐢 You drag by about 30 ms` or `🎯 Right on the beat`. It is the median of how
   early or late every hit (perfect, early or late; never a miss or a wrong key) was since the last reset or Start

@@ -23,6 +23,7 @@ import {
   START_LEAD_SECONDS,
   Transport,
   type Loop,
+  type PassAhead,
   type Ramp,
   type WrapDecision,
 } from './transport.ts';
@@ -545,6 +546,12 @@ export class PianoPlayer {
     if (!this.transport.loop) this.gapFromSong = this.position();
     if (this.transport.playing) this.silence();
     if (this.heldAt !== null) this.release();
+  }
+
+  passAhead(): PassAhead | null {
+    const ctx = this.ctx;
+    if (!ctx || this.replaying) return null;
+    return this.transport.passAhead(ctx.currentTime);
   }
 
   speedNow(): number {

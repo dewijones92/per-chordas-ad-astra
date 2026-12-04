@@ -48,6 +48,24 @@ next)`, `WaitSession.wrap(loop, now, next)`; both default `next` to the loop, so
   then `takePasses`, the `loop` event order unchanged) for the current audio time, and the Rhythm press path calls it
   before judging; the log line says `via: 'press'` or `'pump'`. Wait for me needs no such call: its session is rewound
   by the gate's `wrapped`, which fires when the wrap is scheduled, not when it is played.
+- **An early press belongs to the next pass** (4 Dec 2026, spec G0a's second half). People play a loop's downbeat a
+  little early. Without this, a press just before the played wrap matched nothing in the open pass and was graded wrong,
+  then the next pass's first note was missed; and a press during a count-in arrived while the player was not judging and
+  was dropped, so a four-note loop topped out at 60% (no count-in) or 75% (count-in) and the clean gate never advanced.
+  `Transport.passAhead` / `PianoPlayer.passAhead()` say when the next pass starts: `{ start, seconds, speed, pending }`,
+  from the held anchor during a count-in or the first start (`pending: false`, the session has already rewound), from the
+  scheduled wrap, or from the loop end when no wrap is scheduled yet (`pending: true`, still inside the old pass). In
+  Rhythm a press that matches nothing in the open pass, or that arrives in a count-in, and that is within `GOOD_SECONDS`
+  before that start is judged against the next pass's first targets at a virtual position `start - seconds * speed`, so
+  it grades `perfect` or `early` with a negative offset (the timing bias sees it) and is not also graded wrong.
+  `RhythmSession.pressAhead` is the count-in entry, `judge` takes the same `ahead` for the loop case. When the pass is
+  still open the credit waits in `upcoming` and `passEnded` hands it to the new pass after the rewind, so the rewind does
+  not wipe it; any other rewind (a seek, a jump) drops it. A press that matches nothing in the next pass either is
+  ignored in a count-in and wrong in a loop, as before. A normal match in the open pass always wins over an early credit.
+  Known edge: before the wrap is scheduled (0.15 to 0.18 s before it) the next pass is assumed to be the current loop at
+  the current speed, so a planner that grows the loop backward can make that sliver credit a note of the old span. In
+  any-key mode a press in a count-in or the early window sounds the target's pitches when it can be credited, and is
+  silent when it cannot.
 - **Setting the loop it already has is a no-op** (`Transport.setLoop` returns whether anything changed), so a React effect
   that mirrors `prefs.loop` cannot restart the pass a planner has just started.
 - `PianoPlayer.speedNow()` is the speed playing now (the transport's `speed` is already the next pass's once a wrap is

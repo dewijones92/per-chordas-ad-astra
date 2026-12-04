@@ -49,6 +49,13 @@ export interface WrapTaken {
   next: Loop;
 }
 
+export interface PassAhead {
+  start: number;
+  seconds: number;
+  speed: number;
+  pending: boolean;
+}
+
 export const START_LEAD_SECONDS = 0.06;
 const PASS_SPEED_GRAIN = 100_000;
 const SAME_LOOP_EPSILON = 1e-9;
@@ -99,7 +106,7 @@ export class Transport<T extends Timed = Timed> {
   private startsAt = 0;
   private wholePass: number | null = null;
   private passes: { ctx: number; speed: number; loop: Loop }[] = [];
-  private wraps: { ctx: number; loop: Loop; next: Loop }[] = [];
+  private wraps: { ctx: number; loop: Loop; next: Loop; lead: number }[] = [];
   playing = false;
   speed = 1;
   loop: Loop | null = null;
@@ -266,9 +273,9 @@ export class Transport<T extends Timed = Timed> {
           this.passes = [...this.passes, { ctx: wrapCtx, speed: this.wholePass, loop }].slice(
             -MAX_PENDING_WRAPS,
           );
-        this.wraps = [...this.wraps, { ctx: wrapCtx, loop, next }].slice(-MAX_PENDING_WRAPS);
         this.wholePass = speed;
         const lead = Math.max(0, this.loopLead?.(next.start, speed) ?? 0);
+        this.wraps = [...this.wraps, { ctx: wrapCtx, loop, next, lead }].slice(-MAX_PENDING_WRAPS);
         if (lead > 0) this.anchors.push({ ctx: wrapCtx, song: next.start, speed: 0 });
         this.anchors.push({ ctx: wrapCtx + lead, song: next.start, speed });
         this.anchors = this.anchors.filter((a, i, all) => i >= all.length - 4 || a.ctx > ctx - 1);
@@ -295,6 +302,36 @@ export class Transport<T extends Timed = Timed> {
     const done = this.wraps.filter((w) => w.ctx <= ctx);
     this.wraps = this.wraps.filter((w) => w.ctx > ctx);
     return done.map((w) => ({ ended: w.loop, next: w.next }));
+  }
+
+  passAhead(ctx: number): PassAhead | null {
+    if (!this.playing) return null;
+    const startsIn = this.resumesAt(ctx) - ctx;
+    if (startsIn > 1e-9)
+      return {
+        start: this.songAt(ctx),
+        seconds: startsIn,
+        speed: this.speedAt(ctx),
+        pending: false,
+      };
+    const wrap = this.wraps.find((w) => w.ctx > ctx);
+    if (wrap)
+      return {
+        start: wrap.next.start,
+        seconds: wrap.ctx + wrap.lead - ctx,
+        speed: this.speed,
+        pending: true,
+      };
+    const loop = this.loop;
+    if (!loop) return null;
+    const speed = this.speedAt(ctx);
+    const lead = Math.max(0, this.loopLead?.(loop.start, speed) ?? 0);
+    return {
+      start: loop.start,
+      seconds: Math.max(0, (loop.end - this.songAt(ctx)) / speed) + lead,
+      speed,
+      pending: true,
+    };
   }
 
   takeWraps(ctx: number): Loop[] {

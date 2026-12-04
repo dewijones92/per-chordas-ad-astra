@@ -18,6 +18,7 @@ import {
   type NoteGrade,
   type PopGrade,
   type RhythmStats,
+  withinEarlyWindow,
 } from './rhythm-session.ts';
 import {
   BIAS_MIN_HITS,
@@ -320,15 +321,20 @@ export function useWaitForMe(options: {
         sources.set(e.pitch, held);
         setPlayed(new Set(sources.keys()));
         const currentMode = modeRef.current;
-        const tapping = currentMode === 'rhythm' && rhythmSession.anyKey && player.judging;
+        if (currentMode === 'rhythm' && player.active) player.deliverDueBeforeJudging();
+        const ahead = currentMode === 'rhythm' ? player.passAhead() : null;
+        const early = ahead !== null && withinEarlyWindow(ahead);
+        const tapping =
+          currentMode === 'rhythm' && rhythmSession.anyKey && (player.judging || early);
         if (!tapping && e.source !== 'mic') heard(e.pitch, e.velocity);
         if (currentMode === 'off') return;
-        if (!player.judging) {
+        if (!player.judging && !early) {
           console.info('dewidebug play mode key not judged: not playing', {
             mode: currentMode,
             pitch: e.pitch,
             source: e.source,
             active: player.active,
+            secondsToNextPass: ahead?.seconds ?? null,
           });
           return;
         }
@@ -342,8 +348,18 @@ export function useWaitForMe(options: {
           if (outcome.kind === 'correct' && outcome.done && player.held) player.release();
           return;
         }
-        player.deliverDueBeforeJudging();
-        const press = rhythmSession.judge(e.pitch, player.position(), player.speedNow(), e.at);
+        const press =
+          player.judging || !ahead
+            ? rhythmSession.judge(e.pitch, player.position(), player.speedNow(), e.at, ahead)
+            : rhythmSession.pressAhead(e.pitch, ahead, e.at);
+        if (!press) {
+          console.info('dewidebug rhythm key not judged: before the pass, nothing to credit', {
+            pitch: e.pitch,
+            source: e.source,
+            secondsToNextPass: ahead?.seconds ?? null,
+          });
+          return;
+        }
         const sounding = tapping ? (press.target?.pitches ?? []) : null;
         if (sounding) {
           tapped.set(e.pitch, [...new Set([...(tapped.get(e.pitch) ?? []), ...sounding])]);
