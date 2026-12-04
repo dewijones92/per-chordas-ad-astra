@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FileName, Slug } from './schemas.ts';
+import { FileName, HandBests, Slug } from './schemas.ts';
 
 export const TodayBit = z.object({
   file: FileName,
@@ -8,6 +8,7 @@ export const TodayBit = z.object({
   fromBar: z.int().min(0),
   toBar: z.int().min(0),
   bestSpeed: z.number().min(0),
+  bestHand: HandBests.optional(),
 });
 export type TodayBit = z.infer<typeof TodayBit>;
 

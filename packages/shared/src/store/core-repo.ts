@@ -986,6 +986,7 @@ export class CoreRepo {
           fromBar: b.fromBar,
           toBar: b.toBar,
           bestSpeed: b.bestSpeed,
+          ...(b.bestHand ? { bestHand: b.bestHand } : {}),
         })),
       );
       if (!piece.pinned && bits.length === 0) continue;

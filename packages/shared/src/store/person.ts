@@ -40,7 +40,9 @@ export function hardBitsFor(person: Person, bits: readonly HardBit[]): HardBit[]
   });
 }
 
-export function bestFor(person: Person, bit: HardBit, hand: HardBitHand = 'both'): number {
+export type BestFacts = Pick<HardBit, 'bestSpeed' | 'best' | 'bestHand' | 'bestHandBy'>;
+
+export function bestFor(person: Person, bit: BestFacts, hand: HardBitHand = 'both'): number {
   if (person.owner || person.key === null) {
     return hand === 'both' ? bit.bestSpeed : (bit.bestHand?.[hand] ?? 0);
   }

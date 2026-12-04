@@ -1,4 +1,11 @@
-import { bestFor, SOLE_USER, speedPercent, type HardBit, type HardBitHand } from '@pcaa/shared';
+import {
+  bestFor,
+  SOLE_USER,
+  speedPercent,
+  type BestFacts,
+  type HardBit,
+  type HardBitHand,
+} from '@pcaa/shared';
 import { strings, units } from '../strings.ts';
 import type { HandChoice } from './hand-choice.ts';
 
@@ -12,14 +19,19 @@ const CHIP_PARTS = [
   ['both', units.bestBoth],
 ] as const;
 
-export function bestChip(bit: HardBit): string {
+export function bestHandParts(bit: BestFacts): string[] | null {
   const speeds = CHIP_PARTS.map(([hand, text]) => ({
     hand,
     text,
     speed: bestFor(SOLE_USER, bit, hand),
   })).filter((part) => part.speed > 0);
-  if (!speeds.some((part) => part.hand !== 'both')) {
-    return strings.playAlong.best(speedPercent(bit.bestSpeed));
-  }
-  return strings.playAlong.bestHands(...speeds.map((p) => p.text(speedPercent(p.speed))));
+  if (!speeds.some((part) => part.hand !== 'both')) return null;
+  return speeds.map((part) => part.text(speedPercent(part.speed)));
+}
+
+export function bestChip(bit: HardBit): string {
+  const parts = bestHandParts(bit);
+  return parts
+    ? strings.playAlong.bestHands(...parts)
+    : strings.playAlong.best(speedPercent(bit.bestSpeed));
 }

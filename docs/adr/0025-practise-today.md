@@ -35,6 +35,11 @@ repetition needs.
   candidate, so a piece is never listed beside its own bit. Highest score first, ties by piece title then bit
   name; at most two bits per piece, five in all. Target tempo does not move the score; it is shown in a pinned
   piece's reason ("best 90 of 120 BPM").
+- **Each bit's best says what the play-along chip says** (4 Dec 2026). The facts carry the person's per-hand bests
+  (`TodayBit.bestHand`, from `hardBitsFor`), and `bestHandParts` in `music/hard-bit-best.ts`, the same function the
+  chip is built from, supplies the wording: `Right 100% · Left 85% · Both 60%` when any single hand has a best, else
+  `best 55%`, else `no best speed yet`. Before, a bit with only a right or left hand best read "no best speed yet" while
+  its chip showed the hand bests. Ranking is unchanged and still uses the hands-together best.
 - **Each line says why**, e.g. `📌 ‘The run’ in Gran Vals: best 55%, last tried 6 days ago`, and links to
   `/piece/<id>?bit=<bit>&file=<file>`. `PiecePage` reads the two parameters once, shows Play-along on that file
   (Both, or Notes when there is no score), `PlayAlong` applies the same call as clicking the hard-bit chip,

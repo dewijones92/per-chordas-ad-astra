@@ -1,7 +1,7 @@
 ---
 title: Library, search, tags and setlists
 status: shipped
-updated: 2026-11-04
+updated: 2026-12-04
 ---
 
 # Library
@@ -54,7 +54,8 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   saying why, e.g. "📌 ‘The run’ in Gran Vals: best 55%, last tried 6 days ago". Hard bits that are furthest
   below full speed or have not been tried for longest, and pinned pieces not practised for 3+ days. A hard-bit
   line opens the piece in Play-along with that bit's loop already set; "✅ Done for today" hides a line until
-  tomorrow. Per person, and hidden entirely when there is nothing to suggest. The rule is in ADR
+  tomorrow. A hard bit's best reads like its play-along chip: `Right 100% · Left 85% · Both 60%` when a hand has a
+  best of its own (4 Dec 2026). Per person, and hidden entirely when there is nothing to suggest. The rule is in ADR
   [0025](../adr/0025-practise-today.md).
 - **Continue** row: the four most recently opened pieces, shown on All pieces with no search or tag.
 - **Card badges**: when it was last practised and the total time (or "Not practised yet"), plus the

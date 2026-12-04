@@ -6,6 +6,7 @@ import {
   type TodayFacts,
   type TodayPiece,
 } from '@pcaa/shared';
+import { bestHandParts } from '../music/hard-bit-best.ts';
 import { strings, units } from '../strings.ts';
 import { ago } from './sort.ts';
 
@@ -125,7 +126,12 @@ export function rankToday(
 export function describeSuggestion(s: TodaySuggestion, now: number): string {
   const u = units.today;
   if (s.bit) {
-    const best = s.bit.bestSpeed > 0 ? u.best(speedPercent(s.bit.bestSpeed)) : u.noBest;
+    const hands = bestHandParts(s.bit);
+    const best = hands
+      ? hands.join(' · ')
+      : s.bit.bestSpeed > 0
+        ? u.best(speedPercent(s.bit.bestSpeed))
+        : u.noBest;
     const detail = s.triedAt === null ? best : `${best}, ${u.lastTried(ago(s.triedAt, now))}`;
     return strings.library.today.bit(s.bit.name, s.title, detail);
   }
