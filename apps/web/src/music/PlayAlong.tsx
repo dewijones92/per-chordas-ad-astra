@@ -151,7 +151,7 @@ import {
   type CleanDecision,
   type CleanSettings,
 } from './clean-gate.ts';
-import { barBadness, nextHeat, worstRun, type PassRecord } from './pass-record.ts';
+import { barBadness, nextHeat, raisesBest, worstRun, type PassRecord } from './pass-record.ts';
 import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
@@ -1037,13 +1037,18 @@ export function PlayAlong({
     },
     [cleanActive, cleanGate, cleanSettings],
   );
+  const passRaisesBest = useRef(true);
   const passSettled = useCallback(
     (pass: PassRecord) => {
+      if (pass.ended === 'wrap') passRaisesBest.current = raisesBest(pass);
       settleClean(pass);
       heatPass(pass);
     },
     [settleClean, heatPass],
   );
+  useEffect(() => {
+    if (playMode !== 'rhythm') passRaisesBest.current = true;
+  }, [playMode]);
   const resetClean = useCallback(
     (why: string) => {
       cleanGate.reset(why);
@@ -1061,6 +1066,7 @@ export function PlayAlong({
     hiddenLanes,
     mutedLanes,
     transpose,
+    anyKey: prefs.anyKey,
     onPass: passSettled,
     playing,
   });
@@ -1266,6 +1272,8 @@ export function PlayAlong({
     if (!player) return;
     player.setPassListener((speed, passLoop) => {
       const settled = cleanActive ? cleanGate.takeSettled() : null;
+      const anyKeyPass = !passRaisesBest.current;
+      passRaisesBest.current = true;
       if (!loopNow && !shuffling) return;
       if (growing && !sameLoopSpan(passLoop, waitLoop)) {
         console.info('dewidebug grow: best not considered, the pass was only part of the loop', {
@@ -1282,6 +1290,15 @@ export function PlayAlong({
       const hand = passHand.current;
       const best = bestFor(SOLE_USER, bit, hand);
       if (speed <= best + 1e-9) return;
+      if (anyKeyPass) {
+        console.info('dewidebug any key: best not raised, the pass was tapped on any key', {
+          name: bit.name,
+          hand,
+          speed,
+          best,
+        });
+        return;
+      }
       if (settled && !settled.clean) {
         console.info('dewidebug clean gate: best not raised', {
           name: bit.name,
@@ -2244,6 +2261,10 @@ export function PlayAlong({
           }}
           onMidiDevice={(midiDevice) => {
             updatePrefs((p) => ({ ...p, midiDevice }));
+          }}
+          onAnyKey={(anyKey) => {
+            console.info('dewidebug play-along any key chosen', { anyKey });
+            updatePrefs((p) => ({ ...p, anyKey }));
           }}
         />
       ) : (

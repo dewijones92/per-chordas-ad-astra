@@ -405,6 +405,8 @@ export const strings = {
       drag: (ms: number) => `🐢 You drag by about ${String(ms)} ms`,
       onBeat: '🎯 Right on the beat',
       handBias: (right: string, left: string) => `🫱 Right hand: ${right} · 🫲 Left hand: ${left}`,
+      anyKey: '👆 Any key',
+      timingOnly: '👆 Timing only',
     },
     showHands: '🖐️ Show hands',
     suggestHelp: [
@@ -668,6 +670,8 @@ export const tips = {
       'Play live keys through the browser piano; mute this if your digital piano already has its own speakers',
     midiDevice: 'Choose which connected MIDI keyboard to listen to',
     midiSustain: 'Sustain pedal is held down',
+    anyKey:
+      'Any key counts: tap the rhythm on any key and each tap is judged on timing alone, sounding the notes written at that moment; a tap with no note due is wrong and silent. A pass played this way never raises the best speed of a hard bit',
     rhythmResult: 'How that rhythm run went: accuracy, hits, best streak and misses',
     bias: 'The middle of how early or late your hits were, in real time at any speed; it includes any delay in your keyboard or speakers',
     waitResult: 'How that went: notes right first time, wrong notes and time spent waiting',

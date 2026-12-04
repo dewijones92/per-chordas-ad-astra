@@ -32,6 +32,10 @@ export interface RhythmStats {
   bestStreak: number;
   accuracy: number;
 }
+export interface PressResult {
+  grade: PopGrade;
+  target: RhythmTarget | null;
+}
 export interface RhythmView {
   stats: RhythmStats;
   noteHits: ReadonlyMap<PerfNote, NoteGrade>;
@@ -86,7 +90,19 @@ export class RhythmSession {
   private passFrom = 0;
   private passIndex = 0;
   private lastSpeed = 1;
+  private anyPitch = false;
+  private anyUsed = false;
   onPass: ((pass: PassRecord) => void) | null = null;
+
+  get anyKey(): boolean {
+    return this.anyPitch;
+  }
+
+  setAnyPitch(on: boolean): void {
+    if (this.anyPitch === on) return;
+    this.anyPitch = on;
+    console.info('dewidebug rhythm any key', { on });
+  }
 
   readonly getVersion = (): number => this.version;
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -133,6 +149,7 @@ export class RhythmSession {
       speed: this.lastSpeed,
       ended: 'wrap',
       judgements: [...this.judgements],
+      anyKey: this.anyPitch || this.anyUsed,
     };
   }
 
@@ -147,12 +164,14 @@ export class RhythmSession {
   private closePass(ended: PassEnd, to: number): void {
     const pass: PassRecord = { ...this.provisional(to), ended };
     this.judgements = [];
+    this.anyUsed = false;
     this.passIndex += 1;
     console.info('dewidebug pass settled', {
       index: pass.index,
       accuracy: passAccuracy(pass),
       ended,
       judged: pass.judgements.length,
+      anyKey: pass.anyKey,
     });
     this.onPass?.(pass);
   }
@@ -248,7 +267,20 @@ export class RhythmSession {
     this.rewindTo(next.start);
   }
 
+  private openPitches(target: RhythmTarget): number[] {
+    return target.pitches.filter((p) => !this.judged.get(target)?.has(p));
+  }
+
+  private takes(target: RhythmTarget, pitch: number): boolean {
+    if (this.anyPitch) return this.openPitches(target).length > 0;
+    return target.pitches.includes(pitch) && !this.judged.get(target)?.has(pitch);
+  }
+
   press(pitch: number, position: number, speed: number, nowMs: number): PopGrade {
+    return this.judge(pitch, position, speed, nowMs).grade;
+  }
+
+  judge(pitch: number, position: number, speed: number, nowMs: number): PressResult {
     this.advance(position, speed, nowMs);
     let closest: RhythmTarget | null = null;
     let distance = Infinity;
@@ -256,7 +288,7 @@ export class RhythmSession {
       const t = this.targets[i];
       if (!t || t.at > position + (GOOD_SECONDS + TIMING_EPSILON) * speed) break;
       const delta = Math.abs((position - t.at) / speed);
-      if (delta < distance && t.pitches.includes(pitch) && !this.judged.get(t)?.has(pitch)) {
+      if (delta < distance && this.takes(t, pitch)) {
         closest = t;
         distance = delta;
       }
@@ -269,9 +301,11 @@ export class RhythmSession {
           : position < closest.at
             ? 'early'
             : 'late';
-    this.record(closest, pitch, grade, nowMs, { position, speed });
+    const pitches = closest && this.anyPitch ? this.openPitches(closest) : [pitch];
+    for (const p of pitches) this.record(closest, p, grade, nowMs, { position, speed });
+    if (this.anyPitch) this.anyUsed = true;
     this.changed();
-    return grade;
+    return { grade, target: closest };
   }
 
   activePops(nowMs: number): HitPop[] {
@@ -290,6 +324,7 @@ export class RhythmSession {
 
   private clear(): void {
     this.judgements = [];
+    this.anyUsed = false;
     this.timedHits = [];
     this.passIndex = 0;
     this.cursor = 0;

@@ -43,6 +43,7 @@ export interface WaitForMe {
   noteHits: ReadonlyMap<PerfNote, NoteGrade>;
   lastGrade: PopGrade | null;
   bias: TimingBias | null;
+  anyKey: boolean;
   finished: boolean;
   isMine: ((note: PerfNote) => boolean) | null;
   pressScreen: (pitch: number) => void;
@@ -80,6 +81,7 @@ export function useWaitForMe(options: {
   hiddenLanes: readonly number[];
   mutedLanes: readonly number[];
   transpose: number;
+  anyKey?: boolean;
   onPass?: (pass: PassRecord) => void;
   playing: boolean;
 }): WaitForMe {
@@ -93,9 +95,11 @@ export function useWaitForMe(options: {
     hiddenLanes,
     mutedLanes,
     transpose,
+    anyKey = false,
     onPass,
     playing,
   } = options;
+  const tapAnyKey = mode === 'rhythm' && anyKey;
   const speedRef = useRef<() => number>(() => 1);
   useEffect(() => {
     speedRef.current = () => player?.speedNow() ?? 1;
@@ -246,18 +250,24 @@ export function useWaitForMe(options: {
     rhythmSession.setTargets(rTargets, player.position());
   }, [mode, player, rhythmSession, rTargets]);
 
+  useEffect(() => {
+    rhythmSession.setAnyPitch(tapAnyKey);
+  }, [rhythmSession, tapAnyKey]);
+
   const onKeyRef = useRef<(e: KeyEvent) => void>(() => undefined);
   useEffect(() => {
     if (!player) return;
     const sources = new Map<number, Set<KeySource>>();
+    const tapped = new Map<number, readonly number[]>();
     const onKey = (e: KeyEvent) => {
       const held = sources.get(e.pitch) ?? new Set<KeySource>();
       if (e.kind === 'down') {
         held.add(e.source);
         sources.set(e.pitch, held);
         setPlayed(new Set(sources.keys()));
-        player.keyDown(e.pitch, e.velocity);
         const currentMode = modeRef.current;
+        const tapping = currentMode === 'rhythm' && rhythmSession.anyKey && player.judging;
+        if (!tapping) player.keyDown(e.pitch, e.velocity);
         if (currentMode === 'off') return;
         if (!player.judging) {
           console.info('dewidebug play mode key not judged: not playing', {
@@ -279,11 +289,19 @@ export function useWaitForMe(options: {
           return;
         }
         player.deliverDueBeforeJudging();
-        const grade = rhythmSession.press(e.pitch, player.position(), player.speedNow(), e.at);
+        const press = rhythmSession.judge(e.pitch, player.position(), player.speedNow(), e.at);
+        const sounding = tapping ? (press.target?.pitches ?? []) : null;
+        if (sounding) {
+          tapped.set(e.pitch, [...new Set([...(tapped.get(e.pitch) ?? []), ...sounding])]);
+          for (const pitch of sounding) player.keyDown(pitch, e.velocity);
+        }
         console.info('dewidebug rhythm key', {
           pitch: e.pitch,
           source: e.source,
-          grade,
+          grade: press.grade,
+          anyKey: tapping,
+          target: press.target?.at ?? null,
+          sounding,
         });
         return;
       }
@@ -292,7 +310,9 @@ export function useWaitForMe(options: {
       sources.delete(e.pitch);
       setPlayed(new Set(sources.keys()));
       if (modeRef.current === 'wait') waitSession.release(e.pitch);
-      player.keyUp(e.pitch);
+      const released = tapped.get(e.pitch) ?? [e.pitch];
+      tapped.delete(e.pitch);
+      for (const pitch of released) player.keyUp(pitch);
     };
     onKeyRef.current = onKey;
     const midiInput = new MidiKeyInput(setMidi, undefined, {
@@ -417,6 +437,7 @@ export function useWaitForMe(options: {
     noteHits: mode === 'rhythm' ? rhythmView.noteHits : NO_HITS,
     lastGrade: mode === 'rhythm' ? rhythmView.lastGrade : null,
     bias,
+    anyKey: tapAnyKey,
     finished: mode === 'wait' ? waitView.finished : mode === 'rhythm' ? rhythmView.finished : false,
     isMine,
     pressScreen: (pitch) => {

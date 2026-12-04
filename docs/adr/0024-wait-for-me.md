@@ -103,3 +103,21 @@ be driveable from a virtual piano.
 - **Clean-pass gate** (4 Dec 2026, [ADR 0032](0032-pass-records-and-wrap-plan.md)): in Rhythm with Speed up each loop,
   the loop speeds up, and a hard bit's best speed rises, only after a pass at or above a chosen accuracy; off by
   default, remembered per file and person. Wait for me is not gated (it has no timing to judge).
+- **Any key counts in Rhythm** (4 Dec 2026): a checkbox in the Rhythm bar (`PlayAlongPrefs.anyKey`, off to start with,
+  per file and person) turns Rhythm into a rhythm-only drill. Dewi approved these defaults on 4 Dec 2026: a tap sounds the target's written pitches and a stray tap is silent; an any-key pass satisfies the
+  clean-pass gate and grow the loop (it is judged on timing, which is what they check) but **never raises a hard bit's
+  best speed**, overall or per hand, or bests would stop meaning "I played the notes". No keyboard shortcut.
+  - `RhythmSession.setAnyPitch(true)` changes `press` (now `judge`, which also returns the target): the closest target
+    in the window that still has an unjudged pitch takes the tap, whatever key it was, and every unjudged pitch of that
+    target is recorded with the one grade and offset, each against its written note (so the timing bias and heat see the
+    right hand and bar). No such target: `wrong`, with no target. Because a hit judges every pitch, the second of two
+    quick taps cannot hit the same target.
+  - The hook (`use-wait-for-me.ts`) sounds the target's pitches instead of the key pressed (`tapped` maps a key to the
+    pitches it started, so key up releases those), only while the player is judging; a key pressed while nothing plays
+    sounds as itself. `deliverDueBeforeJudging()` still runs before every judged press.
+  - A `PassRecord` carries `anyKey` (true when any tap in the pass was judged on any key, or the mode was on when it
+    closed), and `raisesBest(pass)` is false for it. `PlayAlong` keeps the verdict of the last wrap in a ref set by
+    `onPass` (before the pass listener runs, as for the clean gate) and the listener skips the best-speed write.
+  - The checkbox uses the short label "👆 Any key" with the full name in its tooltip: the Rhythm bar is a wrapping row
+    that may already be nearly full, and a second row would push the falling notes down (the width was not measured; the
+    short label is the cautious choice).

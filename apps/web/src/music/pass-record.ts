@@ -36,6 +36,11 @@ export interface PassRecord {
   speed: number;
   ended: PassEnd;
   judgements: readonly Judgement[];
+  anyKey?: boolean;
+}
+
+export function raisesBest(pass: Pick<PassRecord, 'anyKey'>): boolean {
+  return pass.anyKey !== true;
 }
 
 export interface PassCheck {

@@ -150,6 +150,7 @@ export function WaitForMeBar({
   midiDevice,
   onMidiSound,
   onMidiDevice,
+  onAnyKey,
 }: {
   wait: WaitForMe;
   playing: boolean;
@@ -158,6 +159,7 @@ export function WaitForMeBar({
   midiDevice: string | null;
   onMidiSound: (on: boolean) => void;
   onMidiDevice: (deviceId: string | null) => void;
+  onAnyKey: (on: boolean) => void;
 }) {
   const claimed = useClaimedSurface();
   const [from, to] = computerKeyRange(wait.base);
@@ -197,6 +199,18 @@ export function WaitForMeBar({
         <span className="muted small-print" data-testid="rhythm-live">
           {strings.playAlong.rhythmBar.live(accuracy, r.streak, r.perfect, r.good, r.missed)}
         </span>
+        <label className="playalong-field" title={tips.playAlong.anyKey}>
+          <input
+            type="checkbox"
+            checked={wait.anyKey}
+            title={tips.playAlong.anyKey}
+            data-testid="rhythm-anykey"
+            onChange={(e) => {
+              onAnyKey(e.target.checked);
+            }}
+          />
+          {strings.playAlong.rhythmBar.anyKey}
+        </label>
         <span className="spacer" />
         <MidiControls
           wait={wait}
@@ -302,6 +316,11 @@ export function WaitResult({
         <span data-testid="rhythm-result-accuracy">
           {strings.playAlong.rhythmBar.accuracy(accuracy)}
         </span>
+        {wait.anyKey && (
+          <span title={tips.playAlong.anyKey} data-testid="rhythm-result-timing-only">
+            {strings.playAlong.rhythmBar.timingOnly}
+          </span>
+        )}
         {allBias !== null && (
           <span title={tips.playAlong.bias} data-testid="rhythm-result-bias" data-bias-ms={allBias}>
             {biasLine(allBias)}

@@ -377,3 +377,16 @@ an ending that has its own repeats) differ.
   the notes are split **By hand** and each hand has at least 8 hits, a second line gives each hand
   (`🫱 Right hand: rush 20 ms · 🫲 Left hand: drag 35 ms`); By part never shows it, because parts are not hands. The tip
   says the figure includes any delay in your keyboard or speakers: there is no calibration. Nothing is stored.
+  **👆 Any key** (4 Dec 2026, [ADR 0024](../adr/0024-wait-for-me.md)): a checkbox in the Rhythm bar, off to start with,
+  remembered per file and person like the other play-along settings and shown only while Rhythm is on (so it is there in
+  Fewer controls too; the label is short, the tip carries the full name). With it on, any key (any note on a MIDI
+  keyboard, an on-screen key, a computer piano letter) counts: a tap takes the closest target in its window whatever its
+  pitch and judges every pitch of that target with the one grade and offset, so a chord is one tap and one grade. A tap
+  with no target in its window is wrong. Two quick taps cannot both take one target: the second goes to the next target
+  in reach or is wrong. A tap sounds the target's written pitches, released with the key, and a wrong tap is silent; the
+  hit pills are drawn over the target's pitches, not the key pressed. Space, K and every other shortcut keep their
+  meaning, loops, speed, seek and transposing work as before, and the timing bias, heat and the clean-pass gate read the
+  passes unchanged. **A pass played on any key never raises a hard bit's best speed** (overall or for a hand), so bests
+  still mean "I played the notes": the pass record carries `anyKey` (a pass is marked when any tap in it was judged on any
+  key, or the mode was on when it ended) and `raisesBest` says no. The result card adds **👆 Timing only** while the box
+  is ticked. No shortcut. Keys pressed while nothing is playing sound as themselves, as in every mode.

@@ -144,6 +144,24 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   and waits for the server to hold the cleared entry. Not covered: a screenshot of the strip, which has to be looked at
   after a build.
 
+- Any key counts in Rhythm (4 Dec 2026, tests committed before the code; [ADR 0024](../adr/0024-wait-for-me.md)):
+  `apps/web/test/rhythm-session.test.ts` ("any key counts": a key outside the chord pressed in time is a hit; one tap
+  judges every pitch of a chord with one grade and offset, each against its written note, with one pop per target pitch;
+  a tap with no target in its window is wrong and leaves the targets; two quick taps never both hit one target; a tap goes
+  to the closest open target; switching off goes back to matching the pitch; a pass is marked `anyKey` when a tap in it
+  was judged on any key, or the mode was on when it closed, and a pass on the right keys is not; the timing bias takes
+  eight any-key taps unchanged). `apps/web/test/pass-record.test.ts` (`raisesBest` is false only for an any-key pass).
+  `packages/shared/test/play-along-prefs.test.ts` (old prefs read as off, a non-boolean refused).
+  `apps/web/test/rhythm-loop.test.ts` (the real hook and `PianoPlayer`: a tap on a key outside the chord sounds the
+  target's written pitch and key up lets that pitch go; a stray tap is wrong and silent; with nothing playing a key
+  sounds as itself). `e2e/wait-for-me.spec.ts`: the box is only there while Rhythm is on, a pitch not in the chord
+  pressed at the chord's own play position raises perfect + good by the chord's three notes with `data-wrong` at 0, the
+  card says "Timing only" and loses it when unticked; a hard bit looped at 50% keeps its best at 0% over two any-key
+  passes and rises to 50% once the box is unticked (`playLoopTwice` takes an `anyPitch` to press that key instead of the
+  chord). Not covered: that the box fits the Rhythm bar's row without wrapping at 1440 x 900 (not measured; the
+  falling notes only have to stay in view), and the sound of a tap, which is asserted through `keyDown`/`keyUp`, not
+  heard.
+
 **Bugs found by reading the code, each with a test seen red first (4 Dec 2026):**
 
 - Rhythm loop (`apps/web/test/rhythm-loop.test.ts`, and the last test in `e2e/wait-for-me.spec.ts`): the real hook and
