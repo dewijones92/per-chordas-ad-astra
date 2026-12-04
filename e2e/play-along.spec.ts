@@ -10,8 +10,11 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   CLICK_PITCHES,
   clickBar,
+  clickTimes,
+  gaps,
   sampleClock,
   watchCountIns,
+  watchGapLogs,
   createPiece,
   eventuallyInRemote,
   openLibrary,
@@ -759,6 +762,75 @@ test('drums play the beat instead of the click, count the bar in with side stick
   await expect(page.getByTestId('playalong-drums')).toBeChecked();
   await expect(page.getByTestId('playalong-click')).not.toBeChecked();
   await expect(page.getByTestId('playalong-per-beat')).toBeVisible();
+});
+
+test('the gap click is silent for the bars you choose, counts from the loop start, and is remembered', async ({
+  page,
+}) => {
+  const voices = await watchVoices(page);
+  const logs = watchGapLogs(page);
+  await createPiece(page, 'Gap Waltz', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles(waltzMscz());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await page.getByTestId('playalong-countin').uncheck();
+  const gap = page.getByTestId('playalong-gap');
+  const gapPlay = page.getByTestId('playalong-gap-play');
+  const gapMute = page.getByTestId('playalong-gap-mute');
+
+  await expect(gap).toHaveCount(0);
+  await page.getByTestId('playalong-click').check();
+  await expect(gap).not.toBeChecked();
+  await expect(gapPlay).toHaveCount(0);
+  await gap.check();
+  await expect(gapPlay).toHaveValue('2');
+  await expect(gapMute).toHaveValue('2');
+  await gapPlay.fill('1');
+  await gapMute.fill('1');
+
+  await page.getByTestId('playalong-play').click();
+  await expect(page.getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(async () => clickTimes(await voices()).length, { timeout: 15_000 })
+    .toBeGreaterThanOrEqual(4);
+  await page.getByTestId('playalong-play').click();
+  const steps = gaps(clickTimes(await voices()));
+  const beat = steps[0] ?? 0;
+  expect(beat).toBeGreaterThan(0.1);
+  expect(steps[1]).toBeCloseTo(beat, 1);
+  expect(steps[2]).toBeCloseTo(4 * beat, 1);
+  await expect
+    .poll(() => logs.slice(0, 2), { timeout: 5_000 })
+    .toEqual([
+      { state: 'silent', bar: 2 },
+      { state: 'sounding', bar: 3 },
+    ]);
+
+  await page.getByRole('button', { name: tips.playAlong.toStart }).click();
+  await expect(page.getByTestId('playalong-canvas')).toHaveAttribute('data-position', '0.000');
+  await dragBars(page, 1, 2);
+  const strip = page.getByTestId('playalong-bars');
+  const cell = Number(await strip.getAttribute('data-cell-width'));
+  await expect.poll(() => position(page), { timeout: 5_000 }).toBeGreaterThan(0.5);
+  const loopStart = await position(page);
+  await strip.click({ position: { x: cell * 2.5, y: 10 } });
+  await expect.poll(() => position(page), { timeout: 5_000 }).toBeGreaterThan(loopStart + 0.5);
+  const before = logs.length;
+  await page.getByTestId('playalong-play').click();
+  await expect
+    .poll(() => logs.slice(before, before + 2), { timeout: 15_000 })
+    .toEqual([
+      { state: 'silent', bar: 3 },
+      { state: 'sounding', bar: 2 },
+    ]);
+  await page.getByTestId('playalong-play').click();
+
+  await page.reload();
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await expect(gap).toBeChecked();
+  await expect(gapPlay).toHaveValue('1');
+  await expect(gapMute).toHaveValue('1');
+  await page.getByTestId('playalong-click').uncheck();
+  await expect(gap).toHaveCount(0);
 });
 
 test('pausing while the piano is still loading stops it from starting', async ({ page }) => {

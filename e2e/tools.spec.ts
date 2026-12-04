@@ -1,5 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { CLICK_PITCHES, eventuallyInRemote, remoteLog, watchVoices } from './support/helpers.ts';
+import {
+  CLICK_PITCHES,
+  clickTimes,
+  eventuallyInRemote,
+  gaps,
+  remoteLog,
+  watchVoices,
+} from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 test('the metronome ticks and can be stopped', async ({ page }) => {
@@ -82,6 +89,77 @@ test('the metronome can play a drum beat instead of the click, in a groove that 
     (t) => t.includes('"sound": "click"') && t.includes('"bpm": 80'),
   );
   expect(remoteLog().join('\n')).toMatch(/Metronome: .*sound drums → click/);
+});
+
+test('the gap click goes quiet for the bars you choose while the beats keep moving, and is remembered', async ({
+  page,
+}) => {
+  const voices = await watchVoices(page);
+  await page.goto('/tools');
+  await page.waitForLoadState('networkidle');
+  const startBpm =
+    (await page.getByTestId('metronome-bpm').locator('.bpm-number').textContent()) ?? '80';
+  const enabled = page.getByTestId('metronome-gap-enabled');
+  const play = page.getByTestId('metronome-gap-play');
+  const mute = page.getByTestId('metronome-gap-mute');
+  const now = page.getByTestId('metronome-gap-now');
+  const beatsPerBar = await page.locator('[data-testid="metronome-beats"] .beat').count();
+  const heardClicks = async () => clickTimes(await voices());
+  const gapInRemote = (want: { enabled: boolean; play: number; mute: number }) =>
+    eventuallyInRemote('settings.json', (text) => {
+      try {
+        const gap = (JSON.parse(text) as { metronome?: { gap?: typeof want } }).metronome?.gap;
+        return gap?.enabled === want.enabled && gap.play === want.play && gap.mute === want.mute;
+      } catch {
+        return false;
+      }
+    });
+
+  await expect(enabled).not.toBeChecked();
+  await expect(now).toHaveCount(0);
+  await page.locator('.tempo-slider').fill('240');
+  await enabled.check();
+  await expect(play).toHaveValue('2');
+  await expect(mute).toHaveValue('2');
+  await play.fill('1');
+  await mute.fill('2');
+
+  await page.getByTestId('metronome-toggle').click();
+  await page.waitForFunction(
+    (text) => document.querySelector('[data-testid="metronome-gap-now"]')?.textContent === text,
+    strings.metronome.gapNow(1, 2),
+  );
+  await page.waitForFunction(
+    (text) => document.querySelector('[data-testid="metronome-gap-now"]')?.textContent === text,
+    strings.metronome.gapNow(2, 2),
+  );
+  await expect(now).toHaveClass(/metronome-gap-silent/);
+  await expect
+    .poll(async () => (await heardClicks()).length, { timeout: 10_000 })
+    .toBeGreaterThanOrEqual(2 * beatsPerBar);
+  const played = Number(await page.getByTestId('metronome-beats').getAttribute('data-played'));
+  await page.getByTestId('metronome-toggle').click();
+  await expect(now).toHaveCount(0);
+
+  const steps = gaps(await heardClicks());
+  const beat = steps[0] ?? 0;
+  expect(beat).toBeGreaterThan(0.1);
+  expect(steps.slice(0, beatsPerBar - 1).every((s) => Math.abs(s - beat) < 0.02)).toBe(true);
+  expect(steps[beatsPerBar - 1]).toBeCloseTo((2 * beatsPerBar + 1) * beat, 1);
+  expect(played).toBeGreaterThan(2 * beatsPerBar + beatsPerBar);
+
+  await gapInRemote({ enabled: true, play: 1, mute: 2 });
+  expect(remoteLog().join('\n')).toMatch(/Metronome: .*gap\./);
+  await page.reload();
+  await expect(enabled).toBeChecked();
+  await expect(play).toHaveValue('1');
+  await expect(mute).toHaveValue('2');
+
+  await enabled.uncheck();
+  await play.fill('2');
+  await page.locator('.tempo-slider').fill(startBpm.trim());
+  await gapInRemote({ enabled: false, play: 2, mute: 2 });
+  await eventuallyInRemote('settings.json', (t) => t.includes(`"bpm": ${startBpm.trim()}`));
 });
 
 test('the tuner hears an A2 from the microphone', async ({ page }) => {

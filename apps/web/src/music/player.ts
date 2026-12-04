@@ -1,5 +1,18 @@
-import type { CountIn, PerBeat, Subdivision } from '@pcaa/shared';
-import { countInFor, type PerfClick, type PerfNote, type Performance } from './performance.ts';
+import {
+  DEFAULT_GAP_CLICK,
+  type CountIn,
+  type GapClick,
+  type PerBeat,
+  type Subdivision,
+} from '@pcaa/shared';
+import { clickGapSilent, gapAnchorBar } from './gap-click.ts';
+import {
+  barAt,
+  countInFor,
+  type PerfClick,
+  type PerfNote,
+  type Performance,
+} from './performance.ts';
 import { chooseSample, gainFor, SampleManifest, sampleFile } from './samples.ts';
 import { playClick } from '../metronome/click.ts';
 import { countInHits } from '../drums/grooves.ts';
@@ -121,6 +134,9 @@ export class PianoPlayer {
   private perBeat: PerBeat = 'auto';
   private lastLevel: Subdivision | null = null;
   private drums = false;
+  private gap: GapClick = DEFAULT_GAP_CLICK;
+  private gapFromSong = 0;
+  private gapWasSilent = false;
   private readonly perf: Performance;
   private timer: number | undefined;
   private voices = new Set<Voice>();
@@ -322,6 +338,8 @@ export class PianoPlayer {
       this.transport.speed,
     );
     const delay = count ? count.beats * count.seconds : 0;
+    this.gapFromSong = this.transport.startPoint();
+    this.gapWasSilent = false;
     this.both((t) => {
       t.play(now + delay);
     });
@@ -361,6 +379,11 @@ export class PianoPlayer {
   }
 
   seek(song: number): void {
+    this.gapFromSong = song;
+    this.moveTo(song);
+  }
+
+  private moveTo(song: number): void {
     const at = this.ctx?.currentTime ?? 0;
     this.both((t) => {
       t.seek(song, at);
@@ -426,6 +449,31 @@ export class PianoPlayer {
     this.drums = drums;
   }
 
+  setClickGap(gap: GapClick): void {
+    if (
+      gap.enabled !== this.gap.enabled ||
+      gap.play !== this.gap.play ||
+      gap.mute !== this.gap.mute
+    )
+      console.info('dewidebug play-along click gap', { ...gap });
+    this.gap = gap;
+    this.gapWasSilent = false;
+  }
+
+  private clickAllowed(click: PerfClick): boolean {
+    if (!this.gap.enabled) return true;
+    const anchor = gapAnchorBar(this.perf, this.clicks.loop, this.gapFromSong);
+    const silent = clickGapSilent(this.perf, click, this.gap, anchor);
+    if (silent !== this.gapWasSilent) {
+      this.gapWasSilent = silent;
+      console.info(`dewidebug gap click ${silent ? 'silent' : 'sounding'} from bar`, {
+        bar: barAt(this.perf, click.start + 1e-6) + 1,
+        anchor: anchor + 1,
+      });
+    }
+    return !silent;
+  }
+
   setRamp(ramp: Ramp | null): void {
     this.transport.ramp = ramp;
     this.clicks.ramp = ramp;
@@ -439,6 +487,7 @@ export class PianoPlayer {
       console.info('dewidebug play-along loop unchanged', { loop });
       return;
     }
+    if (!this.transport.loop) this.gapFromSong = this.position();
     if (this.transport.playing) this.silence();
     if (this.heldAt !== null) this.release();
   }
@@ -450,12 +499,12 @@ export class PianoPlayer {
 
   setTranspose(semitones: number): void {
     this.transpose = semitones;
-    if (this.transport.playing) this.seek(this.position());
+    if (this.transport.playing) this.moveTo(this.position());
   }
 
   setInclude(include: (note: PerfNote) => boolean): void {
     this.include = include;
-    if (this.transport.playing) this.seek(this.position());
+    if (this.transport.playing) this.moveTo(this.position());
   }
 
   dispose(): void {
@@ -481,8 +530,10 @@ export class PianoPlayer {
         const drums = this.drums;
         const speed = this.transport.speedAt(ctx.currentTime);
         const level = (c: PerfClick) => levelAt(this.perBeat, c, speed);
-        for (const c of this.clicks.pump(ctx.currentTime, HORIZON_SECONDS, (c) =>
-          clickIsHeard(c, level(c), drums),
+        for (const c of this.clicks.pump(
+          ctx.currentTime,
+          HORIZON_SECONDS,
+          (c) => clickIsHeard(c, level(c), drums) && this.clickAllowed(c),
         )) {
           if (!this.master) continue;
           const now = level(c.note);

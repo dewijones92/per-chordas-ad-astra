@@ -1,4 +1,5 @@
 import {
+  GapClick,
   Groove,
   MetronomeSound,
   type MetronomeSave,
@@ -19,6 +20,11 @@ function normalise(raw: unknown): MetronomeSettings {
   const base = defaultSettings();
   if (raw === null || typeof raw !== 'object') return base;
   const parsed = raw as Partial<MetronomeSettings>;
+  const storedGap: unknown = parsed.gap;
+  const gap = GapClick.safeParse({
+    ...base.gap,
+    ...(storedGap !== null && typeof storedGap === 'object' ? storedGap : {}),
+  });
   return {
     ...base,
     ...parsed,
@@ -26,6 +32,7 @@ function normalise(raw: unknown): MetronomeSettings {
     trainer: { ...base.trainer, ...parsed.trainer },
     sound: MetronomeSound.catch(base.sound).parse(parsed.sound),
     groove: Groove.catch(base.groove).parse(parsed.groove),
+    gap: gap.success ? gap.data : base.gap,
   };
 }
 

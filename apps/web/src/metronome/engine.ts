@@ -1,7 +1,7 @@
 import { playClick } from './click.ts';
 import { drumHits, hitSeconds } from '../drums/grooves.ts';
 import { playDrum } from '../drums/voices.ts';
-import { TickScheduler, type MetronomeSettings, type Tick } from './scheduler.ts';
+import { tickSounds, TickScheduler, type MetronomeSettings, type Tick } from './scheduler.ts';
 
 const LOOKAHEAD_SEC = 0.12;
 const PUMP_MS = 25;
@@ -16,6 +16,7 @@ export class MetronomeEngine {
   private settings: MetronomeSettings | null = null;
   private voices = new Set<AudioScheduledSourceNode>();
   private drumStats = { hits: 0, silentTicks: 0 };
+  private gapWasSilent = false;
   volume = 0.8;
 
   get running(): boolean {
@@ -33,6 +34,7 @@ export class MetronomeEngine {
     this.settings = settings;
     this.scheduled = [];
     this.drumStats = { hits: 0, silentTicks: 0 };
+    this.gapWasSilent = false;
     console.info('dewidebug metronome start', {
       bpm: settings.bpm,
       beatsPerBar: settings.beatsPerBar,
@@ -119,6 +121,16 @@ export class MetronomeEngine {
     const ctx = this.ctx;
     if (!ctx) return;
     const settings = this.settings;
+    if (settings) {
+      const silent = !tickSounds(tick, settings);
+      if (silent !== this.gapWasSilent) {
+        this.gapWasSilent = silent;
+        console.info(`dewidebug gap click ${silent ? 'silent' : 'sounding'} from bar`, {
+          bar: tick.bar + 1,
+        });
+      }
+      if (silent) return;
+    }
     if (settings?.sound !== 'drums') {
       playClick(ctx, ctx.destination, tick.time, tick.kind, this.volume);
       return;

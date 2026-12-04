@@ -46,6 +46,13 @@ commit for every zoom step and noise in the data repo's history, which the spec 
   wrong, not part of the piece. The newest stamp wins per file, so 🧹 Clear trouble spots is a stamped empty entry
   and not a deletion. Saving the worst bars writes a hard bit, which is shared like any other.
 
+- **🤫 Gap click** (4 Dec 2026): two sets of values, one rule. The metronome's gap (`gap`: enabled, bars on, bars
+  off) is part of `settings.json` like the speed trainer, so its commit message names the field, as in
+  `gap.enabled false → true`, and settings written before it read with the default (off, two on, two off). The
+  Play-along's gap
+  (`clickGap`) is a per-file play-along preference in the resume state, per person. Both are the `GapClick` shape and
+  both call `gapSilent`, so a sounding or silent bar means the same thing on either side.
+
 ## Consequences
 
 - A tempo change on the laptop shows on the desktop the next time it loads the app (not live).

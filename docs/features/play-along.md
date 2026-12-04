@@ -285,6 +285,17 @@ keyboard from above, like the bird's-eye piano videos.
   speed box already shows the coming pass's speed. Until 10 Nov 2026 it showed the old one, so the page set the
   player back to it, which restarted the loop on the spot: every other pass lost its count-in and sped up only every
   other time.
+- **🤫 Gap** (4 Dec 2026): with 🔊 Click or 🥁 Drums on, a 🤫 Gap box appears in the loop row, and ticking it shows
+  🔊 N bars on and 🔇 M bars off (1–16 each, two and two to start). The clicks or drums play for N bars and are
+  silent for M, over and over, while the music carries on. It counts from the first bar of the loop when one is on,
+  otherwise from the bar Play started at, and a seek counts again from the bar it lands on; changing the key or the
+  parts while it plays keeps its place. The count-in always sounds. Remembered per file and per person in the
+  resume state (`clickGap`), separate from the metronome's own gap, with the same `gapSilent` rule. It is logged
+  once each time it goes silent or sounds again (`dewidebug gap click silent from bar 3`). Nothing is added to the
+  loop row while Click and Drums are both off (the row is full at 1440 px wide, and a permanent extra line broke
+  the bar-edge and falling-notes layout checks, so Dewi agreed it appears only once Click is on; Drums shows it
+  too, because the drums play on the same beats). Known edges: a one-bar loop never goes silent, because every
+  pass restarts the count; and when 🌱 Grow the loop widens backwards the count restarts from the new first bar.
 - **Hard bits** (📌): with a loop set, **Save loop as hard bit** names it (default "bars 12–16", or "bar 12 beat 3 –
   bar 16 beat 2" for a beat loop, whose beats it keeps). Saved
   hard bits are chips: click one to loop it, ✕ to forget it. Each remembers the **best speed** a whole pass

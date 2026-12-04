@@ -71,6 +71,7 @@ describe('static backend', () => {
         accentFirstBeat: true,
         sound: 'click',
         groove: 'rock',
+        gap: { enabled: false, play: 2, mute: 2 },
         trainer: { enabled: false, stepBpm: 5, everyBars: 4, maxBpm: 140 },
       },
     });

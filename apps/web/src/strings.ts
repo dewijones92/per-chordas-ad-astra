@@ -305,6 +305,7 @@ export const strings = {
     countInBar: '📏 A bar',
     countInBeats: (n: number) => `🥢 ${String(n)} ${n === 1 ? 'beat' : 'beats'}`,
     click: soundNames.click,
+    gap: '🤫 Gap',
     drums: soundNames.drums,
     perBeat: '🎶 Per beat',
     playOn: '🙋 I play on',
@@ -462,6 +463,10 @@ export const strings = {
     },
     accent: '💥 Accent 1',
     trainer: '🏋️ Speed trainer',
+    gap: '🤫 Gap click',
+    gapOn: '🔊',
+    gapOff: '🔇',
+    gapNow: (bar: number, of: number) => `🤫 Silent bar ${String(bar)} of ${String(of)}`,
   },
   looper: {
     loadingWaveform: '⏳ Loading waveform…',
@@ -742,6 +747,9 @@ export const tips = {
     countIn: 'Clicks before the music starts, and again each time a loop goes back round',
     countInLength: 'How long the count-in is: a bar, or a number of beats',
     click: 'A metronome click on every beat while it plays',
+    gap: 'Play the click for some bars, then leave it silent for some, over and over, counting from the loop start or the bar you pressed Play at, so you keep the time yourself',
+    gapPlay: 'How many bars the click plays',
+    gapMute: 'How many bars the click is silent',
     drums:
       'A drum beat on every beat while it plays, instead of the click: waltz for three beats, 6/8 for compound time, rock/pop otherwise; the count-in becomes side sticks and a hat',
     playOn: 'The instrument you play this on; guitar shows capo hints',
@@ -839,6 +847,9 @@ export const tips = {
       click: 'A plain click on every tick',
       drums: 'A drum beat; the note buttons set how busy the hi-hat is',
     },
+    gap: 'Play the click for some bars, then leave it silent for some, over and over, so you keep the time yourself; the beats keep moving while it is quiet',
+    gapPlay: 'How many bars the click plays',
+    gapMute: 'How many bars the click is silent',
     groove: 'The drum pattern; picking one sets the beats per bar to match',
     grooves: {
       rock: 'Kick on 1 and 3, snare on 2 and 4, in four',
@@ -977,6 +988,8 @@ export const units = {
   atLeast: 'at least',
   inARow: 'in a row',
   passesEach: 'passes each',
+  barsOn: 'bars on',
+  barsOff: 'bars off',
   autoWhy: {
     noPianoStaves: 'this file has no piano staves',
     pianoStaves: 'this file has its own piano staves',

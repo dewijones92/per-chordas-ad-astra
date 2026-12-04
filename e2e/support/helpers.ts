@@ -134,9 +134,19 @@ export interface Voice {
   kind: 'osc' | 'noise';
   type: string;
   hz: number;
+  at: number;
 }
 
 export const CLICK_PITCHES = [1760, 1175, 784];
+
+export const clickTimes = (voices: readonly Voice[]): number[] =>
+  voices
+    .filter((v) => v.kind === 'osc' && v.type === 'triangle' && CLICK_PITCHES.includes(v.hz))
+    .map((v) => v.at)
+    .sort((a, b) => a - b);
+
+export const gaps = (times: readonly number[]): number[] =>
+  times.slice(1).map((t, i) => t - (times[i] ?? t));
 
 export async function watchVoices(page: Page): Promise<() => Promise<Voice[]>> {
   await page.addInitScript(() => {
@@ -144,12 +154,17 @@ export async function watchVoices(page: Page): Promise<() => Promise<Voice[]>> {
     (window as unknown as { voices: Voice[] }).voices = started;
     const osc = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
-      started.push({ kind: 'osc', type: this.type, hz: Math.round(this.frequency.value) });
+      started.push({
+        kind: 'osc',
+        type: this.type,
+        hz: Math.round(this.frequency.value),
+        at: when ?? 0,
+      });
       osc.call(this, when);
     };
     const noise = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, when?: number) {
-      started.push({ kind: 'noise', type: 'noise', hz: 0 });
+      started.push({ kind: 'noise', type: 'noise', hz: 0, at: when ?? 0 });
       noise.call(this, when);
     };
   });
@@ -180,6 +195,26 @@ export function watchCountIns(page: Page): CountInLog[] {
       ?.jsonValue()
       .then((v: { at: string; beats: number; seconds: string }) => {
         seen.push({ at: Number(v.at), beats: v.beats, seconds: Number(v.seconds) });
+      });
+  });
+  return seen;
+}
+
+export interface GapLog {
+  state: 'silent' | 'sounding';
+  bar: number;
+}
+
+export function watchGapLogs(page: Page): GapLog[] {
+  const seen: GapLog[] = [];
+  page.on('console', (msg) => {
+    const state = /^dewidebug gap click (silent|sounding) from bar/.exec(msg.text())?.[1];
+    if (state !== 'silent' && state !== 'sounding') return;
+    void msg
+      .args()[1]
+      ?.jsonValue()
+      .then((v: { bar: number }) => {
+        seen.push({ state, bar: v.bar });
       });
   });
   return seen;

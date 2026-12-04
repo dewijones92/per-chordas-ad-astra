@@ -34,6 +34,22 @@ export const SpeedTrainer = z.object({
 });
 export type SpeedTrainer = z.infer<typeof SpeedTrainer>;
 
+export const GAP_MIN_BARS = 1;
+export const GAP_MAX_BARS = 16;
+export const GapClick = z.object({
+  enabled: z.boolean(),
+  play: z.int().min(GAP_MIN_BARS).max(GAP_MAX_BARS),
+  mute: z.int().min(GAP_MIN_BARS).max(GAP_MAX_BARS),
+});
+export type GapClick = z.infer<typeof GapClick>;
+export const DEFAULT_GAP_CLICK: GapClick = { enabled: false, play: 2, mute: 2 };
+
+export function gapSilent(bar: number, gap: GapClick): boolean {
+  if (!gap.enabled) return false;
+  const cycle = gap.play + gap.mute;
+  return ((bar % cycle) + cycle) % cycle >= gap.play;
+}
+
 export const MetronomeSettings = z.object({
   bpm: z.number().min(MIN_BPM).max(MAX_BPM),
   beatsPerBar: z.int().min(1).max(32),
@@ -42,6 +58,7 @@ export const MetronomeSettings = z.object({
   trainer: SpeedTrainer,
   sound: MetronomeSound.default('click'),
   groove: Groove.default('rock'),
+  gap: GapClick.default(DEFAULT_GAP_CLICK),
 });
 export type MetronomeSettings = z.infer<typeof MetronomeSettings>;
 
@@ -174,6 +191,7 @@ export const PlayAlongPrefs = z.object({
   countIn: z.boolean().default(true),
   countInBeats: CountIn.nullable().default(null),
   click: z.boolean().default(false),
+  clickGap: GapClick.default(DEFAULT_GAP_CLICK),
   halfBeats: z.boolean().default(false),
   perBeat: PerBeat.nullable().default(null),
   drums: z.boolean().default(false),
@@ -221,6 +239,7 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   countIn: true,
   countInBeats: null,
   click: false,
+  clickGap: DEFAULT_GAP_CLICK,
   halfBeats: false,
   perBeat: null,
   drums: false,

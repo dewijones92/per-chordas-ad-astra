@@ -1,10 +1,18 @@
-import { GROOVES, METRONOME_SOUNDS, type Groove } from '@pcaa/shared';
-import { MAX_BPM, MIN_BPM } from './scheduler.ts';
+import {
+  GAP_MAX_BARS,
+  GAP_MIN_BARS,
+  GROOVES,
+  METRONOME_SOUNDS,
+  type GapClick,
+  type Groove,
+} from '@pcaa/shared';
+import { MAX_BPM, MIN_BPM, silentBarOf } from './scheduler.ts';
 import { useMetronome } from './MetronomeProvider.tsx';
 import './metronome.css';
 import { pickGroove } from '../drums/grooves.ts';
 import { strings, tips, units } from '../strings.ts';
 import { Choice } from '../ui/Choice.tsx';
+import { CountInput } from '../ui/CountInput.tsx';
 import { NoteValues } from '../ui/NoteValues.tsx';
 
 export function MetronomePanel({ compact = false }: { compact?: boolean }) {
@@ -13,6 +21,16 @@ export function MetronomePanel({ compact = false }: { compact?: boolean }) {
   const beats = Array.from({ length: settings.beatsPerBar }, (_, i) => i);
   const activeBeat = m.running && m.tick ? m.tick.beat : -1;
   const liveBpm = m.running && m.tick ? m.tick.bpm : settings.bpm;
+  const { gap } = settings;
+  const silentBar = gap.enabled && m.running && m.tick ? silentBarOf(m.tick, gap) : null;
+  const setGap = (next: GapClick) => {
+    console.info('dewidebug metronome gap', {
+      play: next.play,
+      mute: next.mute,
+      enabled: next.enabled,
+    });
+    m.update({ gap: next });
+  };
 
   return (
     <section className={`metronome${compact ? ' compact' : ''}`} aria-label={tips.metronome.panel}>
@@ -153,6 +171,19 @@ export function MetronomePanel({ compact = false }: { compact?: boolean }) {
           />
           <span>{strings.metronome.accent}</span>
         </label>
+        {compact && (
+          <label className="row small-field" title={tips.metronome.gap}>
+            <input
+              type="checkbox"
+              checked={gap.enabled}
+              data-testid="metronome-gap-enabled"
+              onChange={(e) => {
+                setGap({ ...gap, enabled: e.target.checked });
+              }}
+            />
+            <span>{strings.metronome.gap}</span>
+          </label>
+        )}
       </div>
 
       {!compact && (
@@ -224,6 +255,69 @@ export function MetronomePanel({ compact = false }: { compact?: boolean }) {
               />
             </label>
           </div>
+        </details>
+      )}
+
+      {!compact && (
+        <details className="metronome-gap" open={gap.enabled}>
+          <summary>
+            <label
+              className="row small-field"
+              title={tips.metronome.gap}
+              onClick={(e) => {
+                e.stopPropagation();
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={gap.enabled}
+                data-testid="metronome-gap-enabled"
+                onChange={(e) => {
+                  setGap({ ...gap, enabled: e.target.checked });
+                }}
+              />
+              <span>{strings.metronome.gap}</span>
+            </label>
+          </summary>
+          <div className="row metronome-gap-fields">
+            <label className="row small-field">
+              <span className="muted">{strings.metronome.gapOn}</span>
+              <CountInput
+                value={gap.play}
+                min={GAP_MIN_BARS}
+                max={GAP_MAX_BARS}
+                label={tips.metronome.gapPlay}
+                testId="metronome-gap-play"
+                onChange={(play) => {
+                  setGap({ ...gap, play });
+                }}
+              />
+              <span className="muted">{units.barsOn}</span>
+            </label>
+            <label className="row small-field">
+              <span className="muted">{strings.metronome.gapOff}</span>
+              <CountInput
+                value={gap.mute}
+                min={GAP_MIN_BARS}
+                max={GAP_MAX_BARS}
+                label={tips.metronome.gapMute}
+                testId="metronome-gap-mute"
+                onChange={(mute) => {
+                  setGap({ ...gap, mute });
+                }}
+              />
+              <span className="muted">{units.barsOff}</span>
+            </label>
+          </div>
+          {gap.enabled && m.running && (
+            <div
+              className={`metronome-gap-now${silentBar ? ' metronome-gap-silent' : ''}`}
+              data-testid="metronome-gap-now"
+              role="status"
+            >
+              {silentBar ? strings.metronome.gapNow(silentBar.bar, silentBar.of) : ''}
+            </div>
+          )}
         </details>
       )}
     </section>

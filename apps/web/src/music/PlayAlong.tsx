@@ -22,6 +22,8 @@ import {
   playModeOf,
   countInOf,
   COUNT_IN_MAX_BEATS,
+  GAP_MAX_BARS,
+  GAP_MIN_BARS,
   roundSpeed,
   SHUFFLE_MAX_PASSES,
   SHUFFLE_MIN_PASSES,
@@ -1227,6 +1229,11 @@ export function PlayAlong({
     player?.setClick(prefs.click || prefs.drums, perBeat, prefs.drums);
   }, [player, prefs.click, perBeat, prefs.drums]);
 
+  const { enabled: gapEnabled, play: gapPlay, mute: gapMute } = prefs.clickGap;
+  useEffect(() => {
+    player?.setClickGap({ enabled: gapEnabled, play: gapPlay, mute: gapMute });
+  }, [player, gapEnabled, gapPlay, gapMute]);
+
   const baseBpm = perf?.baseBpm ?? null;
   useEffect(() => {
     const flushed = practice.attach(
@@ -2348,6 +2355,49 @@ export function PlayAlong({
                 updatePrefs((p) => ({ ...p, perBeat: next }));
               }}
             />
+          </span>
+        )}
+        {(prefs.click || prefs.drums) && (
+          <label className="playalong-field" title={tips.playAlong.gap}>
+            <input
+              type="checkbox"
+              checked={prefs.clickGap.enabled}
+              data-testid="playalong-gap"
+              onChange={(e) => {
+                const enabled = e.target.checked;
+                console.info('dewidebug play-along gap toggled', { enabled });
+                updatePrefs((p) => ({ ...p, clickGap: { ...p.clickGap, enabled } }));
+              }}
+            />
+            {strings.playAlong.gap}
+          </label>
+        )}
+        {(prefs.click || prefs.drums) && prefs.clickGap.enabled && (
+          <span className="playalong-field">
+            <span className="playalong-label">{strings.metronome.gapOn}</span>
+            <CountInput
+              value={prefs.clickGap.play}
+              min={GAP_MIN_BARS}
+              max={GAP_MAX_BARS}
+              label={tips.metronome.gapPlay}
+              testId="playalong-gap-play"
+              onChange={(play) => {
+                updatePrefs((p) => ({ ...p, clickGap: { ...p.clickGap, play } }));
+              }}
+            />
+            <span className="muted">{units.barsOn}</span>
+            <span className="playalong-label">{strings.metronome.gapOff}</span>
+            <CountInput
+              value={prefs.clickGap.mute}
+              min={GAP_MIN_BARS}
+              max={GAP_MAX_BARS}
+              label={tips.metronome.gapMute}
+              testId="playalong-gap-mute"
+              onChange={(mute) => {
+                updatePrefs((p) => ({ ...p, clickGap: { ...p.clickGap, mute } }));
+              }}
+            />
+            <span className="muted">{units.barsOff}</span>
           </span>
         )}
         <label className="playalong-field" title={tips.playAlong.grow}>

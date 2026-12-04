@@ -1,4 +1,11 @@
-import { MAX_BPM, MIN_BPM, type MetronomeSettings } from '@pcaa/shared';
+import {
+  DEFAULT_GAP_CLICK,
+  gapSilent,
+  MAX_BPM,
+  MIN_BPM,
+  type GapClick,
+  type MetronomeSettings,
+} from '@pcaa/shared';
 
 export type { MetronomeSettings, SpeedTrainer, Subdivision } from '@pcaa/shared';
 export { MAX_BPM, MIN_BPM };
@@ -31,7 +38,16 @@ export const defaultSettings = (): MetronomeSettings => ({
   trainer: { enabled: false, stepBpm: 5, everyBars: 4, maxBpm: 160 },
   sound: 'click',
   groove: 'rock',
+  gap: { ...DEFAULT_GAP_CLICK },
 });
+
+export const tickSounds = (tick: Tick, settings: MetronomeSettings): boolean =>
+  !gapSilent(tick.bar, settings.gap);
+
+export function silentBarOf(tick: Tick, gap: GapClick): { bar: number; of: number } | null {
+  if (!gapSilent(tick.bar, gap)) return null;
+  return { bar: (tick.bar % (gap.play + gap.mute)) - gap.play + 1, of: gap.mute };
+}
 
 export function bpmForBar(settings: MetronomeSettings, bar: number): number {
   const { trainer } = settings;

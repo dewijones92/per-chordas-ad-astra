@@ -94,14 +94,26 @@
   gap: 4px;
 }
 
-.trainer summary {
+.trainer summary,
+.metronome-gap summary {
   cursor: pointer;
   list-style: none;
 }
 
-.trainer-fields {
+.trainer-fields,
+.metronome-gap-fields {
   margin-top: 8px;
   align-items: flex-end;
+}
+
+.metronome-gap-now {
+  min-height: 1.4em;
+  margin-top: 6px;
+  font-weight: 700;
+}
+
+.metronome-gap-silent {
+  color: var(--coral);
 }
 
 .metronome.compact .bpm-number {
