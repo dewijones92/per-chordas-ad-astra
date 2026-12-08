@@ -238,7 +238,9 @@ keyboard from above, like the bird's-eye piano videos.
   colour and the span in the full one. A span with none of your notes counts as clean. Remembered per file and per
   person (`grow`, `growBy`, `growDir`; the span itself is not). **Layout**: the loop row is already full at 1440 px
   with a beat loop, and an extra line pushed the falling notes off the screen and failed `bar-edge.spec.ts`, so the
-  box is a bare 🌱 at the end of that row (its full name is the accessible label and the tip), the readout shares the
+  box is a short **🌱 Grow** at the end of that row (8 Dec 2026, Dewi: a bare 🌱 did not say what it was; the full
+  "Grow the loop" was tried first and wrapped the row, so it stays two words and nothing else was added to the row;
+  the full name is the accessible label and the tip), the readout shares the
   loop label's line and nothing was added that shows while the box is unticked. In Fewer controls the readout stays on
   the play bar and the box and choices are in the hidden settings. No shortcut.
   **🔀 Shuffle** (4 Dec 2026, [ADR 0025](../adr/0025-practise-today.md) and

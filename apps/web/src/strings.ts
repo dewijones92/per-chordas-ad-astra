@@ -289,7 +289,7 @@ export const strings = {
       `⏸️ Not clean (${String(accuracy)}%): staying at ${String(percent)}%`,
     cleanBack: (accuracy: number, percent: number) =>
       `⏪ Not clean (${String(accuracy)}%): back to ${String(percent)}%`,
-    grow: '🌱',
+    grow: '🌱 Grow',
     growBy: { beat: '🥢 1 beat', bar: '📏 1 bar' },
     growDir: { forward: '➡️ From the start', backward: '⬅️ From the end' },
     growNow: (span: string, goal: string) => `🌱 ${span} of ${goal}`,
