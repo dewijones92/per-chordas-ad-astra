@@ -218,7 +218,7 @@ keyboard from above, like the bird's-eye piano videos.
   Enter (the box applies on Enter or when you leave it, so typing 50 never plays at 5% on the way). Speed, the
   speed-up step and stop, the loop and the switch are remembered per file, on every device.
   **✅ Only after a clean pass** (the clean-pass gate, 4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md))
-  appears beside the speed-up field once **📈 Speed up each loop** is ticked, greyed out until **🎮 Rhythm** is on (it
+  appears beside the speed-up field once **📈 Speed up each loop** is ticked, greyed out until **🎮 Rhythm** or **✋ Self-check** is on (it
   used to be shown all the time, greyed out, and that extra row pushed the falling notes down the screen). Ticked, the loop only speeds up after a pass whose accuracy (hits over every note asked for plus every
   wrong key, the same figure as the Rhythm card) reached **at least** the chosen percent (90% to start with) for the
   chosen number of passes **in a row** (1 to 5), and a hard bit's best speed is only raised by such a pass. A pass that
@@ -343,9 +343,10 @@ keyboard from above, like the bird's-eye piano videos.
   commit reads "Hard bit 'The run' right hand up to 85%". Per person as before: the owner's hand bests sit in the bit's
   `bestHand`, another person's under `bestHandBy.<person>`, and each person is handed only their own as `bestHand`.
   Practise today keeps ranking on the hands-together best.
-- **🔥 Trouble spots** (4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)): in Rhythm and Wait for me the
-  bar strip shows which bars keep going wrong. A pass counts against a bar when it has a missed or wrong note (Rhythm;
-  a wrong press belongs to the bar it was pressed in), or a wrong key or a wait of 2 s or more (Wait for me). Each
+- **🔥 Trouble spots** (4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)): in Rhythm, Wait for me and
+  Self-check the bar strip shows which bars keep going wrong. A pass counts against a bar when it has a missed or wrong note (Rhythm;
+  a wrong press belongs to the bar it was pressed in), a wrong key or a wait of 2 s or more (Wait for me), or a mark
+  (Self-check). Each
   **written** bar keeps a heat, `heat · 0.7 + 0.3` after a bad play and `heat · 0.7` after a good one, with the count of
   plays, so both times through a repeat share it and one pass counts once however often it plays the bar. A bar shows
   from its second play as a coral band along the foot of its cell, under the number: 4, 8 or 12 px of the 30 px cell
@@ -359,6 +360,25 @@ keyboard from above, like the bird's-eye piano videos.
   bit already covers exactly those bars it is looped instead of saved again. It is greyed, with a tip, while no bar is
   hot. **🧹 Clear trouble spots** asks first and wipes the heat for this file. Transposing and speed do not change it, and
   a file replaced under the same name keeps its old heat until cleared. Practise today does not use it yet (backlog).
+- **✋ Self-check** (8 Dec 2026, [ADR 0035](../adr/0035-self-check.md)): a third judged mode, beside 🎹 Wait for me and
+  🎮 Rhythm, for playing on a real guitar or piano with no keyboard connected. The music keeps moving (the app plays
+  every part, as with no mode on) and **you tell it when it went wrong**: press **`;`** or the **❌ It went wrong**
+  button in the panel under the controls. Silence means clean, so a pass nobody marked is a clean pass. It is exclusive
+  with the other two (one `playMode` per file, per person: `selfcheck`), the computer keys are not a piano in it, and
+  `;` does nothing when it is off. A pass is judged exactly as in Rhythm from the gate's side: **✅ Only after a clean
+  pass** (now offered in Rhythm or Self-check, with Speed up each loop), **🌱 Grow the loop**, a hard bit's best speed and
+  🔥 Trouble spots all work unchanged because Self-check emits the same pass record. Differences: any mark makes a pass
+  not clean whatever the gate's percent (the accuracy is 0 or 100%), the verdict reads `⏸️ Not a clean pass: staying at
+60%` / `⏪ Not a clean pass: back to 55%` rather than a score, and a pass is never graded by time. The mark counts
+  against the bar you were in **0.3 s of real time before the press** (at half speed that is 0.15 s of the music), never
+  before the start of the pass; several marks in one bar are one bad bar. Every bar a pass played is a play for the heat (a clean pass cools its bars), so a bar
+  you mark twice in three plays heats up as it does in Rhythm. The panel shows what the pass playing now has
+  (`▶️ Press Play and play on your own instrument; press ; or ❌ whenever it goes wrong`, then `❌ 1 marked this pass`) and
+  the verdict of the last pass (`✅ Last pass: clean`, `❌ Last pass: 2 marked`), and carries `data-marks`, `data-last`,
+  `data-last-marks` and `data-passes` for the tests. A mark made after a wrap belongs to the **new** pass (the old one
+  has already settled and moved the speed), clamped to its first bar; a mark made while nothing plays is ignored and
+  logged. Loop ribbons and a hard bit's best speed count its whole passes as they do with no mode, because Self-check
+  never pauses the transport. Recording a take stays available.
 - **🎗️ Loop ribbons** (8 Dec 2026, [ADR 0034](../adr/0034-loop-ribbons.md)): Dewi, 8 Dec 2026: _"I use the loop function
   a lot. I'd like a visual indicator of which bits/segments I have looped and how often."_ Under the bar cells the strip
   has a ribbon row, 24 px (two 11 px lanes), so the canvas is 54 px high while **🎗️ Ribbons** in the Show row is ticked

@@ -90,7 +90,7 @@ it('holds after a pass nobody played, does not raise the best for it, then advan
   player.setLoop(LOOP);
   player.setRamp(RAMP);
   player.setWrapPlanner((_wrapAt, speed, loop) => {
-    const decision = gate.plan(speed, RAMP, loop, result.current.rhythmProbe, SETTINGS);
+    const decision = gate.plan(speed, RAMP, loop, result.current.passProbe, SETTINGS);
     decisions.push(decision);
     return decision ? { speed: decision.to, loop } : null;
   });

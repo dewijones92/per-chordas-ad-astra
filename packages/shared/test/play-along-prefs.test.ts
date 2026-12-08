@@ -20,6 +20,12 @@ describe('play-along preferences', () => {
     expect(playModeOf({ ...legacy, playMode: 'off' })).toBe('off');
   });
 
+  it('keeps the self-check mode as the saved play mode', () => {
+    const saved = PlayAlongPrefs.parse({ ...older, playMode: 'selfcheck' });
+    expect(playModeOf(saved)).toBe('selfcheck');
+    expect(playModeOf({ ...saved, waitForMe: true })).toBe('selfcheck');
+  });
+
   it('read from before chord names as off, keeping what they held', () => {
     const parsed = PlayAlongPrefs.parse(older);
     expect(parsed.chords).toBe(false);

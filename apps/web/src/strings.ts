@@ -69,6 +69,7 @@ export const strings = {
     loop: '🔁 I and N: loop from here / to here; B: loop on or off',
     compact: '🔼 C: fewer or more controls',
     take: '⏺️ Q: record a take on or off (not in Wait for me)',
+    selfCheck: '✋ ; (semicolon): in Self-check, mark the pass playing now as wrong',
     piano:
       '🎹 With Wait for me on: A W S E D F T G Y H U J play C to B (K stays play and pause); Z and X move the octave. After a click on the score they pick its drawing tools until you click the falling notes or press Play',
     fingers:
@@ -290,6 +291,8 @@ export const strings = {
       `⏸️ Not clean (${String(accuracy)}%): staying at ${String(percent)}%`,
     cleanBack: (accuracy: number, percent: number) =>
       `⏪ Not clean (${String(accuracy)}%): back to ${String(percent)}%`,
+    cleanNoMarked: (percent: number) => `⏸️ Not a clean pass: staying at ${String(percent)}%`,
+    cleanBackMarked: (percent: number) => `⏪ Not a clean pass: back to ${String(percent)}%`,
     grow: '🌱',
     growBy: { beat: '🥢 1 beat', bar: '📏 1 bar' },
     growDir: { forward: '➡️ From the start', backward: '⬅️ From the end' },
@@ -356,6 +359,7 @@ export const strings = {
     suggest: '🤖 Suggested fingering',
     waitForMe: '🎹 Wait for me',
     rhythm: '🎮 Rhythm',
+    selfCheck: '✋ Self-check',
     record: '⏺️ Record',
     myTake: '🎧 My take',
     recording: (notes: number) => `⏺️ Recording: ${String(notes)} notes`,
@@ -425,6 +429,15 @@ export const strings = {
       handBias: (right: string, left: string) => `🫱 Right hand: ${right} · 🫲 Left hand: ${left}`,
       anyKey: '👆 Any key counts',
       timingOnly: '👆 Timing only',
+    },
+    selfCheckBar: {
+      ready: '▶️ Press Play and play on your own instrument; press ; or ❌ whenever it goes wrong',
+      playing: '🎶 Playing: press ; or ❌ whenever it goes wrong; a pass with none is clean',
+      wrong: '❌ It went wrong',
+      marks: (count: number) => `❌ ${String(count)} marked this pass`,
+      lastClean: '✅ Last pass: clean',
+      lastWrong: (count: number) => `❌ Last pass: ${String(count)} marked`,
+      none: '▶️ No pass finished yet',
     },
     showHands: '🖐️ Show hands',
     suggestHelp: [
@@ -686,6 +699,10 @@ export const tips = {
       'The falling notes stop at each note or chord of yours until you play it, then carry on; play on a MIDI keyboard, the on-screen keys or your computer keyboard. With nothing muted you play every note you can see; mute a hand to play just that one, and a hidden hand is left to the app',
     rhythm:
       'Continuous rhythm mode: the music keeps moving and grades each note you play in real time as Perfect, Early, Late or Missed, tracking your streak and accuracy',
+    selfCheck:
+      'For playing on a real guitar or piano with no keyboard connected: the music keeps moving and you press ; or the ❌ button whenever you slip. A pass you marked nothing on counts as clean, so Only after a clean pass, Grow the loop, hard-bit best speeds and Trouble spots all work as they do in Rhythm',
+    selfCheckWrong:
+      'Mark the pass playing now as wrong (;). The bar you were playing about a third of a second ago is the one counted, because that is how long it takes to react, and a pass with any mark is not clean',
     record:
       'Record what you play while the piece plays, from a MIDI keyboard, the on-screen keys or your computer keyboard; it replaces the last take, and with a loop only the last pass is kept. Press again to stop, or press Pause; Q does the same',
     recordNotInWait:
@@ -745,10 +762,10 @@ export const tips = {
     rampNext: (percent: number) => `Next loop pass will play at ${String(percent)}%`,
     rampDone: 'The speed has reached your target, so every pass from here plays at it',
     clean:
-      'Speed up only after a pass you played cleanly, and raise the best speed of a hard bit only for such a pass. Needs Rhythm and Speed up each loop',
-    cleanNeedsRhythm: 'Switch on Rhythm and Speed up each loop to use this',
+      'Speed up only after a pass you played cleanly, and raise the best speed of a hard bit only for such a pass. Needs Rhythm or Self-check, and Speed up each loop',
+    cleanNeedsRhythm: 'Switch on Rhythm or Self-check, and Speed up each loop, to use this',
     cleanAccuracy:
-      'How much of the pass counts as clean, in percent: the notes you hit on time or nearly on time, out of every note you were asked for and every wrong key',
+      'How much of the pass counts as clean, in percent: the notes you hit on time or nearly on time, out of every note you were asked for and every wrong key. In Self-check any mark makes a pass not clean, so this does not apply',
     cleanRuns: 'How many clean passes in a row it takes before the loop speeds up',
     cleanMiss: 'What a pass that was not clean does to the speed',
     cleanMisses: {
@@ -761,7 +778,7 @@ export const tips = {
     growBy: 'How much each clean pass adds to the part of the loop that plays',
     growDir: 'Add bars or beats after the start of the loop, or before its end',
     growUnjudged:
-      'With no Rhythm or Wait for me on, nothing judges a pass, so the loop grows after every pass',
+      'With no Rhythm, Wait for me or Self-check on, nothing judges a pass, so the loop grows after every pass',
     shuffle:
       'Play your hard bits in a shuffled order, each one for the number of passes you choose and then the next, without stopping. Every bit comes up once before any comes round again. Picking a bit, changing the loop or pressing this again turns it off',
     shuffleStop:
@@ -830,7 +847,7 @@ export const tips = {
     hardBitBeats: (fromBar: number, fromBeat: number, toBar: number, toBeat: number) =>
       `Loop bar ${String(fromBar)} beat ${String(fromBeat)} to bar ${String(toBar)} beat ${String(toBeat)}`,
     forget: (name: string) => `Forget ${name}`,
-    heat: 'Colour the bars you keep getting wrong on the bar strip. A missed or wrong note in Rhythm, or a wrong key or a wait of two seconds or more in Wait for me, counts against a bar. It shows once the bar has been played twice and fades as you play it well. It only fills in while Rhythm or Wait for me is on, and is kept for you on every device',
+    heat: 'Colour the bars you keep getting wrong on the bar strip. A missed or wrong note in Rhythm, a wrong key or a wait of two seconds or more in Wait for me, or a mark you press in Self-check, counts against a bar. It shows once the bar has been played twice and fades as you play it well. It only fills in while Rhythm, Wait for me or Self-check is on, and is kept for you on every device',
     heatCell: (level: number, plays: number) =>
       `Trouble level ${String(level)} of 3 after ${String(plays)} plays`,
     ribbons:
@@ -839,7 +856,7 @@ export const tips = {
       `Looped ${String(passes)} ${passes === 1 ? 'time' : 'times'}, ${String(today)} today. Last looped ${last}. Fastest whole round ${String(top)}%`,
     ribbonBitCount: (passes: number) => `Whole rounds looped: ${String(passes)}`,
     saveWorstEmpty:
-      'No bar has been marked as a trouble spot yet. Play a bar in Rhythm or Wait for me a few times and the bars you get wrong show up on the bar strip',
+      'No bar has been marked as a trouble spot yet. Play a bar in Rhythm, Wait for me or Self-check a few times and the bars you get wrong show up on the bar strip',
     parts: 'Parts',
     show: (part: string) => `Show ${part}`,
     hide: (part: string) => `Hide ${part}`,

@@ -1139,7 +1139,7 @@ export function PlayAlong({
     () => ({ accuracy: prefs.cleanAccuracy, runs: prefs.cleanRuns, miss: prefs.cleanMiss }),
     [prefs.cleanAccuracy, prefs.cleanRuns, prefs.cleanMiss],
   );
-  const cleanReady = playMode === 'rhythm' && prefs.ramp;
+  const cleanReady = (playMode === 'rhythm' || playMode === 'selfcheck') && prefs.ramp;
   const cleanActive = cleanReady && prefs.cleanGate;
   const settleClean = useCallback(
     (pass: PassRecord) => {
@@ -1211,7 +1211,7 @@ export function PlayAlong({
     recorder: armed && recordAllowed ? recorder : null,
     playing,
   });
-  const rhythmProbe = wait.rhythmProbe;
+  const passProbe = wait.passProbe;
   const waitMine = wait.isMine;
   const memoryConcealed = useMemo(
     () => (waitMine ? concealedFrom(wait.concealFrom, waitMine) : null),
@@ -1224,7 +1224,7 @@ export function PlayAlong({
         : null,
     [memoryConcealed, perf, lanes, waitMine],
   );
-  const { jumpTo: waitJumpTo, beforePlay: waitBeforePlay, passCheck } = wait;
+  const { jumpTo: waitJumpTo, beforePlay: waitBeforePlay, passCheck, markWrong } = wait;
 
   useEffect(() => {
     if (!player || !lanes) return;
@@ -1333,7 +1333,7 @@ export function PlayAlong({
         speed,
         { step: prefs.rampStep, target: prefs.rampTarget, mode: prefs.rampMode },
         loop,
-        rhythmProbe,
+        passProbe,
         cleanSettings,
       );
     setCleanShown(null);
@@ -1387,7 +1387,7 @@ export function PlayAlong({
         return next ? { speed, loop: next } : null;
       }
       if (!cleanActive) return null;
-      const decision = cleanGate.plan(speed, ramp, loop, rhythmProbe, cleanSettings);
+      const decision = cleanGate.plan(speed, ramp, loop, passProbe, cleanSettings);
       setCleanShown(decision ? { decision, loop } : null);
       return decision ? { speed: decision.to, loop } : null;
     });
@@ -1410,7 +1410,7 @@ export function PlayAlong({
     passCheck,
     cleanGate,
     cleanSettings,
-    rhythmProbe,
+    passProbe,
     prefs.rampStep,
     prefs.rampTarget,
     prefs.rampMode,
@@ -2032,6 +2032,14 @@ export function PlayAlong({
       } else if (shortcut === 'recordTake') {
         if (e.repeat) return;
         toggleRecord('key');
+      } else if (shortcut === 'selfCheckWrong') {
+        if (e.repeat) return;
+        if (playMode !== 'selfcheck') {
+          console.info('dewidebug self-check key ignored: Self-check is not on', { playMode });
+          return;
+        }
+        e.preventDefault();
+        markWrong();
       }
     };
     document.addEventListener('keydown', onKey);
@@ -2047,6 +2055,8 @@ export function PlayAlong({
     toggleLoopOn,
     toggleCompact,
     toggleRecord,
+    markWrong,
+    playMode,
     perf,
     player,
     prefs.position,
@@ -2291,6 +2301,20 @@ export function PlayAlong({
         <button
           type="button"
           className="btn small ghost"
+          aria-pressed={playMode === 'selfcheck'}
+          title={tips.playAlong.selfCheck}
+          data-testid="playalong-selfcheck"
+          onClick={() => {
+            const next = playMode === 'selfcheck' ? 'off' : 'selfcheck';
+            console.info('dewidebug play-along mode', { mode: next });
+            updatePrefs((p) => ({ ...p, playMode: next, waitForMe: false }));
+          }}
+        >
+          {strings.playAlong.selfCheck}
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
           aria-pressed={armed && recordAllowed}
           disabled={!recordAllowed}
           title={recordAllowed ? tips.playAlong.record : tips.playAlong.recordNotInWait}
@@ -2478,7 +2502,7 @@ export function PlayAlong({
                   data-accuracy={accuracyPercent(verdict)}
                   title={tips.playAlong.cleanVerdict(accuracyPercent(verdict))}
                 >
-                  {verdictText(verdict)}
+                  {verdictText(verdict, playMode === 'selfcheck')}
                 </span>
               ) : (
                 !shuffling && (

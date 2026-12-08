@@ -146,3 +146,4 @@ next)`, `WaitSession.wrap(loop, now, next)`; both default `next` to the loop, so
   `barBadness` already counts it.
 - Not built, deliberately: a `'pause'` pass end. Pausing leaves the pass open and the next Play closes it as a jump,
   so a pass abandoned by pausing and then leaving the page is not counted by anything that reads pass records.
+- **A third session emits records: Self-check** (8 Dec 2026, [ADR 0035](0035-self-check.md)). `SelfCheckSession` closes a pass at the same moments as the other two and emits one judgement per bar, `wrong` on a marked bar, with `selfCheck: true` on the record; `passAccuracy` is then 0 or 1, so the gate, clean-only Grow, hard-bit best speeds and Trouble spots need no change beyond reading a different probe (`CleanProbe` is picked by mode).

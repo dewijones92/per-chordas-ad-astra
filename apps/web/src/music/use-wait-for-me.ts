@@ -27,6 +27,7 @@ import {
   type PassRecord,
   type TimingBias,
 } from './pass-record.ts';
+import { SelfCheckSession, type SelfCheckScore, type SelfCheckView } from './self-check.ts';
 import type { Loop } from './transport.ts';
 import { playerLanes, WaitSession, waitTargets, type WaitStats } from './wait-for-me.ts';
 
@@ -63,9 +64,19 @@ export interface WaitForMe {
   reset: () => void;
   advanceRhythm: (position: number, nowMs: number) => void;
   activePops: (nowMs: number) => HitPop[];
-  rhythmProbe: CleanProbe;
+  passProbe: CleanProbe;
   passCheck: (loop: Loop, accuracy: number) => PassCheck | null;
+  selfCheck: SelfCheckView;
+  markWrong: () => void;
 }
+
+const EMPTY_SELF_CHECK: SelfCheckView = {
+  marks: 0,
+  last: null,
+  lastMarks: 0,
+  passes: 0,
+  finished: false,
+};
 
 const EMPTY_WAIT_STATS: WaitStats = {
   targets: 0,
@@ -129,6 +140,7 @@ export function useWaitForMe(options: {
   }, [player]);
   const [waitSession] = useState(() => new WaitSession(undefined, () => speedRef.current()));
   const [rhythmSession] = useState(() => new RhythmSession());
+  const [selfCheckSession] = useState(() => new SelfCheckSession(() => speedRef.current()));
   const onPassRef = useRef(onPass);
   useEffect(() => {
     onPassRef.current = onPass;
@@ -143,13 +155,19 @@ export function useWaitForMe(options: {
     };
     waitSession.onPass = forward;
     rhythmSession.onPass = forward;
+    selfCheckSession.onPass = forward;
     return () => {
       waitSession.onPass = null;
       rhythmSession.onPass = null;
+      selfCheckSession.onPass = null;
     };
-  }, [waitSession, rhythmSession]);
+  }, [waitSession, rhythmSession, selfCheckSession]);
   const waitVersion = useSyncExternalStore(waitSession.subscribe, waitSession.getVersion);
   const rhythmVersion = useSyncExternalStore(rhythmSession.subscribe, rhythmSession.getVersion);
+  const selfCheckVersion = useSyncExternalStore(
+    selfCheckSession.subscribe,
+    selfCheckSession.getVersion,
+  );
   const [tick, setTick] = useState(0);
   const [midi, setMidi] = useState<MidiStatus>({ state: 'off' });
   const [micWanted, setMicWanted] = useState(false);
@@ -206,7 +224,22 @@ export function useWaitForMe(options: {
     });
   }, [bias]);
 
-  const active = mode !== 'off';
+  const selfCheckView = useMemo(
+    () => selfCheckSession.view(selfCheckVersion),
+    [selfCheckSession, selfCheckVersion],
+  );
+  const selfScore = useMemo<SelfCheckScore | null>(
+    () =>
+      mode === 'selfcheck' && perf
+        ? {
+            bars: perf.bars,
+            onsets: [...new Set(perf.notes.map((n) => n.start))].sort((a, b) => a - b),
+          }
+        : null,
+    [mode, perf],
+  );
+
+  const active = mode === 'wait' || mode === 'rhythm';
   const isMine = useMemo(() => {
     if (!active || !lanes) return null;
     const mine = playerLanes(
@@ -254,22 +287,35 @@ export function useWaitForMe(options: {
         waitSession.suspend(performance.now());
       };
     }
-    const gate: PlayGate = {
-      limit: () => null,
-      wrapped: () => undefined,
-      looped: (ended, next) => {
-        rhythmSession.passEnded(ended, performance.now(), next);
-      },
-      held: () => undefined,
-      ended: () => {
-        rhythmSession.finish(player.position(), player.speedNow(), performance.now());
-      },
-    };
+    const gate: PlayGate =
+      mode === 'selfcheck'
+        ? {
+            limit: () => null,
+            wrapped: () => undefined,
+            looped: (ended, next) => {
+              selfCheckSession.passEnded(ended, next);
+            },
+            held: () => undefined,
+            ended: () => {
+              selfCheckSession.finish(player.position());
+            },
+          }
+        : {
+            limit: () => null,
+            wrapped: () => undefined,
+            looped: (ended, next) => {
+              rhythmSession.passEnded(ended, performance.now(), next);
+            },
+            held: () => undefined,
+            ended: () => {
+              rhythmSession.finish(player.position(), player.speedNow(), performance.now());
+            },
+          };
     player.setGate(gate);
     return () => {
       player.setGate(null);
     };
-  }, [mode, player, waitSession, rhythmSession]);
+  }, [mode, player, waitSession, rhythmSession, selfCheckSession]);
 
   useEffect(() => {
     if (mode !== 'wait' || !player) return;
@@ -281,6 +327,11 @@ export function useWaitForMe(options: {
     if (mode !== 'rhythm' || !player) return;
     rhythmSession.setTargets(rTargets, player.position());
   }, [mode, player, rhythmSession, rTargets]);
+
+  useEffect(() => {
+    if (!selfScore || !player) return;
+    selfCheckSession.setScore(selfScore, player.position());
+  }, [player, selfCheckSession, selfScore]);
 
   useEffect(() => {
     rhythmSession.setAnyPitch(tapAnyKey);
@@ -327,7 +378,7 @@ export function useWaitForMe(options: {
         const tapping =
           currentMode === 'rhythm' && rhythmSession.anyKey && (player.judging || early);
         if (!tapping && e.source !== 'mic') heard(e.pitch, e.velocity);
-        if (currentMode === 'off') return;
+        if (currentMode !== 'wait' && currentMode !== 'rhythm') return;
         if (!player.judging && !early) {
           console.info('dewidebug play mode key not judged: not playing', {
             mode: currentMode,
@@ -461,8 +512,9 @@ export function useWaitForMe(options: {
     (song: number) => {
       if (modeRef.current === 'wait') waitSession.jumpTo(song, performance.now());
       else if (modeRef.current === 'rhythm') rhythmSession.jumpTo(song);
+      else if (modeRef.current === 'selfcheck') selfCheckSession.jumpTo(song);
     },
-    [waitSession, rhythmSession],
+    [waitSession, rhythmSession, selfCheckSession],
   );
 
   const beforePlay = useCallback(() => {
@@ -473,13 +525,29 @@ export function useWaitForMe(options: {
     } else if (modeRef.current === 'rhythm') {
       if (rhythmSession.view().finished) rhythmSession.reset();
       rhythmSession.jumpTo(player.startPosition());
+    } else if (modeRef.current === 'selfcheck') {
+      if (selfCheckSession.view().finished) selfCheckSession.reset();
+      selfCheckSession.jumpTo(player.startPosition());
     }
-  }, [player, waitSession, rhythmSession]);
+  }, [player, waitSession, rhythmSession, selfCheckSession]);
 
   const reset = useCallback(() => {
     waitSession.reset();
     rhythmSession.reset();
-  }, [waitSession, rhythmSession]);
+    selfCheckSession.reset();
+  }, [waitSession, rhythmSession, selfCheckSession]);
+
+  const markWrong = useCallback(() => {
+    if (modeRef.current !== 'selfcheck' || !player) return;
+    if (!player.judging) {
+      console.info('dewidebug self-check mark ignored: nothing is playing', {
+        active: player.active,
+      });
+      return;
+    }
+    player.deliverDueBeforeJudging();
+    selfCheckSession.mark(player.position());
+  }, [player, selfCheckSession]);
 
   const advanceRhythm = useCallback(
     (position: number, nowMs: number) => {
@@ -494,21 +562,28 @@ export function useWaitForMe(options: {
     [rhythmSession],
   );
 
-  const rhythmProbe = useMemo<CleanProbe>(
+  const passProbe = useMemo<CleanProbe>(
     () => ({
-      provisional: (to) => rhythmSession.provisional(to),
-      targetsBetween: (from, to) => rhythmSession.targetsBetween(from, to),
+      provisional: (to) =>
+        modeRef.current === 'selfcheck'
+          ? selfCheckSession.provisional(to)
+          : rhythmSession.provisional(to),
+      targetsBetween: (from, to) =>
+        modeRef.current === 'selfcheck'
+          ? selfCheckSession.targetsBetween(from, to)
+          : rhythmSession.targetsBetween(from, to),
     }),
-    [rhythmSession],
+    [rhythmSession, selfCheckSession],
   );
 
   const passCheck = useCallback(
     (loop: Loop, accuracy: number): PassCheck | null => {
-      if (modeRef.current === 'rhythm') return judgePass(loop, rhythmProbe, accuracy);
+      if (modeRef.current === 'rhythm' || modeRef.current === 'selfcheck')
+        return judgePass(loop, passProbe, accuracy);
       if (modeRef.current === 'wait') return waitSession.check(loop);
       return null;
     },
-    [rhythmProbe, waitSession],
+    [passProbe, waitSession],
   );
 
   const expectedKey = waitView.expected.join(' ');
@@ -551,7 +626,9 @@ export function useWaitForMe(options: {
     reset,
     advanceRhythm,
     activePops,
-    rhythmProbe,
+    passProbe,
     passCheck,
+    selfCheck: mode === 'selfcheck' ? selfCheckView : EMPTY_SELF_CHECK,
+    markWrong,
   };
 }

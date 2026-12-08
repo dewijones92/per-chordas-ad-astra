@@ -91,6 +91,20 @@ describe('the shortcut table', () => {
     expect(octaveShiftOf('KeyQ')).toBeNull();
   });
 
+  it('maps the semicolon to marking a self-check pass wrong, and nowhere a text box keeps it', () => {
+    expect(shortcutOf(press(';', document.body))).toBe('selfCheckWrong');
+    expect(shortcutOf(press(';', input('text')))).toBeNull();
+    expect(shortcutOf(press(';', document.createElement('select')))).toBeNull();
+    expect(shortcutOf(press(';', document.body, { ctrlKey: true }))).toBeNull();
+  });
+
+  it('keeps the semicolon off the piano letters, the drawing tools and the finger keys', () => {
+    expect(Object.keys(TOOL_KEYS)).not.toContain(';');
+    expect(computerKeyPitch('Semicolon', 60)).toBeNull();
+    expect(octaveShiftOf('Semicolon')).toBeNull();
+    expect(fingerKeyOf(press(';', document.body))).toBeNull();
+  });
+
   it('never clashes with any drawing tool key', () => {
     for (const key of Object.keys(TOOL_KEYS)) {
       expect(shortcutOf(press(key, document.body))).toBeNull();

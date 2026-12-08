@@ -150,7 +150,7 @@ export function speedPercent(speed: number): number {
   return Math.round(speed * 1000) / 10;
 }
 
-export const PLAY_MODES = ['off', 'wait', 'rhythm'] as const;
+export const PLAY_MODES = ['off', 'wait', 'rhythm', 'selfcheck'] as const;
 export const PlayMode = z.enum(PLAY_MODES);
 export type PlayMode = z.infer<typeof PlayMode>;
 

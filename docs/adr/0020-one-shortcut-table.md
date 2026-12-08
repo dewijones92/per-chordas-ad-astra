@@ -2,7 +2,7 @@
 title: One shortcut table; Space plays whatever is on screen
 status: accepted
 date: 2026-11-04
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # 0020 · One shortcut table; Space plays whatever is on screen
@@ -51,6 +51,13 @@ controls in Play-along and Score views) to the single shortcut table and ⌨️ 
 `O` (drawing ellipse) and `L` (drawing line) were intentionally avoided so the shortcut table stays completely disjoint
 from both the computer-keyboard piano (`computer-keys.ts`) and the drawing tool keys (`annotate/tools.ts`); unit tests
 enforce both disjointness invariants.
+
+## Update, 8 Dec 2026: `;` marks a Self-check pass wrong
+
+Added `;` (`selfCheckWrong`, ADR 0035) to the table and the ⌨️ Keys help. No letter was free, so it is a punctuation
+key: it is not a computer-piano key, a drawing tool key or a finger key (Backspace, Delete, Enter, Escape, 0 to 5),
+and `shortcuts.test.ts` checks all three. It only does something while ✋ Self-check is on and a pass is playing;
+otherwise it is ignored and logged.
 
 ## Update, 4 Dec 2026: `Q` records a take
 

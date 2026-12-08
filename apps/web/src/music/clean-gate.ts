@@ -56,13 +56,16 @@ export function accuracyPercent(decision: Pick<CleanDecision, 'accuracy'>): numb
   return Math.round(decision.accuracy * 100);
 }
 
-export function verdictText(decision: CleanDecision): string {
+export function verdictText(decision: CleanDecision, selfCheck = false): string {
   const percent = speedPercent(decision.to);
   if (decision.verdict === 'advance') return strings.playAlong.cleanYes(percent);
   if (decision.verdict === 'back')
-    return strings.playAlong.cleanBack(accuracyPercent(decision), percent);
-  return decision.clean
-    ? strings.playAlong.cleanRun(decision.run, decision.needs, percent)
+    return selfCheck
+      ? strings.playAlong.cleanBackMarked(percent)
+      : strings.playAlong.cleanBack(accuracyPercent(decision), percent);
+  if (decision.clean) return strings.playAlong.cleanRun(decision.run, decision.needs, percent);
+  return selfCheck
+    ? strings.playAlong.cleanNoMarked(percent)
     : strings.playAlong.cleanNo(accuracyPercent(decision), percent);
 }
 

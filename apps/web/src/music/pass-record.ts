@@ -37,6 +37,7 @@ export interface PassRecord {
   ended: PassEnd;
   judgements: readonly Judgement[];
   anyKey?: boolean;
+  selfCheck?: boolean;
 }
 
 export function raisesBest(pass: Pick<PassRecord, 'anyKey'>): boolean {
@@ -51,16 +52,20 @@ export interface PassCheck {
   empty: boolean;
 }
 
-export function passAccuracy(pass: Pick<PassRecord, 'judgements'>): number {
+export function passAccuracy(pass: Pick<PassRecord, 'judgements' | 'selfCheck'>): number {
   const total = pass.judgements.length;
   if (total === 0) return 0;
+  if (pass.selfCheck === true) return pass.judgements.some((j) => j.grade === 'wrong') ? 0 : 1;
   const hits = pass.judgements.filter(
     (j) => j.grade === 'perfect' || j.grade === 'early' || j.grade === 'late',
   ).length;
   return hits / total;
 }
 
-export function isClean(pass: Pick<PassRecord, 'judgements'>, threshold: number): boolean {
+export function isClean(
+  pass: Pick<PassRecord, 'judgements' | 'selfCheck'>,
+  threshold: number,
+): boolean {
   return pass.judgements.length > 0 && passAccuracy(pass) >= threshold - 1e-9;
 }
 

@@ -280,6 +280,45 @@ export function WaitForMeBar({
       </div>
     );
   }
+  if (wait.mode === 'selfcheck') {
+    const { selfCheck: s } = wait;
+    const bar = strings.playAlong.selfCheckBar;
+    const now = s.marks > 0 ? bar.marks(s.marks) : playing ? bar.playing : bar.ready;
+    const last =
+      s.last === null ? bar.none : s.last === 'clean' ? bar.lastClean : bar.lastWrong(s.lastMarks);
+    return (
+      <div
+        className="playalong-bar playalong-wait playalong-selfcheck"
+        title={tips.playAlong.selfCheck}
+        data-testid="selfcheck-panel"
+        data-marks={s.marks}
+        data-last={s.last ?? ''}
+        data-last-marks={s.lastMarks}
+        data-passes={s.passes}
+        data-finished={String(s.finished)}
+      >
+        <strong className="wait-now" data-testid="selfcheck-now">
+          {now}
+        </strong>
+        <button
+          type="button"
+          className="btn small"
+          title={tips.playAlong.selfCheckWrong}
+          data-testid="selfcheck-wrong"
+          onClick={wait.markWrong}
+        >
+          {bar.wrong}
+        </button>
+        <span
+          className="muted small-print"
+          data-testid="selfcheck-last"
+          data-verdict={s.last ?? ''}
+        >
+          {last}
+        </span>
+      </div>
+    );
+  }
   const { stats } = wait;
   const now = wait.waiting
     ? strings.playAlong.wait.waitingFor(
@@ -363,6 +402,7 @@ export function WaitResult({
   playing: boolean;
   onAgain: () => void;
 }) {
+  if (wait.mode === 'selfcheck') return null;
   if (wait.mode === 'rhythm') {
     const { rhythmStats: r, bias } = wait;
     const allBias = bias?.all ?? null;
