@@ -1159,6 +1159,8 @@ test('shuffle plays each hard bit for its passes, moves on at the wrap without s
   await expect(shuffle).toBeEnabled();
   await expect(page.getByTestId('hard-bits-shuffle-passes')).toHaveCount(0);
   await expect(page.getByTestId('hard-bits-shuffle-now')).toHaveCount(0);
+  const stopButton = page.getByTestId('playalong-loop').getByTestId('playalong-shuffle-stop');
+  await expect(page.getByTestId('playalong-shuffle-stop')).toHaveCount(0);
 
   await page.getByLabel('Play-along speed').fill('50');
   await page.getByTestId('playalong-ramp').check();
@@ -1177,12 +1179,17 @@ test('shuffle plays each hard bit for its passes, moves on at the wrap without s
   const barsOf = (name: string) => (name === 'Bar one' ? 'Bars 1–1' : 'Bars 2–2');
   await expect(page.getByTestId('playalong-loop')).toContainText(barsOf(firstName));
 
+  await expect(page.getByTestId('playalong-shuffle-stop')).toHaveCount(0);
   await page.getByTestId('playalong-compact').click();
   await expect(
     page.getByTestId('playalong-loop').getByTestId('hard-bits-shuffle-now'),
   ).toBeVisible();
+  await expect(stopButton).toBeVisible();
+  await expect(stopButton).toHaveText(strings.playAlong.shuffleStop);
+  await expect(stopButton).toHaveAttribute('title', tips.playAlong.shuffleStop);
   await page.getByTestId('playalong-compact').click();
   await expect(page.getByTestId('hard-bits').getByTestId('hard-bits-shuffle-now')).toBeVisible();
+  await expect(page.getByTestId('playalong-shuffle-stop')).toHaveCount(0);
 
   await page.getByTestId('playalong-play').click();
   await expect(now).not.toHaveAttribute('data-bit', first, { timeout: 15_000 });
@@ -1210,6 +1217,20 @@ test('shuffle plays each hard bit for its passes, moves on at the wrap without s
   await shuffle.click();
   await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
   await passes.fill('3');
+  const stoppedOn = (await now.innerText()).includes('Bar one') ? 'Bar one' : 'Bar two';
+  await page.getByTestId('playalong-compact').click();
+  await expect(stopButton).toBeVisible();
+  await stopButton.click();
+  await expect(now).toHaveCount(0);
+  await expect(page.getByTestId('playalong-shuffle-stop')).toHaveCount(0);
+  await expect(page.getByTestId('playalong-loop')).toContainText(barsOf(stoppedOn));
+  await page.getByTestId('playalong-compact').click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'false');
+  await expect(passes).toHaveCount(0);
+  await expect(page.getByTestId('playalong-ramp')).toBeEnabled();
+  await expect(page.getByTestId('playalong-loop')).toContainText(barsOf(stoppedOn));
+  await shuffle.click();
+  await expect(shuffle).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('playalong-clear-loop').click();
   await expect(shuffle).toHaveAttribute('aria-pressed', 'false');
   await page.getByTestId('playalong-ramp').uncheck();

@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Play-along
@@ -250,7 +250,11 @@ keyboard from above, like the bird's-eye piano videos.
   pass the next bit's loop starts, with no restart. The order is a shuffled bag of every bit (Fisher–Yates), each once
   per round, and a new round never opens with the bit just played, so a bit never repeats back to back unless it is
   the only one. The line `🔀 Name · pass 2 of 3 · 2 bits still to come` (the last bit says so) sits at the end of the
-  hard-bits row, or beside the loop text on the play bar in Fewer controls. The speed is held: "Speed up each loop" is
+  hard-bits row, or beside the loop text on the play bar in Fewer controls. That row is hidden in Fewer controls, so
+  there the line is followed by a **⏹️ Stop shuffle** button (8 Dec 2026, `playalong-shuffle-stop`; shown only while
+  shuffling in Fewer controls). It calls the same `stop` as the 🔀 button, so the loop, the speed and the place stay
+  as they are and the loop keeps going round the hard bit that was playing, and it logs
+  `dewidebug shuffle stopped from fewer controls` with the bit, pass and loop. The speed is held: "Speed up each loop" is
   greyed with a tip and its next-pass hint hidden while shuffling, and the clean-pass gate only judges, it does not
   change the speed. A bit's best speed and its "tried" stamp work as before (the pass listener matches each pass to
   its bit by the span it played). Shuffle is session state and is never saved as on. It turns off when you choose a hard

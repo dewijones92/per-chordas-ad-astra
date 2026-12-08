@@ -295,6 +295,7 @@ export const strings = {
     growNow: (span: string, goal: string) => `🌱 ${span} of ${goal}`,
     growWhole: '🌳 Whole loop',
     shuffle: '🔀 Shuffle',
+    shuffleStop: '⏹️ Stop shuffle',
     shufflePasses: '🔁',
     shuffleNow: (name: string, pass: number, of: number, left: number) =>
       `🔀 ${name} · pass ${String(pass)} of ${String(of)} · ${
@@ -758,6 +759,8 @@ export const tips = {
       'With no Rhythm or Wait for me on, nothing judges a pass, so the loop grows after every pass',
     shuffle:
       'Play your hard bits in a shuffled order, each one for the number of passes you choose and then the next, without stopping. Every bit comes up once before any comes round again. Picking a bit, changing the loop or pressing this again turns it off',
+    shuffleStop:
+      'Stop the shuffle and keep looping the hard bit that is playing now; the loop and the speed stay as they are',
     shuffleNeedsTwo: 'Save at least two hard bits to shuffle between them',
     shuffleHoldsRamp:
       'While hard bits shuffle the speed is held, so it does not speed up each loop',

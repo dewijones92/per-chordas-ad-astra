@@ -2003,6 +2003,28 @@ export function PlayAlong({
         </span>
       )}
       {prefs.compact && shuffleLine}
+      {prefs.compact && shuffling && (
+        <button
+          type="button"
+          className="btn small ghost"
+          title={tips.playAlong.shuffleStop}
+          data-testid="playalong-shuffle-stop"
+          onClick={() => {
+            console.info('dewidebug shuffle stopped from fewer controls', {
+              bit: shuffleSnapshot.bit,
+              pass: shuffleSnapshot.pass,
+              passes: shuffleSnapshot.passes,
+              left: shuffleSnapshot.left,
+              loop: prefs.loop,
+              loopOn: prefs.loopOn,
+              playing,
+            });
+            shuffle.stop('the stop button in fewer controls was pressed');
+          }}
+        >
+          {strings.playAlong.shuffleStop}
+        </button>
+      )}
       <button
         type="button"
         className="btn small ghost"
