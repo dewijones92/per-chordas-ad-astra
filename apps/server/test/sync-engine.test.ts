@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SyncStatus } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { GitError } from '../src/store/git.ts';
 import { RepoGate } from '../src/store/repo-gate.ts';
 import { commitMessage, type SyncEngine } from '../src/store/sync-engine.ts';
 import { engineFor, gitIn, makeBareRemote, tempDir, waitFor } from './helpers.ts';
@@ -295,6 +296,46 @@ describe('SyncEngine against a bare remote', () => {
     await rm(join(dir, '.git', 'index.lock'));
     await waitFor(() => engine.status().phase === 'clean', 5_000);
     expect(gitIn(remote, 'log', '-1', '--format=%s', 'main').trim()).toBe('Edit F');
+    await engine.close();
+  });
+
+  it('keeps retrying a failed commit when the push in the same flush succeeds', async () => {
+    let failNextPush = false;
+    const engine = engineFor(
+      dir,
+      remote,
+      { idleMs: 60_000, retryDelaysMs: [1_000] },
+      undefined,
+      (git) => async (args) => {
+        if (failNextPush && args[0] === 'push') {
+          failNextPush = false;
+          throw new GitError(args, 1, 'simulated network outage');
+        }
+        return git(args);
+      },
+    );
+    await engine.init();
+    await waitFor(() => engine.status().phase === 'clean');
+
+    await writeFile(join(dir, 'g.txt'), 'g');
+    engine.markDirty('Edit G');
+    failNextPush = true;
+    const outage = await engine.flush('test');
+    expect(outage.phase).toBe('push-failed');
+    expect(outage.unpushedCommits).toBe(1);
+
+    await writeFile(join(dir, 'h.txt'), 'h');
+    await writeFile(join(dir, '.git', 'index.lock'), '');
+    engine.markDirty('Edit H');
+    const failed = await engine.flush('test');
+    expect(failed.phase).toBe('commit-failed');
+    expect(failed.unpushedCommits).toBe(0);
+    expect(failed.pendingChanges).toBe(1);
+    expect(failed.nextRetryAt).not.toBeNull();
+
+    await rm(join(dir, '.git', 'index.lock'));
+    await waitFor(() => engine.status().phase === 'clean', 5_000);
+    expect(gitIn(remote, 'log', '-1', '--format=%s', 'main').trim()).toBe('Edit H');
     await engine.close();
   });
 

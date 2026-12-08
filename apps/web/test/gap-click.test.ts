@@ -9,6 +9,7 @@ const FIRST_SONG_AT = FIRST_PLAY_AT + 0.06;
 const STEP_SECONDS = 0.025;
 const CLICK_HZ = [1760, 1175, 784];
 const BARS = 6;
+const BEYOND_THE_LOOP = 100;
 
 const barOf = (index: number): PerfBar => ({
   measure: index,
@@ -170,6 +171,28 @@ describe('the click in the play-along player', () => {
     player.setInclude(() => true);
     runUntil(FIRST_PLAY_AT + 3.5);
     expectClicks([FIRST_SONG_AT, FIRST_SONG_AT + 0.5, 3.12, 3.62]);
+    player.dispose();
+  });
+
+  it('does not schedule the first click of the next pass when Wait for me holds the music at the loop start', async () => {
+    const loop = { start: 2, end: 4 };
+    let limit: number | null = BEYOND_THE_LOOP;
+    const player = newPlayer();
+    player.setLoop(loop);
+    player.setGate({
+      limit: () => limit,
+      wrapped: (_ended, next) => {
+        limit = next.start;
+      },
+      looped: () => undefined,
+      held: () => undefined,
+      ended: () => undefined,
+    });
+    await player.play();
+    runUntil(FIRST_PLAY_AT + 2.3);
+
+    expect(player.held).toBe(true);
+    expectClicks([0, 0.5, 1, 1.5].map((song) => FIRST_SONG_AT + song));
     player.dispose();
   });
 

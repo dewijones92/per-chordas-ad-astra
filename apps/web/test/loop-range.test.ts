@@ -1,9 +1,11 @@
 import { makeMscx, PIANO_WALTZ } from '@pcaa/fixtures';
+import type { LoopRange } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
 import { parseScoreText } from '../src/music/load.ts';
 import {
   beatPoint,
   clampMenuPosition,
+  findLoopBySpan,
   lastBeatBefore,
   loopBetween,
   loopEnds,
@@ -121,6 +123,19 @@ describe('loops by the beat', () => {
     expect(loopFromSeconds(perf, { start: 0.2, end: 3 })).toBeNull();
     expect(loopFromSeconds(perf, { start: 0, end: 2.2 })).toBeNull();
     expect(loopFromSeconds(perf, { start: 99, end: 100 })).toBeNull();
+  });
+
+  it('finds the saved loop that plays exactly the span a pass played, whatever loop is on now', () => {
+    const first: LoopRange = { from: 0, to: 0 };
+    const second: LoopRange = { from: 1, to: 1 };
+    const beat: LoopRange = { from: 2, to: 2, fromBeat: 1, toBeat: 2 };
+    const saved = [first, second, beat];
+
+    expect(findLoopBySpan(perf, saved, { start: 0, end: 1.5 })).toBe(first);
+    expect(findLoopBySpan(perf, saved, { start: 1.5, end: 3 })).toBe(second);
+    expect(findLoopBySpan(perf, saved, { start: 3.5, end: 4 })).toBe(beat);
+    expect(findLoopBySpan(perf, saved, { start: 0, end: 3 })).toBeUndefined();
+    expect(findLoopBySpan(perf, [], { start: 0, end: 1.5 })).toBeUndefined();
   });
 
   it('clamps the loop context menu inside viewport bounds', () => {

@@ -146,6 +146,70 @@ it('ramps at the wrap as before when no planner is set', async () => {
   player.dispose();
 });
 
+it('still holds for Wait for me after a pause cut a scheduled wrap short', async () => {
+  let limit: number | null = null;
+  const wrapped = vi.fn<(ended: Loop, next: Loop) => void>();
+  const held = vi.fn<(at: number) => void>();
+  const player = new PianoPlayer(perf, vi.fn<(event: PlayerEvent) => void>());
+  player.setLoop(LOOP);
+  player.setGate({
+    limit: () => limit,
+    wrapped,
+    looped: () => undefined,
+    held,
+    ended: () => undefined,
+  });
+  await player.play();
+
+  runUntil(FIRST_WRAP_AT - 0.1);
+  expect(wrapped).toHaveBeenCalledTimes(1);
+  player.pause();
+  expect(player.held).toBe(false);
+
+  player.setLoop(null);
+  player.seek(0);
+  limit = 0.5;
+  await player.play();
+  runUntil(audio.clock.now + 1);
+  expect(player.held).toBe(true);
+  expect(held).toHaveBeenCalledTimes(1);
+  player.dispose();
+});
+
+it('does not climb a ramp step for a wrap that a pause cut short', async () => {
+  const player = new PianoPlayer(perf, vi.fn<(event: PlayerEvent) => void>());
+  player.setSpeed(0.5);
+  player.setLoop(LOOP);
+  player.setRamp({ step: 0.5, target: 1, mode: 'relative' });
+  await player.play();
+
+  runUntil(HALF_SPEED_WRAP_AT - 0.1);
+  player.pause();
+  expect(player.speed).toBe(0.5);
+
+  await player.play();
+  runUntil(audio.clock.now + 0.5);
+  expect(player.speed).toBe(0.75);
+  player.dispose();
+});
+
+it('reports a whole pass with the loop that ended even when the loop is changed before the pump delivers it', async () => {
+  const passes = vi.fn<(speed: number, loop: Loop) => void>();
+  const player = new PianoPlayer(perf, vi.fn<(event: PlayerEvent) => void>());
+  player.setLoop(LOOP);
+  player.setPassListener(passes);
+  await player.play();
+
+  runUntil(FIRST_WRAP_AT - 0.1);
+  audio.clock.now = FIRST_WRAP_AT + 0.02;
+  player.setLoop(NEXT_LOOP);
+  expect(passes).not.toHaveBeenCalled();
+
+  audio.handle.pump?.();
+  expect(passes.mock.calls).toEqual([[1, LOOP]]);
+  player.dispose();
+});
+
 it('falls back to the ramp when the planner declines to decide', async () => {
   const onEvent = vi.fn<(event: PlayerEvent) => void>();
   const planner = vi.fn(() => null);
