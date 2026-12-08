@@ -158,6 +158,10 @@ With no `DATA_REMOTE` it keeps a local-only git repo (dev mode).
 - The Pi side lives in the dot-files repo: `~/code/dot-files/per-chordas-ad-astra/` (compose file,
   `deploy.sh`, README). Secrets and data live in `/var/lib/per-chordas-ad-astra/` on the Pi, never in git.
   Read the dot-files root `CLAUDE.md` before touching anything on the Pi.
+- **Never "re-run failed jobs" for a failed Pages deploy.** The re-run uploads a second `github-pages` artifact into
+  the same run, and `deploy-pages` then fails on "Multiple artifacts named github-pages" every time. Push a new
+  commit or dispatch a fresh run instead (8 Dec 2026: the first attempt had failed with "No artifacts named
+  github-pages", a GitHub hiccup).
 
 ## Gotchas already paid for
 
