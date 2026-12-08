@@ -1040,6 +1040,7 @@ test('ringing tails let go of the keys after the strike while the notes still ri
   const canvas = page.getByTestId('playalong-canvas');
   await expect(canvas).toBeVisible();
   await expect.poll(pressed).toEqual(['48', '67']);
+  await expect(page.locator('[data-testid="notation-frame"] svg').first()).toBeVisible();
   await canvas.hover();
   const settled = async (): Promise<number> => {
     let last = await position(page);

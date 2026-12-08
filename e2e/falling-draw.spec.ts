@@ -18,6 +18,7 @@ async function blockCentre(page: Page, pitch: number): Promise<{ x: number; y: n
     .map((b) => b.split(':').map(Number))
     .find(([p]) => p === pitch);
   if (!hit) throw new Error(`no block for ${String(pitch)} in "${blocks}"`);
+  await canvas.scrollIntoViewIfNeeded();
   const box = await canvas.boundingBox();
   if (!box) throw new Error('no canvas');
   return { x: box.x + (hit[1] ?? 0), y: box.y + (hit[2] ?? 0) };
