@@ -36,6 +36,7 @@ import {
   type HardBit,
   type HardBitHand,
   type LoopRange,
+  type LoopedSpans,
   type MusicRef,
   type NewPracticeSession,
   type PlayAlongPrefs,
@@ -78,8 +79,10 @@ import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { PercentInput } from '../ui/PercentInput.tsx';
 import {
   rememberBitTried,
+  rememberLooped,
   rememberPlayAlong,
   rememberTrouble,
+  savedLooped,
   savedPlayAlong,
   savedTrouble,
   scoreKey,
@@ -98,7 +101,7 @@ import {
   type FallingView,
 } from './falling.ts';
 import { capoFor, fitRange, keyName, noteName, signedSemitones, transposeFifths } from './keys.ts';
-import { BarStrip } from './BarStrip.tsx';
+import { BarStrip, CELL_WIDTH } from './BarStrip.tsx';
 import { growProgress, isWhole } from './grow-loop.ts';
 import { useGrowLoop } from './use-grow-loop.ts';
 import { useShuffleRun } from './use-shuffle-run.ts';
@@ -109,6 +112,7 @@ import {
   loopBetween,
   loopEnds,
   loopFromPoint,
+  loopFromSeconds,
   loopOf,
   loopSpan,
   loopToPoint,
@@ -116,6 +120,7 @@ import {
   sameLoop,
   type BeatPoint,
 } from './loop-range.ts';
+import { creditSpan, layoutRibbons, rangeKey, type DrawnRibbon } from './loop-ribbons.ts';
 import { NoteValues } from '../ui/NoteValues.tsx';
 import { FallingMarks, type FallingMarksState } from './FallingMarks.tsx';
 import { suggestBySide, type HandSide } from './suggest-fingering.ts';
@@ -778,6 +783,78 @@ export function PlayAlong({
   const bitsLoaded = hardBits.data !== undefined;
   const bits = useMemo(() => hardBits.data?.files[music.file] ?? [], [hardBits.data, music.file]);
   const { setData: setHardBitsData, reload: reloadHardBits } = hardBits;
+  const [looped, setLooped] = useState<LoopedSpans>(() => savedLooped(key));
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  const pinnedKeys = useMemo(() => {
+    const keys = new Set<string>();
+    if (!perf) return keys;
+    for (const b of bits) {
+      const bitKey = rangeKey(perf.bars, loopOf(b));
+      if (bitKey) keys.add(bitKey);
+    }
+    return keys;
+  }, [perf, bits]);
+  const creditLoop = useCallback(
+    (range: LoopRange, speed: number, via: string) => {
+      if (!perf) return;
+      const at = Date.now();
+      const credit = creditSpan(savedLooped(key), perf.bars, range, speed, at, pinnedKeys);
+      if (!credit) {
+        console.info('dewidebug ribbon not counted: the range is not on the score', { range, via });
+        return;
+      }
+      rememberLooped(key, credit.spans);
+      setLooped(credit.spans);
+      setNowMs(at);
+      const label = loopRangeText(perf, range);
+      if (label) practice.notePass(label);
+      console.info('dewidebug ribbon counted', {
+        via,
+        key: credit.key,
+        outcome: credit.outcome,
+        passes: credit.passes,
+        movedFrom: credit.movedFrom,
+        dropped: credit.dropped.length,
+        speed,
+        spans: Object.keys(credit.spans).length,
+      });
+    },
+    [perf, key, pinnedKeys, practice],
+  );
+  const creditRef = useRef(creditLoop);
+  useEffect(() => {
+    creditRef.current = creditLoop;
+  }, [creditLoop]);
+  const ribbonsOn = prefs.ribbons;
+  const ribbonLoop = prefs.loop;
+  const ribbonLoopOn = prefs.loopOn;
+  const ribbonLayout = useMemo(() => {
+    if (!perf || !ribbonsOn) return null;
+    return layoutRibbons({
+      bars: perf.bars,
+      spans: looped,
+      pinned: pinnedKeys,
+      active: ribbonLoopOn ? ribbonLoop : null,
+      nowMs,
+      cellWidth: CELL_WIDTH,
+    });
+  }, [perf, ribbonsOn, looped, pinnedKeys, ribbonLoop, ribbonLoopOn, nowMs]);
+  useEffect(() => {
+    if (!ribbonLayout) {
+      console.info('dewidebug ribbons not drawn', {
+        on: ribbonsOn,
+        scoreLoaded: perf !== undefined,
+      });
+      return;
+    }
+    console.info('dewidebug ribbons laid out', {
+      stored: Object.keys(looped).length,
+      drawn: ribbonLayout.drawn.length,
+      hiddenForRoom: ribbonLayout.hidden,
+      retired: ribbonLayout.retired,
+      notOnThisScore: ribbonLayout.missing,
+    });
+  }, [ribbonLayout, ribbonsOn, perf, looped]);
   const addBit = useCallback(
     (bit: HardBit) => {
       if (!bitsLoaded) {
@@ -1075,8 +1152,37 @@ export function PlayAlong({
       if (pass.ended === 'wrap') passRaisesBest.current = raisesBest(pass);
       settleClean(pass);
       heatPass(pass);
+      if (playMode !== 'wait' || !perf) return;
+      if (pass.ended !== 'wrap') {
+        console.info('dewidebug ribbon not counted: the wait pass did not reach the loop end', {
+          index: pass.index,
+          ended: pass.ended,
+        });
+        return;
+      }
+      const span = { start: pass.from, end: pass.to };
+      const whole = shuffling
+        ? bits.some((b) => sameLoopSpan(loopSpan(perf, loopOf(b)), span))
+        : sameLoopSpan(waitLoop, span);
+      if (!whole) {
+        console.info('dewidebug ribbon not counted: the wait pass was only part of the loop', {
+          index: pass.index,
+          pass: span,
+          goal: waitLoop,
+        });
+        return;
+      }
+      const range = loopFromSeconds(perf, span);
+      if (!range) {
+        console.info('dewidebug ribbon not counted: the wait pass is not on the beat grid', {
+          index: pass.index,
+          pass: span,
+        });
+        return;
+      }
+      creditRef.current(range, pass.speed, 'wait for me pass');
     },
-    [settleClean, heatPass],
+    [settleClean, heatPass, playMode, perf, shuffling, bits, waitLoop],
   );
   useEffect(() => {
     if (playMode !== 'rhythm') passRaisesBest.current = true;
@@ -1365,6 +1471,18 @@ export function PlayAlong({
         });
         return;
       }
+      if (playMode === 'wait') {
+        console.info('dewidebug ribbon: the transport pass is left to the wait for me pass', {
+          pass: passLoop,
+        });
+      } else {
+        const passRange = perf ? loopFromSeconds(perf, passLoop) : null;
+        if (passRange) creditRef.current(passRange, speed, 'whole loop pass');
+        else
+          console.info('dewidebug ribbon not counted: the loop pass is not on the beat grid', {
+            pass: passLoop,
+          });
+      }
       const bit = shuffling
         ? bits.find((b) => perf !== undefined && sameLoopSpan(loopSpan(perf, loopOf(b)), passLoop))
         : bits.find((b) => sameLoop(b, loopNow));
@@ -1424,6 +1542,7 @@ export function PlayAlong({
     waitLoop,
     shuffling,
     perf,
+    playMode,
   ]);
 
   useEffect(() => {
@@ -1737,6 +1856,40 @@ export function PlayAlong({
     const toBar = perf.bars[loop.to]?.number ?? 0;
     saveHardBit(loop, loopRangeText(perf, loop) ?? units.loopBars(fromBar, toBar));
   }, [prefs.loop, perf, saveHardBit]);
+  const [ribbonMenu, setRibbonMenu] = useState<{ x: number; y: number; loop: LoopRange } | null>(
+    null,
+  );
+  const closeRibbonMenu = useCallback(() => {
+    setRibbonMenu(null);
+  }, []);
+  const chooseRibbon = useCallback(
+    (ribbon: DrawnRibbon) => {
+      const bit = bits.find((b) => sameLoop(b, ribbon.loop));
+      console.info('dewidebug ribbon chosen', {
+        key: ribbon.key,
+        loop: ribbon.loop,
+        hardBit: bit?.name ?? null,
+      });
+      if (bit) chooseBit(bit);
+      else chooseLoop(ribbon.loop, 'ribbon');
+    },
+    [bits, chooseBit, chooseLoop],
+  );
+  const openRibbonMenu = useCallback(
+    (ribbon: DrawnRibbon, x: number, y: number) => {
+      const saved = bits.some((b) => sameLoop(b, ribbon.loop));
+      if (saved || !bitsLoaded) {
+        console.info('dewidebug ribbon menu not opened', {
+          key: ribbon.key,
+          alreadyAHardBit: saved,
+          hardBitsLoaded: bitsLoaded,
+        });
+        return;
+      }
+      setRibbonMenu({ x, y, loop: ribbon.loop });
+    },
+    [bits, bitsLoaded],
+  );
   const worst = useMemo(() => (perf ? worstRun(perf.bars, trouble) : null), [perf, trouble]);
   const saveWorstBars = useCallback(() => {
     if (!perf || !worst) {
@@ -2678,6 +2831,8 @@ export function PlayAlong({
           const on = activeLoop(prefs);
           const active = sameLoop(on, b);
           const bitEnds = loopEnds(perf, b);
+          const bitKey = prefs.ribbons ? rangeKey(perf.bars, loopOf(b)) : null;
+          const bitPasses = bitKey === null ? 0 : (looped[bitKey]?.passes ?? 0);
           return (
             <span key={b.id} className="playalong-part" data-testid="hard-bit">
               <button
@@ -2703,6 +2858,15 @@ export function PlayAlong({
               <span className="muted small-print" data-testid="hard-bit-best">
                 {bestChip(b)}
               </span>
+              {bitPasses > 0 && (
+                <span
+                  className="muted small-print"
+                  data-testid="hard-bit-count"
+                  title={tips.playAlong.ribbonBitCount(bitPasses)}
+                >
+                  {strings.playAlong.ribbonCount(bitPasses)}
+                </span>
+              )}
               <button
                 type="button"
                 className="btn small ghost icon part-toggle"
@@ -3014,6 +3178,19 @@ export function PlayAlong({
           />
           {strings.playAlong.heat}
         </label>
+        <label className="playalong-field" title={tips.playAlong.ribbons}>
+          <input
+            type="checkbox"
+            checked={prefs.ribbons}
+            data-testid="playalong-ribbons"
+            onChange={(e) => {
+              const ribbons = e.target.checked;
+              console.info('dewidebug ribbons shown', { on: ribbons });
+              updatePrefs((p) => ({ ...p, ribbons }));
+            }}
+          />
+          {strings.playAlong.ribbons}
+        </label>
         {samples && <span className="muted small-print">{samples}</span>}
         <label className="playalong-field">
           <input
@@ -3226,6 +3403,9 @@ export function PlayAlong({
         goal={growSpan ? growGoal : null}
         loopOff={!prefs.loopOn}
         heat={prefs.heat ? trouble : null}
+        ribbons={ribbonLayout}
+        onRibbon={chooseRibbon}
+        onRibbonContextMenu={openRibbonMenu}
         onSeek={seekBar}
         onLoop={(range) => {
           chooseLoop(range, 'bar strip');
@@ -3327,6 +3507,27 @@ export function PlayAlong({
             updatePrefs((p) => ({ ...p, loop: null }));
           }}
           onClose={closeLoopMenu}
+        />
+      )}
+      {ribbonMenu && (
+        <LoopContextMenu
+          x={ribbonMenu.x}
+          y={ribbonMenu.y}
+          hasLoop={false}
+          canSaveHardBit
+          showFromTo={false}
+          onLoopFrom={closeRibbonMenu}
+          onLoopTo={closeRibbonMenu}
+          onSaveHardBit={() => {
+            const loop = ribbonMenu.loop;
+            saveHardBit(
+              loop,
+              loopRangeText(perf, loop) ??
+                units.loopBars(perf.bars[loop.from]?.number ?? 0, perf.bars[loop.to]?.number ?? 0),
+            );
+          }}
+          onClearLoop={closeRibbonMenu}
+          onClose={closeRibbonMenu}
         />
       )}
     </section>

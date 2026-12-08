@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LoopedSpans, mergeLoopedFiles } from './looped.ts';
 import { PieceView, PlayAlongPrefs, SortChoice, ViewMode } from './prefs.ts';
 
 const at = z.number().int().nonnegative();
@@ -50,6 +51,7 @@ export const ResumeState = z.object({
   bitsTried: z.record(bitKeyText, z.object({ at })).default({}),
   todayDone: z.record(bitKeyText, z.object({ at })).default({}),
   trouble: z.record(key, z.object({ at, bars: TroubleBars })).default({}),
+  looped: z.record(key, LoopedSpans).default({}),
 });
 export type ResumeState = z.output<typeof ResumeState>;
 
@@ -70,6 +72,7 @@ export const emptyResume = (): ResumeState => ({
   bitsTried: {},
   todayDone: {},
   trouble: {},
+  looped: {},
 });
 
 function newest<T extends { at: number }>(
@@ -108,5 +111,6 @@ export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
     bitsTried: newest(a.bitsTried, b.bitsTried),
     todayDone: newest(a.todayDone, b.todayDone),
     trouble: newest(a.trouble, b.trouble),
+    looped: mergeLoopedFiles(a.looped, b.looped),
   };
 }

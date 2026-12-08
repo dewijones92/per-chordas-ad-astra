@@ -171,6 +171,16 @@ export async function watchVoices(page: Page): Promise<() => Promise<Voice[]>> {
   return () => page.evaluate(() => (window as unknown as { voices: Voice[] }).voices.slice());
 }
 
+export async function barYs(page: Page): Promise<Map<number, number>> {
+  const raw = (await page.getByTestId('playalong-canvas').getAttribute('data-bars')) ?? '';
+  return new Map(
+    raw
+      .split(' ')
+      .filter(Boolean)
+      .map((b) => b.split(':').map(Number) as [number, number]),
+  );
+}
+
 export async function clickBar(page: Page, index: number): Promise<void> {
   const strip = page.getByTestId('playalong-bars');
   const cell = Number(await strip.getAttribute('data-cell-width'));

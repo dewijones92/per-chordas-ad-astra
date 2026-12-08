@@ -1,4 +1,5 @@
 import { Slug, speedPercent, type NewPracticeSession } from '@pcaa/shared';
+import { units } from '../strings.ts';
 
 export const LOG_MIN_MS = 60_000;
 export const LOG_IDLE_MS = 120_000;
@@ -9,7 +10,7 @@ export class PlayAlongLog {
   private playedMs = 0;
   private lastActivity = 0;
   private maxSpeed = 0;
-  private readonly loops: string[] = [];
+  private readonly loops = new Map<string, number>();
 
   play(now: number, speed: number): void {
     this.startedAt ??= now;
@@ -33,7 +34,11 @@ export class PlayAlongLog {
   }
 
   noteLoop(label: string): void {
-    if (!this.loops.includes(label)) this.loops.push(label);
+    if (!this.loops.has(label)) this.loops.set(label, 0);
+  }
+
+  notePass(label: string): void {
+    this.loops.set(label, (this.loops.get(label) ?? 0) + 1);
   }
 
   played(now: number): number {
@@ -55,12 +60,14 @@ export class PlayAlongLog {
     const played = this.played(now);
     const startedAt = this.startedAt;
     const speed = this.maxSpeed;
-    const loops = [...this.loops];
+    const loops = [...this.loops].map(([label, passes]) =>
+      passes > 0 ? units.loopedTimes(label, passes) : label,
+    );
     this.startedAt = null;
     this.runningSince = null;
     this.playedMs = 0;
     this.maxSpeed = 0;
-    this.loops.length = 0;
+    this.loops.clear();
     if (played < LOG_MIN_MS || startedAt === null) return null;
     const bpm = target.baseBpm === null ? null : Math.round(target.baseBpm * speed);
     const looped = loops.length > 0 ? `, looped ${loops.join(', ')}` : '';
@@ -107,6 +114,10 @@ export class PlayAlongPractice {
 
   noteLoop(label: string): void {
     this.log.noteLoop(label);
+  }
+
+  notePass(label: string): void {
+    this.log.notePass(label);
   }
 
   due(now: number): boolean {

@@ -8,6 +8,7 @@ import {
   loopBetween,
   loopEnds,
   loopFromPoint,
+  loopFromSeconds,
   loopSpan,
   loopToPoint,
   sameLoop,
@@ -104,6 +105,22 @@ describe('loops by the beat', () => {
       to: 0,
       fromBeat: 2,
     });
+  });
+
+  it('turns a span of seconds back into the loop that made it, or nothing when it is no loop of ours', () => {
+    const loops = [
+      { from: 0, to: 1 },
+      { from: 0, to: 1, fromBeat: 1 },
+      { from: 2, to: 2, fromBeat: 1, toBeat: 2 },
+      { from: 1, to: 3, fromBeat: 2, toBeat: 1 },
+    ];
+    for (const loop of loops) {
+      const span = loopSpan(perf, loop);
+      expect(span && loopFromSeconds(perf, span)).toEqual(loop);
+    }
+    expect(loopFromSeconds(perf, { start: 0.2, end: 3 })).toBeNull();
+    expect(loopFromSeconds(perf, { start: 0, end: 2.2 })).toBeNull();
+    expect(loopFromSeconds(perf, { start: 99, end: 100 })).toBeNull();
   });
 
   it('clamps the loop context menu inside viewport bounds', () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LOOPED_MERGE_CEILING } from '../src/looped.ts';
 import { emptyResume, mergeResume, ResumeState } from '../src/resume.ts';
 
 describe('mergeResume', () => {
@@ -110,6 +111,89 @@ describe('trouble spots', () => {
     expect(parse(bars(0.5, 10_000))).toThrow();
     expect(parse(bars(0.5, 1.5))).toThrow();
     expect(parse({ at: 0, bars: { 'bar two': { heat: 0.5, plays: 2 } } })).toThrow();
+  });
+});
+
+describe('loop ribbons', () => {
+  const span = (passes: number, last: number, day: string, dayPasses: number, top = 0.6) => ({
+    range: { from: 4, to: 6, bars: 3 },
+    passes,
+    top,
+    last,
+    day,
+    dayPasses,
+  });
+  const KEY = '4.0-6.0x3';
+
+  it('keeps both devices spans, and the larger count when they share one', () => {
+    const laptop = ResumeState.parse({
+      looped: {
+        'p/a.mscz': {
+          [KEY]: span(12, 1000, '2026-12-01', 4, 0.8),
+          '1.0-2.0x2': { ...span(3, 500, '2026-12-01', 3), range: { from: 1, to: 2, bars: 2 } },
+        },
+      },
+    });
+    const phone = ResumeState.parse({
+      looped: {
+        'p/a.mscz': {
+          [KEY]: span(9, 2000, '2026-12-02', 2, 0.9),
+          '8.0-9.0x2': { ...span(5, 700, '2026-12-02', 5), range: { from: 8, to: 9, bars: 2 } },
+        },
+      },
+    });
+    const merged = mergeResume(laptop, phone);
+    const file = merged.looped['p/a.mscz'] ?? {};
+    expect(Object.keys(file).sort()).toEqual(['1.0-2.0x2', KEY, '8.0-9.0x2']);
+    expect(file[KEY]).toEqual(span(12, 2000, '2026-12-02', 2, 0.9));
+    expect(mergeResume(phone, laptop)).toEqual(merged);
+  });
+
+  it('adds the same day counts as the larger, never the sum, so a resync does not double them', () => {
+    const a = ResumeState.parse({ looped: { f: { [KEY]: span(5, 100, '2026-12-03', 5) } } });
+    const b = ResumeState.parse({ looped: { f: { [KEY]: span(5, 100, '2026-12-03', 5) } } });
+    expect(mergeResume(a, b).looped['f']?.[KEY]).toEqual(span(5, 100, '2026-12-03', 5));
+  });
+
+  it('defaults to empty for older state and is kept by the schema', () => {
+    expect(ResumeState.parse({}).looped).toEqual({});
+    expect(emptyResume().looped).toEqual({});
+  });
+
+  it('rejects a key that is not a span key, a count of zero, and a day that is not a date', () => {
+    const parse = (spans: unknown) => () => ResumeState.parse({ looped: { f: spans } });
+    expect(parse({ [KEY]: span(1, 1, '2026-12-03', 1) })).not.toThrow();
+    expect(parse({ 'bars 4-6': span(1, 1, '2026-12-03', 1) })).toThrow();
+    expect(parse({ [KEY]: span(0, 1, '2026-12-03', 0) })).toThrow();
+    expect(parse({ [KEY]: span(1, 1, 'yesterday', 1) })).toThrow();
+  });
+
+  it('keeps the most recently looped spans when a merge would pass the ceiling', () => {
+    const many = (from: number, count: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => {
+          const bar = from + i;
+          return [
+            `${String(bar)}.0-${String(bar)}.0x1`,
+            {
+              range: { from: bar, to: bar, bars: 1 },
+              passes: 1,
+              top: 0.5,
+              last: bar,
+              day: '2026-12-03',
+              dayPasses: 1,
+            },
+          ];
+        }),
+      );
+    const merged = mergeResume(
+      ResumeState.parse({ looped: { f: many(0, 100) } }),
+      ResumeState.parse({ looped: { f: many(100, 100) } }),
+    );
+    const file = merged.looped['f'] ?? {};
+    expect(Object.keys(file)).toHaveLength(LOOPED_MERGE_CEILING);
+    expect(file['199.0-199.0x1']).toBeDefined();
+    expect(file['0.0-0.0x1']).toBeUndefined();
   });
 });
 

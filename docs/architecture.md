@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Architecture
@@ -36,6 +36,7 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Test MIDI files                                              | `packages/fixtures/src/midi.ts` (`makeMidi`, an independent writer of the spec) |
 | Score model (measures, notes, repeats)                       | `apps/web/src/music/model.ts`                                                   |
 | Play-along prefs, speed limits, views                        | `packages/shared/src/prefs.ts`                                                  |
+| Loop ribbons: span key, count shape, per-span merge          | `packages/shared/src/looped.ts` (ADR 0034)                                      |
 | Where a piece came from: site names, link and number parsing | `packages/shared/src/source.ts` (ADR 0028)                                      |
 | Piano samples and their licence                              | `apps/web/public/piano/manifest.json` (built by `tools/build-piano-samples.sh`) |
 | Annotation tool sizes, colours, keys                         | `apps/web/src/annotate/tools.ts`                                                |
@@ -76,7 +77,8 @@ pushing → clean | push-failed`.
   `musicxml.ts` and `midi.ts` (Standard MIDI Files) fill one `ScoreModel`; `unroll.ts` decides the bar order; `performance.ts` turns it into
   notes in seconds; `transport.ts` (pure) schedules against the audio clock; `player.ts` plays the
   Salamander samples; `falling.ts` draws the notes and keyboard; `PlayAlong.tsx` and `BarStrip.tsx` are
-  the panel. Wait for me (ADR 0024): `wait-for-me.ts` (pure targets and session), `key-input.ts` (the one seam),
+  the panel. Loop ribbons (ADR 0034): `loop-ribbons.ts` (pure: written identity, crediting a round, lane packing, hit
+  tests) feeds the ribbon row `BarStrip.tsx` draws under the bar cells. Wait for me (ADR 0024): `wait-for-me.ts` (pure targets and session), `key-input.ts` (the one seam),
   `midi-input.ts`, `computer-keys.ts`/`computer-key-input.ts`, `use-wait-for-me.ts`, `WaitForMePanel.tsx`;
   `transport.ts` can hold at a limit and `player.ts` takes a gate and plays live keys. Notation (ADR 0015): `to-musicxml.ts` converts MuseScore to MusicXML, `notation.worker.ts`
   runs Verovio, `Notation.tsx` shows it and colours what is playing; `keys.ts` `intervalFor` keeps

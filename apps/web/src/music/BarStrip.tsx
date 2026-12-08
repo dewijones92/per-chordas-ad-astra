@@ -1,13 +1,56 @@
 import type { BarHeat } from '@pcaa/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  RIBBON_EDGE,
+  RIBBON_FILL,
+  RIBBON_LANE_HEIGHT,
+  RIBBON_ROW_HEIGHT,
+  RIBBON_ROW_PAD,
+  ribbonAt,
+  ribbonsText,
+  type DrawnRibbon,
+  type RibbonLayout,
+} from './loop-ribbons.ts';
 import { heatLevel, type HeatLevel } from './pass-record.ts';
 import type { PerfBar } from './performance.ts';
-import { tips } from '../strings.ts';
+import { tips, units } from '../strings.ts';
 
 export const CELL_WIDTH = 22;
 const HEIGHT = 30;
 const HEAT_BAND_PX: Record<HeatLevel, number> = { 0: 0, 1: 4, 2: 8, 3: 12 };
 const HEAT_COLOUR = '#ff5d73';
+const RIBBON_INK = '#1d1533';
+const RIBBON_ACTIVE = '#ffc53d';
+const RIBBON_TEXT_ON_DARK = '#ffffff';
+const RIBBON_TEXT_PAD = 4;
+
+function drawRibbon(ctx: CanvasRenderingContext2D, ribbon: DrawnRibbon): void {
+  const y = HEIGHT + RIBBON_ROW_PAD + ribbon.lane * RIBBON_LANE_HEIGHT;
+  const h = RIBBON_LANE_HEIGHT - 1;
+  const w = ribbon.x1 - ribbon.x0;
+  const hollow = ribbon.state === 'hollow';
+  ctx.fillStyle = hollow ? '#ffffff' : RIBBON_FILL[ribbon.level];
+  ctx.fillRect(ribbon.x0, y, w, h);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = RIBBON_EDGE[ribbon.level];
+  if (hollow) ctx.setLineDash([3, 2]);
+  ctx.strokeRect(ribbon.x0 + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.setLineDash([]);
+  if (ribbon.pinned) {
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = RIBBON_INK;
+    ctx.strokeRect(ribbon.x0 + 1, y + 1, w - 2, h - 2);
+  }
+  if (ribbon.active) {
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = RIBBON_ACTIVE;
+    ctx.strokeRect(ribbon.x0 + 1, y + 1, w - 2, h - 2);
+  }
+  const text = units.times(ribbon.passes);
+  if (ctx.measureText(text).width + RIBBON_TEXT_PAD * 2 > w) return;
+  ctx.fillStyle = hollow || ribbon.level < 3 ? RIBBON_INK : RIBBON_TEXT_ON_DARK;
+  ctx.fillText(text, ribbon.x0 + w / 2, y + h / 2 + 0.5);
+}
 
 export function hotText(bars: readonly PerfBar[], levels: readonly HeatLevel[]): string {
   const seen = new Set<number>();
@@ -43,9 +86,12 @@ export function BarStrip({
   goal = null,
   loopOff = false,
   heat = null,
+  ribbons = null,
   onSeek,
   onLoop,
   onContextMenu,
+  onRibbon,
+  onRibbonContextMenu,
 }: {
   bars: readonly PerfBar[];
   current: number;
@@ -53,15 +99,23 @@ export function BarStrip({
   goal?: BarRange | null;
   loopOff?: boolean;
   heat?: Readonly<Record<string, BarHeat>> | null;
+  ribbons?: RibbonLayout | null;
   onSeek: (index: number) => void;
   onLoop: (range: BarRange) => void;
   onContextMenu?: (index: number, x: number, y: number) => void;
+  onRibbon?: (ribbon: DrawnRibbon) => void;
+  onRibbonContextMenu?: (ribbon: DrawnRibbon, x: number, y: number) => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ anchor: number; to: number; moved: boolean } | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
+  const [hoveredRibbon, setHoveredRibbon] = useState<DrawnRibbon | null>(null);
   const width = bars.length * CELL_WIDTH;
+  const height = HEIGHT + (ribbons ? RIBBON_ROW_HEIGHT : 0);
+  const ribbonText = useMemo(() => ribbonsText(ribbons), [ribbons]);
+  const shownRibbon =
+    ribbons?.drawn.find((r) => r.key === hoveredRibbon?.key && r.x0 === hoveredRibbon.x0) ?? null;
   const levels = useMemo(
     () => bars.map((bar) => (heat ? heatLevel(heat[String(bar.measure)]) : 0)),
     [bars, heat],
@@ -77,9 +131,9 @@ export function BarStrip({
     if (!el || !ctx) return;
     const ratio = window.devicePixelRatio || 1;
     el.width = Math.max(1, Math.floor(width * ratio));
-    el.height = Math.floor(HEIGHT * ratio);
+    el.height = Math.floor(height * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, width, HEIGHT);
+    ctx.clearRect(0, 0, width, height);
     const shown = drag?.moved ? rangeBetween(drag.anchor, drag.to) : loop;
     const goalShown = drag?.moved ? null : goal;
     ctx.font = '700 10px Nunito Variable, system-ui, sans-serif';
@@ -124,7 +178,15 @@ export function BarStrip({
         HEIGHT - 2,
       );
     }
-  }, [bars, current, loop, goal, loopOff, drag, width, levels]);
+    if (ribbons) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, HEIGHT, width, RIBBON_ROW_HEIGHT);
+      ctx.font = '700 9px Nunito Variable, system-ui, sans-serif';
+      ribbons.drawn.forEach((ribbon) => {
+        drawRibbon(ctx, ribbon);
+      });
+    }
+  }, [bars, current, loop, goal, loopOff, drag, width, height, levels, ribbons]);
 
   useEffect(() => {
     const box = scroller.current;
@@ -144,6 +206,13 @@ export function BarStrip({
     return Math.min(bars.length - 1, Math.max(0, Math.floor(x / CELL_WIDTH)));
   };
 
+  const ribbonUnder = (clientX: number, clientY: number): DrawnRibbon | null => {
+    if (!ribbons) return null;
+    const rect = canvas.current?.getBoundingClientRect();
+    if (!rect) return null;
+    return ribbonAt(ribbons.drawn, clientX - rect.left, clientY - rect.top - HEIGHT);
+  };
+
   return (
     <div className="barstrip" ref={scroller}>
       <canvas
@@ -152,11 +221,42 @@ export function BarStrip({
         data-testid="playalong-bars"
         data-cell-width={CELL_WIDTH}
         data-hot={hot}
-        title={hoveredLevel > 0 ? tips.playAlong.heatCell(hoveredLevel, hoveredPlays) : undefined}
+        data-ribbons={ribbonText}
+        data-ribbons-hidden={ribbons ? ribbons.hidden : undefined}
+        data-ribbon-row-top={ribbons ? HEIGHT : undefined}
+        title={
+          shownRibbon
+            ? shownRibbon.tooltip
+            : hoveredLevel > 0
+              ? tips.playAlong.heatCell(hoveredLevel, hoveredPlays)
+              : undefined
+        }
         aria-label={tips.playAlong.barStrip}
-        style={{ width: `${String(width)}px`, height: `${String(HEIGHT)}px` }}
+        style={{
+          width: `${String(width)}px`,
+          height: `${String(height)}px`,
+          cursor: shownRibbon ? 'pointer' : undefined,
+        }}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
+          const ribbon = ribbonUnder(e.clientX, e.clientY);
+          if (ribbon) {
+            console.info('dewidebug ribbon clicked', {
+              key: ribbon.key,
+              passes: ribbon.passes,
+              loop: ribbon.loop,
+            });
+            onRibbon?.(ribbon);
+            return;
+          }
+          const rect = e.currentTarget.getBoundingClientRect();
+          if (ribbons && e.clientY - rect.top >= HEIGHT) {
+            console.info('dewidebug ribbon row pressed with no ribbon under it', {
+              x: Math.round(e.clientX - rect.left),
+              lanes: ribbons.drawn.length,
+            });
+            return;
+          }
           e.currentTarget.setPointerCapture(e.pointerId);
           const at = indexAt(e.clientX);
           const extend = goal ?? loop;
@@ -169,6 +269,17 @@ export function BarStrip({
           setDrag({ anchor: at, to: at, moved: false });
         }}
         onContextMenu={(e) => {
+          const ribbon = ribbonUnder(e.clientX, e.clientY);
+          if (ribbon && onRibbonContextMenu) {
+            e.preventDefault();
+            console.info('dewidebug ribbon context menu', {
+              key: ribbon.key,
+              x: Math.round(e.clientX),
+              y: Math.round(e.clientY),
+            });
+            onRibbonContextMenu(ribbon, e.clientX, e.clientY);
+            return;
+          }
           if (!onContextMenu) return;
           e.preventDefault();
           const at = indexAt(e.clientX);
@@ -182,11 +293,16 @@ export function BarStrip({
         onPointerMove={(e) => {
           const at = indexAt(e.clientX);
           setHovered(at);
+          const under = drag ? null : ribbonUnder(e.clientX, e.clientY);
+          setHoveredRibbon((prev) =>
+            prev?.key === under?.key && prev?.x0 === under?.x0 ? prev : under,
+          );
           if (!drag) return;
           if (at !== drag.to) setDrag({ ...drag, to: at, moved: true });
         }}
         onPointerLeave={() => {
           setHovered(null);
+          setHoveredRibbon(null);
         }}
         onPointerUp={(e) => {
           if (!drag) return;

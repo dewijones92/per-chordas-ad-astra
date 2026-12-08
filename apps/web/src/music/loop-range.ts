@@ -97,6 +97,24 @@ export function loopSpan(
   return end > start ? { start, end } : null;
 }
 
+const SPAN_MATCH_SECONDS = 1e-3;
+
+export function loopFromSeconds(
+  perf: Performance,
+  span: { start: number; end: number },
+): LoopRange | null {
+  const first = beatPoint(perf, span.start);
+  const last = lastBeatBefore(perf, span.end);
+  if (!first || !last) return null;
+  const range = loopBetween(perf, first, last);
+  const back = loopSpan(perf, range);
+  const matches =
+    back !== null &&
+    Math.abs(back.start - span.start) < SPAN_MATCH_SECONDS &&
+    Math.abs(back.end - span.end) < SPAN_MATCH_SECONDS;
+  return matches ? range : null;
+}
+
 export function wholeBars(loop: LoopRange): boolean {
   return (loop.fromBeat ?? 0) === 0 && loop.toBeat === undefined;
 }

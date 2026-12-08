@@ -352,6 +352,30 @@ keyboard from above, like the bird's-eye piano videos.
   bit already covers exactly those bars it is looped instead of saved again. It is greyed, with a tip, while no bar is
   hot. **🧹 Clear trouble spots** asks first and wipes the heat for this file. Transposing and speed do not change it, and
   a file replaced under the same name keeps its old heat until cleared. Practise today does not use it yet (backlog).
+- **🎗️ Loop ribbons** (8 Dec 2026, [ADR 0034](../adr/0034-loop-ribbons.md)): Dewi, 8 Dec 2026: _"I use the loop function
+  a lot. I'd like a visual indicator of which bits/segments I have looped and how often."_ Under the bar cells the strip
+  has a ribbon row, 24 px (two 11 px lanes), so the canvas is 54 px high while **🎗️ Ribbons** in the Show row is ticked
+  (the default); unticked it goes back to 30 px. Each stretch you have looped is a blue ribbon from its **exact** start
+  to its **exact** end, mid-bar included, at `(bar + beat ÷ beats in the bar) × 22 px` and never narrower than 6 px, with
+  `×N` inside when it fits. **What counts is one whole round, start to end** (the best-speed rule): Plain and Rhythm
+  count a whole loop pass from the transport; Wait for me counts a settled pass that ended at the wrap and began at the
+  loop start; with Grow the loop only a pass of the whole A–B goal counts; with Shuffle each pass counts for the bit it
+  played. A pass that began part way in, was cut by a seek or jump, or changed speed does not count. **Identity is the
+  written bar plus beats and bar count**, so both times through a repeat share one count and the ribbon is drawn at
+  every place it comes. A span whose two ends are each within a beat of an existing ribbon that is not a hard bit moves
+  that ribbon to the new ends and keeps its count, so nudging an edge does not leave a trail. The count is all-time and
+  never drops; the ribbon is solid when looped in the last 14 days, hollow (dashed) from 14 to 45 days, and off the strip
+  after 45 days (still stored; it returns with its count when looped again); hard bits never fade. Four blues by count:
+  1–4 pale, 5–14 mid, 15–39 `--sky`, 40 and up deep; a hard bit has an ink outline and the loop that is on has a sun
+  border, so it never reads as the coral trouble band. Ribbons are packed greedily into the two lanes, the active loop
+  first, then hard bits, then the most recently looped (ties by key); a ribbon that fits neither lane is not drawn,
+  logged, and counted in `data-ribbons-hidden`. Hover for the count, today's count, when it was last looped and the
+  fastest whole round; click to loop that ribbon (the occurrence you clicked, or the hard bit if it is one); right-click
+  to **📌 Save as hard bit** in the shared loop menu. The hard-bit chip shows the count (`🎗️ ×23`) and the practice
+  log's note reads `looped bars 12–16 ×23`, counting this session's rounds. Kept in your resume state per file and per
+  person (at most 60 stretches), so it follows you between devices. The canvas carries
+  `data-ribbons="key:lane:x0:x1:count:solid|hollow …"` for the tests. Not in v1: the notation strip, the falling notes'
+  bar edge, the library card and the audio looper.
 - **Practice log**: play-along time logs itself (see the practice log feature).
 - **Keys**: Space or K play/pause, in the Notes and Both views, even after clicking a tick box, the slider or a
   button, or typing a speed in the % box (which takes the typed speed); holding Space plays once; `[` `]` slower/faster, `,` `.` previous/next bar, `I` / `N` loop from here / to here, `B` loop on/off, `C` fewer/more controls (also in Score view). Every shortcut is listed under ⌨️ Keys in the top bar
@@ -359,13 +383,13 @@ keyboard from above, like the bird's-eye piano videos.
 
 Files: `apps/web/src/music/*` (`mscx.ts`, `musicxml.ts` and `load.ts` read files into one model;
 `unroll.ts` decides the play order; `performance.ts` turns bars into seconds; `transport.ts` schedules;
-`player.ts` plays samples; `falling.ts` draws; `PlayAlong.tsx`, `BarStrip.tsx`), `tools/build-piano-samples.sh`,
+`player.ts` plays samples; `falling.ts` draws; `PlayAlong.tsx`, `BarStrip.tsx`; `loop-ribbons.ts`), `tools/build-piano-samples.sh`,
 `apps/web/public/piano/`, `DataRepo.addMusic`.
 
 Tests: `apps/web/test/music-parse.test.ts` (one waltz in six encodings gives identical notes),
 `midi.test.ts` (the MIDI reader), `music-play.test.ts`, `music-corpus.test.ts` (opt-in, real files and
 MuseScore's repeat orders, and the Nocturne MIDI), `apps/server/test/data-repo.test.ts`,
-`e2e/play-along.spec.ts`, `e2e/midi.spec.ts`.
+`e2e/play-along.spec.ts`, `e2e/midi.spec.ts`, `e2e/loop-ribbons.spec.ts` and `loop-ribbons.test.ts` (ribbons).
 
 Known gaps: a MIDI file's hand split is decided by the app, as for guitar scores, because MIDI does not say
 which hand plays what beyond its track order; MIDI has no notation, key spelling or ties, so notes that were tied

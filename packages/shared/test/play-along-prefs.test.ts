@@ -35,6 +35,12 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.parse({ ...older, hands: false }).hands).toBe(false);
   });
 
+  it('read from before loop ribbons as showing them, and keep them off when switched off', () => {
+    expect(PlayAlongPrefs.parse(older).ribbons).toBe(true);
+    expect(DEFAULT_PLAY_ALONG.ribbons).toBe(true);
+    expect(PlayAlongPrefs.parse({ ...older, ribbons: false }).ribbons).toBe(false);
+  });
+
   it('read from before the fixed step as a share of the current speed, and keep fixed when chosen', () => {
     expect(PlayAlongPrefs.parse(older).rampMode).toBe('relative');
     expect(PlayAlongPrefs.parse({ ...older, ramp: true, rampStep: 0.05 }).rampMode).toBe(

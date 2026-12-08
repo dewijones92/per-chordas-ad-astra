@@ -1,17 +1,7 @@
 import { makeMusicXml, PIANO_WALTZ } from '../packages/fixtures/src/index.ts';
-import { expect, test, type Page } from '@playwright/test';
-import { createPiece } from './support/helpers.ts';
+import { expect, test } from '@playwright/test';
+import { barYs, createPiece } from './support/helpers.ts';
 import { strings, tips } from '../apps/web/src/strings.ts';
-
-async function barYs(page: Page): Promise<Map<number, number>> {
-  const raw = (await page.getByTestId('playalong-canvas').getAttribute('data-bars')) ?? '';
-  return new Map(
-    raw
-      .split(' ')
-      .filter(Boolean)
-      .map((b) => b.split(':').map(Number) as [number, number]),
-  );
-}
 
 test('dragging along the bar numbers at the edge of the falling notes loops from beat to beat, or whole bars; a click goes to the bar', async ({
   page,
@@ -46,6 +36,7 @@ test('dragging along the bar numbers at the edge of the falling notes loops from
     if (!box) throw new Error('no canvas');
     return { box, at: (bar: number) => box.y + (ys.get(bar) ?? 0), count: ys.size };
   };
+  await canvas.scrollIntoViewIfNeeded();
   const first = await measure();
   expect(first.count).toBeGreaterThanOrEqual(3);
   let { box, at } = first;

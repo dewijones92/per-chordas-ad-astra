@@ -440,6 +440,8 @@ export const strings = {
     hardBitPrompt: '📌 Name this hard bit',
     forgetConfirm: (name: string) => `🗑️ Forget the hard bit “${name}”?`,
     heat: '🔥 Trouble spots',
+    ribbons: '🎗️ Ribbons',
+    ribbonCount: (passes: number) => `🎗️ ×${String(passes)}`,
     saveWorst: '🔥 Save the worst bars',
     clearHeat: '🧹 Clear trouble spots',
     clearHeatConfirm: '🧹 Forget which bars you find hard in this piece?',
@@ -831,6 +833,11 @@ export const tips = {
     heat: 'Colour the bars you keep getting wrong on the bar strip. A missed or wrong note in Rhythm, or a wrong key or a wait of two seconds or more in Wait for me, counts against a bar. It shows once the bar has been played twice and fades as you play it well. It only fills in while Rhythm or Wait for me is on, and is kept for you on every device',
     heatCell: (level: number, plays: number) =>
       `Trouble level ${String(level)} of 3 after ${String(plays)} plays`,
+    ribbons:
+      'Loop ribbons: a ribbon under the bars for each stretch you loop, from its exact start to its exact end. The number counts whole rounds, played from the first note to the last without a pause, a jump or a speed change. Darker blue means more rounds. A ribbon goes hollow after 14 days without a round and leaves the strip after 45, and it comes back with its count when you loop it again. Click one to loop it, right-click for more. Kept for you on every device',
+    ribbon: (passes: number, today: number, last: string, top: number) =>
+      `Looped ${String(passes)} ${passes === 1 ? 'time' : 'times'}, ${String(today)} today. Last looped ${last}. Fastest whole round ${String(top)}%`,
+    ribbonBitCount: (passes: number) => `Whole rounds looped: ${String(passes)}`,
     saveWorstEmpty:
       'No bar has been marked as a trouble spot yet. Play a bar in Rhythm or Wait for me a few times and the bars you get wrong show up on the bar strip',
     parts: 'Parts',
@@ -1001,6 +1008,8 @@ export const units = {
   loopBars: (from: number, to: number) => `bars ${String(from)}–${String(to)}`,
   loopBeats: (fromBar: number, fromBeat: number, toBar: number, toBeat: number) =>
     `bar ${String(fromBar)} beat ${String(fromBeat)} – bar ${String(toBar)} beat ${String(toBeat)}`,
+  times: (passes: number) => `×${String(passes)}`,
+  loopedTimes: (label: string, passes: number) => `${label} ×${String(passes)}`,
   growBars: (n: number) => (n === 1 ? 'bar' : 'bars'),
   growBeats: (n: number) => (n === 1 ? 'beat' : 'beats'),
   ago: {

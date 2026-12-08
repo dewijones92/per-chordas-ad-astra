@@ -5,6 +5,7 @@ import {
   type PieceView,
   type PlayAlongPrefs,
   emptyResume,
+  type LoopedSpans,
   mergeResume,
   ResumeState,
   SortChoice,
@@ -21,6 +22,7 @@ const KEY = 'pcaa.resume.v2';
 const PERSON_KEY = 'pcaa.resume.person';
 const PUSH_DEBOUNCE_MS = 1000;
 const NO_TROUBLE: TroubleBars = {};
+const NO_LOOPED: LoopedSpans = {};
 
 export interface ScoreSpot {
   page: number;
@@ -270,6 +272,14 @@ export function rememberTrouble(key: string, bars: TroubleBars): void {
 
 export function savedTrouble(key: string): TroubleBars {
   return readResume().trouble[key]?.bars ?? NO_TROUBLE;
+}
+
+export function rememberLooped(key: string, spans: LoopedSpans): void {
+  updateResume((s) => ({ ...s, looped: { ...s.looped, [key]: spans } }));
+}
+
+export function savedLooped(key: string): LoopedSpans {
+  return readResume().looped[key] ?? NO_LOOPED;
 }
 
 export function rememberTodayDone(key: string): void {

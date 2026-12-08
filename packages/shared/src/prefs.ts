@@ -214,6 +214,7 @@ export const PlayAlongPrefs = z.object({
   fromMemory: z.boolean().default(false),
   hands: z.boolean().default(true),
   heat: z.boolean().default(true),
+  ribbons: z.boolean().default(true),
 });
 export type PlayAlongPrefs = z.output<typeof PlayAlongPrefs>;
 export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
@@ -264,6 +265,7 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   fromMemory: false,
   hands: true,
   heat: true,
+  ribbons: true,
 };
 
 export const VIEW_MODES = ['page', 'spread', 'width'] as const;

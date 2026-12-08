@@ -8,6 +8,7 @@ export interface LoopContextMenuProps {
   y: number;
   hasLoop: boolean;
   canSaveHardBit: boolean;
+  showFromTo?: boolean;
   onLoopFrom: () => void;
   onLoopTo: () => void;
   onSaveHardBit: () => void;
@@ -20,6 +21,7 @@ export function LoopContextMenu({
   y,
   hasLoop,
   canSaveHardBit,
+  showFromTo = true,
   onLoopFrom,
   onLoopTo,
   onSaveHardBit,
@@ -78,30 +80,34 @@ export function LoopContextMenu({
       data-testid="loop-context-menu"
       style={{ left: `${String(pos.left)}px`, top: `${String(pos.top)}px` }}
     >
-      <button
-        type="button"
-        role="menuitem"
-        className="loop-menu-item"
-        data-testid="loop-menu-from"
-        onClick={() => {
-          onLoopFrom();
-          onClose();
-        }}
-      >
-        {strings.playAlong.loopFromHere}
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        className="loop-menu-item"
-        data-testid="loop-menu-to"
-        onClick={() => {
-          onLoopTo();
-          onClose();
-        }}
-      >
-        {strings.playAlong.loopToHere}
-      </button>
+      {showFromTo && (
+        <>
+          <button
+            type="button"
+            role="menuitem"
+            className="loop-menu-item"
+            data-testid="loop-menu-from"
+            onClick={() => {
+              onLoopFrom();
+              onClose();
+            }}
+          >
+            {strings.playAlong.loopFromHere}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className="loop-menu-item"
+            data-testid="loop-menu-to"
+            onClick={() => {
+              onLoopTo();
+              onClose();
+            }}
+          >
+            {strings.playAlong.loopToHere}
+          </button>
+        </>
+      )}
       {canSaveHardBit && (
         <button
           type="button"

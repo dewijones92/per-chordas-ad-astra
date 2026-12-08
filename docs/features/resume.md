@@ -1,7 +1,7 @@
 ---
 title: Resume where you left off
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Resume where you left off
@@ -23,6 +23,11 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
 - **Trouble spots** (ADR [0013](../adr/0013-where-preferences-live.md), 4 Dec 2026) keep, per music file, how hot each
   written bar is and how often it was played (`trouble`: `{ at, bars: { <measure>: { heat, plays } } }`), so the bar strip
   colours the same bars on every device. The newest stamp wins per file; clearing is a stamped empty entry.
+- **Loop ribbons** (ADR [0034](../adr/0034-loop-ribbons.md), 8 Dec 2026) keep, per music file, each stretch you loop and
+  how often (`looped`: `{ <file>: { <written key>: { range, passes, top, last, day, dayPasses } } }`). Unlike the entries
+  above they have no stamp of their own: spans merge one by one, taking the larger count and fastest speed and the later
+  `last`, so two devices that both looped a stretch never lose each other's rounds. At most 60 spans a file are written by
+  the app and a merge keeps at most 120 (the most recently looped).
 
 **Per person** (ADR 0019): with `OWNER_PERSON` set, each person signed in through the gate has their own resume
 state, so their last piece, play-along settings and zoom are their own.

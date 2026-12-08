@@ -9,10 +9,12 @@ import {
   rememberPath,
   rememberPieceScore,
   rememberScore,
+  rememberLooped,
   rememberTimer,
   rememberTrouble,
   rememberViewMode,
   rememberZoom,
+  savedLooped,
   savedTrouble,
   savedViewMode,
   savedZoom,
@@ -211,5 +213,28 @@ describe('resume store', () => {
     expect(savedTrouble(key)).toEqual({});
     expect(readResume().trouble[key]).toMatchObject({ bars: {} });
     expect(readResume().trouble[key]?.at).toBeGreaterThan(0);
+  });
+
+  it('remembers which stretches were looped per file, and they survive being parsed back', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+    const key = scoreKey('waltz', 'waltz.musicxml');
+    const span = (passes: number) => ({
+      range: { from: 4, to: 6, bars: 3 },
+      passes,
+      top: 0.7,
+      last: 1_000,
+      day: '2026-12-08',
+      dayPasses: passes,
+    });
+    expect(savedLooped(key)).toEqual({});
+    rememberLooped(key, { '4.0-6.0x3': span(2) });
+    expect(savedLooped(key)).toEqual({ '4.0-6.0x3': span(2) });
+    expect(savedLooped(scoreKey('other', 'other.musicxml'))).toEqual({});
+    expect(parseResume(JSON.stringify(readResume())).looped[key]).toEqual({
+      '4.0-6.0x3': span(2),
+    });
   });
 });

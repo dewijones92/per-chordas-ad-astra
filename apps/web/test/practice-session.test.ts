@@ -30,6 +30,26 @@ describe('PlayAlongLog', () => {
     expect(log.take(T0 + 300_000, target)).toBeNull();
   });
 
+  it('adds how many whole rounds of each stretch were looped, and starts counting afresh next time', () => {
+    const log = new PlayAlongLog();
+    log.play(T0, 0.6);
+    log.noteLoop('bars 12–16');
+    log.notePass('bars 12–16');
+    log.notePass('bars 12–16');
+    log.notePass('bar 3 beat 2 – bar 4 beat 1');
+    log.noteLoop('bars 1–2');
+    log.pause(T0 + 90_000);
+    expect(log.take(T0 + 100_000, target)?.note).toBe(
+      'Play-along: Gran Vals, looped bars 12–16 ×2, bar 3 beat 2 – bar 4 beat 1 ×1, bars 1–2, up to 60% speed',
+    );
+    log.play(T0 + 200_000, 0.6);
+    log.noteLoop('bars 12–16');
+    log.pause(T0 + 290_000);
+    expect(log.take(T0 + 300_000, target)?.note).toBe(
+      'Play-along: Gran Vals, looped bars 12–16, up to 60% speed',
+    );
+  });
+
   it('is due after two minutes paused, once a minute has been played', () => {
     const log = new PlayAlongLog();
     log.play(T0, 1);

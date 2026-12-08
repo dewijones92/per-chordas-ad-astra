@@ -145,6 +145,33 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   and waits for the server to hold the cleared entry. Not covered: a screenshot of the strip, which has to be looked at
   after a build.
 
+**Loop ribbons on the bar strip (8 Dec 2026; [ADR 0034](../adr/0034-loop-ribbons.md)):**
+
+- `apps/web/test/loop-ribbons.test.ts`: the written key of a loop (both times through a repeat share one key, a mid-bar
+  beat changes it, a whole-bar edge is no beat), `occurrencesOf` (every place a written range comes in play order, a
+  mid-bar span at both, a range that is not on the score nowhere), `creditSpan` (a count per round, the repeat sharing it,
+  the fastest speed kept, today's count restarting on a new day while the all-time count carries on, nothing for a loop
+  not on the score, a ribbon moved when the new ends are within a beat and the count kept, a new ribbon when they are
+  further or the old one is a hard bit, the closer of two near ribbons moved), `pruneSpans` (the oldest unpinned past 60,
+  never a hard bit), `ribbonLevel` (1-4, 5-14, 15-39, 40+), `ribbonStateOf` (solid to 14 days, hollow to 45, gone after,
+  a hard bit never), `ribbonX` (mid-bar x from the beat, never under 6 px), `layoutRibbons` (a ribbon at every place, the
+  active one marked, retired and off-score spans counted, lanes given to the active loop, then hard bits, then the most
+  recently looped, the rest counted as hidden, the same input always packing the same way) and the hit tests and the
+  `data-ribbons` text. `loop-range.test.ts`: `loopFromSeconds` turns a span back into the loop that made it, or nothing.
+  `practice-session.test.ts`: the practice note reads `looped bars 12–16 ×23`.
+- `packages/shared/test/resume.test.ts` ('loop ribbons'): two devices' spans both survive and the larger count wins, the
+  same day's count is the larger and never the sum, older state reads as empty, a malformed key, a zero count or a bad day
+  is refused, and a merge past 120 spans keeps the most recently looped. `play-along-prefs.test.ts`: Ribbons default on.
+  `apps/web/test/resume.test.ts`: `rememberLooped`/`savedLooped` per file.
+- `e2e/loop-ribbons.spec.ts`: a loop from bar 1 beat 2 to bar 2 beat 2 set from the bar edge, played with the count-in off,
+  gets a ribbon at 7.3 to 36.7 px that reads the number of whole rounds (the first pass, which starts before the loop,
+  is not counted), its tooltip says how often today, the server holds the count, it is still there after a reload, a click
+  on it loops it again from another loop, saving it as a hard bit shows the count on the chip, and the Ribbons tick hides
+  and shows it, taking the strip from 54 to 30 px and back. The Show row's children stay on one line at 1440 px.
+  Not covered: how it looks (to be seen after a build), the right-click menu (the context menu itself is covered by
+  `e2e/bar-edge.spec.ts`), Wait for me and Grow the loop crediting (unit-level only through `creditSpan`; the wiring is
+  one branch in `PlayAlong.tsx`).
+
 - Any key counts in Rhythm (4 Dec 2026, tests committed before the code; [ADR 0024](../adr/0024-wait-for-me.md)):
   `apps/web/test/rhythm-session.test.ts` ("any key counts": a key outside the chord pressed in time is a hit; one tap
   judges every pitch of a chord with one grade and offset, each against its written note, with one pop per target pitch;
