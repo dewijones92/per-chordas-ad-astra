@@ -156,7 +156,6 @@ export class PianoPlayer {
   private startingNow = false;
   private gate: PlayGate | null = null;
   private heldAt: number | null = null;
-  private wrapPending = false;
   private readonly liveVoices = new Set<Voice>();
   private readonly liveKeys = new Map<number, Voice>();
   private sustained = false;
@@ -179,7 +178,6 @@ export class PianoPlayer {
     this.transport.loopLead = lead;
     this.clicks.loopLead = lead;
     this.transport.onWrap = (at, seconds, ended, next) => {
-      this.wrapPending = true;
       this.liveGate?.wrapped(ended, next);
       if (seconds > 0) this.countInAt(at, this.transport.loop?.start ?? 0, this.transport.speed);
     };
@@ -241,6 +239,10 @@ export class PianoPlayer {
     return this.heldAt !== null;
   }
 
+  private get wrapPending(): boolean {
+    return this.transport.wrapScheduled;
+  }
+
   get active(): boolean {
     return this.transport.playing || this.heldAt !== null;
   }
@@ -273,7 +275,6 @@ export class PianoPlayer {
     if (this.heldAt === null || !ctx) return;
     console.info('dewidebug play-along released from the held note', { at: this.heldAt });
     this.heldAt = null;
-    this.wrapPending = false;
     const now = ctx.currentTime;
     this.both((t) => {
       t.play(now);
@@ -589,6 +590,9 @@ export class PianoPlayer {
       if (!ctx) return;
       const position = this.transport.songAt(ctx.currentTime);
       this.deliverDue(ctx.currentTime, 'pump');
+      for (const s of this.transport.pump(ctx.currentTime, HORIZON_SECONDS, this.include)) {
+        this.voice(s.note, s.when, s.duration);
+      }
       if (this.clickOn) {
         const drums = this.drums;
         const speed = this.transport.speedAt(ctx.currentTime);
@@ -621,9 +625,6 @@ export class PianoPlayer {
         }
       } else {
         this.clicks.pump(ctx.currentTime, HORIZON_SECONDS, () => false);
-      }
-      for (const s of this.transport.pump(ctx.currentTime, HORIZON_SECONDS, this.include)) {
-        this.voice(s.note, s.when, s.duration);
       }
       if (this.replaying && this.takeTransport) {
         const mine = this.takeTransport;
@@ -677,7 +678,6 @@ export class PianoPlayer {
         replaying: this.replaying,
         via,
       });
-      this.wrapPending = false;
       this.liveGate?.looped(ended, next);
       this.onEvent({ kind: 'loop', position, speed: this.transport.speedAt(now) });
     }

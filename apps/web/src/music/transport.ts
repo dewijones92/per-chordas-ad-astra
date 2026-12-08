@@ -109,7 +109,7 @@ export class Transport<T extends Timed = Timed> {
   private startsAt = 0;
   private wholePass: number | null = null;
   private passes: { ctx: number; speed: number; loop: Loop }[] = [];
-  private wraps: { ctx: number; loop: Loop; next: Loop; lead: number }[] = [];
+  private wraps: { ctx: number; loop: Loop; next: Loop; lead: number; before: number }[] = [];
   playing = false;
   speed = 1;
   loop: Loop | null = null;
@@ -157,8 +157,12 @@ export class Transport<T extends Timed = Timed> {
     this.playing = false;
     this.anchors = [];
     this.passes = [];
-    this.wraps = [];
+    this.dropWraps('pause', ctx);
     this.wholePass = null;
+  }
+
+  get wrapScheduled(): boolean {
+    return this.wraps.length > 0;
   }
 
   seek(song: number, ctx: number): void {
@@ -167,6 +171,7 @@ export class Transport<T extends Timed = Timed> {
       this.paused = target;
       return;
     }
+    this.dropWraps('seek', ctx);
     this.restartAt(target, Math.max(ctx + START_LEAD_SECONDS, this.resumesAt(ctx)), ctx);
   }
 
@@ -227,6 +232,7 @@ export class Transport<T extends Timed = Timed> {
     }
     const now = this.songAt(ctx);
     const inside = this.loop ? now >= this.loop.start && now < this.loop.end : true;
+    this.dropWraps('loop change', ctx);
     this.restartAt(inside ? now : (this.loop?.start ?? now), this.resumesAt(ctx), ctx);
     return true;
   }
@@ -286,7 +292,10 @@ export class Transport<T extends Timed = Timed> {
           );
         this.wholePass = speed;
         const lead = Math.max(0, this.loopLead?.(next.start, speed) ?? 0);
-        this.wraps = [...this.wraps, { ctx: wrapCtx, loop, next, lead }].slice(-MAX_PENDING_WRAPS);
+        this.wraps = [
+          ...this.wraps,
+          { ctx: wrapCtx, loop, next, lead, before: anchor.speed },
+        ].slice(-MAX_PENDING_WRAPS);
         if (lead > 0) this.anchors.push({ ctx: wrapCtx, song: next.start, speed: 0 });
         this.anchors.push({ ctx: wrapCtx + lead, song: next.start, speed });
         this.anchors = this.anchors.filter((a, i, all) => i >= all.length - 4 || a.ctx > ctx - 1);
@@ -347,6 +356,21 @@ export class Transport<T extends Timed = Timed> {
 
   takeWraps(ctx: number): Loop[] {
     return this.takeWrapped(ctx).map((w) => w.ended);
+  }
+
+  private dropWraps(why: string, ctx: number): void {
+    const first = this.wraps.find((w) => w.ctx > ctx);
+    if (first) {
+      console.info('dewidebug transport scheduled wrap dropped, speed back to the ending pass', {
+        why,
+        speed: this.speed,
+        back: first.before,
+        wrapAt: first.ctx.toFixed(3),
+        at: ctx.toFixed(3),
+      });
+      this.speed = first.before;
+    }
+    this.wraps = [];
   }
 
   private restartAt(song: number, ctx: number, now: number): void {

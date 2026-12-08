@@ -135,7 +135,8 @@ describe('loops by the beat', () => {
     expect(findLoopBySpan(perf, saved, { start: 1.5, end: 3 })).toBe(second);
     expect(findLoopBySpan(perf, saved, { start: 3.5, end: 4 })).toBe(beat);
     expect(findLoopBySpan(perf, saved, { start: 0, end: 3 })).toBeUndefined();
-    expect(findLoopBySpan(perf, [], { start: 0, end: 1.5 })).toBeUndefined();
+    const none: LoopRange[] = [];
+    expect(findLoopBySpan(perf, none, { start: 0, end: 1.5 })).toBeUndefined();
   });
 
   it('clamps the loop context menu inside viewport bounds', () => {

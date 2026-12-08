@@ -264,8 +264,15 @@ export class SyncEngine {
       this.unpushed = 0;
       return;
     }
-    clearTimeout(this.retryTimer);
-    this.nextRetryAt = null;
+    if (this.commitError === null) {
+      clearTimeout(this.retryTimer);
+      this.nextRetryAt = null;
+    } else {
+      this.log.info(
+        { reason, nextRetryAt: this.nextRetryAt },
+        'dewidebug sync push leaves the commit retry timer armed: a commit is still failing',
+      );
+    }
     this.activity = 'pushing';
     const { branch } = this.opts;
     try {
@@ -297,7 +304,7 @@ export class SyncEngine {
       this.unpushed = await this.countUnpushed();
       this.lastPushAt = this.now().toISOString();
       this.lastError = this.commitError;
-      this.retryAttempt = 0;
+      if (this.commitError === null) this.retryAttempt = 0;
       this.log.info({ reason, unpushed: this.unpushed }, 'dewidebug sync pushed to GitHub');
     } catch (error) {
       this.lastError = `Push failed: ${error instanceof Error ? error.message : String(error)}`;

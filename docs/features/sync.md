@@ -1,7 +1,7 @@
 ---
 title: GitHub sync, Google Drive storage and the status pill
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # Sync
@@ -54,13 +54,17 @@ the conflict still there, the status keeps the conflict message and the rebase o
 Git commands are cut off after 120 s, but a push has 15 minutes so a big backlog of tracks can finish uploading on a
 slow connection (4 Dec 2026).
 
+A failed commit is retried with the same backoff as a failed push, and a push that succeeds in the same flush no longer
+cancels that retry: the pill stays `Not committed` with a retry time, and the edits are committed on the retry instead
+of waiting for the next save (8 Dec 2026; the push cleared the timer before).
+
 `/healthz` (open, no data) returns the version and the same sync status, for the deploy check.
 Server logs (`dewidebug sync …`) record every commit, push, retry and recovery.
 
 Files: `apps/server/src/store/sync-engine.ts`, `apps/web/src/sync/*`.
 Tests: `apps/server/test/sync-engine.test.ts` (real bare remote: batching, outage then retry, rebase over
 remote edits, crash recovery, local mode, an autostash conflict and its recovery, a hand-made stash, the startup conflict
-message), every e2e that reads the remote.
+message, a failed commit still retried when the push in the same flush succeeds), every e2e that reads the remote.
 
 The data repo's `.gitignore` lists `.state/` (added by the server on start): server-side state such as
 "where you left off" lives there and is never committed.

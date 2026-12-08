@@ -1,5 +1,6 @@
 import type { LoopRange } from '@pcaa/shared';
 import { barAt, type PerfBar, type Performance } from './performance.ts';
+import { sameLoopSpan } from './transport.ts';
 
 export interface BeatPoint {
   bar: number;
@@ -113,6 +114,14 @@ export function loopFromSeconds(
     Math.abs(back.start - span.start) < SPAN_MATCH_SECONDS &&
     Math.abs(back.end - span.end) < SPAN_MATCH_SECONDS;
   return matches ? range : null;
+}
+
+export function findLoopBySpan<T extends LoopRange>(
+  perf: Performance,
+  loops: readonly T[],
+  span: { start: number; end: number },
+): T | undefined {
+  return loops.find((loop) => sameLoopSpan(loopSpan(perf, loopOf(loop)), span));
 }
 
 export function wholeBars(loop: LoopRange): boolean {

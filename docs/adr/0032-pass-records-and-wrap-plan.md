@@ -2,7 +2,7 @@
 title: Pass records, and a plan made at each loop wrap
 status: accepted
 date: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-08
 ---
 
 # 0032 · Pass records, and a plan made at each loop wrap
@@ -119,8 +119,29 @@ next)`, `WaitSession.wrap(loop, now, next)`; both default `next` to the loop, so
   copying the store into the preference was rejected as setState in an effect), deleting a hard bit does the same from
   its handler, and the loop-goal effect does not re-seat the
   judged sessions for a move the planner made (`consumeMove`), because the gate's `looped(ended, next)` already told them.
-  The pass listener matches a pass to its bit by the span it played, not by the current loop. Shuffle and grow are
-  exclusive: starting one stops the other.
+  The pass listener matches a pass to its bit by the span it played, not by the current loop (8 Dec 2026: this used to
+  be so only while shuffling; with a plain loop it matched the loop that is on now, so clicking another bit's chip just
+  after a pass ended could raise that bit's best with the pass that had just finished; `findLoopBySpan` in
+  `loop-range.ts` is the one lookup, for every mode). Shuffle and grow are exclusive: starting one stops the other.
+- **A wrap that is cancelled before it plays is given back** (8 Dec 2026). The transport commits the next pass's speed
+  and loop when it schedules a wrap, up to 0.15 s early, while the page's speed box follows only the played `loop`
+  event. A pause, a seek or a change of loop (the transpose and the parts changes seek) in that window drops the
+  scheduled wrap: `Transport.dropWraps` now puts the speed back to the pass that was ending (each scheduled wrap
+  remembers it as `before`), so the next Play does not step the ramp a second time for one pass. A speed the user sets
+  wins over the restore. The loop is not put back: a planner that grew or shuffled the loop has already moved its own
+  state and the page's loop, and the transport's loop matches them. The planner is asked again for the wrap that
+  follows, so a counting planner (the shuffle's pass count, the clean gate's run) sees that pass twice; the shuffle's
+  known edge above is the visible case.
+- **Whether a wrap is waiting is the transport's fact, not a flag in the player** (8 Dec 2026). The player's hold test
+  needs "no scheduled wrap not yet played", because the gate's limit has just been re-aimed at the next pass.
+  It used to be a `wrapPending` flag set when the transport scheduled a wrap and cleared only when the wrap played or the
+  player released a hold, so a cancelled wrap left it set and Wait for me never held again until a later wrap played
+  (never, with no loop). It is now `Transport.wrapScheduled`, which a delivered or dropped wrap clears.
+- **The notes transport is pumped before the click transport** (8 Dec 2026). The note transport's `onWrap` is what tells
+  the gate to re-aim its limit, and the click transport reads that limit as it schedules. Pumped first, the click
+  transport scheduled the next pass's first click at the wrap, in the same tick, before the limit moved; the player then
+  held at the loop start and on release scheduled that click again. Now the click transport meets the new limit and
+  schedules nothing past it.
 - `Judgement.revealed` is an optional field nothing sets yet: the idea that reveals a note will set it, and
   `barBadness` already counts it.
 - Not built, deliberately: a `'pause'` pass end. Pausing leaves the pass open and the next Play closes it as a jump,

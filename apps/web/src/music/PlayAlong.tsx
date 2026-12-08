@@ -109,6 +109,7 @@ import { LoopContextMenu } from './LoopContextMenu.tsx';
 import {
   beatPoint,
   beatsIn,
+  findLoopBySpan,
   loopBetween,
   loopEnds,
   loopFromPoint,
@@ -1483,9 +1484,7 @@ export function PlayAlong({
             pass: passLoop,
           });
       }
-      const bit = shuffling
-        ? bits.find((b) => perf !== undefined && sameLoopSpan(loopSpan(perf, loopOf(b)), passLoop))
-        : bits.find((b) => sameLoop(b, loopNow));
+      const bit = perf ? findLoopBySpan(perf, bits, passLoop) : undefined;
       if (!bit) return;
       const hand = passHand.current;
       const best = bestFor(SOLE_USER, bit, hand);

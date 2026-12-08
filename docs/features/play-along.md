@@ -160,6 +160,10 @@ keyboard from above, like the bird's-eye piano videos.
   cut short by the wait and keys pressed during it were judged, unlike the first count-in), speed and
   transpose all work (the keys asked for are the ones that sound after transposing). The bar shows a running
   `✅ first time · ❌ wrong · ⏳ waited` line; at the end, or when you pause, a card gives the result and 🔄 Start again.
+  8 Dec 2026: pausing, seeking or changing the loop in the last 0.15 s of a loop pass used to stop it waiting for
+  the rest of the session (until a later wrap played, never when the loop was off), so the music ran through every
+  note. With 🔊 Click or 🥁 Drums on and no count-in, a note on the loop's first beat no longer makes the first click
+  of the next pass sound twice (once at the wrap, again when the held music resumes).
 - **Stepping while paused**: `,` / `.`, a bar click or a scrub while paused moves the 📍 Bar readout, the bar
   strip and the notation with the notes (they used to wait until Play).
 - **Sound**: a sampled grand piano (Salamander, CC BY 3.0, credited in the section), 30 notes in minor
@@ -207,7 +211,7 @@ keyboard from above, like the bird's-eye piano videos.
   Both stop at the target and never slow a pass down; the hint, the hover text and the speed the loop plays all follow the choice,
   which is remembered per file with the step and stop (`rampMode` in the play-along preferences; older preferences read as % of current). Until 10 Nov 2026 it added the step as
   points on the speed dial, so "1%" at 15% speed played about 7% faster; Dewi read it as "1% faster", and it now
-  means that; the change happens exactly at the loop point, so no note is cut. **🔁 Loop** switches the loop off
+  means that; the change happens exactly at the loop point, so no note is cut. The next pass's speed is decided about 0.15 s before the loop point; a pause, seek, transpose, parts change or new loop in that moment cancels it and the speed goes back to the pass that was ending, so the next Play steps once, not twice (8 Dec 2026: the speed box showed the old speed while the music went on at the new one, and the following pass stepped again). A speed you type or drag in that moment wins. **🔁 Loop** switches the loop off
   and on without losing it: off, the music plays straight through and the bars stay marked (paler) on the strip;
   setting a loop (From/To here, a drag, a hard bit) switches it back on. Speed runs from 5% to 200% in half-percent
   steps: drag the wide slider, use − / + or `[` / `]` (to the next half percent either way, so a speed a loop pass left at 55.1% goes to 55.5% or 55%), or type an exact number and press
@@ -317,7 +321,10 @@ keyboard from above, like the bird's-eye piano videos.
   bar 16 beat 2" for a beat loop, whose beats it keeps). Saved
   hard bits are chips: click one to loop it, ✕ to forget it. Each remembers the **best speed** a whole pass
   has been played at: a pass counts only when it ran from the loop's start to its end with no jump, speed
-  change or loop change inside it, so pausing near the end and speeding up does not count. With "speed up
+  change or loop change inside it, so pausing near the end and speeding up does not count. It is credited to the
+  hard bit that plays exactly the span the pass played, not to the loop that is on when the pass is reported (8 Dec
+  2026: clicking another bit's chip just after a pass ended could raise that bit's best speed with the pass that had
+  just finished). With "speed up
   each loop" it climbs pass by pass. If the saved list fails to load, the panel says so with **Try again**
   and offers no save until it has loaded, so a new hard bit cannot replace the ones it could not see. Stored per music file in
   `hard-bits.json` in the data repo. A hard bit is saved on its own: marking one sends just that bit (`PUT
