@@ -292,7 +292,8 @@ export const strings = {
     grow: '🌱 Grow',
     growBy: { beat: '🥢 1 beat', bar: '📏 1 bar' },
     growDir: { forward: '➡️ From the start', backward: '⬅️ From the end' },
-    growNow: (span: string, goal: string) => `🌱 ${span} of ${goal}`,
+    growNow: (done: number, total: number, unit: string) =>
+      `🌱 ${String(done)} of ${String(total)} ${unit}`,
     growWhole: '🌳 Whole loop',
     shuffle: '🔀 Shuffle',
     shuffleStop: '⏹️ Stop shuffle',
@@ -998,10 +999,8 @@ export const units = {
   loopBars: (from: number, to: number) => `bars ${String(from)}–${String(to)}`,
   loopBeats: (fromBar: number, fromBeat: number, toBar: number, toBeat: number) =>
     `bar ${String(fromBar)} beat ${String(fromBeat)} – bar ${String(toBar)} beat ${String(toBeat)}`,
-  growSpanBars: (from: number, to: number) =>
-    from === to ? `Bar ${String(from)}` : `Bars ${String(from)}–${String(to)}`,
-  growGoalBars: (from: number, to: number) =>
-    from === to ? `bar ${String(from)}` : `${String(from)}–${String(to)}`,
+  growBars: (n: number) => (n === 1 ? 'bar' : 'bars'),
+  growBeats: (n: number) => (n === 1 ? 'beat' : 'beats'),
   ago: {
     justNow: 'just now',
     minutes: (n: number) => `${String(n)} min ago`,

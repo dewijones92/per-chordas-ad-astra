@@ -1078,6 +1078,7 @@ test('grow the loop starts with one bar of the loop you set and adds one after e
   const now = page.getByTestId('playalong-grow-now');
   await expect(now).toHaveAttribute('data-bars', '1');
   await expect(now).toHaveAttribute('data-whole', 'false');
+  await expect(now).toHaveText(strings.playAlong.growNow(1, 3, units.growBars(3)));
   await page.getByTestId('playalong-bars').screenshot({
     path: testInfo.outputPath('grow-strip-first-bar.png'),
   });
@@ -1086,6 +1087,7 @@ test('grow the loop starts with one bar of the loop you set and adds one after e
   await page.getByTestId('playalong-play').click();
   await expect(now).toHaveAttribute('data-bars', '2', { timeout: 10_000 });
   await expect(now).toHaveAttribute('data-whole', 'false');
+  await expect(now).toHaveText(strings.playAlong.growNow(2, 3, units.growBars(3)));
   await expect(now).toHaveAttribute('data-bars', '3', { timeout: 10_000 });
   await expect(now).toHaveAttribute('data-whole', 'true');
   await expect(now).toHaveText(strings.playAlong.growWhole);

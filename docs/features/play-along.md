@@ -234,7 +234,11 @@ keyboard from above, like the bird's-eye piano videos.
   each loop" and the clean-pass gate carry on once the whole loop plays, and a hard bit's best speed is raised only by
   a pass of the whole loop. The span goes back to one step when you choose a loop or a hard bit, move a loop end, change
   the step or direction, tick the box again, or seek outside the span; pausing keeps it. The readout beside the loop
-  label says where it is (`🌱 Bars 5–6 of 5–8`, then `🌳 Whole loop`) and the bar strip shows the goal in the pale loop
+  label counts how much of the goal plays, in the order it is played (`🌱 2 of 4 bars`, then `🌳 Whole loop`; 8 Dec
+  2026: it used to print the printed bar numbers, `🌱 Bar 1 of bar 1` on a piece with a repeat, where the loop's
+  third bar is bar 1 again). It counts bars while the span and the goal are both whole bars, and beats otherwise
+  (`🌱 5 of 12 beats`, which is also what growing by the beat shows); `growProgress` in `music/grow-loop.ts` does
+  the counting, and `data-from`, `data-to` and `data-bars` are unchanged. The bar strip shows the goal in the pale loop
   colour and the span in the full one. A span with none of your notes counts as clean. Remembered per file and per
   person (`grow`, `growBy`, `growDir`; the span itself is not). **Layout**: the loop row is already full at 1440 px
   with a beat loop, and an extra line pushed the falling notes off the screen and failed `bar-edge.spec.ts`, so the

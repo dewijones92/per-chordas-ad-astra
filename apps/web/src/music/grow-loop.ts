@@ -5,6 +5,7 @@ import {
   loopEndPoint,
   loopStartPoint,
   sameLoop,
+  wholeBars,
   type BeatPoint,
 } from './loop-range.ts';
 import type { Performance } from './performance.ts';
@@ -47,6 +48,32 @@ function backwardFrom(perf: Performance, start: BeatPoint, by: GrowBy): BeatPoin
 
 export function isWhole(span: LoopRange, goal: LoopRange, perf: Performance): boolean {
   return sameLoop(normalised(perf, span), normalised(perf, goal));
+}
+
+export interface GrowProgress {
+  unit: GrowBy;
+  done: number;
+  total: number;
+}
+
+function beatsBetween(perf: Performance, range: LoopRange): number {
+  const start = loopStartPoint(range);
+  const end = loopEndPoint(perf, range);
+  let total = 0;
+  for (let bar = start.bar; bar <= end.bar; bar += 1) {
+    const found = perf.bars[bar];
+    if (!found) continue;
+    const first = bar === start.bar ? start.beat : 0;
+    const last = bar === end.bar ? end.beat : beatsIn(found) - 1;
+    total += Math.max(0, last - first + 1);
+  }
+  return total;
+}
+
+export function growProgress(span: LoopRange, goal: LoopRange, perf: Performance): GrowProgress {
+  if (wholeBars(span) && wholeBars(goal))
+    return { unit: 'bar', done: span.to - span.from + 1, total: goal.to - goal.from + 1 };
+  return { unit: 'beat', done: beatsBetween(perf, span), total: beatsBetween(perf, goal) };
 }
 
 export function firstSpan(goal: LoopRange, by: GrowBy, dir: GrowDir, perf: Performance): LoopRange {

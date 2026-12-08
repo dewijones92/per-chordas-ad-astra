@@ -1,7 +1,7 @@
 import { makeMscx, PIANO_WALTZ } from '@pcaa/fixtures';
 import type { LoopRange } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
-import { firstSpan, GrowLoop, grown, isWhole } from '../src/music/grow-loop.ts';
+import { firstSpan, GrowLoop, grown, growProgress, isWhole } from '../src/music/grow-loop.ts';
 import { parseScoreText } from '../src/music/load.ts';
 import { buildPerformance } from '../src/music/performance.ts';
 
@@ -119,6 +119,54 @@ describe('growing a loop that starts and ends inside a bar', () => {
 
   it('adds a bar at a time without going past either end of the goal, backward', () => {
     expect(walk(goal, 'bar', 'backward')).toEqual([{ from: 1, to: 1, toBeat: 2 }, goal]);
+  });
+});
+
+describe('how much of the goal the span covers', () => {
+  const counts = (goal: LoopRange, by: 'bar' | 'beat', dir: 'forward' | 'backward' = 'forward') =>
+    walk(goal, by, dir).map((span) => growProgress(span, goal, perf));
+
+  it('counts bars played, one more each step, forward and backward', () => {
+    const goal: LoopRange = { from: 0, to: 2 };
+    const expected = [1, 2, 3].map((done) => ({ unit: 'bar', done, total: 3 }));
+    expect(counts(goal, 'bar')).toEqual(expected);
+    expect(counts(goal, 'bar', 'backward')).toEqual(expected);
+  });
+
+  it('counts a repeated bar each time it is played, not by its printed number', () => {
+    const goal: LoopRange = { from: 1, to: 3 };
+    expect(perf.bars[2]?.number).toBe(perf.bars[0]?.number);
+    expect(counts(goal, 'bar')).toEqual([
+      { unit: 'bar', done: 1, total: 3 },
+      { unit: 'bar', done: 2, total: 3 },
+      { unit: 'bar', done: 3, total: 3 },
+    ]);
+  });
+
+  it('counts beats when growing by the beat, carrying over into the next bar', () => {
+    const goal: LoopRange = { from: 0, to: 2 };
+    const steps = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+    const found = counts(goal, 'beat');
+    expect(found.map((c) => c.done)).toEqual(steps);
+    expect(found.every((c) => c.unit === 'beat' && c.total === 9)).toBe(true);
+    expect(counts(goal, 'beat', 'backward').map((c) => c.done)).toEqual(steps);
+  });
+
+  it('counts beats when the goal starts or ends inside a bar, even growing by the bar', () => {
+    const goal: LoopRange = { from: 0, to: 1, fromBeat: 1, toBeat: 2 };
+    expect(counts(goal, 'bar')).toEqual([
+      { unit: 'beat', done: 2, total: 4 },
+      { unit: 'beat', done: 4, total: 4 },
+    ]);
+  });
+
+  it('counts a whole-bar span of a beat goal in beats', () => {
+    const goal: LoopRange = { from: 0, to: 1, toBeat: 2 };
+    expect(growProgress({ from: 0, to: 0 }, goal, perf)).toEqual({
+      unit: 'beat',
+      done: 3,
+      total: 5,
+    });
   });
 });
 

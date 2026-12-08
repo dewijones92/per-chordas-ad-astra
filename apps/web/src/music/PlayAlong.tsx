@@ -99,7 +99,7 @@ import {
 } from './falling.ts';
 import { capoFor, fitRange, keyName, noteName, signedSemitones, transposeFifths } from './keys.ts';
 import { BarStrip } from './BarStrip.tsx';
-import { isWhole } from './grow-loop.ts';
+import { growProgress, isWhole } from './grow-loop.ts';
 import { useGrowLoop } from './use-grow-loop.ts';
 import { useShuffleRun } from './use-shuffle-run.ts';
 import { LoopContextMenu } from './LoopContextMenu.tsx';
@@ -1938,26 +1938,19 @@ export function PlayAlong({
       ? cleanShown.decision
       : null;
   const growEnds = growSpan ? loopEnds(perf, growSpan) : null;
-  const growGoalEnds = growGoal ? loopEnds(perf, growGoal) : null;
   const growWhole = growSpan && growGoal ? isWhole(growSpan, growGoal, perf) : false;
+  const growCount = growSpan && growGoal ? growProgress(growSpan, growGoal, perf) : null;
   const growReadout =
-    growSpan && growEnds && growGoalEnds
+    growSpan && growEnds && growCount
       ? growWhole
         ? strings.playAlong.growWhole
-        : growEnds.whole && growGoalEnds.whole
-          ? strings.playAlong.growNow(
-              units.growSpanBars(growEnds.fromBar, growEnds.toBar),
-              units.growGoalBars(growGoalEnds.fromBar, growGoalEnds.toBar),
-            )
-          : strings.playAlong.growNow(
-              units.loopBeats(growEnds.fromBar, growEnds.fromBeat, growEnds.toBar, growEnds.toBeat),
-              units.loopBeats(
-                growGoalEnds.fromBar,
-                growGoalEnds.fromBeat,
-                growGoalEnds.toBar,
-                growGoalEnds.toBeat,
-              ),
-            )
+        : strings.playAlong.growNow(
+            growCount.done,
+            growCount.total,
+            growCount.unit === 'bar'
+              ? units.growBars(growCount.total)
+              : units.growBeats(growCount.total),
+          )
       : null;
   const shuffleBit =
     shuffleSnapshot.bit !== null ? bits.find((b) => b.id === shuffleSnapshot.bit) : undefined;
