@@ -160,9 +160,11 @@ import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
 import type { PlayAlongPractice } from './practice-session.ts';
 import {
   clampSpeed,
+  rampAtTarget,
   rampNextPercent,
   sameLoopSpan,
   type Loop,
+  type Ramp,
   type WrapDecision,
 } from './transport.ts';
 import './music.css';
@@ -1926,13 +1928,13 @@ export function PlayAlong({
   const playOn = prefs.playOn ?? instrumentFor(perf.staves);
   const capo = playOn === 'guitar' ? capoFor(transpose) : null;
   const loopLabel = loopLabelText(perf, prefs.loop);
-  const nextRamp = prefs.ramp
-    ? rampNextPercent(prefs.speed, {
-        step: prefs.rampStep,
-        target: prefs.rampTarget,
-        mode: prefs.rampMode,
-      })
-    : null;
+  const rampSettings: Ramp = {
+    step: prefs.rampStep,
+    target: prefs.rampTarget,
+    mode: prefs.rampMode,
+  };
+  const nextRamp = prefs.ramp ? rampNextPercent(prefs.speed, rampSettings) : null;
+  const rampDone = prefs.ramp && rampAtTarget(prefs.speed, rampSettings);
   const verdict =
     cleanActive && cleanShown && sameLoopSpan(cleanShown.loop, waitLoop)
       ? cleanShown.decision
@@ -2327,15 +2329,27 @@ export function PlayAlong({
                   {verdictText(verdict)}
                 </span>
               ) : (
-                nextRamp !== null &&
                 !shuffling && (
-                  <span
-                    className="muted playalong-ramp-next"
-                    data-testid="playalong-ramp-next"
-                    title={tips.playAlong.rampNext(nextRamp)}
-                  >
-                    {units.nextPass(nextRamp)}
-                  </span>
+                  <>
+                    {nextRamp !== null && (
+                      <span
+                        className="muted playalong-ramp-next"
+                        data-testid="playalong-ramp-next"
+                        title={tips.playAlong.rampNext(nextRamp)}
+                      >
+                        {units.nextPass(nextRamp)}
+                      </span>
+                    )}
+                    {rampDone && (
+                      <span
+                        className="muted playalong-ramp-next"
+                        data-testid="playalong-ramp-done"
+                        title={tips.playAlong.rampDone}
+                      >
+                        {strings.playAlong.rampDone(speedPercent(prefs.rampTarget))}
+                      </span>
+                    )}
+                  </>
                 )
               )}
             </>

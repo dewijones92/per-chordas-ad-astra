@@ -181,6 +181,11 @@ test('speed goes down to 5% in half-percent steps, takes a typed speed, and spee
   await expect(speed).toHaveValue('52.5', { timeout: 10_000 });
   await expect(speed).toHaveValue('55', { timeout: 10_000 });
   await expect(page.getByTestId('playalong-ramp-next')).toHaveCount(0);
+  await expect(page.getByTestId('playalong-ramp-done')).toHaveText(strings.playAlong.rampDone(55));
+  await expect(page.getByTestId('playalong-ramp-done')).toHaveAttribute(
+    'title',
+    tips.playAlong.rampDone,
+  );
   await page.waitForTimeout(4000);
   await expect(speed).toHaveValue('55');
   await page.getByTestId('playalong-play').click();
@@ -230,6 +235,7 @@ test('speed up each loop can add fixed points instead of a share of the current 
   await expect(speed).toHaveValue('51', { timeout: 10_000 });
   await expect(speed).toHaveValue('52', { timeout: 10_000 });
   await expect(page.getByTestId('playalong-ramp-next')).toHaveCount(0);
+  await expect(page.getByTestId('playalong-ramp-done')).toHaveText(strings.playAlong.rampDone(52));
   await page.getByTestId('playalong-play').click();
 
   await page.reload();

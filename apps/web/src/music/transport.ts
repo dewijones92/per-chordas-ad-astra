@@ -77,8 +77,11 @@ export function sameLoopSpan(a: Loop | null, b: Loop | null): boolean {
     Math.abs(a.start - b.start) < SAME_LOOP_EPSILON && Math.abs(a.end - b.end) < SAME_LOOP_EPSILON
   );
 }
+export function rampAtTarget(speed: number, ramp: Ramp): boolean {
+  return speed >= ramp.target - 1e-9;
+}
 export function rampNextPercent(speed: number, ramp: Ramp): number | null {
-  if (speed >= ramp.target - 1e-9) return null;
+  if (rampAtTarget(speed, ramp)) return null;
   const next = nextPassSpeed(speed, ramp);
   if (next <= speed + 1e-9) return null;
   return speedPercent(next);
@@ -267,6 +270,14 @@ export class Transport<T extends Timed = Timed> {
           : this.defaultWrapPlan(anchor.speed, loop);
         const speed = plan.speed;
         const next = plan.loop;
+        if (this.ramp && !rampAtTarget(anchor.speed, this.ramp) && rampAtTarget(speed, this.ramp))
+          console.info('dewidebug ramp reached target', {
+            from: anchor.speed,
+            to: speed,
+            target: this.ramp.target,
+            mode: this.ramp.mode,
+            step: this.ramp.step,
+          });
         this.speed = speed;
         this.loop = next;
         if (this.wholePass !== null)

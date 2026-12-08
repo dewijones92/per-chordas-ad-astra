@@ -29,6 +29,7 @@ import {
   type Loop,
   nextPassSpeed,
   previousPassSpeed,
+  rampAtTarget,
   rampNextPercent,
   sameLoopSpan,
   START_LEAD_SECONDS,
@@ -749,5 +750,22 @@ describe('notation follow-along', () => {
     expect(rampNextPercent(0.6, { step: 0.01, target: 1, mode: 'fixed' })).toBe(61);
     expect(rampNextPercent(0.5, { step: 0.05, target: 0.52, mode: 'fixed' })).toBe(52);
     expect(rampNextPercent(0.52, { step: 0.05, target: 0.52, mode: 'fixed' })).toBeNull();
+  });
+
+  it('is at the target exactly when the speed has reached it, in either mode', () => {
+    const relative = { step: 0.05, target: 0.55, mode: 'relative' } as const;
+    const fixed = { step: 0.01, target: 0.52, mode: 'fixed' } as const;
+    expect(rampAtTarget(0.5, relative)).toBe(false);
+    expect(rampAtTarget(0.549, relative)).toBe(false);
+    expect(rampAtTarget(0.55, relative)).toBe(true);
+    expect(rampAtTarget(0.8, relative)).toBe(true);
+    expect(rampAtTarget(0.51, fixed)).toBe(false);
+    expect(rampAtTarget(0.52, fixed)).toBe(true);
+  });
+
+  it('is at the target whenever there is no next-pass hint because of it', () => {
+    const ramp = { step: 0.05, target: 0.55, mode: 'relative' } as const;
+    for (const speed of [0.5, 0.54, 0.55, 0.8])
+      expect(rampAtTarget(speed, ramp)).toBe(rampNextPercent(speed, ramp) === null);
   });
 });

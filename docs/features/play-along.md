@@ -197,7 +197,10 @@ keyboard from above, like the bird's-eye piano videos.
   stretch the loop (to whole bars). The keyboard starts to
   the right of the bar edge, so the lowest notes can still be clicked for fingering; dragging the notes themselves
   still scrolls. **Speed up each loop** plays each pass faster than the one before by a chosen step (0.5–20, 5 to start with),
-  until a chosen speed (100% to start with), both typed in beside the switch, with a live next-pass speed hint (`→ 10.1%`, hidden once at the target) right next to them.
+  until a chosen speed (100% to start with), both typed in beside the switch, with a live next-pass speed hint (`→ 10.1%`) right next to them. Once the speed has reached the target the hint gives
+  way to `✅ At your target: 100%` in the same place (8 Dec 2026, `playalong-ramp-done`; it names the target, and like
+  the hint it is replaced by the clean-pass verdict and hidden while shuffling). The transport logs
+  `dewidebug ramp reached target` at the wrap where a pass first reaches it.
   A toggle beside the step picks how the step is added (Dewi, 4 Dec 2026: "60% → 61% → 62% rather than 60% → 63% → 66.15%"):
   **✖️ % of current** (the default, and what everyone had before) plays each pass that percent faster than the last, exactly (the speed box rounds it to a tenth), so 60% with a step of 5 goes 63% then 66.15%;
   **➕ points** adds the same number of percentage points every pass, so 60% with a step of 1 goes 61% then 62%.

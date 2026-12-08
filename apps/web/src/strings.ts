@@ -280,6 +280,7 @@ export const strings = {
     clearLoop: '❌ Clear loop',
     ramp: '📈 Speed up each loop',
     rampModes: { fixed: '➕ points', relative: '✖️ % of current' },
+    rampDone: (percent: number) => `✅ At your target: ${String(percent)}%`,
     clean: '✅ Only after a clean pass',
     cleanMiss: { hold: '⏸️ Hold', back: '⏪ Step back' },
     cleanYes: (percent: number) => `✅ Clean: next pass ${String(percent)}%`,
@@ -740,6 +741,7 @@ export const tips = {
     },
     rampTarget: 'Stop speeding up at this speed, in percent',
     rampNext: (percent: number) => `Next loop pass will play at ${String(percent)}%`,
+    rampDone: 'The speed has reached your target, so every pass from here plays at it',
     clean:
       'Speed up only after a pass you played cleanly, and raise the best speed of a hard bit only for such a pass. Needs Rhythm and Speed up each loop',
     cleanNeedsRhythm: 'Switch on Rhythm and Speed up each loop to use this',
