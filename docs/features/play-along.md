@@ -239,8 +239,10 @@ keyboard from above, like the bird's-eye piano videos.
   the step or direction, tick the box again, or seek outside the span; pausing keeps it. The readout beside the loop
   label counts how much of the goal plays, in the order it is played (`🌱 2 of 4 bars`, then `🌳 Whole loop`; 8 Dec
   2026: it used to print the printed bar numbers, `🌱 Bar 1 of bar 1` on a piece with a repeat, where the loop's
-  third bar is bar 1 again). It counts bars while the span and the goal are both whole bars, and beats otherwise
-  (`🌱 5 of 12 beats`, which is also what growing by the beat shows); `growProgress` in `music/grow-loop.ts` does
+  third bar is bar 1 again). The unit is fixed for the whole growth by the step and the goal, never by the span
+  it has reached: growing by the bar counts bars when the goal is whole bars, and beats when an end of the goal falls
+  inside a bar; growing by the beat always counts beats (`🌱 5 of 12 beats`), since a span that happens to end on
+  a bar line would otherwise flip the readout to bars and back; `growProgress` in `music/grow-loop.ts` does
   the counting, and `data-from`, `data-to` and `data-bars` are unchanged. The bar strip shows the goal in the pale loop
   colour and the span in the full one. A span with none of your notes counts as clean. Remembered per file and per
   person (`grow`, `growBy`, `growDir`; the span itself is not). **Layout**: the loop row is already full at 1440 px

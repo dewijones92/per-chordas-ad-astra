@@ -1941,7 +1941,7 @@ export function PlayAlong({
       : null;
   const growEnds = growSpan ? loopEnds(perf, growSpan) : null;
   const growWhole = growSpan && growGoal ? isWhole(growSpan, growGoal, perf) : false;
-  const growCount = growSpan && growGoal ? growProgress(growSpan, growGoal, perf) : null;
+  const growCount = growSpan && growGoal ? growProgress(growSpan, growGoal, growBy, perf) : null;
   const growReadout =
     growSpan && growEnds && growCount
       ? growWhole

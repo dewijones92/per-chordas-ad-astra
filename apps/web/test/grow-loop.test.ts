@@ -124,7 +124,7 @@ describe('growing a loop that starts and ends inside a bar', () => {
 
 describe('how much of the goal the span covers', () => {
   const counts = (goal: LoopRange, by: 'bar' | 'beat', dir: 'forward' | 'backward' = 'forward') =>
-    walk(goal, by, dir).map((span) => growProgress(span, goal, perf));
+    walk(goal, by, dir).map((span) => growProgress(span, goal, by, perf));
 
   it('counts bars played, one more each step, forward and backward', () => {
     const goal: LoopRange = { from: 0, to: 2 };
@@ -162,7 +162,7 @@ describe('how much of the goal the span covers', () => {
 
   it('counts a whole-bar span of a beat goal in beats', () => {
     const goal: LoopRange = { from: 0, to: 1, toBeat: 2 };
-    expect(growProgress({ from: 0, to: 0 }, goal, perf)).toEqual({
+    expect(growProgress({ from: 0, to: 0 }, goal, 'bar', perf)).toEqual({
       unit: 'beat',
       done: 3,
       total: 5,

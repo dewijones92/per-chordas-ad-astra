@@ -70,8 +70,13 @@ function beatsBetween(perf: Performance, range: LoopRange): number {
   return total;
 }
 
-export function growProgress(span: LoopRange, goal: LoopRange, perf: Performance): GrowProgress {
-  if (wholeBars(span) && wholeBars(goal))
+export function growProgress(
+  span: LoopRange,
+  goal: LoopRange,
+  by: GrowBy,
+  perf: Performance,
+): GrowProgress {
+  if (by === 'bar' && wholeBars(goal))
     return { unit: 'bar', done: span.to - span.from + 1, total: goal.to - goal.from + 1 };
   return { unit: 'beat', done: beatsBetween(perf, span), total: beatsBetween(perf, goal) };
 }
