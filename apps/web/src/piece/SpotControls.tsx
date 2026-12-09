@@ -10,6 +10,7 @@ type Status =
   | { kind: 'saving' }
   | { kind: 'saved' }
   | { kind: 'invalid' }
+  | { kind: 'notFaster'; best: number }
   | { kind: 'failed'; why: string };
 
 const IDLE: Status = { kind: 'idle' };
@@ -24,6 +25,8 @@ function statusText(status: Status, name: string): string | null {
       return strings.piece.spotSaved(name);
     case 'invalid':
       return strings.piece.spotInvalid;
+    case 'notFaster':
+      return strings.piece.spotNotFaster(name, status.best);
     case 'failed':
       return strings.piece.spotFailed(name, status.why);
   }
@@ -105,6 +108,17 @@ export function SpotControls({
     if (parsed.kind !== 'tempo') {
       console.info('dewidebug hard spot best not saved: not a tempo', { text });
       if (parsed.kind === 'invalid') setStatus({ kind: 'invalid' });
+      return;
+    }
+    const best = target.bestBpm ?? 0;
+    if (parsed.bpm <= best) {
+      console.info('dewidebug hard spot best not saved: not faster than the best', {
+        piece: piece.id,
+        bookmark: mark.id,
+        bpm: parsed.bpm,
+        best,
+      });
+      setStatus({ kind: 'notFaster', best });
       return;
     }
     save(

@@ -9,6 +9,7 @@ import {
 } from '@pcaa/shared';
 import { ago } from '../library/sort.ts';
 import { strings, tips, units } from '../strings.ts';
+import { shortDay } from '../ui/format-day.ts';
 import type { HandChoice } from './hand-choice.ts';
 
 export function bestHandOf(choice: HandChoice | 'custom'): HardBitHand {
@@ -44,7 +45,7 @@ export function coldChip(cold: ColdTry): string {
 
 export function coldTip(cold: ColdTry, nowMs: number): string {
   const when = ago(Date.parse(cold.at), nowMs);
-  return tips.playAlong.cold(cold.day, when, coldSpeed(cold), cold.clean);
+  return tips.playAlong.cold(shortDay(cold.day), when, coldSpeed(cold), cold.clean);
 }
 
 export function bestChip(bit: HardBit): string {

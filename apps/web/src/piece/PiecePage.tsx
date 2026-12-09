@@ -32,6 +32,7 @@ import { PlayAlongPractice } from '../music/practice-session.ts';
 import { useMetronome, useSpaceForMetronome } from '../metronome/MetronomeProvider.tsx';
 import { BpmChart } from '../practice/BpmChart.tsx';
 import { PracticeTimer } from '../practice/PracticeTimer.tsx';
+import { useSessionBridge } from '../practice/session-bridge.ts';
 import { SessionCard } from '../practice/TimedSession.tsx';
 import { bestBpmByDay } from '../practice/stats.ts';
 import { formatMinutes } from '../practice/timer.ts';
@@ -56,7 +57,7 @@ import { useAsync } from '../ui/use-async.ts';
 import { useDraft } from '../ui/use-draft.ts';
 import './piece.css';
 import { SourceLine } from './SourceLine.tsx';
-import { spotLinkOf } from './hard-spots.ts';
+import { holdsSpotData, spotLinkOf, spotsOnScore } from './hard-spots.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { fileIcons, names, strings, tips } from '../strings.ts';
 
@@ -371,6 +372,13 @@ function JumpTargets({
             className="btn small ghost"
             aria-label={tips.piece.deleteBookmark(b.name)}
             onClick={() => {
+              if (holdsSpotData(b) && !window.confirm(strings.piece.deleteSpotConfirm(b.name))) {
+                console.info('dewidebug bookmark delete cancelled: it is a hard spot', {
+                  piece: piece.id,
+                  bookmark: b.id,
+                });
+                return;
+              }
               onPatch({ bookmarks: piece.bookmarks.filter((x) => x.id !== b.id) });
             }}
           >
@@ -541,6 +549,7 @@ export function PiecePage({ id }: { id: string }) {
     navigate(`/piece/${id}`, { replace: true });
   }, [id, linkedSpot, navigate, setScoreFile]);
   const metronome = useMetronome();
+  const sessionBridge = useSessionBridge();
   const [playAlongPractice] = useState(() => new PlayAlongPractice());
   const { setData: setSessionsData } = sessions;
   const recordPlayAlongSession = useCallback(
@@ -600,11 +609,33 @@ export function PiecePage({ id }: { id: string }) {
     console.info('dewidebug piece opened; stamped for the library', { id });
   }, [id, loaded]);
 
-  if (piece.error) {
+  const failed = piece.error !== null;
+  const spotGone =
+    current !== undefined &&
+    linkedSpot !== null &&
+    !current.bookmarks.some((b) => b.id === linkedSpot.spot && b.score === linkedSpot.file);
+  const bitFileGone =
+    current !== undefined &&
+    linkedBit !== null &&
+    !current.music.some((m) => m.file === linkedBit.file);
+  const itemGone = failed || spotGone || bitFileGone;
+  useEffect(() => {
+    if (!itemGone) return;
+    console.info('dewidebug piece opened on something that is gone', {
+      id,
+      failed,
+      spotGone,
+      bitFileGone,
+    });
+    sessionBridge.itemGone(`/piece/${id}`);
+  }, [itemGone, failed, spotGone, bitFileGone, id, sessionBridge]);
+
+  if (failed) {
     return (
       <div className="piece-missing">
         <p className="error">{piece.error}</p>
         <Link href="/">{strings.nav.backToLibrary}</Link>
+        <SessionCard variant="float" />
       </div>
     );
   }
@@ -979,7 +1010,11 @@ export function PiecePage({ id }: { id: string }) {
                     onClick={() => {
                       if (
                         !window.confirm(
-                          strings.piece.removeConfirm(f.name, kindOfFile(f.file) !== 'tracks'),
+                          strings.piece.removeConfirm(
+                            f.name,
+                            kindOfFile(f.file) !== 'tracks',
+                            spotsOnScore(current.bookmarks, f.file),
+                          ),
                         )
                       )
                         return;

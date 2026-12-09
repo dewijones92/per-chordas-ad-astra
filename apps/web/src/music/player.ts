@@ -420,6 +420,7 @@ export class PianoPlayer {
       return;
     }
     const at = this.ctx.currentTime;
+    this.deliverDue(at, 'pause');
     this.both((t) => {
       t.pause(at);
     });
@@ -437,6 +438,7 @@ export class PianoPlayer {
   }
 
   private moveTo(song: number): void {
+    this.deliverWrapsBeforeChange();
     const at = this.ctx?.currentTime ?? 0;
     this.both((t) => {
       t.seek(song, at);
@@ -452,6 +454,7 @@ export class PianoPlayer {
   }
 
   setSpeed(speed: number): void {
+    this.deliverWrapsBeforeChange();
     const at = this.ctx?.currentTime ?? 0;
     const changed = this.transport.setSpeed(speed, at);
     this.clicks.setSpeed(speed, at);
@@ -536,6 +539,7 @@ export class PianoPlayer {
   }
 
   setLoop(loop: Loop | null): void {
+    this.deliverWrapsBeforeChange();
     const at = this.ctx?.currentTime ?? 0;
     const changed = this.transport.setLoop(loop, at);
     this.clicks.setLoop(loop, at);
@@ -676,7 +680,16 @@ export class PianoPlayer {
     if (ctx) this.deliverDue(ctx.currentTime, 'press');
   }
 
-  private deliverDue(now: number, via: 'pump' | 'press'): void {
+  private deliverWrapsBeforeChange(): void {
+    const ctx = this.ctx;
+    if (ctx && this.transport.playing) this.deliverDue(ctx.currentTime, 'change', false);
+  }
+
+  private deliverDue(
+    now: number,
+    via: 'pump' | 'press' | 'pause' | 'change',
+    withPasses = true,
+  ): void {
     const position = this.transport.songAt(now);
     for (const { ended, next } of this.transport.takeWrapped(now)) {
       console.info('dewidebug play-along loop wrapped', {
@@ -690,6 +703,7 @@ export class PianoPlayer {
       this.liveGate?.looped(ended, next);
       this.onEvent({ kind: 'loop', position, speed: this.transport.speedAt(now) });
     }
+    if (!withPasses) return;
     for (const pass of this.transport.takePasses(now)) {
       console.info('dewidebug play-along whole loop pass', {
         ...pass,

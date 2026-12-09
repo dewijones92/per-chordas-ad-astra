@@ -2,6 +2,7 @@ import { makeMusicXml, type FixtureScore } from '../packages/fixtures/src/index.
 import { expect, test, type Page } from '@playwright/test';
 import { createPiece } from './support/helpers.ts';
 import { strings, tips, units } from '../apps/web/src/strings.ts';
+import { shortDay } from '../apps/web/src/ui/format-day.ts';
 
 const WARM_UP: FixtureScore = {
   title: 'Cold Warm-up',
@@ -154,7 +155,7 @@ test('the first whole pass of a day replaces yesterday’s cold try inside the h
   await expect(chip(page)).toHaveCount(1);
   await expect(chip(page)).toHaveText(strings.playAlong.cold(percent(30)));
   await expect(chip(page)).toHaveAttribute('data-day', '2020-01-01');
-  await expect(chip(page)).toHaveAttribute('title', /2020-01-01/);
+  await expect(chip(page)).toHaveAttribute('title', new RegExp(shortDay('2020-01-01')));
   await expect(page.getByTestId('hard-bit').getByTestId('hard-bit-cold')).toHaveCount(1);
   await expect(page.locator('[data-testid="notation-frame"] svg').first()).toBeVisible();
   const before = await layout(page);
@@ -329,4 +330,79 @@ test('the server keeps one cold try per bit per person and per day, and a second
   await expect(chip(page)).toHaveText(strings.playAlong.cold(units.bestRight(50), true));
   expect(await stored(page, made)).not.toHaveProperty('coldBy');
   await hers.close();
+});
+
+test('in the Both view with three hard bits, the first pass of the day shows the cold try without moving any row', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = await createPiece(page, 'Cold Split');
+  await page.getByTestId('upload-music').setInputFiles({
+    name: 'Cold Split.musicxml',
+    mimeType: 'application/xml',
+    buffer: Buffer.from(makeMusicXml(WARM_UP)),
+  });
+  await expect(page.locator('[data-piece-view="split"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  const piece = (await (await page.request.get(`/api/pieces/${id}`)).json()) as {
+    music: { file: string }[];
+  };
+  const file = piece.music[0]?.file ?? '';
+  const saved = await page.request.put(`/api/pieces/${id}/hard-bits/${file}`, {
+    data: [
+      BIT,
+      { ...BIT, id: 'b2', name: 'Second bar', fromBar: 2, toBar: 2, bestSpeed: 1 },
+      { ...BIT, id: 'b3', name: 'Both bars', fromBar: 1, toBar: 2, bestSpeed: 1 },
+    ],
+  });
+  expect(saved.status()).toBe(200);
+  await page.reload();
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await expect(page.getByTestId('hard-bit')).toHaveCount(3);
+  await page.getByTestId('playalong-countin').uncheck();
+  await page.getByTestId('hard-bit').getByRole('button', { name: BIT.name, exact: true }).click();
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
+  await page.getByRole('button', { name: tips.playAlong.toStart }).click();
+  await expect(page.locator('.page').first()).toBeVisible();
+  if ((await page.getByTestId('notation-frame').count()) > 0) {
+    await expect(page.locator('[data-testid="notation-frame"] svg').first()).toBeVisible();
+  }
+  await expect(chip(page)).toHaveCount(0);
+  const before = await layout(page);
+
+  await play(page).click();
+  await expect(play(page)).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(page)).toHaveText(strings.playAlong.cold(percent(100)), { timeout: 20_000 });
+  expect(await layout(page)).toEqual(before);
+  await play(page).click();
+  await expect(play(page)).toHaveAttribute('aria-pressed', 'false');
+  expect(await layout(page)).toEqual(before);
+});
+
+test('a hard-bit save that fails shows a cross on the hard-bits row without moving it, and clears once a save works', async ({
+  page,
+}) => {
+  await withBit(page, 'Cold Failing');
+  await openBit(page);
+  const row = page.getByTestId('hard-bits');
+  const height = (await row.boundingBox())?.height ?? -1;
+  await page.route('**/hard-bits/**', (route) =>
+    route.request().method() === 'GET' ? route.continue() : route.fulfill({ status: 500 }),
+  );
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: tips.playAlong.forget(BIT.name) }).click();
+  await expect(page.getByTestId('hard-bits-write-error')).toBeVisible();
+  await expect(page.getByTestId('hard-bits-write-error')).toHaveText(
+    strings.playAlong.hardBitsNotSaved,
+  );
+  expect((await row.boundingBox())?.height).toBe(height);
+  await page.unroute('**/hard-bits/**');
+  await expect(page.getByTestId('hard-bit')).toHaveCount(1);
+  page.once('dialog', (d) => void d.accept());
+  await page
+    .getByTestId('hard-bit')
+    .getByRole('button', { name: tips.playAlong.forget(BIT.name) })
+    .click();
+  await expect(page.getByTestId('hard-bits-write-error')).toHaveCount(0);
+  await expect(page.getByTestId('hard-bit')).toHaveCount(0);
 });

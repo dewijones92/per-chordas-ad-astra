@@ -41,17 +41,26 @@ that **only a bookmark that has been given a tempo feeds Practise today**; plain
    comeback, the one-day rest, the score, the two-per-piece cap, the five in all and "a pinned piece is not listed
    beside its own item" all apply unchanged and are not forked. The "tried" and "done today" stamps use the same key
    `<piece>/<file>/<bookmark>` (the file is the PDF, so a spot and a bit can never collide).
-5. **A line reads like a hard bit's** (`strings.library.today.bit`): `📌 ‘Bars 17-32’ in Etude: best 60 of 100 BPM,
-last tried 3 days ago`, or `no best tempo yet, aiming for 100 BPM`. It links to
+5. **A line reads like a hard bit's** (`strings.library.today.bit`): `📌 ‘Bars 17-32’ in Etude: best 60 of 100 bpm,
+last tried 3 days ago`, or `no best tempo yet, aiming for 100 bpm`. It links to
    `/piece/<id>?spot=<bookmark>&file=<pdf>`. `PiecePage` reads the two parameters once, shows the **Score** view on
    that PDF, opens the score at the bookmark (`initialPosition`) and then replaces the URL with the plain piece address,
    saving the score and the view, as for a linked bit. It does not touch the metronome.
 6. **The controls sit in the jump bar, below the score, and only react to a click.** A plain bookmark gets
    `🎯 Make a hard spot` (a prompt for the target, prefilled with the piece's target tempo or the metronome's);
-   a hard spot shows `🔥 name: best of target BPM` (a jump button), `🎯 Target tempo` (change it, or leave it empty
-   to make it plain again) and `📈 I managed…` (a prompt prefilled with the metronome's BPM). Each save shows
+   a hard spot shows `🔥 name: best of target bpm` (a jump button), `🎯 Target tempo` (change it, or leave it empty
+   to make it plain again) and `📈 I managed…` (a prompt prefilled with the metronome's bpm). Each save shows
    `⏳ Saving`, then `✅ Saved` or `❌ Could not save … : reason` beside the buttons; a tempo that is not 20 to 400
-   says so and saves nothing. Nothing appears above the score, so Page layout is not refitted.
+   says so and saves nothing, and so does one that is not faster than the best
+   (`⚠️ Not faster than your best of 90 bpm, so “…” is unchanged`): nothing is sent and the spot is not stamped as
+   tried. **The jump bar's height never changes.** It was a wrapping row, so the status, or the two buttons a bookmark
+   gains when it becomes a hard spot, could add a line, shrink the score frame and make Page layout refit every page
+   (this ADR first said "nothing appears above the score, so Page layout is not refitted", which was true of the
+   position but not of the height). It is now one line that scrolls sideways (`overflow-x` with the scrollbar
+   hidden, a mouse wheel with Shift, a trackpad or touch scrolls it), and the status and the buttons widen the line
+   instead of adding one.
+   **Deleting a hard spot asks first** (`🗑️ Delete the hard spot “…”?`, only for a bookmark with a target or a best:
+   it removes the target and every person's best), and **removing a PDF says how many hard spots go with it.**
 7. **Recording a tempo does not touch the practice log.** `📈 I managed…` stamps the spot as tried (so it rests for a
    day) and raises its best, nothing more. The app does not know how long the spot was practised for, so a session would
    put invented minutes into the log's totals; only real, timed practice is logged. The spot's own "last tried" stamp is
@@ -59,7 +68,8 @@ last tried 3 days ago`, or `no best tempo yet, aiming for 100 BPM`. It links to
 
 ## Consequences
 
-- A plain bookmark is unchanged: it never appears in Practise today, and deleting a bookmark or its PDF drops the spot.
+- A plain bookmark is unchanged: it never appears in Practise today, and deleting a bookmark or its PDF drops the spot
+  (both now ask first, as above).
 - A spot's best is a tempo, so it is not comparable to a hard bit's percentage; each is ranked against its own target.
 - A recorded tempo is not in the practice log, so the BPM chart does not show a spot's progress; the chip shows it.
 - Another person's tries are not seen: stamps are per person with the resume state (ADR 0010), as are the bests.

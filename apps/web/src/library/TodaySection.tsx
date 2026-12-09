@@ -16,9 +16,20 @@ import { useAsync } from '../ui/use-async.ts';
 import { describeSuggestion, itemName, rankToday, sessionLabel, suggestionHref } from './today.ts';
 import { strings, tips } from '../strings.ts';
 
-export function TodaySection({ now }: { now: number }) {
+const CLOCK_REFRESH_MS = 60_000;
+
+export function TodaySection() {
   const facts = useAsync(() => api.getToday(), 'today');
   const session = useTimedSession();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, CLOCK_REFRESH_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, []);
   const [minutes, setMinutes] = useState(savedSessionMinutes);
   const [done, setDone] = useState(() => stampTimes(readResume().todayDone));
   const tried = useMemo(() => stampTimes(readResume().bitsTried), []);
@@ -92,7 +103,9 @@ export function TodaySection({ now }: { now: number }) {
               onClick={() => {
                 console.info('dewidebug practise today marked done', { key: s.key });
                 rememberTodayDone(s.key);
-                setDone((current) => new Map(current).set(s.key, Date.now()));
+                const at = Date.now();
+                setNow(at);
+                setDone((current) => new Map(current).set(s.key, at));
               }}
             >
               {strings.library.today.done}

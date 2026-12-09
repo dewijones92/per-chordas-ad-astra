@@ -6,6 +6,12 @@ export type SpotTempo = { kind: 'empty' } | { kind: 'tempo'; bpm: number } | { k
 
 export const isHardSpot = (mark: Bookmark): mark is HardSpot => mark.targetBpm !== undefined;
 
+export const holdsSpotData = (mark: Bookmark): boolean =>
+  mark.targetBpm !== undefined || mark.bestBpm !== undefined;
+
+export const spotsOnScore = (bookmarks: readonly Bookmark[], file: string): number =>
+  bookmarks.filter((mark) => mark.score === file && holdsSpotData(mark)).length;
+
 export function parseSpotTempo(text: string): SpotTempo {
   const trimmed = text.trim();
   if (trimmed === '') return { kind: 'empty' };

@@ -797,6 +797,19 @@ export function PlayAlong({
   const bitsLoaded = hardBits.data !== undefined;
   const bits = useMemo(() => hardBits.data?.files[music.file] ?? [], [hardBits.data, music.file]);
   const { setData: setHardBitsData, reload: reloadHardBits } = hardBits;
+  const [bitWriteFailure, setBitWriteFailure] = useState<string | null>(null);
+  const bitWriteFailed = useCallback(
+    (what: string, error: unknown) => {
+      const why = error instanceof Error ? error.message : String(error);
+      console.warn('dewidebug hard bit write failed; reloading', { what, why });
+      setBitWriteFailure(why);
+      reloadHardBits();
+    },
+    [reloadHardBits],
+  );
+  const bitWriteSucceeded = useCallback(() => {
+    setBitWriteFailure(null);
+  }, []);
   const [looped, setLooped] = useState<LoopedSpans>(() => savedLooped(key));
   const [nowMs, setNowMs] = useState(() => Date.now());
   const pinnedKeys = useMemo(() => {
@@ -817,7 +830,11 @@ export function PlayAlong({
         console.info('dewidebug ribbon not counted: the range is not on the score', { range, via });
         return;
       }
-      rememberLooped(key, credit.spans);
+      rememberLooped(
+        key,
+        credit.spans,
+        credit.movedFrom === null ? credit.dropped : [credit.movedFrom, ...credit.dropped],
+      );
       setLooped(credit.spans);
       setNowMs(at);
       const label = loopRangeText(perf, range);
@@ -881,15 +898,11 @@ export function PlayAlong({
       setHardBitsData((data) => ({
         files: { ...(data?.files ?? {}), [music.file]: [...(data?.files[music.file] ?? []), bit] },
       }));
-      api.putHardBits(pieceId, music.file, [bit]).catch((error: unknown) => {
-        console.warn('dewidebug hard bit add failed; reloading', {
-          bit: bit.id,
-          error: String(error),
-        });
-        reloadHardBits();
+      api.putHardBits(pieceId, music.file, [bit]).then(bitWriteSucceeded, (error: unknown) => {
+        bitWriteFailed(`add ${bit.id}`, error);
       });
     },
-    [bitsLoaded, pieceId, music.file, setHardBitsData, reloadHardBits],
+    [bitsLoaded, pieceId, music.file, setHardBitsData, bitWriteFailed, bitWriteSucceeded],
   );
   const removeBit = useCallback(
     (bitId: string) => {
@@ -916,15 +929,21 @@ export function PlayAlong({
           [music.file]: (data?.files[music.file] ?? []).filter((b) => b.id !== bitId),
         },
       }));
-      api.removeHardBit(pieceId, music.file, bitId).catch((error: unknown) => {
-        console.warn('dewidebug hard bit remove failed; reloading', {
-          bit: bitId,
-          error: String(error),
-        });
-        reloadHardBits();
+      api.removeHardBit(pieceId, music.file, bitId).then(bitWriteSucceeded, (error: unknown) => {
+        bitWriteFailed(`remove ${bitId}`, error);
       });
     },
-    [bitsLoaded, bits, shuffle, updatePrefs, pieceId, music.file, setHardBitsData, reloadHardBits],
+    [
+      bitsLoaded,
+      bits,
+      shuffle,
+      updatePrefs,
+      pieceId,
+      music.file,
+      setHardBitsData,
+      bitWriteFailed,
+      bitWriteSucceeded,
+    ],
   );
   const readout = useRef<HTMLSpanElement>(null);
   const barDocked = prefs.compact && controlsSlot !== null;
@@ -1554,6 +1573,7 @@ export function PlayAlong({
         api
           .putHardBitCold(pieceId, music.file, bit.id, taken)
           .then((saved) => {
+            bitWriteSucceeded();
             const kept = saved.files[music.file]?.find((b) => b.id === bit.id)?.cold;
             if (!kept || kept.at === taken.at) return;
             console.info('dewidebug hard bit cold try: the server already held one for today', {
@@ -1570,10 +1590,7 @@ export function PlayAlong({
             }));
           })
           .catch((error: unknown) => {
-            console.warn('dewidebug hard bit cold try save failed; reloading', {
-              error: String(error),
-            });
-            reloadHardBits();
+            bitWriteFailed(`cold try ${bit.id}`, error);
           });
       } else {
         console.info('dewidebug hard bit cold try not recorded', {
@@ -1628,10 +1645,11 @@ export function PlayAlong({
           ),
         },
       }));
-      api.putHardBitBest(pieceId, music.file, bit.id, speed, hand).catch((error: unknown) => {
-        console.warn('dewidebug hard bit best save failed; reloading', { error: String(error) });
-        reloadHardBits();
-      });
+      api
+        .putHardBitBest(pieceId, music.file, bit.id, speed, hand)
+        .then(bitWriteSucceeded, (error: unknown) => {
+          bitWriteFailed(`best ${bit.id}`, error);
+        });
     });
   }, [
     player,
@@ -1640,7 +1658,8 @@ export function PlayAlong({
     pieceId,
     music.file,
     setHardBitsData,
-    reloadHardBits,
+    bitWriteFailed,
+    bitWriteSucceeded,
     cleanActive,
     cleanGate,
     growing,
@@ -1818,6 +1837,7 @@ export function PlayAlong({
 
   const openLinkedBit = useEffectEvent((wanted: HardBit | undefined) => {
     if (wanted) chooseBit(wanted);
+    else sessionBridge.itemGone(`/piece/${pieceId}`);
     onBitOpened?.();
   });
   useEffect(() => {
@@ -2977,7 +2997,18 @@ export function PlayAlong({
         aria-label={tips.playAlong.hardBits}
         data-testid="hard-bits"
       >
-        <span className="playalong-field">{strings.playAlong.hardBits}</span>
+        {bitWriteFailure === null ? (
+          <span className="playalong-field">{strings.playAlong.hardBits}</span>
+        ) : (
+          <span
+            className="playalong-field error"
+            role="status"
+            title={tips.playAlong.hardBitsNotSaved(bitWriteFailure)}
+            data-testid="hard-bits-write-error"
+          >
+            {strings.playAlong.hardBitsNotSaved}
+          </span>
+        )}
         {hardBits.error && !bitsLoaded && (
           <span className="error small-print" data-testid="hard-bits-error">
             {strings.playAlong.hardBitsFailed} {hardBits.error}{' '}
@@ -3025,28 +3056,30 @@ export function PlayAlong({
               >
                 {bestChip(b)}
               </span>
-              {b.cold && (
-                <span
-                  className="muted small-print playalong-cold"
-                  data-testid="hard-bit-cold"
-                  data-speed={b.cold.speed}
-                  data-hand={b.cold.hand}
-                  data-day={b.cold.day}
-                  data-clean={b.cold.clean === undefined ? 'unknown' : String(b.cold.clean)}
-                  title={coldTip(b.cold, nowMs)}
-                >
-                  {coldChip(b.cold)}
-                </span>
-              )}
-              {bitPasses > 0 && (
-                <span
-                  className="muted small-print"
-                  data-testid="hard-bit-count"
-                  title={tips.playAlong.ribbonBitCount(bitPasses)}
-                >
-                  {strings.playAlong.ribbonCount(bitPasses)}
-                </span>
-              )}
+              <span className="hard-bit-extras">
+                {b.cold && (
+                  <span
+                    className="muted small-print playalong-cold"
+                    data-testid="hard-bit-cold"
+                    data-speed={b.cold.speed}
+                    data-hand={b.cold.hand}
+                    data-day={b.cold.day}
+                    data-clean={b.cold.clean === undefined ? 'unknown' : String(b.cold.clean)}
+                    title={coldTip(b.cold, nowMs)}
+                  >
+                    {coldChip(b.cold)}
+                  </span>
+                )}
+                {bitPasses > 0 && (
+                  <span
+                    className="muted small-print"
+                    data-testid="hard-bit-count"
+                    title={tips.playAlong.ribbonBitCount(bitPasses)}
+                  >
+                    {strings.playAlong.ribbonCount(bitPasses)}
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
                 className="btn small ghost icon part-toggle"

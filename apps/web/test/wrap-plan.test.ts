@@ -227,10 +227,30 @@ it('falls back to the ramp when the planner declines to decide', async () => {
 });
 
 it.each([
-  ['a pause', (player: PianoPlayer) => player.pause()],
-  ['a loop change', (player: PianoPlayer) => player.setLoop(NEXT_LOOP)],
-  ['a seek', (player: PianoPlayer) => player.seek(0)],
-  ['a speed change', (player: PianoPlayer) => player.setSpeed(0.5)],
+  [
+    'a pause',
+    (player: PianoPlayer) => {
+      player.pause();
+    },
+  ],
+  [
+    'a loop change',
+    (player: PianoPlayer) => {
+      player.setLoop(NEXT_LOOP);
+    },
+  ],
+  [
+    'a seek',
+    (player: PianoPlayer) => {
+      player.seek(0);
+    },
+  ],
+  [
+    'a speed change',
+    (player: PianoPlayer) => {
+      player.setSpeed(0.5);
+    },
+  ],
 ])(
   'does not lose a wrap that was played a moment before %s, before the pump had seen it',
   async (_name, act) => {

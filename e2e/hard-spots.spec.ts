@@ -43,7 +43,7 @@ test('a bookmark given a target tempo shows in Practise today, opens the PDF at 
   await openLibrary(page);
   const item = page.getByTestId('today-item').filter({ hasText: 'Spot Etude' });
   await expect(item).toHaveText(
-    /^📌 ‘Bars 17-32’ in Spot Etude: no best tempo yet, aiming for 100 BPM/,
+    /^📌 ‘Bars 17-32’ in Spot Etude: no best tempo yet, aiming for 100 bpm/,
   );
 
   await item.getByRole('link').click();
@@ -73,7 +73,7 @@ test('a bookmark given a target tempo shows in Practise today, opens the PDF at 
   await expect(page.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 90, 100));
   page.once('dialog', (d) => void d.accept('70'));
   await page.getByTestId('spot-record').click();
-  await expect(page.getByTestId('spot-status')).toHaveText(strings.piece.spotSaved(NAME));
+  await expect(page.getByTestId('spot-status')).toHaveText(strings.piece.spotNotFaster(NAME, 90));
   await expect(page.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 90, 100));
 
   page.once('dialog', (d) => void d.accept(''));
@@ -109,4 +109,45 @@ test('a second person has their own best on a hard spot and sees none of the fir
   await page.reload();
   await expect(page.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 80, 100));
   await hers.close();
+});
+
+test('giving a bookmark a target tempo and recording a best never resizes the pages or the jump bar', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const id = await createPiece(page, 'Spot Steady');
+  await expect(page.locator('.page')).toHaveCount(3);
+  const marks = ['Intro', 'Bars 9-16', NAME, 'Coda'].map((name, i) => ({
+    id: `m${String(i + 1)}`,
+    name,
+    score: 'spot-steady.pdf',
+    page: (i % 3) + 1,
+    y: 10,
+  }));
+  const saved = await page.request.patch(`/api/pieces/${id}`, { data: { bookmarks: marks } });
+  expect(saved.status()).toBe(200);
+  await page.reload();
+  await expect(page.getByTestId('plain-bookmark')).toHaveCount(4);
+  await expect(page.locator('.page').first()).toBeVisible();
+
+  const measure = async () => ({
+    page: (await page.locator('.page').first().boundingBox())?.height ?? -1,
+    bar: (await page.locator('.jump-bar').boundingBox())?.height ?? -1,
+  });
+  const before = await measure();
+  expect(before.page).toBeGreaterThan(0);
+
+  page.once('dialog', (d) => void d.accept('100'));
+  await page
+    .getByTestId('plain-bookmark')
+    .filter({ hasText: NAME })
+    .getByTestId('spot-target')
+    .click();
+  await expect(page.getByTestId('spot-status')).toHaveText(strings.piece.spotSaved(NAME));
+  expect(await measure()).toEqual(before);
+
+  page.once('dialog', (d) => void d.accept('70'));
+  await page.getByTestId('spot-record').click();
+  await expect(page.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 70, 100));
+  expect(await measure()).toEqual(before);
 });

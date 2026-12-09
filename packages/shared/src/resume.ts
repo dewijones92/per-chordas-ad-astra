@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { LoopedSpans, mergeLoopedFiles } from './looped.ts';
+import { LoopedGone, LoopedSpans, mergeLoopedFiles, mergeLoopedGoneFiles } from './looped.ts';
 import { PieceView, PlayAlongPrefs, SortChoice, ViewMode } from './prefs.ts';
 
 const at = z.number().int().nonnegative();
@@ -60,6 +60,7 @@ export const ResumeState = z.object({
     .default(null),
   trouble: z.record(key, z.object({ at, bars: TroubleBars })).default({}),
   looped: z.record(key, LoopedSpans).default({}),
+  loopedGone: z.record(key, LoopedGone).default({}),
 });
 export type ResumeState = z.output<typeof ResumeState>;
 
@@ -82,6 +83,7 @@ export const emptyResume = (): ResumeState => ({
   sessionMinutes: null,
   trouble: {},
   looped: {},
+  loopedGone: {},
 });
 
 function newest<T extends { at: number }>(
@@ -103,6 +105,7 @@ function newerOf<T extends { at: number }>(a: T | null, b: T | null): T | null {
 }
 
 export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
+  const loopedGone = mergeLoopedGoneFiles(a.loopedGone, b.loopedGone);
   return {
     lastPath: newerOf(a.lastPath, b.lastPath),
     scores: newest(a.scores, b.scores),
@@ -121,6 +124,7 @@ export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
     todayDone: newest(a.todayDone, b.todayDone),
     sessionMinutes: newerOf(a.sessionMinutes, b.sessionMinutes),
     trouble: newest(a.trouble, b.trouble),
-    looped: mergeLoopedFiles(a.looped, b.looped),
+    looped: mergeLoopedFiles(a.looped, b.looped, loopedGone),
+    loopedGone,
   };
 }

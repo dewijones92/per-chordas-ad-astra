@@ -54,17 +54,29 @@ there on a cold start.
 8. **Shown inside the existing hard-bit chip.** A second span, `🧊 cold 65%` (with ` ✅` or ` ❌` when `clean` is known,
    and `Right`/`Left` before the number for a one-hand pass), sits in the chip beside `🏆 best …`. It is a **sibling**
    of the best span, not part of its text, because the best span's text is asserted exactly by existing tests. Its
-   tooltip says which day it was taken, how long ago, the speed and whether it was clean, and that the next day's first
-   whole pass replaces it. The text is short, never truncated (CLAUDE.md), and the chip wraps as before; nothing
-   appears or vanishes above the score and no Play-along control row gains a line at 1440×900 (the new e2e spec
-   measures the rows and the canvas before and after a cold try lands).
+   tooltip says which day it was taken (as `Wed, 9 Dec`, the way the practice log writes a date, not as an ISO date),
+   how long ago, the speed and whether it was clean, and that the next day's first whole pass replaces it. The text is
+   short, never truncated (CLAUDE.md). The first version claimed that no Play-along control row gains a line; that held
+   only when the cold try was already stored, because the span and the ribbon's `🎗️ ×N` span were rendered only once a
+   pass had produced them, so on a bit's first whole pass of the day they appeared mid-play and, with several bits or
+   in the Both view, could wrap the row and push the falling-notes canvas down. Both spans now sit in one
+   `.hard-bit-extras` wrapper that is always there and reserves `30ch` (the widest cold text, with a hand and a tick,
+   plus a count), so nothing in the row changes size when they appear. The cost is that each bit's chip is wider at
+   rest; a count past five digits or a cold text wider than the reserve could still grow it, which the limits on
+   both make unrealistic. The e2e `cold-try` layout test measures the rows and the canvas before and after a cold
+   try lands, now also for a bit that had none and for three bits in the Both view.
 9. **Practise today is unchanged.** `getTodayFacts` copies explicit fields of each bit, so the cold try never reaches
    `rankToday` and no ranking rule reads it. A unit test pins that. Ranking on a cold try would be a different idea
    and is Dewi's call.
 10. **PDF hard spots (ADR 0038) have no cold try.** A spot is a bookmark with a target tempo and a best BPM typed in by
     the player; it has no passes, so there is no first whole pass to record. The feature is for Play-along hard bits
     only, and the docs say so.
-11. **Logged.** Both outcomes log a `dewidebug` line from the client (the bit, the hand, the speed, whether it was
+11. **A failed write to a hard bit is visible where it happened.** For an add, a forget, a best or a cold try that
+    fails, the row's `📌 Hard bits` label turns into a red `❌ Hard bits` (same width, so the row does not move) with the
+    reason in its tooltip, the list is reloaded from the server, and the next write that works clears it. The sync pill
+    still says `Could not save hard bits`, as it did before; what was missing was a mark on the screen the player is
+    looking at, since the reload quietly put the list back.
+12. **Logged.** Both outcomes log a `dewidebug` line from the client (the bit, the hand, the speed, whether it was
     clean and which day it replaces, or why nothing was recorded), and the server logs whether a cold try was kept or
     not kept because one was already on record for that day.
 

@@ -2,7 +2,7 @@
 title: Loop ribbons on the bar strip
 status: accepted
 date: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # 0034 · Loop ribbons on the bar strip
@@ -31,8 +31,10 @@ loop from bar 5 beat 2 to bar 7 beat 1 is one thing to practise, and nudging an 
   nothing and says so in the log. The first pass of a loop that is started from before its start is not whole and is not
   counted.
 - **A new span with both ends within one beat of an existing ribbon that is not a hard bit moves that ribbon** to the new
-  ends and keeps its count (the closest one if several are near). Moving an edge never leaves a trail of one-round
-  ribbons. A hard bit never moves; a span near a hard bit is its own ribbon.
+  ends and keeps its count (the closest one if several are near). A hard bit never moves; a span near a hard bit is
+  its own ribbon. The old key is written to `loopedGone` (below) so another copy of the state cannot bring it back;
+  before 9 Dec 2026 this paragraph claimed a move never leaves a trail, and it did, because the merge was a union
+  that resurrected the old key with its old count.
 - **The count is all-time and never drops.** A ribbon is solid while it was looped in the last 14 days, hollow (dashed)
   from 14 to 45 days, and off the strip after 45 days; it stays stored and comes back with its count when looped again.
   A hard bit never fades. Colour is four blues by count (1–4, 5–14, 15–39, 40+), a hard bit has an ink outline and the
@@ -47,6 +49,12 @@ loop from bar 5 beat 2 to bar 7 beat 1 is one thing to practise, and nudging an 
 - **It has its own merge, not the newest stamp.** Counts only ever go up, so two devices that looped the same stretch
   must not lose each other's rounds the way a newest-wins entry would: per span, the larger `passes` and `top`, the later
   `last`, the later `day` with its `dayPasses` (the larger when the day is the same, never a sum).
+- **A retired key leaves a tombstone** (`loopedGone`, per file: key to the time it was retired, at most 120 a file, the
+  newest kept, absent in older files and read as empty). A key is retired when a span moves to new ends or is pruned
+  off the 60-span cap. The merge drops a span from either side when its tombstone is the same or later than the span's
+  `last`, before it takes the union, so a stale copy's higher count cannot resurrect it; a pass looped after the
+  retirement has a later `last` and brings the ribbon back with only its own count. `mergeResume` merges the
+  tombstones by the later time, so the server's answer, which the client writes back, stays stable.
 - **One toggle, default on:** **🎗️ Ribbons** in the Show row (`prefs.ribbons`). Counting continues while it is off, so
   nothing is lost; only the drawing and the hard-bit chip count are hidden.
 - **Where else it shows:** the hard-bit chip gains its count, and the practice log's note reads
@@ -56,8 +64,9 @@ loop from bar 5 beat 2 to bar 7 beat 1 is one thing to practise, and nudging an 
 
 ## Consequences
 
-- Spans pruned on one device can come back from another through the union merge; the app prunes again on its next
-  credit, and the 120 ceiling bounds the file. This is the same shape as the trouble spots, which also never delete.
+- A span retired on one device stays retired on the others (the tombstone above). A tombstone older than the newest
+  120 for a file is forgotten, so a very old retired key can come back from a copy that never synced; the 120 ceiling
+  still bounds the file. Trouble spots, which never delete, are unchanged.
 - A ribbon is keyed by written bars, so a file replaced under the same name keeps its ribbons until they age out, as
   trouble spots do; a span whose written ends no longer exist is counted as not on this score and not drawn.
 - The strip is 24 px taller while the feature is on, so anything that measured it has to read the canvas rather than

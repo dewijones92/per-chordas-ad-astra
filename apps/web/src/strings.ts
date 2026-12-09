@@ -246,16 +246,18 @@ export const strings = {
     },
     useTarget: (bpm: number) => `🎯 Use target (${String(bpm)} bpm)`,
     spotTargetPrompt: (name: string) =>
-      `🎯 Target tempo for “${name}” in BPM (leave empty to make it a plain bookmark again)`,
-    spotBestPrompt: (name: string) => `📈 How fast did you play “${name}” today, in BPM?`,
-    spotInvalid: '⚠️ Enter a tempo between 20 and 400 BPM.',
+      `🎯 Target tempo for “${name}” in bpm (leave empty to make it a plain bookmark again)`,
+    spotBestPrompt: (name: string) => `📈 How fast did you play “${name}” today, in bpm?`,
+    spotInvalid: '⚠️ Enter a tempo between 20 and 400 bpm.',
     spotTarget: '🎯 Make a hard spot',
     spotSaving: (name: string) => `⏳ Saving “${name}”…`,
     spotSaved: (name: string) => `✅ Saved “${name}”`,
     spotFailed: (name: string, why: string) => `❌ Could not save “${name}”: ${why}`,
+    spotNotFaster: (name: string, best: number) =>
+      `⚠️ Not faster than your best of ${String(best)} bpm, so “${name}” is unchanged`,
     spotRecord: '📈 I managed…',
     spotChip: (name: string, best: number, target: number) =>
-      `🔥 ${name}: ${best > 0 ? String(best) : '–'} of ${String(target)} BPM`,
+      `🔥 ${name}: ${best > 0 ? String(best) : '–'} of ${String(target)} bpm`,
     sessionsTotal: (count: number, total: string) =>
       `📊 ${String(count)} sessions · ${total} in total`,
     targetTempo: '🎯 Target tempo',
@@ -265,8 +267,10 @@ export const strings = {
     playAlongEmpty:
       '🎹 Add a MuseScore (.mscz, .mscx), MusicXML (.mxl, .musicxml) or MIDI (.mid, .midi) file to watch its notes fall onto a keyboard, transpose it and play along.',
     noSetlists: '🗂️ Create setlists from the library.',
-    removeConfirm: (name: string, withDrawings: boolean) =>
-      `🗑️ Remove “${name}”${withDrawings ? ' and its drawings' : ''}? It stays in the GitHub history.`,
+    removeConfirm: (name: string, withDrawings: boolean, hardSpots = 0) =>
+      `🗑️ Remove “${name}”${withDrawings ? ' and its drawings' : ''}${hardSpots > 0 ? ` and its ${String(hardSpots)} hard ${hardSpots === 1 ? 'spot, with its target tempo and everyone’s best' : 'spots, with their target tempos and everyone’s bests'}` : ''}? It stays in the GitHub history.`,
+    deleteSpotConfirm: (name: string) =>
+      `🗑️ Delete the hard spot “${name}”? This removes its target tempo and everyone’s best tempos on it. It stays in the GitHub history.`,
     deleteConfirm: (title: string) =>
       `🗑️ Delete “${title}”? It stays in the GitHub history, but leaves your library.`,
     deletePiece: '🗑️ Delete piece',
@@ -457,6 +461,7 @@ export const strings = {
     ],
     hardBits: '📌 Hard bits',
     hardBitsFailed: '❌ Saved hard bits could not be loaded:',
+    hardBitsNotSaved: '❌ Hard bits',
     hardBitsEmpty: '💡 Loop a passage, then save it here to come back to it.',
     best: (percent: number) => `🏆 best ${String(percent)}%`,
     bestHands: (...parts: string[]) => `🏆 ${parts.join(' · ')}`,
@@ -565,6 +570,7 @@ export const strings = {
     left: (clock: string) => `⏳ ${clock} left`,
     finishing: '⏰ Time’s up: finishing this pass',
     timeUp: '⏰ Time’s up',
+    itemGone: '⚠️ This item is gone, so there is nothing to practise here. Open the next item.',
     next: '➡️ Next item',
     finishList: '🏁 Finish the list',
     more: (minutes: number) => `➕ ${String(minutes)} more minutes`,
@@ -744,7 +750,7 @@ export const tips = {
     spotRecord: (name: string) =>
       `Record the tempo you managed ${name} at today; only a faster tempo than your best is kept`,
     spotChip: (name: string, best: number, target: number) =>
-      `Hard spot ${name}: your best is ${best > 0 ? String(best) : 'not set'} of a ${String(target)} BPM target. Click to jump there`,
+      `Hard spot ${name}: your best is ${best > 0 ? String(best) : 'not set'} of a ${String(target)} bpm target. Click to jump there`,
     notesPlaceholder: 'Practice notes, chord shapes, what to focus on…',
     rename: 'Click to rename',
     pin: 'Pin to the top of the library',
@@ -911,6 +917,8 @@ export const tips = {
     groove:
       "The drum pattern this piece's time signature calls for. The metronome's Groove menu is separate and only plays with the metronome",
     hardBits: 'Hard bits',
+    hardBitsNotSaved: (why: string) =>
+      `The last change to your hard bits was not saved: ${why}. They were put back as the server holds them. The next save that works clears this`,
     hardBit: (from: number, to: number) => `Loop bars ${String(from)}–${String(to)}`,
     hardBitBeats: (fromBar: number, fromBeat: number, toBar: number, toBeat: number) =>
       `Loop bar ${String(fromBar)} beat ${String(fromBeat)} to bar ${String(toBar)} beat ${String(toBeat)}`,
@@ -1011,9 +1019,9 @@ export const tips = {
     deleteLoop: (name: string) => `Delete loop ${name}`,
   },
   recording: {
-    panel: 'Record yourself',
+    panel: 'Record myself',
     record:
-      'Record yourself from the microphone, then play it back here, slowed down and looped. Use headphones if a backing track is playing. Nothing is saved unless you keep it as a track: leaving this piece or reloading discards it.',
+      'Record myself from the microphone, then play it back here, slowed down and looped. Use headphones if a backing track is playing. Nothing is saved unless you keep it as a track: leaving this piece or reloading discards it.',
     stop: 'Stop recording and open it in the looper',
     yours:
       'This recording lives in this page only. Keep it as a track to save it with the piece; leaving this piece or reloading discards it.',
@@ -1025,7 +1033,7 @@ export const tips = {
     start:
       'Walk through the suggestions above, a few minutes each. It chimes when time is up, lets a looping pass finish, then waits for you. It carries on while you move between pages; a reload ends it.',
     minutes: 'Minutes to spend on each item. Remembered for next time.',
-    panel: 'Timed practise session',
+    panel: 'Timed practice session',
     countdown: 'Time left on this item',
     next: 'Open the next item; nothing moves on by itself',
     more: 'Keep going on this item for a little longer',
@@ -1114,11 +1122,11 @@ export const units = {
   today: {
     best: (percent: number) => `best ${String(percent)}%`,
     noBest: 'no best speed yet',
-    noBestTempo: (target: number) => `no best tempo yet, aiming for ${String(target)} BPM`,
+    noBestTempo: (target: number) => `no best tempo yet, aiming for ${String(target)} bpm`,
     lastTried: (ago: string) => `last tried ${ago}`,
     lastPractised: (ago: string) => `last practised ${ago}`,
     notPractised: 'not practised yet',
-    bpm: (best: number, target: number) => `best ${String(best)} of ${String(target)} BPM`,
+    bpm: (best: number, target: number) => `best ${String(best)} of ${String(target)} bpm`,
   },
   seconds: (n: number) => `${String(n)} s`,
   bestRight: (percent: number) => `Right ${String(percent)}%`,

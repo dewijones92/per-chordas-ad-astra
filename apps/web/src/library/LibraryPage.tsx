@@ -583,7 +583,7 @@ export function LibraryPage() {
             {strings.library.newPiece}
           </button>
         </div>
-        {!active && !searching && tags.length === 0 && <TodaySection now={now} />}
+        {!active && !searching && tags.length === 0 && <TodaySection />}
         <ContinueRow items={continueItems} now={now} />
         <div className="row library-sort">
           <label className="row sort-field">

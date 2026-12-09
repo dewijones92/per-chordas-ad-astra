@@ -35,9 +35,9 @@ belong to the notation, so `Ctrl+Z` never undoes the PDF's marks.
 bar scrolls back to it.
 
 **Hard spots** (9 Dec 2026, ADR [0038](../adr/0038-pdf-hard-spots.md)). A bookmark becomes a hard spot when it is given a
-target tempo: **🎯 Make a hard spot** asks for the BPM (prefilled with the piece's target tempo or the metronome's), and
-leaving the answer empty later makes it plain again. A hard spot reads `🔥 Bars 17-32: 60 of 100 BPM` (click to jump), with
-**🎯 Target tempo** and **📈 I managed…**, which asks for the BPM you managed today (prefilled with the metronome's) and keeps
+target tempo: **🎯 Make a hard spot** asks for the bpm (prefilled with the piece's target tempo or the metronome's), and
+leaving the answer empty later makes it plain again. A hard spot reads `🔥 Bars 17-32: 60 of 100 bpm` (click to jump), with
+**🎯 Target tempo** and **📈 I managed…**, which asks for the bpm you managed today (prefilled with the metronome's) and keeps
 it only if it beats your best. Recording also marks the spot as tried today; it does not add to the practice log, which
 holds only timed practice. Each save shows ⏳, then ✅ or ❌ beside the buttons. The tempo fields are `targetBpm`, `bestBpm` (the owner's) and a
 `best` map (other people's) on the bookmark in `piece.json`; they are written only through

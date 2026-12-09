@@ -8,6 +8,7 @@ import {
   type LoopedSpans,
   mergeResume,
   ResumeState,
+  retireLooped,
   SESSION_MINUTES_DEFAULT,
   SortChoice,
   type TroubleBars,
@@ -275,8 +276,16 @@ export function savedTrouble(key: string): TroubleBars {
   return readResume().trouble[key]?.bars ?? NO_TROUBLE;
 }
 
-export function rememberLooped(key: string, spans: LoopedSpans): void {
-  updateResume((s) => ({ ...s, looped: { ...s.looped, [key]: spans } }));
+export function rememberLooped(
+  key: string,
+  spans: LoopedSpans,
+  retired: readonly string[] = [],
+): void {
+  updateResume((s) => ({
+    ...s,
+    looped: { ...s.looped, [key]: spans },
+    loopedGone: retireLooped(s.loopedGone, key, retired, now()),
+  }));
 }
 
 export function savedLooped(key: string): LoopedSpans {

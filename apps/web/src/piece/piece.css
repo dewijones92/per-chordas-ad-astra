@@ -112,10 +112,18 @@
   padding: 4px 12px;
 }
 
-.jump-bar {
+.jump-bar.row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   padding: 6px 12px;
   border-top: 2px solid var(--ink);
   background: var(--sun-wash);
+}
+
+.jump-bar > * {
+  flex: none;
 }
 
 .jump {
@@ -126,7 +134,8 @@
 .spot-controls {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  white-space: nowrap;
   gap: 4px;
 }
 

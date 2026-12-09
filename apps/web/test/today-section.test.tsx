@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TodayFacts } from '@pcaa/shared';
+import type * as Client from '../src/api/client.ts';
 
 const facts: TodayFacts = {
   pieces: [
@@ -18,7 +19,7 @@ const facts: TodayFacts = {
 } as unknown as TodayFacts;
 
 vi.mock('../src/api/client.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/api/client.ts')>()),
+  ...(await importOriginal<typeof Client>()),
   api: { getToday: vi.fn(() => Promise.resolve(facts)) },
 }));
 

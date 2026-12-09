@@ -76,6 +76,13 @@ real, timed practice is logged).
   (no Start click happened first), the chime is silent but the card still says `⏰ Time’s up`.
 - A countdown does not pause: a break during an item is spent from its time; `➕ 2 more minutes` is the way to give it back.
 - A reload, or closing the tab, ends the session without a summary.
+- An item whose piece, bit or bookmark has been deleted (9 Dec 2026): the piece page that cannot find it (a missing
+  piece, a missing music or PDF file, or a `?bit=` or `?spot=` that matches nothing) tells the session
+  (`itemGone(path)`, the path passed by the page because the static build routes by hash), and only when it is the
+  current item's page. The card then says `⚠️ This item is gone, so there is nothing to practise here. Open the next
+item.`; Next and End work as before, and Next clears it.
+- Practise today, left open past midnight, refreshes its clock every minute and when an item is marked done, so a done
+  item no longer stays listed.
 - An item that is no longer in Practise today after it is played (it rests for a day) is still in the session, since
   the list is a snapshot.
 - Practise today's ranking, the stamps (`bitsTried`, `todayDone`) and the practice log are unchanged by a session.

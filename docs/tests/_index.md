@@ -382,6 +382,26 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   once the pass ends, then a reload ends the session. **Not checked automatically:** that the chime is audible, and the
   look of the card (it needs a screenshot at 1440 x 900 and on a narrow window).
 
+**Batch review findings (9 Dec 2026; ADRs 0034, 0038, 0039, 0040), unit level, each written red first:**
+
+- `packages/shared/test/resume.test.ts` ('a ribbon that was moved or dropped on one device') and
+  `apps/web/test/resume.test.ts`: a retired ribbon's tombstone beats a stale copy in both merge orders, the write-back
+  after a pull is stable, a later re-loop revives it with only its later count, the 120 cap holds and old state parses.
+- `apps/web/test/wrap-plan.test.ts`: a wrap played just before a pause, a seek, a loop change or a speed change is
+  delivered (one `loop` event, one `looped` credit), and a pause also delivers the whole pass.
+- `apps/web/test/hard-spots.test.ts`: `holdsSpotData`, `spotsOnScore` and the remove-PDF confirm's hard-spot count.
+- `apps/web/test/spot-controls.test.tsx`: a tempo not above the best says so, sends nothing and does not stamp the spot
+  as tried; a faster one saves and stamps.
+- `apps/web/test/today-section.test.tsx`: Practise today left open past midnight drops an item once it is marked done.
+- `apps/web/test/timed-session.test.ts`, `timed-session-provider.test.tsx`: a deleted page or bit is reported on the
+  card for the current item only, and Next and End still work.
+- `apps/web/test/strings.test.ts`, `cold-try.test.ts`, `practise-today.test.ts`: `bpm`, "Timed practice session", "Record
+  myself" wording, and the cold tooltip's date written as the log writes it.
+- **Not covered by a unit test (needs layout):** the jump bar's height in Page layout when a spot action runs, the
+  hard-bit row not changing size when a cold try or count appears mid-play (three bits, Both view), and the visible
+  `❌ Hard bits` after a failed write. The e2e changes for these are listed in the builder's report, to be added by the
+  parent.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 

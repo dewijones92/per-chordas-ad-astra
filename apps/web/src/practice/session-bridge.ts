@@ -9,12 +9,14 @@ export interface SessionBridge {
   register: (handle: PlayAlongHandle) => () => void;
   passEnded: () => void;
   playbackStopped: () => void;
+  itemGone: (path: string) => void;
 }
 
 export const NO_BRIDGE: SessionBridge = {
   register: () => () => undefined,
   passEnded: () => undefined,
   playbackStopped: () => undefined,
+  itemGone: () => undefined,
 };
 
 export const SessionBridgeContext = createContext<SessionBridge>(NO_BRIDGE);

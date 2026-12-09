@@ -22,6 +22,7 @@ export interface SessionState {
   expiredAt: number | null;
   done: number;
   spentMs: number;
+  gone: boolean;
 }
 
 export interface SessionSummary {
@@ -52,7 +53,12 @@ export function startSession(
     expiredAt: null,
     done: 0,
     spentMs: 0,
+    gone: false,
   };
+}
+
+export function markGone(state: SessionState): SessionState {
+  return state.phase === 'summary' || state.gone ? state : { ...state, gone: true };
 }
 
 export function currentItem(state: SessionState): SessionItem | null {
@@ -126,6 +132,7 @@ export function nextItem(state: SessionState, now: number): SessionState {
     expiredAt: null,
     done,
     spentMs,
+    gone: false,
   };
 }
 

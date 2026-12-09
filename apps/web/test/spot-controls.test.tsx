@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Bookmark, Piece } from '@pcaa/shared';
+import type * as Client from '../src/api/client.ts';
 
 const putBookmarkBest = vi.fn();
 
 vi.mock('../src/api/client.ts', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../src/api/client.ts')>()),
+  ...(await importOriginal<typeof Client>()),
   api: {
     putBookmarkBest: (...args: unknown[]) => putBookmarkBest(...args) as Promise<Piece>,
   },
@@ -64,5 +65,17 @@ describe('📈 I managed…', () => {
     );
     expect(putBookmarkBest).not.toHaveBeenCalled();
     expect(readResume().bitsTried).toEqual({});
+  });
+
+  it('saves a faster tempo, says so and marks the spot as tried', async () => {
+    vi.spyOn(window, 'prompt').mockReturnValue('100');
+    putBookmarkBest.mockResolvedValue(piece);
+    mount();
+
+    fireEvent.click(screen.getByTestId('spot-record'));
+
+    expect(await screen.findByText(strings.piece.spotSaved(mark.name))).toBeInTheDocument();
+    expect(putBookmarkBest).toHaveBeenCalledWith('etude', 'm1', 100);
+    expect(Object.keys(readResume().bitsTried)).toHaveLength(1);
   });
 });

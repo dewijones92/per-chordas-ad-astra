@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api/client.ts';
 import { saves } from '../sync/saves.ts';
+import { shortDate } from '../ui/format-day.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { localDay, streakDays, totalMinutesSince, totalsByDay, weekStart } from './stats.ts';
 import { formatMinutes } from './timer.ts';
@@ -76,13 +77,7 @@ export function LogPage() {
         <ul className="session-list" data-testid="session-list">
           {recent.map((s) => (
             <li key={s.id}>
-              <span className="muted">
-                {new Date(s.startedAt).toLocaleDateString([], {
-                  weekday: 'short',
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </span>
+              <span className="muted">{shortDate(s.startedAt)}</span>
               <Link href={`/piece/${s.pieceId}`}>{titles.get(s.pieceId) ?? s.pieceId}</Link>
               <span>{s.bpm ? strings.log.bpm(s.bpm) : ''}</span>
               <b>{formatMinutes(s.durationSec)}</b>

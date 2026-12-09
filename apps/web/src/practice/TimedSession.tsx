@@ -22,6 +22,7 @@ import {
   EXTRA_MINUTES,
   extend,
   isLastItem,
+  markGone,
   nextItem,
   remainingMs,
   settle,
@@ -175,6 +176,20 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
         if (s?.phase !== 'finishing') return;
         commit(settle(s), 'play-along stopped while finishing a pass');
       },
+      itemGone: (path) => {
+        const s = stateRef.current;
+        const item = s && s.phase !== 'summary' ? currentItem(s) : null;
+        if (!s || !item) return;
+        if (item.href.split('?')[0] !== path) {
+          console.info('dewidebug timed session: a missing page is not this item', {
+            item: item.key,
+            path,
+          });
+          return;
+        }
+        if (s.gone) return;
+        commit(markGone(s), 'the item is gone');
+      },
     }),
     [commit],
   );
@@ -279,6 +294,11 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
       >
         {status}
       </p>
+      {state.gone && (
+        <p className="timed-line error" data-testid="session-gone" role="status">
+          {strings.session.itemGone}
+        </p>
+      )}
       <div className="timed-buttons">
         <button
           type="button"
