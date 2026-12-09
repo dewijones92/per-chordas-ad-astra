@@ -47,6 +47,18 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.parse({ ...older, ribbons: false }).ribbons).toBe(false);
   });
 
+  it('read from before rhythm variations as off, keep what was chosen, and refuse another name', () => {
+    expect(PlayAlongPrefs.parse(older).rhythmVariation).toBe('off');
+    expect(DEFAULT_PLAY_ALONG.rhythmVariation).toBe('off');
+    expect(PlayAlongPrefs.parse({ ...older, rhythmVariation: 'longShort' }).rhythmVariation).toBe(
+      'longShort',
+    );
+    expect(PlayAlongPrefs.parse({ ...older, rhythmVariation: 'shortLong' }).rhythmVariation).toBe(
+      'shortLong',
+    );
+    expect(PlayAlongPrefs.safeParse({ ...older, rhythmVariation: 'swing' }).success).toBe(false);
+  });
+
   it('read from before the fixed step as a share of the current speed, and keep fixed when chosen', () => {
     expect(PlayAlongPrefs.parse(older).rampMode).toBe('relative');
     expect(PlayAlongPrefs.parse({ ...older, ramp: true, rampStep: 0.05 }).rampMode).toBe(

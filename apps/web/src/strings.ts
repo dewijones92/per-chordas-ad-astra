@@ -455,6 +455,13 @@ export const strings = {
     heat: '🔥 Trouble spots',
     ribbons: '🎗️ Ribbons',
     ribbonCount: (passes: number) => `🎗️ ×${String(passes)}`,
+    rhythmVariation: '🎭 Rhythm variation',
+    rhythmVariations: {
+      off: '➖ Off',
+      longShort: '⏳ Long–short',
+      shortLong: '⚡ Short–long',
+    },
+    variationNoBest: '🎭 varied: no best',
     saveWorst: '🔥 Save the worst bars',
     clearHeat: '🧹 Clear trouble spots',
     clearHeatConfirm: '🧹 Forget which bars you find hard in this piece?',
@@ -876,6 +883,17 @@ export const tips = {
       `Trouble level ${String(level)} of 3 after ${String(plays)} plays`,
     ribbons:
       'Loop ribbons: a ribbon under the bars for each stretch you loop, from its exact start to its exact end. The number counts whole rounds, played from the first note to the last without a pause, a jump or a speed change. Darker blue means more rounds. A ribbon goes hollow after 14 days without a round and leaves the strip after 45, and it comes back with its count when you loop it again. Click one to loop it, right-click for more. Kept for you on every device',
+    rhythmVariation:
+      'Practise a fast passage in other rhythms: each pair of equal notes inside a beat is played long then short, or short then long, and the falling notes, the sound, the notation and Rhythm, Wait for me and Self-check all follow. Notes that have no equal partner, triplets and notes held across the beat stay as written, and the bars, loops and ribbons stay on the written bars. A pass played this way never raises the best speed of a hard bit. Kept for this piece and for you',
+    rhythmVariations: {
+      off: 'Play the rhythm as written',
+      longShort:
+        'Long then short: the first note of each pair gets three quarters of the pair, the second a quarter',
+      shortLong:
+        'Short then long: the first note of each pair gets a quarter of the pair, the second three quarters',
+    },
+    variationNoBest:
+      'Rhythm variation is on, so a pass played now does not count towards the best speed of a hard bit',
     ribbon: (passes: number, today: number, last: string, top: number) =>
       `Looped ${String(passes)} ${passes === 1 ? 'time' : 'times'}, ${String(today)} today. Last looped ${last}. Fastest whole round ${String(top)}%`,
     ribbonBitCount: (passes: number) => `Whole rounds looped: ${String(passes)}`,

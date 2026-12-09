@@ -114,6 +114,11 @@ export const GrowDir = z.enum(GROW_DIRS);
 export type GrowDir = z.infer<typeof GrowDir>;
 export const DEFAULT_GROW_DIR: GrowDir = 'forward';
 
+export const RHYTHM_VARIATIONS = ['off', 'longShort', 'shortLong'] as const;
+export const RhythmVariation = z.enum(RHYTHM_VARIATIONS);
+export type RhythmVariation = z.infer<typeof RhythmVariation>;
+export const DEFAULT_RHYTHM_VARIATION: RhythmVariation = 'off';
+
 export const SHUFFLE_MIN_PASSES = 1;
 export const SHUFFLE_MAX_PASSES = 20;
 export const DEFAULT_SHUFFLE_PASSES = 3;
@@ -215,6 +220,7 @@ export const PlayAlongPrefs = z.object({
   hands: z.boolean().default(true),
   heat: z.boolean().default(true),
   ribbons: z.boolean().default(true),
+  rhythmVariation: RhythmVariation.default(DEFAULT_RHYTHM_VARIATION),
 });
 export type PlayAlongPrefs = z.output<typeof PlayAlongPrefs>;
 export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
@@ -266,6 +272,7 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   hands: true,
   heat: true,
   ribbons: true,
+  rhythmVariation: DEFAULT_RHYTHM_VARIATION,
 };
 
 export const VIEW_MODES = ['page', 'spread', 'width'] as const;

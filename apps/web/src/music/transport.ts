@@ -120,9 +120,15 @@ export class Transport<T extends Timed = Timed> {
   loopLead: ((song: number, speed: number) => number) | null = null;
 
   constructor(
-    private readonly notes: readonly T[],
+    private notes: readonly T[],
     private readonly duration: number,
   ) {}
+
+  setNotes(notes: readonly T[]): boolean {
+    if (notes === this.notes) return false;
+    this.notes = notes;
+    return true;
+  }
 
   songAt(ctx: number): number {
     if (!this.playing) return this.paused;

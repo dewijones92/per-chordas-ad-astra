@@ -115,6 +115,7 @@ vi.mock('../src/music/player.ts', () => ({
     setClick = vi.fn();
     setClickGap = vi.fn();
     setInclude = vi.fn();
+    setNotes = vi.fn();
     setPassListener = vi.fn();
     setWrapPlanner = vi.fn();
     speedNow() {

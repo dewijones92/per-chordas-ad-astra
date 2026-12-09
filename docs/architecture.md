@@ -78,7 +78,10 @@ pushing → clean | push-failed`.
   notes in seconds; `transport.ts` (pure) schedules against the audio clock; `player.ts` plays the
   Salamander samples; `falling.ts` draws the notes and keyboard; `PlayAlong.tsx` and `BarStrip.tsx` are
   the panel. Loop ribbons (ADR 0034): `loop-ribbons.ts` (pure: written identity, crediting a round, lane packing, hit
-  tests) feeds the ribbon row `BarStrip.tsx` draws under the bar cells. Wait for me (ADR 0024): `wait-for-me.ts` (pure targets and session), `key-input.ts` (the one seam),
+  tests) feeds the ribbon row `BarStrip.tsx` draws under the bar cells. Rhythm variations (ADR 0037):
+  `rhythm-variation.ts` (pure, cached per performance) re-times pairs of equal notes inside a beat and returns a
+  performance sharing the written bars, clicks and length; `PlayAlong.tsx` feeds it to everything that reads notes and
+  `PianoPlayer.setNotes` swaps it into the running transport. Wait for me (ADR 0024): `wait-for-me.ts` (pure targets and session), `key-input.ts` (the one seam),
   `midi-input.ts`, `computer-keys.ts`/`computer-key-input.ts`, `use-wait-for-me.ts`, `WaitForMePanel.tsx`;
   `transport.ts` can hold at a limit and `player.ts` takes a gate and plays live keys. Notation (ADR 0015): `to-musicxml.ts` converts MuseScore to MusicXML, `notation.worker.ts`
   runs Verovio, `Notation.tsx` shows it and colours what is playing; `keys.ts` `intervalFor` keeps

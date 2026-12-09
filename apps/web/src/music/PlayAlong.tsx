@@ -17,6 +17,8 @@ import {
   RAMP_MAX_STEP,
   RAMP_MIN_STEP,
   RAMP_MODES,
+  RHYTHM_VARIATIONS,
+  RhythmVariation,
   newId,
   perBeatOf,
   playModeOf,
@@ -150,6 +152,7 @@ import { toMusicXml } from './to-musicxml.ts';
 import { download, exportName, performanceToMidi, transposeMusicXml } from './export.ts';
 import { barAt, buildPerformance, type Performance, type PerfNote } from './performance.ts';
 import { PianoPlayer, type PlayerEvent } from './player.ts';
+import { varyRhythm } from './rhythm-variation.ts';
 import { TakeRecorder, type Take, type TakeNote } from './take.ts';
 import {
   accuracyPercent,
@@ -697,9 +700,14 @@ export function PlayAlong({
   scoreBeside?: boolean;
 }) {
   const loaded = usePerformance(pieceId, music.file);
-  const perf = loaded.data?.perf;
+  const basePerf = loaded.data?.perf;
   const key = scoreKey(pieceId, music.file);
   const [prefs, setPrefs] = useState<PlayAlongPrefs>(() => savedPlayAlong(key));
+  const variation = useMemo(
+    () => (basePerf ? varyRhythm(basePerf, prefs.rhythmVariation) : null),
+    [basePerf, prefs.rhythmVariation],
+  );
+  const perf = variation?.perf;
   const [trouble, setTrouble] = useState<TroubleBars>(() => savedTrouble(key));
   const heatPass = useCallback(
     (pass: PassRecord) => {
@@ -1055,7 +1063,7 @@ export function PlayAlong({
   }, [handNow, handChoice]);
 
   const player = useMemo(() => {
-    if (!perf) return null;
+    if (!basePerf) return null;
     const onEvent = (event: PlayerEvent) => {
       if (event.kind === 'state') {
         setPlaying(event.playing);
@@ -1082,21 +1090,30 @@ export function PlayAlong({
         });
       }
     };
-    const instance = new PianoPlayer(perf, onEvent);
+    const instance = new PianoPlayer(basePerf, onEvent);
     return instance;
-  }, [perf, updatePrefs, recorder]);
+  }, [basePerf, updatePrefs, recorder]);
 
   useEffect(() => {
-    if (!player || !perf) return;
+    if (!player || !basePerf) return;
     const initial = savedPlayAlong(key);
     player.setSpeed(initial.speed);
-    player.seek(Math.min(initial.position, perf.duration));
+    player.seek(Math.min(initial.position, basePerf.duration));
     return () => {
       const at = player.position();
       player.dispose();
       rememberPlayAlong(key, { ...savedPlayAlong(key), position: at });
     };
-  }, [player, perf, key]);
+  }, [player, basePerf, key]);
+
+  useEffect(() => {
+    if (!player || !perf) return;
+    console.info('dewidebug play-along rhythm variation applied to the player', {
+      variation: prefs.rhythmVariation,
+      pairs: variation.pairs.length,
+    });
+    player.setNotes(perf.notes);
+  }, [player, perf, variation, prefs.rhythmVariation]);
 
   const playMode = playModeOf(prefs);
   const recordAllowed = playMode !== 'wait';
@@ -1188,6 +1205,16 @@ export function PlayAlong({
   useEffect(() => {
     if (playMode !== 'rhythm') passRaisesBest.current = true;
   }, [playMode]);
+  const passVaried = useRef(prefs.rhythmVariation !== 'off');
+  useEffect(() => {
+    if (prefs.rhythmVariation !== 'off') {
+      console.info('dewidebug rhythm variation on: the pass under way will not raise a best', {
+        variation: prefs.rhythmVariation,
+        playing,
+      });
+      passVaried.current = true;
+    } else if (!playing) passVaried.current = false;
+  }, [prefs.rhythmVariation, playing]);
   const resetClean = useCallback(
     (why: string) => {
       cleanGate.reset(why);
@@ -1463,6 +1490,8 @@ export function PlayAlong({
       const settled = cleanActive ? cleanGate.takeSettled() : null;
       const anyKeyPass = !passRaisesBest.current;
       passRaisesBest.current = true;
+      const variedPass = passVaried.current;
+      passVaried.current = prefs.rhythmVariation !== 'off';
       if (!loopNow && !shuffling) return;
       if (growing && !sameLoopSpan(passLoop, waitLoop)) {
         console.info('dewidebug grow: best not considered, the pass was only part of the loop', {
@@ -1495,6 +1524,16 @@ export function PlayAlong({
           hand,
           speed,
           best,
+        });
+        return;
+      }
+      if (variedPass) {
+        console.info('dewidebug rhythm variation: best not raised, the pass was played varied', {
+          name: bit.name,
+          hand,
+          speed,
+          best,
+          variation: prefs.rhythmVariation,
         });
         return;
       }
@@ -1542,6 +1581,7 @@ export function PlayAlong({
     shuffling,
     perf,
     playMode,
+    prefs.rhythmVariation,
   ]);
 
   useEffect(() => {
@@ -1712,10 +1752,11 @@ export function PlayAlong({
   }, [playing, replaying, loopBitId, pieceId, music.file]);
 
   const pausedAt = prefs.position;
-  const notationPosition = useCallback(
-    () => (player?.playing ? player.position() : (player?.position() ?? pausedAt)),
-    [player, pausedAt],
-  );
+  const unwarp = variation?.unwarp;
+  const notationPosition = useCallback(() => {
+    const played = player?.playing ? player.position() : (player?.position() ?? pausedAt);
+    return unwarp ? unwarp(played) : played;
+  }, [player, pausedAt, unwarp]);
 
   const stepBar = useCallback(
     (delta: -1 | 1) => {
@@ -2083,6 +2124,8 @@ export function PlayAlong({
     );
   }
 
+  const writtenPerf = basePerf ?? perf;
+  const varied = prefs.rhythmVariation !== 'off';
   const currentBeat = (): BeatPoint =>
     beatPoint(perf, (player?.position() ?? prefs.position) + 0.001) ?? { bar: 0, beat: 0 };
   const writtenKey = keyName(perf.keyFifths, perf.keyMinor);
@@ -2883,7 +2926,12 @@ export function PlayAlong({
               >
                 {b.name}
               </button>
-              <span className="muted small-print" data-testid="hard-bit-best">
+              <span
+                className="muted small-print"
+                data-testid="hard-bit-best"
+                data-varied={varied}
+                title={varied ? tips.playAlong.variationNoBest : undefined}
+              >
                 {bestChip(b)}
               </span>
               {bitPasses > 0 && (
@@ -2963,6 +3011,39 @@ export function PlayAlong({
               onChange={setShufflePasses}
             />
             <span className="muted">{units.passesEach}</span>
+          </span>
+        )}
+        <label className="playalong-field" title={tips.playAlong.rhythmVariation}>
+          <span className="playalong-label">{strings.playAlong.rhythmVariation}</span>
+          <select
+            value={prefs.rhythmVariation}
+            aria-label={tips.playAlong.rhythmVariation}
+            data-testid="playalong-variation"
+            data-pairs={variation.pairs.length}
+            onChange={(e) => {
+              const chosen = RhythmVariation.safeParse(e.target.value);
+              if (!chosen.success) return;
+              console.info('dewidebug play-along rhythm variation chosen', {
+                from: prefs.rhythmVariation,
+                to: chosen.data,
+              });
+              updatePrefs((p) => ({ ...p, rhythmVariation: chosen.data }));
+            }}
+          >
+            {RHYTHM_VARIATIONS.map((v) => (
+              <option key={v} value={v} title={tips.playAlong.rhythmVariations[v]}>
+                {strings.playAlong.rhythmVariations[v]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {varied && (
+          <span
+            className="muted small-print playalong-variation-note"
+            data-testid="playalong-variation-note"
+            title={tips.playAlong.variationNoBest}
+          >
+            {strings.playAlong.variationNoBest}
           </span>
         )}
         {!prefs.compact && shuffleLine}
@@ -3075,7 +3156,7 @@ export function PlayAlong({
             onClick={() => {
               download(
                 exportName(music.name, transpose, 'mid'),
-                performanceToMidi(perf, transpose),
+                performanceToMidi(writtenPerf, transpose),
                 'audio/midi',
               );
             }}
@@ -3386,7 +3467,7 @@ export function PlayAlong({
             xml={notationXml}
             xmlKey={notationXmlKey}
             transpose={transpose}
-            perf={perf}
+            perf={writtenPerf}
             measures={loaded.data.score.measures}
             notes={loaded.data.score.notes}
             pickedKey={picked?.key ?? null}

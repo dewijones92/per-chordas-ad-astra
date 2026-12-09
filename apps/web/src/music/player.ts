@@ -565,6 +565,15 @@ export class PianoPlayer {
     if (this.transport.playing) this.moveTo(this.position());
   }
 
+  setNotes(notes: readonly PerfNote[]): void {
+    if (!this.transport.setNotes(notes)) return;
+    console.info('dewidebug play-along notes swapped', {
+      notes: notes.length,
+      playing: this.transport.playing,
+    });
+    if (this.transport.playing) this.moveTo(this.position());
+  }
+
   setInclude(include: (note: PerfNote) => boolean): void {
     this.include = include;
     if (this.transport.playing) this.moveTo(this.position());

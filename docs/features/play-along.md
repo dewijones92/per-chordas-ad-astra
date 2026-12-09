@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Play-along
@@ -403,6 +403,32 @@ keyboard from above, like the bird's-eye piano videos.
   person (at most 60 stretches), so it follows you between devices. The canvas carries
   `data-ribbons="key:lane:x0:x1:count:solid|hollow …"` for the tests. Not in v1: the notation strip, the falling notes'
   bar edge, the library card and the audio looper.
+- **🎭 Rhythm variation** (9 Dec 2026, [ADR 0037](../adr/0037-rhythm-variations.md)): a guitar-practice technique, playing
+  a fast passage in other rhythms, so the fingers cannot run on habit. A **🎭 Rhythm variation** `<select>`
+  (`playalong-variation`) at the end of the hard-bits row, so no row gains a line, holds **➖ Off** (the default),
+  **⏳ Long–short** and **⚡ Short–long**; it is hidden under Fewer controls with the rest of that row. When on, **every pair of
+  equal notes inside a beat is re-timed**: long–short gives the first note three quarters of the pair's span and the second
+  a quarter (an eighth pair becomes a dotted eighth and a sixteenth), short–long the reverse. The falling notes, the
+  sound, the notation highlight and the judged modes (Rhythm, Wait for me, Self-check) all follow, because they all read
+  the same re-timed performance. **Written bars never move**: the bar strip, bar numbers, loops, hard bits, ribbons and
+  the Rhythm and Self-check bar verdicts stay on the written bars, because only notes inside a beat are shifted, the
+  beat and bar lines are the fixed points. **Which notes pair up**: in each beat, the distinct onsets (a chord is one
+  onset, grace notes are not onsets) are taken in order; two neighbouring onsets pair when the gap before each is equal
+  (within 3%), the pair's span is a binary share of the beat (the whole beat, a half, a quarter or an eighth; in a
+  compound beat a third, sixth or twelfth) and the pair starts on its own grid. **Everything else is left exactly as
+  written**: an odd note out, unequal neighbours (a dotted eighth and a sixteenth), triplets and other tuplets, a
+  pair that would straddle a beat, eighths in a compound beat. A held note (a bass under the run) or a note tied over the
+  beat line keeps its end; only the notes inside a pair's span are stretched. The Rhythm variation select carries
+  `data-pairs` (how many pairs were re-timed) and each decision is logged (`dewidebug rhythm variation built`, with how
+  many pairs and why others were refused). **Best speed (decided by Dewi, 9 Dec 2026): a pass played with a variation on
+  never raises a hard bit's best speed**, a pass that was varied at any moment counts (the flag is set the moment a
+  variation is turned on, and cleared only when it is off and the music is paused); the reason is logged
+  (`dewidebug rhythm variation: best not raised`). Loop ribbons still count the pass, and the clean gate and the speed-up ramp may
+  still advance on it, because it is practice; the hard-bit chip carries `data-varied` and a tooltip, and a small
+  `🎭 varied: no best` note sits beside the select. Kept per person and per file with the other play-along settings
+  (`rhythmVariation`, absent in older saved settings means Off). No keyboard shortcut: every letter is taken (ADR 0020).
+  The exports, the notation and the bar strip use the written performance. A take recorded in one rhythm and shown while
+  another is chosen sits against the wrong timing, as it does after any other change to the music.
 - **Practice log**: play-along time logs itself (see the practice log feature).
 - **Keys**: Space or K play/pause, in the Notes and Both views, even after clicking a tick box, the slider or a
   button, or typing a speed in the % box (which takes the typed speed); holding Space plays once; `[` `]` slower/faster, `,` `.` previous/next bar, `I` / `N` loop from here / to here, `B` loop on/off, `C` fewer/more controls (also in Score view). Every shortcut is listed under ⌨️ Keys in the top bar
@@ -410,13 +436,14 @@ keyboard from above, like the bird's-eye piano videos.
 
 Files: `apps/web/src/music/*` (`mscx.ts`, `musicxml.ts` and `load.ts` read files into one model;
 `unroll.ts` decides the play order; `performance.ts` turns bars into seconds; `transport.ts` schedules;
-`player.ts` plays samples; `falling.ts` draws; `PlayAlong.tsx`, `BarStrip.tsx`; `loop-ribbons.ts`), `tools/build-piano-samples.sh`,
+`player.ts` plays samples; `falling.ts` draws; `PlayAlong.tsx`, `BarStrip.tsx`; `loop-ribbons.ts`; `rhythm-variation.ts`), `tools/build-piano-samples.sh`,
 `apps/web/public/piano/`, `DataRepo.addMusic`.
 
 Tests: `apps/web/test/music-parse.test.ts` (one waltz in six encodings gives identical notes),
 `midi.test.ts` (the MIDI reader), `music-play.test.ts`, `music-corpus.test.ts` (opt-in, real files and
 MuseScore's repeat orders, and the Nocturne MIDI), `apps/server/test/data-repo.test.ts`,
-`e2e/play-along.spec.ts`, `e2e/midi.spec.ts`, `e2e/loop-ribbons.spec.ts` and `loop-ribbons.test.ts` (ribbons).
+`e2e/play-along.spec.ts`, `e2e/midi.spec.ts`, `e2e/loop-ribbons.spec.ts` and `loop-ribbons.test.ts` (ribbons),
+`e2e/rhythm-variation.spec.ts` and `rhythm-variation.test.ts` (rhythm variation).
 
 Known gaps: a MIDI file's hand split is decided by the app, as for guitar scores, because MIDI does not say
 which hand plays what beyond its track order; MIDI has no notation, key spelling or ties, so notes that were tied
