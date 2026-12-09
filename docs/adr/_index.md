@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # ADRs
@@ -42,6 +42,7 @@ updated: 2026-12-08
 | [0033](0033-takes-are-not-saved.md)                         | A take is kept in memory only: one per file, lost on reload                               | accepted           |
 | [0034](0034-loop-ribbons.md)                                | Loop ribbons: looped stretches under the bar strip, a count per whole round               | accepted           |
 | [0035](0035-self-check.md)                                  | Self-check: tap when it went wrong, a third judged mode for no-keyboard playing           | accepted           |
+| [0036](0036-record-myself.md)                               | Record myself: a take from the microphone that opens in the looper, kept as a WAV track   | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

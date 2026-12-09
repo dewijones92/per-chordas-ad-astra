@@ -1,7 +1,7 @@
 ---
 title: Tuner
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # Tuner
@@ -19,7 +19,10 @@ updated: 2026-12-04
   its own smoothing and its double-click guard on top of it, and its behaviour is unchanged apart from two
   small points: a microphone request that is refused after the tuner was stopped no longer shows an
   error, and a browser with no microphone support shows the unavailable message instead of throwing.
+- Since 9 Dec 2026 ([ADR 0036](../adr/0036-record-myself.md)) the microphone request itself (the raw constraints and
+  the release-if-closed guard) is `tuner/microphone.ts`, which `pitch-stream.ts` and the looper's Record myself both use.
 
-Files: `apps/web/src/tuner/*` (`pitch-stream.ts` is the shared microphone pipeline, `use-tuner.ts` the tuner hook).
-Tests: `test/tuner.test.ts`, `test/use-tuner.test.ts`, `test/pitch-stream.test.ts`, `e2e/tools.spec.ts` (fake mic
-playing 110 Hz).
+Files: `apps/web/src/tuner/*` (`microphone.ts` is the shared microphone access, `pitch-stream.ts` the shared pitch
+pipeline, `use-tuner.ts` the tuner hook).
+Tests: `test/tuner.test.ts`, `test/use-tuner.test.ts`, `test/pitch-stream.test.ts`, `test/microphone.test.ts`,
+`e2e/tools.spec.ts` (fake mic playing 110 Hz).

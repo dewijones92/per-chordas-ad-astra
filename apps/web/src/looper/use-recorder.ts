@@ -1,0 +1,316 @@
+import { MAX_TRACK_BYTES, type TrackRef } from '@pcaa/shared';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api } from '../api/client.ts';
+import { strings } from '../strings.ts';
+import {
+  recordingToWav,
+  startMicRecording,
+  type MicRecording,
+  type RecordingToWav,
+  type StartMicRecording,
+} from './mic-recording.ts';
+import {
+  maxRecordingSeconds,
+  MIN_RECORDING_SECONDS,
+  RECORDING_SAMPLE_RATE,
+  recordingFileName,
+} from './recording-audio.ts';
+
+export const MAX_RECORDING_SECONDS = maxRecordingSeconds(MAX_TRACK_BYTES, RECORDING_SAMPLE_RATE);
+
+export interface Recording {
+  id: number;
+  url: string;
+  wav: Blob;
+  seconds: number;
+  fileName: string;
+}
+
+export type RecorderPhase =
+  | { kind: 'idle' }
+  | { kind: 'starting' }
+  | { kind: 'recording'; startedAt: number }
+  | { kind: 'preparing' };
+
+export type KeepState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved'; file: string; name: string }
+  | { kind: 'failed'; message: string };
+
+export interface RecorderDeps {
+  start: StartMicRecording;
+  toWav: RecordingToWav;
+  upload: (pieceId: string, file: File) => Promise<TrackRef>;
+  now: () => Date;
+}
+
+const defaultDeps: RecorderDeps = {
+  start: startMicRecording,
+  toWav: recordingToWav,
+  upload: (pieceId, file) => api.uploadTrack(pieceId, file),
+  now: () => new Date(),
+};
+
+export interface RecorderOptions {
+  pieceId: string;
+  onRecorded: (recording: Recording) => void;
+  onKept: (ref: TrackRef) => void;
+  deps?: Partial<RecorderDeps>;
+}
+
+export interface RecorderState {
+  phase: RecorderPhase;
+  elapsedSec: number;
+  error: string | null;
+  notice: string | null;
+  recording: Recording | null;
+  keep: KeepState;
+  start: () => void;
+  stop: () => void;
+  discard: () => void;
+  keepAsTrack: () => void;
+}
+
+const TICK_MS = 250;
+
+export function useRecorder(options: RecorderOptions): RecorderState {
+  const [phase, setPhase] = useState<RecorderPhase>({ kind: 'idle' });
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [recording, setRecording] = useState<Recording | null>(null);
+  const [keep, setKeep] = useState<KeepState>({ kind: 'idle' });
+
+  const live = useRef({ ...options, deps: { ...defaultDeps, ...options.deps } });
+  useEffect(() => {
+    live.current = { ...options, deps: { ...defaultDeps, ...options.deps } };
+  });
+
+  const session = useRef<MicRecording | null>(null);
+  const generation = useRef(0);
+  const busy = useRef(false);
+  const started = useRef(false);
+  const stopping = useRef(false);
+  const keepBusy = useRef(false);
+  const nextId = useRef(1);
+  const held = useRef<Recording | null>(null);
+
+  const replaceRecording = useCallback((next: Recording | null) => {
+    const previous = held.current;
+    if (previous) {
+      URL.revokeObjectURL(previous.url);
+      console.info('dewidebug recording dropped from memory', {
+        id: previous.id,
+        replacedBy: next?.id ?? null,
+      });
+    }
+    held.current = next;
+    setRecording(next);
+  }, []);
+
+  const finish = useCallback((mine: number) => {
+    if (generation.current !== mine) return;
+    busy.current = false;
+    started.current = false;
+    session.current = null;
+    setPhase({ kind: 'idle' });
+  }, []);
+
+  const start = useCallback(() => {
+    if (busy.current) {
+      console.info('dewidebug recording start ignored: one is already in progress');
+      return;
+    }
+    const mine = ++generation.current;
+    busy.current = true;
+    started.current = false;
+    stopping.current = false;
+    setError(null);
+    setNotice(null);
+    setPhase({ kind: 'starting' });
+    console.info('dewidebug recording requested', { pieceId: live.current.pieceId });
+
+    const prepare = async (recorded: Blob) => {
+      if (recorded.size === 0) {
+        console.warn('dewidebug recording produced no data');
+        setError(strings.recording.nothingRecorded);
+        finish(mine);
+        return;
+      }
+      try {
+        const decoded = await live.current.deps.toWav(recorded);
+        if (generation.current !== mine) {
+          console.info('dewidebug recording prepared after it was cancelled; dropped');
+          return;
+        }
+        if (decoded.seconds < MIN_RECORDING_SECONDS) {
+          console.warn('dewidebug recording too short to keep', { seconds: decoded.seconds });
+          setError(strings.recording.nothingRecorded);
+          finish(mine);
+          return;
+        }
+        const wav = new Blob([decoded.wav], { type: 'audio/wav' });
+        const next: Recording = {
+          id: nextId.current++,
+          url: URL.createObjectURL(wav),
+          wav,
+          seconds: decoded.seconds,
+          fileName: recordingFileName(live.current.deps.now()),
+        };
+        replaceRecording(next);
+        setKeep({ kind: 'idle' });
+        console.info('dewidebug recording ready to play', {
+          id: next.id,
+          seconds: next.seconds,
+          bytes: wav.size,
+          fileName: next.fileName,
+        });
+        finish(mine);
+        live.current.onRecorded(next);
+      } catch (e) {
+        if (generation.current !== mine) return;
+        const message = e instanceof Error ? e.message : String(e);
+        console.warn('dewidebug recording could not be prepared', { message });
+        setError(strings.recording.failed(message));
+        finish(mine);
+      }
+    };
+
+    session.current = live.current.deps.start({
+      onRecording: () => {
+        if (generation.current !== mine) return;
+        started.current = true;
+        setElapsedSec(0);
+        setPhase({ kind: 'recording', startedAt: performance.now() });
+        console.info('dewidebug recording in progress');
+      },
+      onFinished: (recorded) => {
+        if (generation.current !== mine) return;
+        setPhase({ kind: 'preparing' });
+        console.info('dewidebug recording stopped; preparing it for the looper', {
+          bytes: recorded.size,
+          mimeType: recorded.type,
+        });
+        void prepare(recorded);
+      },
+      onFailed: (reason) => {
+        if (generation.current !== mine) return;
+        console.warn('dewidebug recording failed', { reason });
+        setError(
+          reason === 'unsupported'
+            ? strings.recording.unsupported
+            : strings.recording.recorderError,
+        );
+        finish(mine);
+      },
+      onRefused: (message) => {
+        if (generation.current !== mine) return;
+        setError(strings.tuner.micUnavailable(message));
+        finish(mine);
+      },
+    });
+  }, [finish, replaceRecording]);
+
+  const stop = useCallback(() => {
+    const active = session.current;
+    if (!active) {
+      console.info('dewidebug recording stop ignored: nothing is being recorded');
+      return;
+    }
+    if (!started.current) {
+      console.info('dewidebug recording stopped before the microphone opened; nothing kept');
+      generation.current += 1;
+      busy.current = false;
+      session.current = null;
+      setPhase({ kind: 'idle' });
+    } else if (stopping.current) {
+      console.info('dewidebug recording stop ignored: already stopping');
+      return;
+    }
+    stopping.current = true;
+    active.stop();
+  }, []);
+
+  const discard = useCallback(() => {
+    console.info('dewidebug recording discarded by the user', { id: held.current?.id ?? null });
+    replaceRecording(null);
+    setKeep({ kind: 'idle' });
+  }, [replaceRecording]);
+
+  const keepAsTrack = useCallback(() => {
+    const target = held.current;
+    if (!target) {
+      console.info('dewidebug recording keep ignored: there is no recording');
+      return;
+    }
+    if (keepBusy.current) {
+      console.info('dewidebug recording keep ignored: already saving');
+      return;
+    }
+    keepBusy.current = true;
+    setKeep({ kind: 'saving' });
+    const file = new File([target.wav], target.fileName, { type: 'audio/wav' });
+    console.info('dewidebug recording keeping as a track', {
+      id: target.id,
+      fileName: file.name,
+      bytes: file.size,
+      seconds: target.seconds,
+    });
+    live.current.deps.upload(live.current.pieceId, file).then(
+      (ref) => {
+        keepBusy.current = false;
+        console.info('dewidebug recording kept as a track', { id: target.id, file: ref.file });
+        if (held.current?.id === target.id)
+          setKeep({ kind: 'saved', file: ref.file, name: ref.name });
+        live.current.onKept(ref);
+      },
+      (e: unknown) => {
+        keepBusy.current = false;
+        const message = e instanceof Error ? e.message : String(e);
+        console.warn('dewidebug recording could not be kept as a track', {
+          id: target.id,
+          message,
+        });
+        if (held.current?.id === target.id) setKeep({ kind: 'failed', message });
+      },
+    );
+  }, []);
+
+  useEffect(() => {
+    if (phase.kind !== 'recording') return;
+    const startedAt = phase.startedAt;
+    const timer = window.setInterval(() => {
+      const seconds = (performance.now() - startedAt) / 1000;
+      setElapsedSec(seconds);
+      if (seconds >= MAX_RECORDING_SECONDS) {
+        console.info('dewidebug recording reached the size limit of a track; stopping', {
+          seconds,
+          limit: MAX_RECORDING_SECONDS,
+        });
+        setNotice(strings.recording.limit(Math.floor(MAX_RECORDING_SECONDS / 60)));
+        stop();
+      }
+    }, TICK_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [phase, stop]);
+
+  useEffect(
+    () => () => {
+      generation.current += 1;
+      session.current?.cancel();
+      session.current = null;
+      const leaving = held.current;
+      if (leaving) {
+        URL.revokeObjectURL(leaving.url);
+        console.info('dewidebug recording discarded on leaving the piece', { id: leaving.id });
+      }
+      held.current = null;
+    },
+    [],
+  );
+
+  return { phase, elapsedSec, error, notice, recording, keep, start, stop, discard, keepAsTrack };
+}

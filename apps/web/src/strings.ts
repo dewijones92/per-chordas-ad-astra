@@ -505,7 +505,8 @@ export const strings = {
   },
   looper: {
     loadingWaveform: '⏳ Loading waveform…',
-    empty: '🎧 Add a backing track (MP3, M4A, OGG, WAV or FLAC) to slow it down and loop sections.',
+    empty:
+      '🎧 Add a backing track (MP3, M4A, OGG, WAV or FLAC), or record yourself, to slow it down and loop sections.',
     markStart: '🅰️ Set loop start',
     markEnd: '🅱️ Set loop end',
     save: '💾 Save loop',
@@ -514,6 +515,26 @@ export const strings = {
     notSaved: (error: string) => `⚠️ Loops not saved: ${error}`,
     saved: (name: string) => `🔁 ${name}`,
     namePrompt: '🏷️ Name this loop',
+  },
+  recording: {
+    record: '🎙️ Record myself',
+    starting: '⏳ Waiting for the microphone…',
+    recording: (time: string) => `⏺️ Recording ${time}`,
+    stop: '⏹️ Stop recording',
+    preparing: '⏳ Preparing your recording…',
+    yours: (time: string) => `🎧 Your recording · ${time}`,
+    option: '🎙️ Your recording',
+    keep: '💾 Keep as a track',
+    saving: '⏳ Saving the track…',
+    saved: (name: string) => `✅ Saved as the track ${name}`,
+    keepFailed: (error: string) => `❌ Could not save the track: ${error}`,
+    discard: '🗑️ Discard recording',
+    failed: (error: string) => `❌ Could not record: ${error}`,
+    unsupported: '❌ This browser cannot record audio.',
+    recorderError: '❌ The recording failed and was thrown away. Try again.',
+    nothingRecorded: '❌ Nothing was recorded. Check the microphone and try again.',
+    limit: (minutes: number) =>
+      `⏱️ Recording stopped at ${String(minutes)} minutes, the biggest a track can be.`,
   },
   timer: {
     practise: '▶️ Practise',
@@ -928,6 +949,17 @@ export const tips = {
     panel: 'Slow-down looper',
     mark: 'Mark the loop start here, then press again at the end',
     deleteLoop: (name: string) => `Delete loop ${name}`,
+  },
+  recording: {
+    panel: 'Record yourself',
+    record:
+      'Record yourself from the microphone, then play it back here, slowed down and looped. Use headphones if a backing track is playing. Nothing is saved unless you keep it as a track: leaving this piece or reloading discards it.',
+    stop: 'Stop recording and open it in the looper',
+    yours:
+      'This recording lives in this page only. Keep it as a track to save it with the piece; leaving this piece or reloading discards it.',
+    keep: 'Save this recording as a track of this piece, so it is still here after you leave',
+    discard: 'Throw this recording away',
+    loopsNeedTrack: 'Keep this recording as a track to save loops on it',
   },
   timer: {
     panel: 'Practice timer',

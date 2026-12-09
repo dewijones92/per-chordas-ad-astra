@@ -11,15 +11,19 @@ import {
   shouldWrap,
   type LoopWindow,
 } from './loop-math.ts';
+import { RecordingControls } from './RecordingControls.tsx';
+import { useRecorder } from './use-recorder.ts';
 import './looper.css';
 import { strings, tips } from '../strings.ts';
 
 const BUCKETS = 480;
 const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1, 1.1, 1.25];
+const RECORDING_OPTION = 'recording:';
 
 interface Props {
   pieceId: string;
   tracks: readonly TrackRef[];
+  onTrackAdded: () => void;
 }
 
 async function decodePeaks(url: string): Promise<Float32Array> {
@@ -123,7 +127,7 @@ function Waveform({
   );
 }
 
-export function Looper({ pieceId, tracks }: Props) {
+export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
   const [saved] = useState(() => readResume().loopers[pieceId] ?? null);
   const [chosenTrack, setTrackFile] = useState<string | null>(
     saved?.track ?? tracks[0]?.file ?? null,
@@ -131,26 +135,61 @@ export function Looper({ pieceId, tracks }: Props) {
   const trackFile = tracks.some((t) => t.file === chosenTrack)
     ? chosenTrack
     : (tracks[0]?.file ?? null);
+  const [trackLoop, setTrackLoop] = useState<LoopWindow | null>(saved?.loop ?? null);
+  const [showRecording, setShowRecording] = useState(false);
+  const recorder = useRecorder({
+    pieceId,
+    onRecorded: () => {
+      setShowRecording(true);
+    },
+    onKept: (ref) => {
+      setTrackLoop(null);
+      setTrackFile(ref.file);
+      onTrackAdded();
+    },
+  });
+  const { recording, keep } = recorder;
+  const keptListed = keep.kind === 'saved' && tracks.some((t) => t.file === keep.file);
+  const recordingAvailable = recording !== null && !keptListed;
+  const openRecording = showRecording && recordingAvailable ? recording : null;
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const [rate, setRate] = useState(saved?.rate ?? 1);
-  const [loop, setLoop] = useState<LoopWindow | null>(saved?.loop ?? null);
+  const [recordingLoop, setRecordingLoop] = useState<LoopWindow | null>(null);
+  const loop = openRecording ? recordingLoop : trackLoop;
+  const setLoop = openRecording ? setRecordingLoop : setTrackLoop;
   const [looping, setLooping] = useState(saved?.looping ?? true);
   const loopsKey = `loops:${pieceId}:${tracks.map((t) => t.file).join(',')}`;
   const loopsState = useAsync(() => api.getLoops(pieceId), loopsKey);
   const loops = loopsState.data;
   const [loopError, setLoopError] = useState<string | null>(null);
   const [mark, setMark] = useState<number | null>(null);
-  const url = useFileUrl(pieceId, trackFile);
+  const trackUrl = useFileUrl(pieceId, trackFile);
+  const url = openRecording?.url ?? trackUrl;
   const peaks = usePeaks(url);
   const wraps = useRef(0);
   const restored = useRef(false);
   const lastSaved = useRef(0);
 
+  const sourceKey = openRecording ? `recording:${String(openRecording.id)}` : 'track';
+  const [shownSource, setShownSource] = useState(sourceKey);
+  if (shownSource !== sourceKey) {
+    console.info('dewidebug looper source changed; reset recording loop and position', {
+      from: shownSource,
+      to: sourceKey,
+    });
+    setShownSource(sourceKey);
+    setRecordingLoop(null);
+    setMark(null);
+    setPosition(0);
+    setDuration(0);
+    setPlaying(false);
+  }
+
   const remember = () => {
-    if (!trackFile || !restored.current) return;
+    if (!trackFile || !restored.current || openRecording) return;
     const positionSec = Math.round((audioRef.current?.currentTime ?? position) * 10) / 10;
     lastSaved.current = performance.now();
     rememberLooper(pieceId, { track: trackFile, positionSec, rate, loop, looping });
@@ -200,8 +239,13 @@ export function Looper({ pieceId, tracks }: Props) {
     };
   }, [playing, looping, loop]);
 
-  if (tracks.length === 0 || !url || !trackFile) {
-    return <p className="muted">{strings.looper.empty}</p>;
+  if (!url) {
+    return (
+      <section className="looper" aria-label={tips.looper.panel}>
+        <p className="muted">{strings.looper.empty}</p>
+        <RecordingControls recorder={recorder} />
+      </section>
+    );
   }
 
   const audio = () => audioRef.current;
@@ -219,9 +263,9 @@ export function Looper({ pieceId, tracks }: Props) {
       void a.play();
     } else a.pause();
   };
-  const savedLoops = loops?.tracks[trackFile] ?? [];
+  const savedLoops = openRecording || !trackFile ? [] : (loops?.tracks[trackFile] ?? []);
   const persist = (next: Loop[]) => {
-    if (!loops) return;
+    if (!loops || !trackFile) return;
     const track = trackFile;
     loopsState.setData((d) => (d ? { tracks: { ...d.tracks, [track]: next } } : d));
     api.putTrackLoops(pieceId, track, next).then(
@@ -238,20 +282,29 @@ export function Looper({ pieceId, tracks }: Props) {
 
   return (
     <section className="looper" aria-label={tips.looper.panel}>
-      {tracks.length > 1 && (
+      {tracks.length + (recordingAvailable ? 1 : 0) > 1 && (
         <select
           className="input"
-          value={trackFile}
+          value={openRecording ? RECORDING_OPTION : (trackFile ?? '')}
           onChange={(e) => {
+            if (e.target.value === RECORDING_OPTION) {
+              setShowRecording(true);
+              return;
+            }
+            setShowRecording(false);
+            if (e.target.value !== trackFile) setTrackLoop(null);
             setTrackFile(e.target.value);
-            setLoop(null);
           }}
+          data-testid="looper-source"
         >
           {tracks.map((t) => (
             <option key={t.file} value={t.file}>
               {t.name}
             </option>
           ))}
+          {recordingAvailable && (
+            <option value={RECORDING_OPTION}>{strings.recording.option}</option>
+          )}
         </select>
       )}
       <audio
@@ -363,7 +416,8 @@ export function Looper({ pieceId, tracks }: Props) {
             <button
               type="button"
               className="btn small"
-              disabled={!loops}
+              disabled={!loops || openRecording !== null}
+              title={openRecording ? tips.recording.loopsNeedTrack : undefined}
               onClick={() => {
                 const name = window.prompt(
                   strings.looper.namePrompt,
@@ -391,6 +445,7 @@ export function Looper({ pieceId, tracks }: Props) {
           </>
         )}
       </div>
+      <RecordingControls recorder={recorder} />
       {(loopError ?? loopsState.error) && (
         <p className="error" data-testid="looper-error">
           {loopError ?? strings.looper.loadFailed(loopsState.error ?? '')}{' '}

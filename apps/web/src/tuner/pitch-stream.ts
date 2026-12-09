@@ -1,4 +1,5 @@
 import { PitchDetector } from 'pitchy';
+import { openMicrophone } from './microphone.ts';
 
 export const FFT_SIZE = 4096;
 export const MIN_CLARITY = 0.9;
@@ -24,26 +25,9 @@ export function rmsLevel(samples: Float32Array): number {
 
 export type OpenPitchStream = (label: string, handlers: PitchStreamHandlers) => () => void;
 
-export const openPitchStream: OpenPitchStream = (label, handlers) => {
-  let closed = false;
-  let teardown: (() => void) | null = null;
-  let pending: Promise<MediaStream>;
-  try {
-    pending = navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-    });
-  } catch (e) {
-    pending = Promise.reject(e instanceof Error ? e : new Error(String(e)));
-  }
-  pending
-    .then((stream) => {
-      if (closed) {
-        stream.getTracks().forEach((t) => {
-          t.stop();
-        });
-        console.info(`dewidebug ${label} stopped before the microphone opened; released it`);
-        return;
-      }
+export const openPitchStream: OpenPitchStream = (label, handlers) =>
+  openMicrophone(label, {
+    onOpen: (stream) => {
       const ctx = new AudioContext();
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
@@ -66,25 +50,16 @@ export const openPitchStream: OpenPitchStream = (label, handlers) => {
       };
       frame = requestAnimationFrame(loop);
       console.info(`dewidebug ${label} listening`, { sampleRate: ctx.sampleRate, fft: FFT_SIZE });
-      teardown = () => {
+      return () => {
         cancelAnimationFrame(frame);
-        stream.getTracks().forEach((t) => {
-          t.stop();
-        });
         void ctx.close();
         console.info(`dewidebug ${label} stopped`);
       };
+    },
+    onReady: () => {
       handlers.onState({ state: 'listening' });
-    })
-    .catch((e: unknown) => {
-      const message = e instanceof Error ? e.message : String(e);
-      console.warn(`dewidebug ${label} microphone refused`, { message });
+    },
+    onRefused: (message) => {
       handlers.onState({ state: 'refused', message });
-    });
-  return () => {
-    if (closed) return;
-    closed = true;
-    teardown?.();
-    teardown = null;
-  };
-};
+    },
+  });

@@ -1,7 +1,7 @@
 ---
 title: Slow-down looper
 status: shipped
-updated: 2026-10-24
+updated: 2026-12-09
 ---
 
 # Slow-down looper
@@ -18,5 +18,24 @@ updated: 2026-10-24
 - A loop that ends at the very end of the track keeps looping (the `ended` event wraps it).
 - The server serves byte ranges, so seeking works.
 
-Files: `apps/web/src/looper/*`, `apps/server/src/http/serve-file.ts`.
-Tests: `test/looper.test.ts`, `apps/server/test/http.test.ts`, `e2e/practice.spec.ts`.
+## Record myself (9 Dec 2026, [ADR 0036](../adr/0036-record-myself.md))
+
+- **🎙️ Record myself** in the looper's side panel records from the microphone (the tuner's microphone access, raw
+  constraints). While it runs the panel shows the elapsed time and a stop button; a refused or missing microphone, a
+  browser that cannot record, or a take with nothing in it shows a ❌ with the reason.
+- When stopped, the take opens in the looper as **Your recording**: waveform, seeking, 50–125% speed with pitch kept, and
+  an A-B loop all work on it. With backing tracks on the piece a source selector switches between them and the take;
+  with none, the controls replace the empty message. Each source keeps its own loop.
+- It lives in memory only (a Blob behind an object URL). **Keep as a track** uploads it through the ordinary track
+  upload as `My recording <date> <time>.wav`, after which it is a normal track. Leaving the piece, reloading, **Discard**
+  or a new recording throws an unkept take away; the recording's tooltip says so. One recording at a time.
+- Saved loops need a track, so **Save loop** is disabled for an unkept take until it is kept.
+- The take is converted to 16-bit mono 32 kHz WAV before playback (the browser's WebM has no duration or seek index),
+  so a kept take is about 64 KB a second and recording stops by itself at 13 minutes (the 50 MB track limit).
+- No keyboard shortcut: a button only.
+- Not the same as Play-along's **⏺️ Record** / **🎧 My take**, which records key presses (ADR 0033).
+
+Files: `apps/web/src/looper/*` (`RecordingControls.tsx`, `use-recorder.ts`, `mic-recording.ts`, `recording-audio.ts`),
+`apps/web/src/tuner/microphone.ts` (shared microphone access), `apps/server/src/http/serve-file.ts`.
+Tests: `test/looper.test.ts`, `test/recording-audio.test.ts`, `test/use-recorder.test.tsx`, `test/microphone.test.ts`,
+`apps/server/test/http.test.ts`, `e2e/practice.spec.ts`, `e2e/record-myself.spec.ts`.

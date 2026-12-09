@@ -1,0 +1,308 @@
+import { TrackRef } from '@pcaa/shared';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { MicRecordingHandlers, StartMicRecording } from '../src/looper/mic-recording.ts';
+import { MAX_RECORDING_SECONDS, useRecorder } from '../src/looper/use-recorder.ts';
+import { strings } from '../src/strings.ts';
+
+const realCreate = URL.createObjectURL;
+const realRevoke = URL.revokeObjectURL;
+const NOW = new Date(2026, 11, 9, 14, 5);
+const FILE_NAME = 'My recording 2026-12-09 14-05.wav';
+
+function fakeRecorderDeps() {
+  const mic: { handlers: MicRecordingHandlers | null; stop: () => void; cancel: () => void } = {
+    handlers: null,
+    stop: vi.fn(),
+    cancel: vi.fn(),
+  };
+  const start: StartMicRecording = vi.fn((handlers: MicRecordingHandlers) => {
+    mic.handlers = handlers;
+    return { stop: mic.stop, cancel: mic.cancel };
+  });
+  const toWav = vi.fn(() => Promise.resolve({ wav: new ArrayBuffer(100), seconds: 2.5 }));
+  const upload = vi.fn((_pieceId: string, file: File) =>
+    Promise.resolve(
+      TrackRef.parse({ file: 'my-recording-2026-12-09-14-05.wav', name: file.name.slice(0, -4) }),
+    ),
+  );
+  return { mic, start, toWav, upload, now: () => NOW };
+}
+
+const handlersOf = (mic: { handlers: MicRecordingHandlers | null }): MicRecordingHandlers => {
+  if (!mic.handlers) throw new Error('the recorder was never started');
+  return mic.handlers;
+};
+
+function setup(deps = fakeRecorderDeps()) {
+  const onRecorded = vi.fn();
+  const onKept = vi.fn();
+  const hook = renderHook(() =>
+    useRecorder({
+      pieceId: 'piece-1',
+      onRecorded,
+      onKept,
+      deps: { start: deps.start, toWav: deps.toWav, upload: deps.upload, now: deps.now },
+    }),
+  );
+  return { ...deps, ...hook, onRecorded, onKept };
+}
+
+async function recordOne(t: ReturnType<typeof setup>) {
+  act(() => {
+    t.result.current.start();
+  });
+  act(() => {
+    handlersOf(t.mic).onRecording();
+  });
+  await act(async () => {
+    handlersOf(t.mic).onFinished(new Blob([new Uint8Array(10)], { type: 'audio/webm' }));
+    await Promise.resolve();
+  });
+}
+
+describe('recording yourself', () => {
+  let urls = 0;
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'performance'],
+    });
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    urls = 0;
+    URL.createObjectURL = vi.fn(() => `blob:recording-${String(++urls)}`);
+    URL.revokeObjectURL = vi.fn();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    URL.createObjectURL = realCreate;
+    URL.revokeObjectURL = realRevoke;
+  });
+
+  it('shows each step, then hands over a recording named after the time, and nothing is uploaded', async () => {
+    const t = setup();
+    expect(t.result.current.phase.kind).toBe('idle');
+    act(() => {
+      t.result.current.start();
+    });
+    expect(t.result.current.phase.kind).toBe('starting');
+    act(() => {
+      handlersOf(t.mic).onRecording();
+    });
+    expect(t.result.current.phase.kind).toBe('recording');
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(t.result.current.elapsedSec).toBeCloseTo(2, 0);
+    act(() => {
+      t.result.current.stop();
+    });
+    expect(t.mic.stop).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      handlersOf(t.mic).onFinished(new Blob([new Uint8Array(10)], { type: 'audio/webm' }));
+      await Promise.resolve();
+    });
+    expect(t.result.current.phase.kind).toBe('idle');
+    expect(t.result.current.error).toBeNull();
+    expect(t.result.current.recording).toMatchObject({
+      url: 'blob:recording-1',
+      seconds: 2.5,
+      fileName: FILE_NAME,
+    });
+    expect(t.onRecorded).toHaveBeenCalledTimes(1);
+    expect(t.upload).not.toHaveBeenCalled();
+  });
+
+  it('allows one recording at a time', () => {
+    const t = setup();
+    act(() => {
+      t.result.current.start();
+    });
+    act(() => {
+      t.result.current.start();
+    });
+    expect(t.start).toHaveBeenCalledTimes(1);
+  });
+
+  it('says why when the microphone is refused, and can be tried again', () => {
+    const t = setup();
+    act(() => {
+      t.result.current.start();
+    });
+    act(() => {
+      handlersOf(t.mic).onRefused('Permission denied');
+    });
+    expect(t.result.current.error).toBe(strings.tuner.micUnavailable('Permission denied'));
+    expect(t.result.current.phase.kind).toBe('idle');
+    act(() => {
+      t.result.current.start();
+    });
+    expect(t.start).toHaveBeenCalledTimes(2);
+    expect(t.result.current.error).toBeNull();
+  });
+
+  it('says so when the browser cannot record or the recorder breaks', () => {
+    const t = setup();
+    act(() => {
+      t.result.current.start();
+    });
+    act(() => {
+      handlersOf(t.mic).onFailed('unsupported');
+    });
+    expect(t.result.current.error).toBe(strings.recording.unsupported);
+    act(() => {
+      t.result.current.start();
+    });
+    act(() => {
+      handlersOf(t.mic).onFailed('recorder-error');
+    });
+    expect(t.result.current.error).toBe(strings.recording.recorderError);
+  });
+
+  it('keeps nothing when nothing was heard', async () => {
+    const t = setup();
+    t.toWav.mockResolvedValueOnce({ wav: new ArrayBuffer(44), seconds: 0.05 });
+    await recordOne(t);
+    expect(t.result.current.error).toBe(strings.recording.nothingRecorded);
+    expect(t.result.current.recording).toBeNull();
+    expect(t.onRecorded).not.toHaveBeenCalled();
+
+    act(() => {
+      t.result.current.start();
+    });
+    act(() => {
+      handlersOf(t.mic).onRecording();
+    });
+    await act(async () => {
+      handlersOf(t.mic).onFinished(new Blob([]));
+      await Promise.resolve();
+    });
+    expect(t.result.current.error).toBe(strings.recording.nothingRecorded);
+    expect(t.toWav).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a recording that could not be decoded', async () => {
+    const t = setup();
+    t.toWav.mockRejectedValueOnce(new Error('Unable to decode audio data'));
+    await recordOne(t);
+    expect(t.result.current.error).toBe(strings.recording.failed('Unable to decode audio data'));
+    expect(t.result.current.phase.kind).toBe('idle');
+  });
+
+  it('stops itself at the size limit of a track and says so', () => {
+    const t = setup();
+    act(() => {
+      t.result.current.start();
+    });
+    act(() => {
+      handlersOf(t.mic).onRecording();
+    });
+    act(() => {
+      vi.advanceTimersByTime((MAX_RECORDING_SECONDS + 2) * 1000);
+    });
+    expect(t.mic.stop).toHaveBeenCalledTimes(1);
+    expect(t.result.current.notice).toBe(strings.recording.limit(13));
+  });
+
+  it('drops a stop pressed before the microphone opened, and ignores what arrives after', () => {
+    const t = setup();
+    act(() => {
+      t.result.current.start();
+    });
+    act(() => {
+      t.result.current.stop();
+    });
+    expect(t.result.current.phase.kind).toBe('idle');
+    act(() => {
+      handlersOf(t.mic).onRecording();
+      handlersOf(t.mic).onRefused('late');
+    });
+    expect(t.result.current.phase.kind).toBe('idle');
+    expect(t.result.current.error).toBeNull();
+  });
+
+  it('replaces an unkept recording with the next one and frees the old one', async () => {
+    const t = setup();
+    await recordOne(t);
+    await recordOne(t);
+    expect(t.result.current.recording?.url).toBe('blob:recording-2');
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:recording-1');
+    expect(t.onRecorded).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards a recording on request', async () => {
+    const t = setup();
+    await recordOne(t);
+    act(() => {
+      t.result.current.discard();
+    });
+    expect(t.result.current.recording).toBeNull();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:recording-1');
+  });
+
+  it('keeps a recording as a track only when asked, through the ordinary track upload', async () => {
+    const t = setup();
+    await recordOne(t);
+    expect(t.upload).not.toHaveBeenCalled();
+    await act(async () => {
+      t.result.current.keepAsTrack();
+      await Promise.resolve();
+    });
+    expect(t.upload).toHaveBeenCalledTimes(1);
+    const [pieceId, file] = t.upload.mock.calls[0] ?? [];
+    expect(pieceId).toBe('piece-1');
+    expect(file?.name).toBe(FILE_NAME);
+    expect(file?.type).toBe('audio/wav');
+    expect(file?.size).toBe(100);
+    expect(t.result.current.keep).toEqual({
+      kind: 'saved',
+      file: 'my-recording-2026-12-09-14-05.wav',
+      name: 'My recording 2026-12-09 14-05',
+    });
+    expect(t.onKept).toHaveBeenCalledWith(
+      expect.objectContaining({ file: 'my-recording-2026-12-09-14-05.wav' }),
+    );
+  });
+
+  it('shows a failed save and lets it be tried again', async () => {
+    const t = setup();
+    await recordOne(t);
+    t.upload.mockRejectedValueOnce(new Error('Audio is over 50 MB'));
+    await act(async () => {
+      t.result.current.keepAsTrack();
+      await Promise.resolve();
+    });
+    expect(t.result.current.keep).toEqual({ kind: 'failed', message: 'Audio is over 50 MB' });
+    expect(t.onKept).not.toHaveBeenCalled();
+    expect(t.result.current.recording).not.toBeNull();
+    await act(async () => {
+      t.result.current.keepAsTrack();
+      await Promise.resolve();
+    });
+    expect(t.result.current.keep.kind).toBe('saved');
+    expect(t.upload).toHaveBeenCalledTimes(2);
+  });
+
+  it('saves only once however often keep is pressed', async () => {
+    const t = setup();
+    await recordOne(t);
+    await act(async () => {
+      t.result.current.keepAsTrack();
+      t.result.current.keepAsTrack();
+      await Promise.resolve();
+    });
+    expect(t.upload).toHaveBeenCalledTimes(1);
+  });
+
+  it('discards an unkept recording and stops recording when the piece is left', async () => {
+    const t = setup();
+    await recordOne(t);
+    act(() => {
+      t.result.current.start();
+    });
+    t.unmount();
+    expect(t.mic.cancel).toHaveBeenCalledTimes(1);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:recording-1');
+  });
+});

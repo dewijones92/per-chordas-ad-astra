@@ -796,7 +796,7 @@ export function PiecePage({ id }: { id: string }) {
           </Section>
 
           <Section title={strings.piece.sections.looper} testId="dock-looper">
-            <Looper pieceId={current.id} tracks={current.tracks} />
+            <Looper pieceId={current.id} tracks={current.tracks} onTrackAdded={piece.reload} />
             <div className="row">
               <UploadButton
                 label={strings.piece.addTrack}

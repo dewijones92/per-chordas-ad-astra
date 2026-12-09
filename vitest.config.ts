@@ -34,6 +34,7 @@ export default defineConfig({
         'apps/web/src/music/player.ts',
         'apps/web/src/tuner/use-tuner.ts',
         'apps/web/src/tuner/pitch-stream.ts',
+        'apps/web/src/looper/mic-recording.ts',
         'apps/web/src/annotate/use-annotations.ts',
         'apps/web/src/score/pdf.ts',
         'apps/web/src/sync/use-sync.ts',
