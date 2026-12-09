@@ -195,6 +195,50 @@ describe('loop ribbons', () => {
     expect(file['199.0-199.0x1']).toBeDefined();
     expect(file['0.0-0.0x1']).toBeUndefined();
   });
+
+  describe('a ribbon that was moved or dropped on one device', () => {
+    const MOVED = '5.0-7.0x3';
+    const stored = ResumeState.parse({ looped: { f: { [KEY]: span(8, 1000, '2026-12-03', 8) } } });
+    const moved = { ...span(9, 2000, '2026-12-03', 9), range: { from: 5, to: 7, bars: 3 } };
+    const afterMove = (at: number) =>
+      ResumeState.parse({
+        looped: { f: { [MOVED]: moved } },
+        loopedGone: { f: { [KEY]: at } },
+      });
+
+    it('does not come back from another copy that still holds it, in either merge order', () => {
+      const local = afterMove(2000);
+      for (const merged of [mergeResume(stored, local), mergeResume(local, stored)]) {
+        expect(Object.keys(merged.looped['f'] ?? {})).toEqual([MOVED]);
+        expect(merged.loopedGone['f']?.[KEY]).toBe(2000);
+      }
+    });
+
+    it('does not come back through a second merge of the answer, so the write-back is stable', () => {
+      const local = afterMove(2000);
+      const answer = mergeResume(stored, local);
+      expect(mergeResume(local, answer)).toEqual(answer);
+      expect(Object.keys(mergeResume(local, answer).looped['f'] ?? {})).toEqual([MOVED]);
+    });
+
+    it('lets a pass looped after the retirement bring the ribbon back, with only the later count', () => {
+      const back = ResumeState.parse({ looped: { f: { [KEY]: span(1, 3000, '2026-12-04', 1) } } });
+      const merged = mergeResume(mergeResume(stored, afterMove(2000)), back);
+      expect(merged.looped['f']?.[KEY]).toEqual(span(1, 3000, '2026-12-04', 1));
+    });
+
+    it('keeps the retirement note for the newest 120 spans only, and parses state written before it existed', () => {
+      const gone = Object.fromEntries(
+        Array.from({ length: 150 }, (_, i) => [`${String(i)}.0-${String(i)}.0x1`, i]),
+      );
+      const merged = mergeResume(ResumeState.parse({ loopedGone: { f: gone } }), emptyResume());
+      expect(Object.keys(merged.loopedGone['f'] ?? {})).toHaveLength(120);
+      expect(merged.loopedGone['f']?.['149.0-149.0x1']).toBe(149);
+      expect(merged.loopedGone['f']?.['0.0-0.0x1']).toBeUndefined();
+      expect(ResumeState.parse({}).loopedGone).toEqual({});
+      expect(emptyResume().loopedGone).toEqual({});
+    });
+  });
 });
 
 describe('practise-today stamps', () => {

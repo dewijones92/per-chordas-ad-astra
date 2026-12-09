@@ -1,6 +1,14 @@
 import { Piece } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
-import { isHardSpot, linkedSpotOf, parseSpotTempo, spotLinkOf } from '../src/piece/hard-spots.ts';
+import {
+  holdsSpotData,
+  isHardSpot,
+  linkedSpotOf,
+  parseSpotTempo,
+  spotLinkOf,
+  spotsOnScore,
+} from '../src/piece/hard-spots.ts';
+import { strings } from '../src/strings.ts';
 
 const piece = Piece.parse({
   id: 'etude',
@@ -51,5 +59,40 @@ describe('hard spot links', () => {
 describe('isHardSpot', () => {
   it('is true only for a bookmark that has a target tempo', () => {
     expect(piece.bookmarks.map(isHardSpot)).toEqual([true, false, false]);
+  });
+});
+
+describe('what deleting a bookmark or a score takes with it', () => {
+  it('holds spot data for a bookmark with a target or a best, and not for a plain one', () => {
+    const withBest = Piece.parse({
+      id: 'etude',
+      title: 'Etude',
+      bookmarks: [
+        { id: 'a', name: 'A', score: 'etude.pdf', page: 1, y: 0, bestBpm: 80 },
+        { id: 'b', name: 'B', score: 'etude.pdf', page: 1, y: 0 },
+      ],
+      createdAt: '2026-10-07T12:00:00.000Z',
+      updatedAt: '2026-10-07T12:00:00.000Z',
+    });
+    expect([...piece.bookmarks, ...withBest.bookmarks].map(holdsSpotData)).toEqual([
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  it('counts the hard spots on one score only', () => {
+    expect(spotsOnScore(piece.bookmarks, 'etude.pdf')).toBe(1);
+    expect(spotsOnScore(piece.bookmarks, 'other.pdf')).toBe(0);
+    expect(spotsOnScore(piece.bookmarks, 'missing.pdf')).toBe(0);
+  });
+
+  it('says in the remove confirmation that hard spots go too, and only when there are some', () => {
+    expect(strings.piece.removeConfirm('Etude.pdf', true, 0)).not.toMatch(/hard spot/);
+    expect(strings.piece.removeConfirm('Etude.pdf', true)).not.toMatch(/hard spot/);
+    expect(strings.piece.removeConfirm('Etude.pdf', true, 1)).toMatch(/1 hard spot, .*best/);
+    expect(strings.piece.removeConfirm('Etude.pdf', true, 3)).toMatch(/3 hard spots, .*bests/);
   });
 });

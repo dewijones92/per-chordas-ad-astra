@@ -148,6 +148,21 @@ describe('UI strings', () => {
     expect(strings.playAlong.gap).toBe(strings.metronome.gap);
   });
 
+  it('write the tempo unit as bpm, never BPM', () => {
+    const loud = [...leaves(strings), ...leaves(tips), ...leaves(units)].filter(([, text]) =>
+      /\bBPM\b/.test(text),
+    );
+    expect(loud).toEqual([]);
+  });
+
+  it('use the same words for a thing wherever it is named', () => {
+    expect(tips.session.panel).toBe('Timed practice session');
+    const button = strings.recording.record.replace(/^\S+\s/, '');
+    expect(button).toBe('Record myself');
+    expect(tips.recording.panel).toBe(button);
+    expect(tips.recording.record.startsWith(button)).toBe(true);
+  });
+
   it('come from strings.ts, never typed inline in a component', () => {
     expect(tsxFiles(SRC).flatMap(inlineText)).toEqual([]);
   });

@@ -237,4 +237,30 @@ describe('resume store', () => {
       '4.0-6.0x3': span(2),
     });
   });
+
+  it('does not bring a moved ribbon back when the server answers with a copy that still holds it', async () => {
+    const key = scoreKey('waltz', 'waltz.musicxml');
+    const span = (passes: number) => ({
+      range: { from: 4, to: 6, bars: 3 },
+      passes,
+      top: 0.7,
+      last: 1_000,
+      day: '2026-12-08',
+      dayPasses: passes,
+    });
+    const OLD = '4.0-6.0x3';
+    const NEW = '5.0-7.0x3';
+    const server = { ...emptyResume(), looped: { [key]: { [OLD]: span(8) } } };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify(server)))),
+    );
+    rememberLooped(key, { [OLD]: span(8) });
+    rememberLooped(key, { [NEW]: span(9) }, [OLD]);
+    expect(readResume().loopedGone[key]?.[OLD]).toBeGreaterThan(0);
+
+    await pullResume();
+
+    expect(Object.keys(savedLooped(key))).toEqual([NEW]);
+  });
 });

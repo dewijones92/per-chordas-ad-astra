@@ -225,3 +225,49 @@ it('falls back to the ramp when the planner declines to decide', async () => {
   expect(player.speedNow()).toBe(0.75);
   player.dispose();
 });
+
+it.each([
+  ['a pause', (player: PianoPlayer) => player.pause()],
+  ['a loop change', (player: PianoPlayer) => player.setLoop(NEXT_LOOP)],
+  ['a seek', (player: PianoPlayer) => player.seek(0)],
+  ['a speed change', (player: PianoPlayer) => player.setSpeed(0.5)],
+])(
+  'does not lose a wrap that was played a moment before %s, before the pump had seen it',
+  async (_name, act) => {
+    const onEvent = vi.fn<(event: PlayerEvent) => void>();
+    const looped = vi.fn<(ended: Loop, next: Loop) => void>();
+    const player = new PianoPlayer(perf, onEvent);
+    player.setLoop(LOOP);
+    player.setGate({
+      limit: () => null,
+      wrapped: () => undefined,
+      looped,
+      held: () => undefined,
+      ended: () => undefined,
+    });
+    await player.play();
+
+    runUntil(FIRST_WRAP_AT - 0.1);
+    audio.clock.now = FIRST_WRAP_AT + 0.02;
+    act(player);
+
+    expect(onEvent.mock.calls.filter(([event]) => event.kind === 'loop')).toHaveLength(1);
+    expect(looped).toHaveBeenCalledTimes(1);
+    player.dispose();
+  },
+);
+
+it('credits the whole pass that ended a moment before a pause, before the pump had seen it', async () => {
+  const passes = vi.fn<(speed: number, loop: Loop) => void>();
+  const player = new PianoPlayer(perf, vi.fn<(event: PlayerEvent) => void>());
+  player.setLoop(LOOP);
+  player.setPassListener(passes);
+  await player.play();
+
+  runUntil(FIRST_WRAP_AT - 0.1);
+  audio.clock.now = FIRST_WRAP_AT + 0.02;
+  player.pause();
+
+  expect(passes.mock.calls).toEqual([[1, LOOP]]);
+  player.dispose();
+});

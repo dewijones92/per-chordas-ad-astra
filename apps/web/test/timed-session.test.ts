@@ -7,6 +7,7 @@ import {
   extend,
   FINISH_PASS_CAP_MS,
   isLastItem,
+  markGone,
   MINUTE_MS,
   nextItem,
   remainingMs,
@@ -182,5 +183,20 @@ describe('ending the session', () => {
   it('never counts a negative time if the clock went backwards', () => {
     const s = endSession(started(5), T0 - 5_000);
     expect(s.spentMs).toBe(0);
+  });
+});
+
+describe('an item that is gone', () => {
+  it('is flagged on the current item only, keeps its clock, and clears on the next item', () => {
+    const gone = markGone(started(5));
+    expect(gone).toMatchObject({ gone: true, phase: 'running', index: 0 });
+    expect(markGone(gone)).toBe(gone);
+    const next = nextItem(gone, T0 + MINUTE_MS);
+    expect(next).toMatchObject({ gone: false, index: 1, done: 1 });
+  });
+
+  it('is not flagged once the session has finished', () => {
+    const over = endSession(started(5), T0 + MINUTE_MS);
+    expect(markGone(over)).toBe(over);
   });
 });

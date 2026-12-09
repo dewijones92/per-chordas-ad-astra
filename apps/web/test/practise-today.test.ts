@@ -156,7 +156,7 @@ describe('rankToday: PDF hard spots', () => {
     const out = rankToday(f, stamps({ [spotKey('etude', 'bars')]: daysAgo(3) }), stamps(), NOW);
     expect(out).toHaveLength(1);
     expect(describeSuggestion(out[0]!, NOW)).toBe(
-      '📌 ‘Bars 17–32’ in Etude: best 60 of 100 BPM, last tried 3 days ago',
+      '📌 ‘Bars 17–32’ in Etude: best 60 of 100 bpm, last tried 3 days ago',
     );
   });
 
@@ -164,7 +164,7 @@ describe('rankToday: PDF hard spots', () => {
     const f = facts(piece('etude', { title: 'Etude', spots: [spot('bars', 0, 90)] }));
     const out = rankToday(f, stamps(), stamps(), NOW);
     expect(describeSuggestion(out[0]!, NOW)).toBe(
-      '📌 ‘bars’ in Etude: no best tempo yet, aiming for 90 BPM',
+      '📌 ‘bars’ in Etude: no best tempo yet, aiming for 90 bpm',
     );
   });
 
@@ -236,7 +236,7 @@ describe('rankToday: pinned pieces', () => {
     expect(out).toHaveLength(1);
     expect(out[0]?.bit).toBeNull();
     expect(describeSuggestion(out[0]!, NOW)).toBe(
-      '⭐ Waltz: last practised 5 days ago, best 90 of 120 BPM',
+      '⭐ Waltz: last practised 5 days ago, best 90 of 120 bpm',
     );
   });
 

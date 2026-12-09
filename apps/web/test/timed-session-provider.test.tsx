@@ -272,4 +272,38 @@ describe('the timed Practise today session', () => {
     expect(phase()).toBe('timeUp');
     expect(pause).not.toHaveBeenCalled();
   });
+
+  it('says so on the card when the page it opened is gone, and Next and End still work', () => {
+    mount();
+    act(() => {
+      api().start(items, 5);
+    });
+    act(() => {
+      bridge().itemGone('/piece/waltz');
+    });
+    expect(screen.getByTestId('session-gone')).toHaveTextContent(strings.session.itemGone);
+    expect(phase()).toBe('running');
+
+    fireEvent.click(screen.getByTestId('session-next'));
+    expect(here()).toBe('/piece/etude');
+    expect(screen.queryByTestId('session-gone')).toBeNull();
+
+    act(() => {
+      bridge().itemGone('/piece/etude');
+    });
+    expect(screen.getByTestId('session-gone')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('session-end'));
+    expect(screen.getByTestId('session-summary')).toBeInTheDocument();
+  });
+
+  it('does not call the item gone when some other page is missing', () => {
+    mount();
+    act(() => {
+      api().start(items, 5);
+    });
+    act(() => {
+      bridge().itemGone('/piece/somewhere-else');
+    });
+    expect(screen.queryByTestId('session-gone')).toBeNull();
+  });
 });

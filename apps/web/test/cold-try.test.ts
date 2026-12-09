@@ -165,7 +165,14 @@ describe('the cold try in the hard-bit chip', () => {
   it('has a tooltip that says which day it was taken and how long ago', () => {
     const cold = take('2026-12-09', { at: new Date(local(12, 9, 10)).toISOString(), clean: true });
     const tip = coldTip(cold, local(12, 9, 13));
-    expect(tip).toContain('2026-12-09');
+    expect(tip).not.toContain('2026-12-09');
+    expect(tip).toContain(
+      new Date(2026, 11, 9).toLocaleDateString([], {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+      }),
+    );
     expect(tip).toContain('3 h ago');
     expect(tip).toContain('60%');
     expect(tip).toContain('clean');
