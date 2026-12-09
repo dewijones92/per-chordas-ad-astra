@@ -362,8 +362,8 @@ export const strings = {
     selfCheck: '✋ Self-check',
     record: '⏺️ Record',
     myTake: '🎧 My take',
-    recording: (notes: number) => `⏺️ Recording: ${String(notes)} notes`,
-    takeReady: (notes: number, time: string) => `✅ Take: ${String(notes)} notes over ${time}`,
+    recording: (notes: number) => `⏺️ ${String(notes)} notes`,
+    takeReady: (notes: number) => `✅ ${String(notes)} notes`,
     midiSoundOn: '🔊 Piano sound',
     midiSoundOff: '🔇 Piano muted',
     midiAllDevices: '🎹 All MIDI keyboards',
@@ -724,6 +724,9 @@ export const tips = {
       'For playing on a real guitar or piano with no keyboard connected: the music keeps moving and you press ; or the ❌ button whenever you slip. A pass you marked nothing on counts as clean, so Only after a clean pass, Grow the loop, hard-bit best speeds and Trouble spots all work as they do in Rhythm',
     selfCheckWrong:
       'Mark the pass playing now as wrong (;). The bar you were playing about a third of a second ago is the one counted, because that is how long it takes to react, and a pass with any mark is not clean',
+    takeRecording: (notes: number) => `Recording a take: ${String(notes)} notes so far`,
+    takeReady: (notes: number, time: string) =>
+      `Take ready: ${String(notes)} notes over ${time}; My take plays it`,
     record:
       'Record what you play while the piece plays, from a MIDI keyboard, the on-screen keys or your computer keyboard; it replaces the last take, and with a loop only the last pass is kept. Press again to stop, or press Pause; Q does the same',
     recordNotInWait:

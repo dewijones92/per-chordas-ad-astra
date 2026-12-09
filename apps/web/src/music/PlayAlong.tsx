@@ -2343,6 +2343,7 @@ export function PlayAlong({
             data-state="recording"
             data-notes={notesSoFar}
             role="status"
+            title={tips.playAlong.takeRecording(notesSoFar)}
           >
             {strings.playAlong.recording(notesSoFar)}
           </span>
@@ -2353,8 +2354,12 @@ export function PlayAlong({
             data-state="ready"
             data-notes={liveTake.notes.length}
             role="status"
+            title={tips.playAlong.takeReady(
+              liveTake.notes.length,
+              clock(liveTake.to - liveTake.from),
+            )}
           >
-            {strings.playAlong.takeReady(liveTake.notes.length, clock(liveTake.to - liveTake.from))}
+            {strings.playAlong.takeReady(liveTake.notes.length)}
           </span>
         ) : null}
         <span className="spacer" />
