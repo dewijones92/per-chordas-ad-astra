@@ -3,10 +3,12 @@ import {
   SOLE_USER,
   speedPercent,
   type BestFacts,
+  type ColdTry,
   type HardBit,
   type HardBitHand,
 } from '@pcaa/shared';
-import { strings, units } from '../strings.ts';
+import { ago } from '../library/sort.ts';
+import { strings, tips, units } from '../strings.ts';
 import type { HandChoice } from './hand-choice.ts';
 
 export function bestHandOf(choice: HandChoice | 'custom'): HardBitHand {
@@ -27,6 +29,22 @@ export function bestHandParts(bit: BestFacts): string[] | null {
   })).filter((part) => part.speed > 0);
   if (!speeds.some((part) => part.hand !== 'both')) return null;
   return speeds.map((part) => part.text(speedPercent(part.speed)));
+}
+
+function coldSpeed(cold: Pick<ColdTry, 'speed' | 'hand'>): string {
+  const percent = speedPercent(cold.speed);
+  if (cold.hand === 'right') return units.bestRight(percent);
+  if (cold.hand === 'left') return units.bestLeft(percent);
+  return `${String(percent)}${units.percent}`;
+}
+
+export function coldChip(cold: ColdTry): string {
+  return strings.playAlong.cold(coldSpeed(cold), cold.clean);
+}
+
+export function coldTip(cold: ColdTry, nowMs: number): string {
+  const when = ago(Date.parse(cold.at), nowMs);
+  return tips.playAlong.cold(cold.day, when, coldSpeed(cold), cold.clean);
 }
 
 export function bestChip(bit: HardBit): string {

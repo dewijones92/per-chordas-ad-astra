@@ -343,6 +343,20 @@ keyboard from above, like the bird's-eye piano videos.
   commit reads "Hard bit 'The run' right hand up to 85%". Per person as before: the owner's hand bests sit in the bit's
   `bestHand`, another person's under `bestHandBy.<person>`, and each person is handed only their own as `bestHand`.
   Practise today keeps ranking on the hands-together best.
+  **🧊 Cold first try** (9 Dec 2026, ADR [0040](../adr/0040-cold-first-try.md)): the best is a warm peak, so the
+  first whole pass of each local day on a bit is also kept, per person, as that day's cold try and shown in the same
+  chip beside the best: `🏆 best 80% · 🧊 cold 65%`, with ` ✅` or ` ❌` after it when Rhythm, Wait for me or
+  Self-check judged the pass (clean for Rhythm is the clean-pass accuracy setting, for Self-check no ❌ pressed, for
+  Wait for me no wrong key and no revealed note), `Right`/`Left` before the number for a one-hand pass, and a
+  tooltip saying which day it was taken and how long ago. Only the latest is kept: the first whole pass of a later day
+  replaces it, and nothing replaces it on the same day. Only a whole pass counts, so it is the same pass that can
+  raise the best. A pass in a varied rhythm or tapped on any key is **skipped** (the same reason as the best speed;
+  the skip is logged and the day stays open for the next pass in the written rhythm). **PDF hard spots have no cold
+  try**: a spot has no passes. Practise today and its ranking do not read it. Stored beside the best (`cold`, and
+  `coldBy.<person>` for a second person, each handed only their own); old files have neither field and need no
+  migration. Written by `PUT …/hard-bits/<file>/<bit>/cold` with `{ day, at, speed, hand, clean? }` (the server
+  keeps it only if the day is later than the one on record; a list save never writes it); the commit reads "Hard bit
+  'The run' cold try 65%".
 - **🔥 Trouble spots** (4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)): in Rhythm, Wait for me and
   Self-check the bar strip shows which bars keep going wrong. A pass counts against a bar when it has a missed or wrong note (Rhythm;
   a wrong press belongs to the bar it was pressed in), a wrong key or a wait of 2 s or more (Wait for me), or a mark

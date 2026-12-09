@@ -4,6 +4,7 @@ export * from './slug.ts';
 export * from './ids.ts';
 export * from './resume.ts';
 export * from './looped.ts';
+export * from './cold.ts';
 export * from './prefs.ts';
 export * from './files.ts';
 export * from './find.ts';

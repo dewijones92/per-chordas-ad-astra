@@ -235,6 +235,17 @@ export function createApp(deps: AppDeps): Hono {
       ),
     ),
   );
+  api.put('/pieces/:id/hard-bits/:file/:bit/cold', async (c) =>
+    c.json(
+      await repo.putHardBitCold(
+        slug(c),
+        file(c),
+        c.req.param('bit'),
+        await c.req.json(),
+        person(c),
+      ),
+    ),
+  );
   api.put('/pieces/:id/hard-bits/:file', async (c) =>
     c.json(await repo.putFileHardBits(slug(c), file(c), await c.req.json(), person(c))),
   );

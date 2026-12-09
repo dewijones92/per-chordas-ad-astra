@@ -77,6 +77,11 @@
   font-size: 13.5px;
 }
 
+.playalong-cold::before {
+  content: '·';
+  margin-right: 4px;
+}
+
 .playalong-swatch {
   width: 12px;
   height: 12px;

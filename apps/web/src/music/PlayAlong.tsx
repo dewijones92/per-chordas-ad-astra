@@ -1,5 +1,6 @@
 import {
   bestFor,
+  coldFor,
   CLEAN_ACCURACY_STEP,
   CLEAN_MAX_ACCURACY,
   CLEAN_MAX_RUNS,
@@ -34,6 +35,7 @@ import {
   stepSpeed,
   stepLookAhead,
   withBest,
+  withCold,
   type FingerText,
   type HardBit,
   type HardBitHand,
@@ -131,7 +133,8 @@ import { suggestBySide, type HandSide } from './suggest-fingering.ts';
 import { chordLabels, type ChordLabel } from './chords.ts';
 import { applyHandChoice, HAND_CHOICES, handChoiceOf, hasHands } from './hand-choice.ts';
 import { handColourOf, handLayers } from './hand-timelines.ts';
-import { bestChip, bestHandOf } from './hard-bit-best.ts';
+import { bestChip, bestHandOf, coldChip, coldTip } from './hard-bit-best.ts';
+import { coldTryOf, coldVerdict, passCleanFor } from './cold-try.ts';
 import { checkFile } from './file-check.ts';
 import { FileCheckLine } from './FileCheckLine.tsx';
 import { ResizeHandle } from './ResizeHandle.tsx';
@@ -1169,9 +1172,13 @@ export function PlayAlong({
     [cleanActive, cleanGate, cleanSettings],
   );
   const passRaisesBest = useRef(true);
+  const passClean = useRef<boolean | undefined>(undefined);
   const passSettled = useCallback(
     (pass: PassRecord) => {
-      if (pass.ended === 'wrap') passRaisesBest.current = raisesBest(pass);
+      if (pass.ended === 'wrap') {
+        passRaisesBest.current = raisesBest(pass);
+        passClean.current = passCleanFor(pass, playMode, prefs.cleanAccuracy);
+      }
       settleClean(pass);
       heatPass(pass);
       if (playMode !== 'wait' || !perf) return;
@@ -1204,10 +1211,11 @@ export function PlayAlong({
       }
       creditRef.current(range, pass.speed, 'wait for me pass');
     },
-    [settleClean, heatPass, playMode, perf, shuffling, bits, waitLoop],
+    [settleClean, heatPass, playMode, prefs.cleanAccuracy, perf, shuffling, bits, waitLoop],
   );
   useEffect(() => {
     if (playMode !== 'rhythm') passRaisesBest.current = true;
+    passClean.current = undefined;
   }, [playMode]);
   const passVaried = useRef(prefs.rhythmVariation !== 'off');
   useEffect(() => {
@@ -1494,6 +1502,8 @@ export function PlayAlong({
       const settled = cleanActive ? cleanGate.takeSettled() : null;
       const anyKeyPass = !passRaisesBest.current;
       passRaisesBest.current = true;
+      const cleanPass = passClean.current;
+      passClean.current = undefined;
       const variedPass = passVaried.current;
       passVaried.current = prefs.rhythmVariation !== 'off';
       if (!loopNow && !shuffling) return;
@@ -1520,6 +1530,59 @@ export function PlayAlong({
       const bit = perf ? findLoopBySpan(perf, bits, passLoop) : undefined;
       if (!bit) return;
       const hand = passHand.current;
+      const coldAt = Date.now();
+      const stored = coldFor(SOLE_USER, bit);
+      const cold = coldVerdict({ stored, nowMs: coldAt, anyKey: anyKeyPass, varied: variedPass });
+      if (cold.record) {
+        const taken = coldTryOf(coldAt, speed, hand, cleanPass);
+        console.info('dewidebug hard bit cold try', {
+          name: bit.name,
+          hand,
+          speed,
+          clean: cleanPass,
+          day: taken.day,
+          replaces: stored?.day,
+        });
+        setHardBitsData((data) => ({
+          files: {
+            ...(data?.files ?? {}),
+            [music.file]: (data?.files[music.file] ?? bits).map((b) =>
+              b.id === bit.id ? withCold(SOLE_USER, b, taken) : b,
+            ),
+          },
+        }));
+        api
+          .putHardBitCold(pieceId, music.file, bit.id, taken)
+          .then((saved) => {
+            const kept = saved.files[music.file]?.find((b) => b.id === bit.id)?.cold;
+            if (!kept || kept.at === taken.at) return;
+            console.info('dewidebug hard bit cold try: the server already held one for today', {
+              name: bit.name,
+              kept,
+            });
+            setHardBitsData((data) => ({
+              files: {
+                ...(data?.files ?? {}),
+                [music.file]: (data?.files[music.file] ?? bits).map((b) =>
+                  b.id === bit.id ? withCold(SOLE_USER, b, kept) : b,
+                ),
+              },
+            }));
+          })
+          .catch((error: unknown) => {
+            console.warn('dewidebug hard bit cold try save failed; reloading', {
+              error: String(error),
+            });
+            reloadHardBits();
+          });
+      } else {
+        console.info('dewidebug hard bit cold try not recorded', {
+          name: bit.name,
+          hand,
+          speed,
+          why: cold.why,
+        });
+      }
       const best = bestFor(SOLE_USER, bit, hand);
       if (speed <= best + 1e-9) return;
       if (anyKeyPass) {
@@ -1560,7 +1623,7 @@ export function PlayAlong({
       setHardBitsData((data) => ({
         files: {
           ...(data?.files ?? {}),
-          [music.file]: bits.map((b) =>
+          [music.file]: (data?.files[music.file] ?? bits).map((b) =>
             b.id === bit.id ? withBest(SOLE_USER, b, speed, hand) : b,
           ),
         },
@@ -2962,6 +3025,19 @@ export function PlayAlong({
               >
                 {bestChip(b)}
               </span>
+              {b.cold && (
+                <span
+                  className="muted small-print playalong-cold"
+                  data-testid="hard-bit-cold"
+                  data-speed={b.cold.speed}
+                  data-hand={b.cold.hand}
+                  data-day={b.cold.day}
+                  data-clean={b.cold.clean === undefined ? 'unknown' : String(b.cold.clean)}
+                  title={coldTip(b.cold, nowMs)}
+                >
+                  {coldChip(b.cold)}
+                </span>
+              )}
               {bitPasses > 0 && (
                 <span
                   className="muted small-print"

@@ -21,6 +21,7 @@ import {
   sourceOf,
   writeJsonToStore,
   type AnnotationChanges,
+  type ColdTry,
   type FileName,
   type FileStore,
   type FingerChange,
@@ -556,6 +557,10 @@ export function createStaticApi() {
     ) =>
       tracked('hard bits', () =>
         runRepo((r) => r.putHardBitBest(id as Slug, file as FileName, bit, { bestSpeed, hand })),
+      ),
+    putHardBitCold: (id: string, file: string, bit: string, cold: ColdTry) =>
+      tracked('hard bits', () =>
+        runRepo((r) => r.putHardBitCold(id as Slug, file as FileName, bit, cold)),
       ),
     getFingering: (id: string) => runRepo((r) => r.getFingering(id as Slug)),
     putFinger: (id: string, file: string, change: FingerChange) =>

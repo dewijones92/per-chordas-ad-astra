@@ -10,6 +10,7 @@ import {
   FileFingering,
   Fingering,
   HardBits,
+  type ColdTry,
   type FingerChange,
   type HardBit,
   type HardBitHand,
@@ -232,6 +233,15 @@ const httpApi = {
         `/api/pieces/${enc(id)}/hard-bits/${enc(file)}/${enc(bit)}/best`,
         HardBits,
         jsonInit('PUT', { bestSpeed, hand }),
+      ),
+    ),
+  putHardBitCold: (id: string, file: string, bit: string, cold: ColdTry) =>
+    tracked(
+      'hard bits',
+      request(
+        `/api/pieces/${enc(id)}/hard-bits/${enc(file)}/${enc(bit)}/cold`,
+        HardBits,
+        jsonInit('PUT', cold),
       ),
     ),
   getFingering: (id: string) => request(`/api/pieces/${enc(id)}/fingering`, Fingering),

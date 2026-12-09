@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { AUDIO_EXTENSIONS, MUSIC_EXTENSIONS, SCORE_EXTENSIONS } from './files.ts';
-import { PLAY_ALONG_MAX_SPEED } from './prefs.ts';
+import { PLAY_ALONG_MAX_SPEED, PLAY_ALONG_MIN_SPEED } from './prefs.ts';
 
 export const SCHEMA_VERSION = 1;
 
@@ -326,6 +326,15 @@ export type HardBitHand = z.infer<typeof HardBitHand>;
 export const HandBests = z.object({ right: BestSpeed.optional(), left: BestSpeed.optional() });
 export type HandBests = z.infer<typeof HandBests>;
 
+export const ColdTry = z.object({
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  at: isoTimestamp,
+  speed: z.number().min(PLAY_ALONG_MIN_SPEED).max(PLAY_ALONG_MAX_SPEED),
+  hand: HardBitHand.default('both'),
+  clean: z.boolean().optional(),
+});
+export type ColdTry = z.infer<typeof ColdTry>;
+
 export const HardBit = z
   .object({
     id: z.string().min(1).max(40),
@@ -340,6 +349,8 @@ export const HardBit = z
     best: z.record(PersonKey, BestSpeed).optional(),
     bestHand: HandBests.optional(),
     bestHandBy: z.record(PersonKey, HandBests).optional(),
+    cold: ColdTry.optional(),
+    coldBy: z.record(PersonKey, ColdTry).optional(),
   })
   .refine((b) => b.to >= b.from, 'A hard bit must end at or after its start');
 export type HardBit = z.infer<typeof HardBit>;

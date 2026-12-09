@@ -1136,6 +1136,136 @@ describe('DataRepo hard bits', () => {
     ).rejects.toThrow();
   });
 
+  const cold = (day: string, speed: number, over: Record<string, unknown> = {}) => ({
+    day,
+    at: `${day}T09:30:00.000Z`,
+    speed,
+    ...over,
+  });
+
+  it('keeps the first cold try of each day, replaces it on a later day and never on the same or an earlier one', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0.9 })]);
+    const first = await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0.6));
+    expect(first.files['a.mscz']?.[0]?.cold).toEqual({
+      day: '2026-12-09',
+      at: '2026-12-09T09:30:00.000Z',
+      speed: 0.6,
+      hand: 'both',
+    });
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard bit 'The run' cold try 60% in 'Gran Vals' (a.mscz)",
+    );
+    const writes = changes.descriptions.length;
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0.8));
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-08', 0.3));
+    expect(changes.descriptions).toHaveLength(writes);
+    expect((await repo.getHardBits(piece.id)).files['a.mscz']?.[0]?.cold?.speed).toBe(0.6);
+
+    await repo.putHardBitCold(
+      piece.id,
+      a.file,
+      'a1',
+      cold('2026-12-10', 0.7, { hand: 'right', clean: false }),
+    );
+    const [stored] = (await repo.getHardBits(piece.id)).files['a.mscz'] ?? [];
+    expect(stored?.cold).toMatchObject({
+      day: '2026-12-10',
+      speed: 0.7,
+      hand: 'right',
+      clean: false,
+    });
+    expect(stored?.bestSpeed).toBe(0.9);
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard bit 'The run' cold try 70% in 'Gran Vals' (a.mscz)",
+    );
+  });
+
+  it('refuses a cold try for a bit that is not there, or that is not a plausible try', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1' })]);
+    await expect(
+      repo.putHardBitCold(piece.id, a.file, 'ghost', cold('2026-12-09', 0.6)),
+    ).rejects.toThrow(NotFoundError);
+    await expect(
+      repo.putHardBitCold(piece.id, a.file, 'a1', cold('9 Dec 2026', 0.6)),
+    ).rejects.toThrow();
+    await expect(
+      repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0)),
+    ).rejects.toThrow();
+    await expect(
+      repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 2.5)),
+    ).rejects.toThrow();
+  });
+
+  it('keeps a second person’s cold try apart from the owner’s, each on their own day', async () => {
+    const dewi = personOf('dewi@example.com', 'dewi');
+    const wife = personOf('wife@example.com', 'dewi');
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0 })], dewi);
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0.9), dewi);
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0.4), wife);
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard bit 'The run' cold try 40% for wife in 'Gran Vals' (a.mscz)",
+    );
+    const his = (await repo.getHardBits(piece.id, dewi)).files['a.mscz']?.[0];
+    const hers = (await repo.getHardBits(piece.id, wife)).files['a.mscz']?.[0];
+    expect(his?.cold?.speed).toBe(0.9);
+    expect(hers?.cold?.speed).toBe(0.4);
+    expect(his?.coldBy).toBeUndefined();
+    expect(hers?.coldBy).toBeUndefined();
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-10', 0.5), wife);
+    expect((await repo.getHardBits(piece.id, dewi)).files['a.mscz']?.[0]?.cold?.speed).toBe(0.9);
+    expect((await repo.getHardBits(piece.id, wife)).files['a.mscz']?.[0]?.cold?.speed).toBe(0.5);
+  });
+
+  it('keeps stored cold tries when a list names the bit again, and ignores one a device tries to send in a list', async () => {
+    const dewi = personOf('dewi@example.com', 'dewi');
+    const wife = personOf('wife@example.com', 'dewi');
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0 })], dewi);
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0.9), dewi);
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0.4), wife);
+    await repo.putFileHardBits(
+      piece.id,
+      a.file,
+      [
+        bit({ id: 'a1', name: 'Renamed', bestSpeed: 0, cold: cold('2026-12-11', 0.1) }),
+        bit({ id: 'n1', name: 'New', cold: cold('2026-12-11', 0.1) }),
+      ],
+      wife,
+    );
+    const hers = (await repo.getHardBits(piece.id, wife)).files['a.mscz'];
+    expect(hers?.map((b) => [b.name, b.cold?.speed])).toEqual([
+      ['Renamed', 0.4],
+      ['New', undefined],
+    ]);
+    expect((await repo.getHardBits(piece.id, dewi)).files['a.mscz']?.[0]?.cold?.speed).toBe(0.9);
+  });
+
+  it('leaves Practise today alone: a cold try changes nothing in the facts it ranks', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0.55 })]);
+    const before = await repo.getTodayFacts();
+    await repo.putHardBitCold(piece.id, a.file, 'a1', cold('2026-12-09', 0.2, { clean: false }));
+    expect(await repo.getTodayFacts()).toEqual(before);
+  });
+
+  it('reads hard bits written before cold tries existed, with no cold try', async () => {
+    const piece = await repo.createPiece({ title: 'Gran Vals' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFileHardBits(piece.id, a.file, [bit({ id: 'a1', bestSpeed: 0.7 })]);
+    const [stored] = (await repo.getHardBits(piece.id)).files['a.mscz'] ?? [];
+    expect(stored).toMatchObject({ id: 'a1', bestSpeed: 0.7 });
+    expect(stored).not.toHaveProperty('cold');
+    expect(stored).not.toHaveProperty('coldBy');
+  });
+
   it('drops a music file’s hard bits when the file is removed', async () => {
     const piece = await repo.createPiece({ title: 'Y' });
     const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));

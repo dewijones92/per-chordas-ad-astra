@@ -2,6 +2,7 @@ import {
   personFromEmail,
   type Bookmark,
   type BookmarkMark,
+  type ColdTry,
   type HandBests,
   type HardBit,
   type HardBitHand,
@@ -35,12 +36,31 @@ export const SOLE_USER: Person = personOf(undefined, '');
 const SINGLE_HANDS = ['right', 'left'] as const;
 
 export function hardBitsFor(person: Person, bits: readonly HardBit[]): HardBit[] {
-  return bits.map(({ best, bestHandBy, ...bit }) => {
+  return bits.map(({ best, bestHandBy, coldBy, ...bit }) => {
     if (person.owner || person.key === null) return bit;
-    const { bestHand: _owners, ...rest } = bit;
+    const { bestHand: _owners, cold: _ownersCold, ...rest } = bit;
     const mine = bestHandBy?.[person.key];
-    return { ...rest, bestSpeed: best?.[person.key] ?? 0, ...(mine ? { bestHand: mine } : {}) };
+    const myCold = coldBy?.[person.key];
+    return {
+      ...rest,
+      bestSpeed: best?.[person.key] ?? 0,
+      ...(mine ? { bestHand: mine } : {}),
+      ...(myCold ? { cold: myCold } : {}),
+    };
   });
+}
+
+export function coldFor(
+  person: Person,
+  bit: Pick<HardBit, 'cold' | 'coldBy'>,
+): ColdTry | undefined {
+  if (person.owner || person.key === null) return bit.cold;
+  return bit.coldBy?.[person.key];
+}
+
+export function withCold(person: Person, bit: HardBit, cold: ColdTry): HardBit {
+  if (person.owner || person.key === null) return { ...bit, cold };
+  return { ...bit, coldBy: { ...bit.coldBy, [person.key]: cold } };
 }
 
 export type BestFacts = Pick<HardBit, 'bestSpeed' | 'best' | 'bestHand' | 'bestHandBy'>;
@@ -80,26 +100,43 @@ export function mergeHardBitsFrom(
   const updated = stored.map((old) => {
     const bit = sent.get(old.id);
     if (!bit) return old;
-    const { best: _ignored, bestHand: _hands, bestHandBy: _handsBy, ...fields } = bit;
+    const {
+      best: _ignored,
+      bestHand: _hands,
+      bestHandBy: _handsBy,
+      cold: _cold,
+      coldBy: _coldBy,
+      ...fields
+    } = bit;
     return {
       ...fields,
       bestSpeed: old.bestSpeed,
       ...(old.best ? { best: old.best } : {}),
       ...(old.bestHand ? { bestHand: old.bestHand } : {}),
       ...(old.bestHandBy ? { bestHandBy: old.bestHandBy } : {}),
+      ...(old.cold ? { cold: old.cold } : {}),
+      ...(old.coldBy ? { coldBy: old.coldBy } : {}),
     };
   });
   const added = incoming
     .filter((b) => !have.has(b.id))
-    .map(({ best: _ignored, bestHand, bestHandBy: _handsBy, ...bit }) =>
-      SINGLE_HANDS.reduce(
+    .map((fresh) => {
+      const {
+        best: _ignored,
+        bestHand,
+        bestHandBy: _handsBy,
+        cold: _cold,
+        coldBy: _coldBy,
+        ...bit
+      } = fresh;
+      return SINGLE_HANDS.reduce(
         (filed, hand) => {
           const speed = bestHand?.[hand];
           return speed === undefined ? filed : withBest(person, filed, speed, hand);
         },
         withBest(person, { ...bit, bestSpeed: 0 }, bit.bestSpeed),
-      ),
-    );
+      );
+    });
   return [...updated, ...added];
 }
 

@@ -1,4 +1,5 @@
 import { applyAnnotationChanges } from '../annotation-changes.ts';
+import { coldDue } from '../cold.ts';
 import {
   AUDIO_EXTENSIONS,
   extensionOf,
@@ -17,6 +18,7 @@ import {
   Annotations,
   BookmarkBest,
   BookmarkTarget,
+  ColdTry,
   emptyAnnotations,
   FingerChange,
   Fingering,
@@ -65,6 +67,7 @@ import {
 import {
   bestFor,
   bookmarkBestFor,
+  coldFor,
   hardBitsFor,
   keepBookmarkTempos,
   mergeHardBitsFrom,
@@ -72,6 +75,7 @@ import {
   SOLE_USER,
   withBest,
   withBookmarkBest,
+  withCold,
   type Person,
 } from './person.ts';
 
@@ -885,6 +889,55 @@ export class CoreRepo {
         );
         this.changes.markDirty(
           `Hard bit '${bit.name}'${hand === 'both' ? '' : ` ${hand} hand`} up to ${String(speedPercent(bestSpeed))}%${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)} (${file})`,
+        );
+      }
+      return this.getHardBits(id, person);
+    });
+  }
+
+  async putHardBitCold(
+    id: Slug,
+    file: FileName,
+    bitId: string,
+    input: unknown,
+    person: Person = SOLE_USER,
+  ): Promise<HardBits> {
+    const cold = ColdTry.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const current = await this.readHardBits(id);
+      const list = current.files[file] ?? [];
+      const bit = list.find((b) => b.id === bitId);
+      if (!bit) throw new NotFoundError(`hard bit ${bitId}`);
+      const before = coldFor(person, bit);
+      if (!coldDue(before, cold.day)) {
+        this.log.debug(
+          { person: person.key, bit: bitId, day: cold.day, taken: before?.day },
+          'dewidebug repo hard bit cold try not kept: one is already on record for that day',
+        );
+      } else {
+        const next: HardBits = {
+          files: {
+            ...current.files,
+            [file]: list.map((b) => (b.id === bitId ? withCold(person, b, cold) : b)),
+          },
+        };
+        await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], next);
+        this.log.info(
+          {
+            person: person.key,
+            owner: person.owner,
+            bit: bitId,
+            day: cold.day,
+            speed: cold.speed,
+            hand: cold.hand,
+            clean: cold.clean,
+            replaced: before?.day,
+          },
+          'dewidebug repo hard bit cold try kept',
+        );
+        this.changes.markDirty(
+          `Hard bit '${bit.name}' cold try ${String(speedPercent(cold.speed))}%${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)} (${file})`,
         );
       }
       return this.getHardBits(id, person);

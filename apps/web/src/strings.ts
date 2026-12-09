@@ -460,6 +460,8 @@ export const strings = {
     hardBitsEmpty: '💡 Loop a passage, then save it here to come back to it.',
     best: (percent: number) => `🏆 best ${String(percent)}%`,
     bestHands: (...parts: string[]) => `🏆 ${parts.join(' · ')}`,
+    cold: (speed: string, clean?: boolean) =>
+      `🧊 cold ${speed}${clean === undefined ? '' : clean ? ' ✅' : ' ❌'}`,
     saveHardBit: '📌 Save loop as hard bit',
     hardBitPrompt: '📌 Name this hard bit',
     forgetConfirm: (name: string) => `🗑️ Forget the hard bit “${name}”?`,
@@ -932,6 +934,8 @@ export const tips = {
     ribbon: (passes: number, today: number, last: string, top: number) =>
       `Looped ${String(passes)} ${passes === 1 ? 'time' : 'times'}, ${String(today)} today. Last looped ${last}. Fastest whole round ${String(top)}%`,
     ribbonBitCount: (passes: number) => `Whole rounds looped: ${String(passes)}`,
+    cold: (day: string, when: string, speed: string, clean?: boolean) =>
+      `Cold try: the first whole pass of ${day} (${when}), played at ${speed}${clean === undefined ? '' : clean ? ' and clean' : ' and not clean'}. It is what you could do before warming up; the first whole pass of the next day you play this bit replaces it`,
     saveWorstEmpty:
       'No bar has been marked as a trouble spot yet. Play a bar in Rhythm, Wait for me or Self-check a few times and the bars you get wrong show up on the bar strip',
     parts: 'Parts',

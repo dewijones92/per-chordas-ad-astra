@@ -55,8 +55,9 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   below full speed or have not been tried for longest, and pinned pieces not practised for 3+ days. A hard-bit
   line opens the piece in Play-along with that bit's loop already set; "✅ Done for today" hides a line until
   tomorrow. A hard bit's best reads like its play-along chip: `Right 100% · Left 85% · Both 60%` when a hand has a
-  best of its own (4 Dec 2026). Per person, and hidden entirely when there is nothing to suggest. The rule is in ADR
-  [0025](../adr/0025-practise-today.md).
+  best of its own (4 Dec 2026). A hard bit's 🧊 cold first try (play-along chip, ADR
+  [0040](../adr/0040-cold-first-try.md)) is not shown here and does not affect the ranking. Per person, and hidden
+  entirely when there is nothing to suggest. The rule is in ADR [0025](../adr/0025-practise-today.md).
   A **PDF hard spot** (9 Dec 2026: a score bookmark given a target tempo) is ranked by the same rule, by its best tempo
   over its target: "📌 ‘Bars 17-32’ in Etude: best 60 of 100 BPM, last tried 3 days ago". Its line opens the piece on
   the Score view at that bookmark. Plain bookmarks never appear. ADR [0038](../adr/0038-pdf-hard-spots.md).

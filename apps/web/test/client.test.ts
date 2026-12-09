@@ -89,6 +89,21 @@ describe('api client', () => {
     });
   });
 
+  it('sends a cold try to its own route as the day, the moment, the speed, the hand and whether it was clean', async () => {
+    respond(200, { files: {} });
+    const cold = {
+      day: '2026-12-09',
+      at: '2026-12-09T09:30:00.000Z',
+      speed: 0.65,
+      hand: 'left' as const,
+      clean: true,
+    };
+    await api.putHardBitCold('romanza', 'a b.mscz', 'b1', cold);
+    const call = vi.mocked(fetch).mock.calls[0];
+    expect(call?.[0]).toBe('/api/pieces/romanza/hard-bits/a%20b.mscz/b1/cold');
+    expect(call?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify(cold) });
+  });
+
   it('detects expired sign-in from 401, opaque redirect, 302, or HTML sign-in page', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
 

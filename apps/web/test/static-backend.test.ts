@@ -144,6 +144,28 @@ describe('static backend', () => {
     });
   });
 
+  it('keeps the first cold try of a day on a hard bit and replaces it only on a later day', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'Cold' });
+    const xml = new File([SIMPLE_XML], 'cold.musicxml', { type: 'application/xml' });
+    const music = await api.uploadMusic(created.id, xml);
+    await api.putHardBits(created.id, music.file, [
+      { id: 'hb1', name: 'Trill', from: 0, to: 1, fromBar: 1, toBar: 1, bestSpeed: 0 },
+    ]);
+    const day = (date: string, speed: number) => ({
+      day: date,
+      at: `${date}T09:30:00.000Z`,
+      speed,
+      hand: 'both' as const,
+    });
+    const first = await api.putHardBitCold(created.id, music.file, 'hb1', day('2026-12-09', 0.6));
+    expect(first.files[music.file]?.[0]?.cold).toEqual(day('2026-12-09', 0.6));
+    const same = await api.putHardBitCold(created.id, music.file, 'hb1', day('2026-12-09', 0.9));
+    expect(same.files[music.file]?.[0]?.cold?.speed).toBe(0.6);
+    const next = await api.putHardBitCold(created.id, music.file, 'hb1', day('2026-12-10', 0.7));
+    expect(next.files[music.file]?.[0]?.cold).toEqual(day('2026-12-10', 0.7));
+  });
+
   it('flushing on a page hide leaves the storage version alone, so the app is not remounted', async () => {
     const api = createStaticApi();
     const listener = vi.fn();
