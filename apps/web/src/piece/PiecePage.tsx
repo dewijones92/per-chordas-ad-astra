@@ -55,6 +55,8 @@ import { useAsync } from '../ui/use-async.ts';
 import { useDraft } from '../ui/use-draft.ts';
 import './piece.css';
 import { SourceLine } from './SourceLine.tsx';
+import { spotLinkOf } from './hard-spots.ts';
+import { SpotControls } from './SpotControls.tsx';
 import { fileIcons, names, strings, tips } from '../strings.ts';
 
 function Section({
@@ -105,12 +107,18 @@ function ScoreArea({
   piece,
   file,
   onPatch,
+  onPiece,
+  openSpot,
+  onSpotOpened,
   focus,
   onFocus,
 }: {
   piece: Piece;
   file: string;
   onPatch: (p: PiecePatch) => void;
+  onPiece: (next: Piece) => void;
+  openSpot: string | null;
+  onSpotOpened: () => void;
   focus: boolean | null;
   onFocus: (on: boolean) => void;
 }) {
@@ -132,7 +140,18 @@ function ScoreArea({
   const spot = scoreKey(piece.id, file);
   const [zoom, setZoom] = useRememberedZoom(spot);
   const [mode, setMode] = useState<ViewMode>(savedViewMode);
-  const [initialPosition] = useState(() => readResume().scores[spot] ?? null);
+  const [initialPosition] = useState(() => {
+    const linked = openSpot === null ? undefined : piece.bookmarks.find((b) => b.id === openSpot);
+    const target = linked?.score === file ? { page: linked.page, y: linked.y } : null;
+    console.info('dewidebug score opening', {
+      id: piece.id,
+      file,
+      linkedSpot: openSpot,
+      found: linked?.name ?? null,
+      onThisScore: target !== null,
+    });
+    return target ?? readResume().scores[spot] ?? null;
+  });
   const viewer = useRef<ScoreViewerHandle>(null);
   const metronome = useMetronome();
   useSpaceForMetronome();
@@ -172,6 +191,11 @@ function ScoreArea({
   }, [metronome, setZoom, focus, onFocus]);
 
   useWheelZoom(window, setZoom, 'score');
+
+  useEffect(() => {
+    if (openSpot === null) return;
+    onSpotOpened();
+  }, [openSpot, onSpotOpened]);
 
   return (
     <div
@@ -249,7 +273,9 @@ function ScoreArea({
       <JumpTargets
         piece={piece}
         file={file}
+        tempo={metronome.settings.bpm}
         onPatch={onPatch}
+        onPiece={onPiece}
         onJump={(p) => viewer.current?.goTo(p)}
         getPosition={() => viewer.current?.position() ?? null}
       />
@@ -309,13 +335,17 @@ function BookmarkButton({
 function JumpTargets({
   piece,
   file,
+  tempo,
   onPatch,
+  onPiece,
   onJump,
   getPosition,
 }: {
   piece: Piece;
   file: string;
+  tempo: number;
   onPatch: (p: PiecePatch) => void;
+  onPiece: (next: Piece) => void;
   onJump: (p: { page: number; y: number }) => void;
   getPosition: () => { page: number; y: number } | null;
 }) {
@@ -326,15 +356,15 @@ function JumpTargets({
       {marks.length > 0 && <span className="muted">{strings.piece.jumpTo}</span>}
       {marks.map((b) => (
         <span key={b.id} className="jump">
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => {
+          <SpotControls
+            piece={piece}
+            mark={b}
+            tempo={tempo}
+            onJump={() => {
               onJump(b);
             }}
-          >
-            {b.name}
-          </button>
+            onPiece={onPiece}
+          />
           <button
             type="button"
             className="btn small ghost"
@@ -494,6 +524,21 @@ export function PiecePage({ id }: { id: string }) {
     const file = params.get('file');
     return bit && file ? { bit, file } : null;
   });
+  const [linkedSpot, setLinkedSpot] = useState(() => spotLinkOf(search));
+  const spotOpened = useCallback(() => {
+    if (!linkedSpot) return;
+    const musicFile = savedPieceView(id)?.file ?? null;
+    console.info('dewidebug piece opened on a hard spot; keeping the score view', {
+      id,
+      spot: linkedSpot.spot,
+      file: linkedSpot.file,
+    });
+    setScoreFile(linkedSpot.file);
+    setChosenView({ mode: 'score', file: musicFile });
+    rememberPieceView(id, 'score', musicFile);
+    setLinkedSpot(null);
+    navigate(`/piece/${id}`, { replace: true });
+  }, [id, linkedSpot, navigate, setScoreFile]);
   const metronome = useMetronome();
   const [playAlongPractice] = useState(() => new PlayAlongPractice());
   const { setData: setSessionsData } = sessions;
@@ -565,7 +610,10 @@ export function PiecePage({ id }: { id: string }) {
   if (!current || freshResume.loading)
     return <p className="muted piece-missing">{strings.common.loading}</p>;
 
-  const preferredScore = chosenScore ?? readResume().pieceScore[id]?.file ?? null;
+  const spotFile = current.scores.some((s) => s.file === linkedSpot?.file)
+    ? (linkedSpot?.file ?? null)
+    : null;
+  const preferredScore = spotFile ?? chosenScore ?? readResume().pieceScore[id]?.file ?? null;
   const scoreFile = current.scores.some((s) => s.file === preferredScore)
     ? preferredScore
     : (current.scores[0]?.file ?? null);
@@ -585,7 +633,9 @@ export function PiecePage({ id }: { id: string }) {
     ? 'score'
     : !scoreFile
       ? 'notes'
-      : (wantedView?.mode ?? 'split');
+      : spotFile !== null
+        ? 'score'
+        : (wantedView?.mode ?? 'split');
   const notesFocus = viewMode === 'score' ? scoreFocus : playAlongFocus;
   const chooseView = (mode: PieceView, file: string | null) => {
     console.info('dewidebug piece view chosen', { id, mode, file });
@@ -703,6 +753,11 @@ export function PiecePage({ id }: { id: string }) {
                 piece={current}
                 file={scoreFile}
                 onPatch={stablePatch}
+                onPiece={(next) => {
+                  setData(() => next);
+                }}
+                openSpot={spotFile === scoreFile ? (linkedSpot?.spot ?? null) : null}
+                onSpotOpened={spotOpened}
                 focus={viewMode === 'score' ? scoreFocus : null}
                 onFocus={chooseScoreFocus}
               />

@@ -92,14 +92,32 @@ export const MusicRef = z.object({
 });
 export type MusicRef = z.infer<typeof MusicRef>;
 
-export const Bookmark = z.object({
+export const Bpm = z.int().min(20).max(400);
+
+export const PersonKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
+export type PersonKey = z.infer<typeof PersonKey>;
+
+export const BookmarkMark = z.object({
   id: z.string().min(1).max(40),
   name: z.string().min(1).max(120),
   score: FileName,
   page: z.int().min(1),
   y: z.number().min(0),
 });
+export type BookmarkMark = z.infer<typeof BookmarkMark>;
+
+export const Bookmark = BookmarkMark.extend({
+  targetBpm: Bpm.optional(),
+  bestBpm: Bpm.optional(),
+  best: z.record(PersonKey, Bpm).optional(),
+});
 export type Bookmark = z.infer<typeof Bookmark>;
+
+export const BookmarkTarget = z.object({ targetBpm: Bpm.nullable() }).strict();
+export type BookmarkTarget = z.infer<typeof BookmarkTarget>;
+
+export const BookmarkBest = z.object({ bpm: Bpm }).strict();
+export type BookmarkBest = z.infer<typeof BookmarkBest>;
 
 export const Piece = z.object({
   id: Slug,
@@ -107,7 +125,7 @@ export const Piece = z.object({
   artist: z.string().trim().max(200).default(''),
   tags: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
   notes: z.string().max(20_000).default(''),
-  targetBpm: z.int().min(20).max(400).nullable().default(null),
+  targetBpm: Bpm.nullable().default(null),
   scores: z.array(ScoreRef).default([]),
   tracks: z.array(TrackRef).default([]),
   music: z.array(MusicRef).default([]),
@@ -144,12 +162,12 @@ export const PiecePatch = z
     artist: z.string().trim().max(200),
     tags: z.array(z.string().trim().min(1).max(40)).max(30),
     notes: z.string().max(20_000),
-    targetBpm: z.int().min(20).max(400).nullable(),
+    targetBpm: Bpm.nullable(),
     scores: z.array(ScoreRef),
     tracks: z.array(TrackRef),
     music: z.array(MusicRef),
     transposeFile: TransposeFile,
-    bookmarks: z.array(Bookmark),
+    bookmarks: z.array(BookmarkMark),
     pinned: z.boolean(),
     source: SourceEdit.nullable(),
     fileSource: FileSourceEdit,
@@ -291,9 +309,6 @@ export const Loops = z.object({
 });
 export type Loops = z.infer<typeof Loops>;
 
-export const PersonKey = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,63}$/);
-export type PersonKey = z.infer<typeof PersonKey>;
-
 export function personFromEmail(email: string | undefined): PersonKey | null {
   const local = (email ?? '').trim().toLowerCase().split('@')[0] ?? '';
   const key = local
@@ -378,7 +393,7 @@ export const PracticeSession = z.object({
     .int()
     .min(1)
     .max(24 * 3600),
-  bpm: z.int().min(20).max(400).nullable(),
+  bpm: Bpm.nullable(),
   note: z.string().max(2000),
   who: PersonKey.optional(),
 });

@@ -613,6 +613,66 @@ describe('HTTP API with two people', () => {
     expect(hers.pieces[0]?.bits.map((b) => b.bestSpeed)).toEqual([0.8]);
   });
 
+  it('keeps hard spot tempos per person through the bookmark routes, and a whole-list patch keeps them', async () => {
+    const piece = (await (
+      await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Etude' })))
+    ).json()) as Piece;
+    const upload = await app.request(`/api/pieces/${piece.id}/scores`, {
+      method: 'POST',
+      headers: { 'x-file-name': 'etude.pdf' },
+      body: makePdf(['Etude']),
+    });
+    expect(upload.status).toBe(201);
+    const marks = [
+      { id: 'm1', name: 'Bars 17-32', score: 'etude.pdf', page: 1, y: 10 },
+      { id: 'm2', name: 'Coda', score: 'etude.pdf', page: 1, y: 90 },
+    ];
+    await app.request(`/api/pieces/${piece.id}`, as(DEWI, send('PATCH', { bookmarks: marks })));
+    const route = (mark: string, leaf: string) =>
+      `/api/pieces/${piece.id}/bookmarks/${mark}/${leaf}`;
+    const read = async (email: string) =>
+      ((await (await app.request(`/api/pieces/${piece.id}`, as(email))).json()) as Piece).bookmarks;
+
+    const plainBest = await app.request(route('m1', 'best'), as(WIFE, send('PUT', { bpm: 50 })));
+    expect(plainBest.status).toBe(422);
+
+    const target = await app.request(
+      route('m1', 'target'),
+      as(DEWI, send('PUT', { targetBpm: 100 })),
+    );
+    expect(target.status).toBe(200);
+    await app.request(route('m1', 'best'), as(DEWI, send('PUT', { bpm: 80 })));
+    await app.request(route('m1', 'best'), as(WIFE, send('PUT', { bpm: 45 })));
+
+    expect((await read(DEWI))[0]).toMatchObject({ targetBpm: 100, bestBpm: 80 });
+    expect((await read(WIFE))[0]).toMatchObject({ targetBpm: 100, bestBpm: 45 });
+    expect((await read(WIFE))[0]).not.toHaveProperty('best');
+    expect((await read(DEWI))[1]).not.toHaveProperty('targetBpm');
+
+    const renamed = await app.request(
+      `/api/pieces/${piece.id}`,
+      as(WIFE, send('PATCH', { bookmarks: [{ ...marks[0], name: 'Renamed' }, marks[1]] })),
+    );
+    expect(renamed.status).toBe(200);
+    expect((await read(DEWI))[0]).toMatchObject({ name: 'Renamed', targetBpm: 100, bestBpm: 80 });
+    expect((await read(WIFE))[0]).toMatchObject({ bestBpm: 45 });
+
+    const facts = async (email: string) =>
+      (
+        (await (await app.request('/api/today', as(email))).json()) as {
+          pieces: { spots: { id: string; bestBpm: number; targetBpm: number }[] }[];
+        }
+      ).pieces[0]?.spots;
+    expect(await facts(DEWI)).toMatchObject([{ id: 'm1', bestBpm: 80, targetBpm: 100 }]);
+    expect(await facts(WIFE)).toMatchObject([{ id: 'm1', bestBpm: 45, targetBpm: 100 }]);
+
+    const missing = await app.request(
+      route('nope', 'target'),
+      as(DEWI, send('PUT', { targetBpm: 90 })),
+    );
+    expect(missing.status).toBe(404);
+  });
+
   async function pieceWithTwoFiles(): Promise<string> {
     const piece = (await (
       await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Two Files' })))

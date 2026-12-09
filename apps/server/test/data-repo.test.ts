@@ -5,7 +5,7 @@ import { diffAnnotations, emptyAnnotations, FileName, Slug, type Annotations } f
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { changedPages, DataRepo, RejectedError } from '../src/store/data-repo.ts';
 import { NotFoundError } from '../src/store/files.ts';
-import { personOf } from '../src/person.ts';
+import { personOf, pieceFor } from '../src/person.ts';
 import { silentLog, tempDir } from './helpers.ts';
 
 class RecordingChanges {
@@ -1320,5 +1320,164 @@ describe('DataRepo practise-today facts', () => {
 
   it('is empty for an empty library', async () => {
     expect(await repo.getTodayFacts(dewi)).toEqual({ pieces: [] });
+  });
+});
+
+describe('DataRepo hard spots', () => {
+  let cleanup: () => Promise<void>;
+  let changes: RecordingChanges;
+  let repo: DataRepo;
+  const dewi = personOf('dewi@example.com', 'dewi');
+  const wife = personOf('wife@example.com', 'dewi');
+
+  beforeEach(async () => {
+    let dir: string;
+    ({ path: dir, cleanup } = await tempDir());
+    changes = new RecordingChanges();
+    repo = new DataRepo({ dir, changes, log: silentLog });
+  });
+  afterEach(async () => cleanup());
+
+  async function etude() {
+    const piece = await repo.createPiece({ title: 'Etude' });
+    const ref = await repo.addScore(piece.id, 'etude.pdf', new Blob([pdf]));
+    await repo.updatePiece(piece.id, {
+      bookmarks: [
+        { id: 'm1', name: 'Bars 17-32', score: ref.file, page: 2, y: 100 },
+        { id: 'm2', name: 'Coda', score: ref.file, page: 3, y: 10 },
+      ],
+    });
+    return piece.id;
+  }
+  const markOf = async (id: Slug, bookmark: string) => {
+    const mark = (await repo.getPiece(id)).bookmarks.find((b) => b.id === bookmark);
+    if (!mark) throw new Error(`no bookmark ${bookmark}`);
+    return mark;
+  };
+
+  it('gives a bookmark a target tempo, says so, and clears it back to a plain bookmark', async () => {
+    const id = await etude();
+    const before = (await repo.getPiece(id)).updatedAt;
+    const set = await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    expect(set.bookmarks[0]).toMatchObject({ id: 'm1', targetBpm: 100 });
+    expect(set.bookmarks[1]).not.toHaveProperty('targetBpm');
+    expect(changes.descriptions.at(-1)).toBe("Hard spot 'Bars 17-32' target 100 bpm in 'Etude'");
+    expect((await repo.getPiece(id)).updatedAt).toBe(before);
+
+    const writes = changes.descriptions.length;
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    expect(changes.descriptions).toHaveLength(writes);
+
+    await repo.putBookmarkBest(id, 'm1', { bpm: 70 }, dewi);
+    const cleared = await repo.putBookmarkTarget(id, 'm1', { targetBpm: null }, dewi);
+    expect(cleared.bookmarks[0]).not.toHaveProperty('targetBpm');
+    expect(changes.descriptions.at(-1)).toBe(
+      "Bookmark 'Bars 17-32' is a plain bookmark again in 'Etude'",
+    );
+    expect((await markOf(id, 'm1')).bestBpm).toBe(70);
+  });
+
+  it('raises a best only when it is faster, and refuses one for a bookmark with no target', async () => {
+    const id = await etude();
+    await expect(repo.putBookmarkBest(id, 'm1', { bpm: 60 }, dewi)).rejects.toBeInstanceOf(
+      RejectedError,
+    );
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    const first = await repo.putBookmarkBest(id, 'm1', { bpm: 60 }, dewi);
+    expect(first.bookmarks[0]?.bestBpm).toBe(60);
+    expect(changes.descriptions.at(-1)).toBe("Hard spot 'Bars 17-32' up to 60 bpm in 'Etude'");
+    const writes = changes.descriptions.length;
+    const slower = await repo.putBookmarkBest(id, 'm1', { bpm: 55 }, dewi);
+    expect(slower.bookmarks[0]?.bestBpm).toBe(60);
+    expect(changes.descriptions).toHaveLength(writes);
+    await repo.putBookmarkBest(id, 'm1', { bpm: 75 }, dewi);
+    expect((await markOf(id, 'm1')).bestBpm).toBe(75);
+  });
+
+  it('refuses a tempo outside 20 to 400 and a bookmark that is not there', async () => {
+    const id = await etude();
+    await expect(repo.putBookmarkTarget(id, 'm1', { targetBpm: 10 }, dewi)).rejects.toThrow();
+    await expect(
+      repo.putBookmarkTarget(id, 'nope', { targetBpm: 90 }, dewi),
+    ).rejects.toBeInstanceOf(NotFoundError);
+    await expect(repo.putBookmarkBest(id, 'nope', { bpm: 90 }, dewi)).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+  });
+
+  it('keeps a second person’s best apart from the owner’s, and shows each their own', async () => {
+    const id = await etude();
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    await repo.putBookmarkBest(id, 'm1', { bpm: 80 }, dewi);
+    const hers = await repo.putBookmarkBest(id, 'm1', { bpm: 45 }, wife);
+    expect(hers.bookmarks[0]).toMatchObject({ targetBpm: 100, bestBpm: 45 });
+    expect(changes.descriptions.at(-1)).toBe(
+      "Hard spot 'Bars 17-32' up to 45 bpm for wife in 'Etude'",
+    );
+    const stored = await markOf(id, 'm1');
+    expect(stored).toMatchObject({ bestBpm: 80, best: { wife: 45 } });
+    expect(pieceFor(dewi, await repo.getPiece(id)).bookmarks[0]?.bestBpm).toBe(80);
+    expect(pieceFor(wife, await repo.getPiece(id)).bookmarks[0]?.bestBpm).toBe(45);
+  });
+
+  it('keeps every tempo when a device saves the whole bookmark list, renamed or reordered', async () => {
+    const id = await etude();
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    await repo.putBookmarkBest(id, 'm1', { bpm: 80 }, dewi);
+    await repo.putBookmarkBest(id, 'm1', { bpm: 45 }, wife);
+    const stored = (await repo.getPiece(id)).bookmarks;
+    const sent = [
+      { ...stored[1]!, name: 'The end' },
+      { ...stored[0]!, name: 'Renamed', targetBpm: 5, bestBpm: 5, best: { wife: 5 } },
+    ];
+    const next = await repo.updatePiece(id, { bookmarks: sent });
+    expect(next.bookmarks.map((b) => b.name)).toEqual(['The end', 'Renamed']);
+    expect(next.bookmarks[1]).toMatchObject({ targetBpm: 100, bestBpm: 80, best: { wife: 45 } });
+    expect(next.bookmarks[0]).not.toHaveProperty('targetBpm');
+  });
+
+  it('serves a piece written before hard spots existed, and a spot writes only its own fields', async () => {
+    const id = await etude();
+    const raw = JSON.parse(await readFile(repo.path('pieces', id, 'piece.json'), 'utf8')) as {
+      bookmarks: Record<string, unknown>[];
+    };
+    expect(raw.bookmarks[0]).toEqual({
+      id: 'm1',
+      name: 'Bars 17-32',
+      score: 'etude.pdf',
+      page: 2,
+      y: 100,
+    });
+    expect((await repo.getPiece(id)).bookmarks[0]).toEqual(raw.bookmarks[0]);
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    const after = JSON.parse(await readFile(repo.path('pieces', id, 'piece.json'), 'utf8')) as {
+      bookmarks: Record<string, unknown>[];
+    };
+    expect(after.bookmarks[0]).toEqual({ ...raw.bookmarks[0], targetBpm: 100 });
+    expect(after.bookmarks[1]).toEqual(raw.bookmarks[1]);
+  });
+
+  it('lists a spot in the practise-today facts for the asker, and a piece with only a spot', async () => {
+    const id = await etude();
+    await repo.createPiece({ title: 'Plain' });
+    expect((await repo.getTodayFacts(dewi)).pieces).toEqual([]);
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    await repo.putBookmarkBest(id, 'm1', { bpm: 80 }, dewi);
+    await repo.putBookmarkBest(id, 'm1', { bpm: 45 }, wife);
+    const mine = await repo.getTodayFacts(dewi);
+    expect(mine.pieces.map((p) => p.id)).toEqual([id]);
+    expect(mine.pieces[0]?.spots).toEqual([
+      { file: 'etude.pdf', id: 'm1', name: 'Bars 17-32', page: 2, targetBpm: 100, bestBpm: 80 },
+    ]);
+    expect((await repo.getTodayFacts(wife)).pieces[0]?.spots[0]?.bestBpm).toBe(45);
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: null }, dewi);
+    expect((await repo.getTodayFacts(dewi)).pieces).toEqual([]);
+  });
+
+  it('drops a spot when its PDF is removed', async () => {
+    const id = await etude();
+    await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
+    await repo.removeFile(id, file('etude.pdf'));
+    expect((await repo.getTodayFacts(dewi)).pieces).toEqual([]);
   });
 });

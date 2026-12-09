@@ -42,6 +42,17 @@ describe('static backend', () => {
     const turned = await api.turnPage(created.id, score.file, 1, 90);
     expect(turned.turns?.['1']).toBe(90);
 
+    await api.patchPiece(created.id, {
+      bookmarks: [{ id: 'bm1', name: 'Bars 5-8', score: score.file, page: 1, y: 40 }],
+    });
+    const aiming = await api.putBookmarkTarget(created.id, 'bm1', 90);
+    expect(aiming.bookmarks[0]?.targetBpm).toBe(90);
+    const managed = await api.putBookmarkBest(created.id, 'bm1', 60);
+    expect(managed.bookmarks[0]?.bestBpm).toBe(60);
+    expect((await api.getToday()).pieces[0]?.spots).toEqual([
+      { file: score.file, id: 'bm1', name: 'Bars 5-8', page: 1, targetBpm: 90, bestBpm: 60 },
+    ]);
+
     const finger = await api.putFinger(created.id, music.file, {
       note: 's0m1t0p60',
       finger: '1',

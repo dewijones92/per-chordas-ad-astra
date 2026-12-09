@@ -3,6 +3,7 @@ import {
   hardBitsFor,
   mergeHardBitsFrom,
   personOf,
+  pieceFor,
   SOLE_USER,
   withBest,
   type Person,
@@ -10,4 +11,13 @@ import {
 
 export const PERSON_HEADER = 'x-forwarded-email';
 
-export { bestFor, hardBitsFor, mergeHardBitsFrom, personOf, SOLE_USER, withBest, type Person };
+export {
+  bestFor,
+  hardBitsFor,
+  mergeHardBitsFrom,
+  personOf,
+  pieceFor,
+  SOLE_USER,
+  withBest,
+  type Person,
+};

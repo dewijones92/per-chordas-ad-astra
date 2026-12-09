@@ -3,7 +3,7 @@ import { Link } from 'wouter';
 import { api } from '../api/client.ts';
 import { readResume, rememberTodayDone, stampTimes } from '../resume/resume.ts';
 import { useAsync } from '../ui/use-async.ts';
-import { describeSuggestion, rankToday, suggestionHref } from './today.ts';
+import { describeSuggestion, itemName, rankToday, suggestionHref } from './today.ts';
 import { strings, tips } from '../strings.ts';
 
 export function TodaySection({ now }: { now: number }) {
@@ -38,7 +38,7 @@ export function TodaySection({ now }: { now: number }) {
             <button
               type="button"
               className="btn small ghost"
-              title={tips.library.today.doneFor(s.bit?.name ?? s.title)}
+              title={tips.library.today.doneFor(itemName(s))}
               data-testid="today-done"
               onClick={() => {
                 console.info('dewidebug practise today marked done', { key: s.key });

@@ -483,6 +483,12 @@ export function createStaticApi() {
         staticStorage.evictFileUrl(id);
         return undefined;
       }),
+    putBookmarkTarget: (id: string, bookmark: string, targetBpm: number | null) =>
+      tracked('hard spot', () =>
+        runRepo((r) => r.putBookmarkTarget(id as Slug, bookmark, { targetBpm })),
+      ),
+    putBookmarkBest: (id: string, bookmark: string, bpm: number) =>
+      tracked('hard spot', () => runRepo((r) => r.putBookmarkBest(id as Slug, bookmark, { bpm }))),
     uploadScore: (id: string, file: File) =>
       tracked('upload', () => runRepo((r) => r.addScore(id as Slug, file.name, file))),
     uploadTrack: (id: string, file: File) =>

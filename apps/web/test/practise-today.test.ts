@@ -1,4 +1,11 @@
-import { bitKey, pieceKey, type TodayBit, type TodayFacts, type TodayPiece } from '@pcaa/shared';
+import {
+  bitKey,
+  pieceKey,
+  type TodayBit,
+  type TodayFacts,
+  type TodayPiece,
+  type TodaySpot,
+} from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
 import {
   describeSuggestion,
@@ -23,13 +30,18 @@ const piece = (id: string, over: Partial<TodayPiece> = {}): TodayPiece =>
     lastPractisedAt: null,
     bestBpm: null,
     bits: [],
+    spots: [],
     ...over,
   }) as TodayPiece;
+
+const spot = (id: string, bestBpm: number, targetBpm: number, over: Partial<TodaySpot> = {}) =>
+  ({ file: 'a.pdf', id, name: id, page: 2, targetBpm, bestBpm, ...over }) as TodaySpot;
+const spotKey = (p: string, s: string) => bitKey(p, 'a.pdf', s);
 
 const facts = (...pieces: TodayPiece[]): TodayFacts => ({ pieces });
 const stamps = (entries: Record<string, number> = {}) => new Map(Object.entries(entries));
 const keyOf = (p: string, b: string) => bitKey(p, 'a.mscz', b);
-const ids = (s: ReturnType<typeof rankToday>) => s.map((x) => x.bit?.id ?? x.pieceId);
+const ids = (s: ReturnType<typeof rankToday>) => s.map((x) => x.bit?.id ?? x.spot?.id ?? x.pieceId);
 
 describe('rankToday: hard bits', () => {
   it('suggests a bit that is well below full speed, saying so and when it was last tried', () => {
@@ -133,6 +145,79 @@ describe('rankToday: hard bits', () => {
     for (const id of ['a', 'b', 'c', 'd']) {
       expect(out.filter((s) => s.pieceId === id).length).toBeLessThanOrEqual(2);
     }
+  });
+});
+
+describe('rankToday: PDF hard spots', () => {
+  it('suggests a spot below its target tempo, saying the best of the target and when it was tried', () => {
+    const f = facts(
+      piece('etude', { title: 'Etude', spots: [spot('bars', 60, 100, { name: 'Bars 17–32' })] }),
+    );
+    const out = rankToday(f, stamps({ [spotKey('etude', 'bars')]: daysAgo(3) }), stamps(), NOW);
+    expect(out).toHaveLength(1);
+    expect(describeSuggestion(out[0]!, NOW)).toBe(
+      '📌 ‘Bars 17–32’ in Etude: best 60 of 100 BPM, last tried 3 days ago',
+    );
+  });
+
+  it('says so when a spot has a target but no best yet', () => {
+    const f = facts(piece('etude', { title: 'Etude', spots: [spot('bars', 0, 90)] }));
+    const out = rankToday(f, stamps(), stamps(), NOW);
+    expect(describeSuggestion(out[0]!, NOW)).toBe(
+      '📌 ‘bars’ in Etude: no best tempo yet, aiming for 90 BPM',
+    );
+  });
+
+  it('ranks a spot with the same rules as a bit: slower first, rested and mastered ones left out, stale mastered back', () => {
+    const f = facts(
+      piece('p', {
+        spots: [
+          spot('slow', 30, 100),
+          spot('fresh', 10, 100),
+          spot('mastered', 100, 100),
+          spot('stale', 100, 100),
+          spot('over', 120, 100),
+        ],
+      }),
+    );
+    const tried = stamps({
+      [spotKey('p', 'fresh')]: NOW - 3 * 3600 * 1000,
+      [spotKey('p', 'stale')]: daysAgo(10),
+    });
+    expect(ids(rankToday(f, tried, stamps(), NOW))).toEqual(['slow', 'stale']);
+  });
+
+  it('mixes spots and bits by score and keeps at most two items for one piece', () => {
+    const f = facts(
+      piece('p', {
+        bits: [bit('b1', 0.5), bit('b2', 0.8)],
+        spots: [spot('s1', 20, 100), spot('s2', 70, 100)],
+      }),
+    );
+    expect(ids(rankToday(f, stamps(), stamps(), NOW))).toEqual(['s1', 'b1']);
+  });
+
+  it('does not fall back to the pinned piece while a spot is worth practising, and hides a spot done today', () => {
+    const f = facts(
+      piece('p', { pinned: true, lastPractisedAt: daysAgo(9), spots: [spot('s', 10, 100)] }),
+    );
+    expect(ids(rankToday(f, stamps(), stamps(), NOW))).toEqual(['s']);
+    expect(rankToday(f, stamps(), stamps({ [spotKey('p', 's')]: NOW }), NOW)).toEqual([]);
+  });
+
+  it('keeps a spot and a bit with the same id apart, because the file is in the key', () => {
+    const f = facts(piece('p', { bits: [bit('x', 0.2)], spots: [spot('x', 10, 100)] }));
+    const keys = rankToday(f, stamps(), stamps(), NOW).map((s) => s.key);
+    expect(new Set(keys).size).toBe(2);
+  });
+
+  it('opens the piece on the spot and its PDF', () => {
+    const f = facts(
+      piece('q', { spots: [spot('b 1', 10, 100, { file: 'a b.pdf' as TodaySpot['file'] })] }),
+    );
+    expect(suggestionHref(rankToday(f, stamps(), stamps(), NOW)[0]!)).toBe(
+      '/piece/q?spot=b+1&file=a+b.pdf',
+    );
   });
 });
 

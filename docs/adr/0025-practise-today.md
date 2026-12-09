@@ -2,7 +2,7 @@
 title: Practise today, a short list worked out from what the app already records
 status: accepted
 date: 2026-11-04
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # 0025 · Practise today: a ranked list on the Library, from recorded facts
@@ -52,6 +52,10 @@ repetition needs.
   sitting visits every bit without picking each. It reads the same saved bits and writes the same facts: a bit it
   plays is stamped as tried and can raise its best speed like any other (it neither reads nor changes the ranking).
   Shuffle itself is session state, not recorded, so a reload starts with it off.
+
+- **PDF hard spots use the same rule** (9 Dec 2026, ADR [0038](0038-pdf-hard-spots.md)): a score bookmark with a target
+  tempo is a candidate in the same `rate` function, with `best BPM ÷ target BPM` standing in for the best speed, and the
+  same key shape, rest, comeback, cap and "never beside its piece" rules. The facts carry them as `TodayPiece.spots`.
 
 ## Consequences
 

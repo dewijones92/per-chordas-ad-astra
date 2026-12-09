@@ -15,6 +15,8 @@ import { MetronomeSave, SettingsFile, speedPercent, type MetronomeSettings } fro
 import {
   AnnotationChanges,
   Annotations,
+  BookmarkBest,
+  BookmarkTarget,
   emptyAnnotations,
   FingerChange,
   Fingering,
@@ -45,7 +47,7 @@ import {
 } from '../schemas.ts';
 import { safeFileName, uniqueSlug } from '../slug.ts';
 import { applySourceEdit, formatStars } from '../source.ts';
-import type { TodayFacts, TodayPiece } from '../today.ts';
+import type { TodayFacts, TodayPiece, TodaySpot } from '../today.ts';
 import {
   NOOP_CHANGES,
   NotFoundError,
@@ -62,10 +64,14 @@ import {
 } from './file-store.ts';
 import {
   bestFor,
+  bookmarkBestFor,
   hardBitsFor,
+  keepBookmarkTempos,
   mergeHardBitsFrom,
+  pieceFor,
   SOLE_USER,
   withBest,
+  withBookmarkBest,
   type Person,
 } from './person.ts';
 
@@ -339,9 +345,13 @@ export class CoreRepo {
             ? undefined
             : applySourceEdit(current.source, sourceEdit, now.slice(0, 10));
       const today = now.slice(0, 10);
+      const bookmarks = patch.bookmarks
+        ? keepBookmarkTempos(patch.bookmarks, current.bookmarks)
+        : undefined;
       const merged = Piece.parse({
         ...current,
         ...rest,
+        ...(bookmarks ? { bookmarks } : {}),
         ...(transposeFile ? { music } : {}),
         source,
         updatedAt: pinOnly ? current.updatedAt : now,
@@ -881,6 +891,85 @@ export class CoreRepo {
     });
   }
 
+  async putBookmarkTarget(
+    id: Slug,
+    bookmarkId: string,
+    input: unknown,
+    person: Person = SOLE_USER,
+  ): Promise<Piece> {
+    const { targetBpm } = BookmarkTarget.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const mark = piece.bookmarks.find((b) => b.id === bookmarkId);
+      if (!mark) throw new NotFoundError(`bookmark ${bookmarkId}`);
+      const before = mark.targetBpm ?? null;
+      if (before === targetBpm) {
+        this.log.debug(
+          { person: person.key, bookmark: bookmarkId, targetBpm },
+          'dewidebug repo hard spot target not written: it is already that',
+        );
+        return pieceFor(person, piece);
+      }
+      const { targetBpm: _was, ...plain } = mark;
+      const changed = targetBpm === null ? plain : { ...plain, targetBpm };
+      const next = Piece.parse({
+        ...piece,
+        bookmarks: piece.bookmarks.map((b) => (b.id === bookmarkId ? changed : b)),
+      });
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.log.info(
+        { person: person.key, owner: person.owner, bookmark: bookmarkId, before, after: targetBpm },
+        'dewidebug repo hard spot target set',
+      );
+      this.changes.markDirty(
+        targetBpm === null
+          ? `Bookmark '${mark.name}' is a plain bookmark again in ${quote(piece.title)}`
+          : `Hard spot '${mark.name}' target ${String(targetBpm)} bpm in ${quote(piece.title)}`,
+      );
+      return pieceFor(person, next);
+    });
+  }
+
+  async putBookmarkBest(
+    id: Slug,
+    bookmarkId: string,
+    input: unknown,
+    person: Person = SOLE_USER,
+  ): Promise<Piece> {
+    const { bpm } = BookmarkBest.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id);
+      const mark = piece.bookmarks.find((b) => b.id === bookmarkId);
+      if (!mark) throw new NotFoundError(`bookmark ${bookmarkId}`);
+      if (mark.targetBpm === undefined) {
+        throw new RejectedError('Give that bookmark a target tempo before recording a best');
+      }
+      const before = bookmarkBestFor(person, mark);
+      if (bpm <= before) {
+        this.log.debug(
+          { person: person.key, bookmark: bookmarkId, before, offered: bpm },
+          'dewidebug repo hard spot best not raised: not faster',
+        );
+        return pieceFor(person, piece);
+      }
+      const next = Piece.parse({
+        ...piece,
+        bookmarks: piece.bookmarks.map((b) =>
+          b.id === bookmarkId ? withBookmarkBest(person, b, bpm) : b,
+        ),
+      });
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.log.info(
+        { person: person.key, owner: person.owner, bookmark: bookmarkId, before, after: bpm },
+        'dewidebug repo hard spot best raised',
+      );
+      this.changes.markDirty(
+        `Hard spot '${mark.name}' up to ${String(bpm)} bpm${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)}`,
+      );
+      return pieceFor(person, next);
+    });
+  }
+
   async getSetlists(): Promise<Setlists> {
     return readJsonFromStore(this.store, ['setlists.json'], Setlists, () => ({ setlists: [] }));
   }
@@ -989,7 +1078,21 @@ export class CoreRepo {
           ...(b.bestHand ? { bestHand: b.bestHand } : {}),
         })),
       );
-      if (!piece.pinned && bits.length === 0) continue;
+      const spots: TodaySpot[] = piece.bookmarks.flatMap((b) =>
+        b.targetBpm === undefined
+          ? []
+          : [
+              {
+                file: b.score,
+                id: b.id,
+                name: b.name,
+                page: b.page,
+                targetBpm: b.targetBpm,
+                bestBpm: bookmarkBestFor(person, b),
+              },
+            ],
+      );
+      if (!piece.pinned && bits.length === 0 && spots.length === 0) continue;
       const mine = sessions.filter((s) => s.pieceId === piece.id);
       const bpms = mine.flatMap((s) => (s.bpm === null ? [] : [s.bpm]));
       pieces.push({
@@ -1001,10 +1104,16 @@ export class CoreRepo {
           mine.length === 0 ? null : Math.max(...mine.map((s) => Date.parse(s.startedAt))),
         bestBpm: bpms.length === 0 ? null : Math.max(...bpms),
         bits,
+        spots,
       });
     }
     this.log.debug(
-      { person: person.key, pieces: pieces.length, bits: pieces.flatMap((p) => p.bits).length },
+      {
+        person: person.key,
+        pieces: pieces.length,
+        bits: pieces.flatMap((p) => p.bits).length,
+        spots: pieces.flatMap((p) => p.spots).length,
+      },
       'dewidebug repo practise-today facts read',
     );
     return { pieces };

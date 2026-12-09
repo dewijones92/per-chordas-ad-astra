@@ -1,9 +1,12 @@
 import {
   personFromEmail,
+  type Bookmark,
+  type BookmarkMark,
   type HandBests,
   type HardBit,
   type HardBitHand,
   type PersonKey,
+  type Piece,
 } from '../schemas.ts';
 
 export interface Person {
@@ -98,4 +101,43 @@ export function mergeHardBitsFrom(
       ),
     );
   return [...updated, ...added];
+}
+
+export type BookmarkBests = Pick<Bookmark, 'bestBpm' | 'best'>;
+
+export function bookmarkBestFor(person: Person, mark: BookmarkBests): number {
+  if (person.owner || person.key === null) return mark.bestBpm ?? 0;
+  return mark.best?.[person.key] ?? 0;
+}
+
+export function withBookmarkBest(person: Person, mark: Bookmark, bpm: number): Bookmark {
+  if (person.owner || person.key === null) return { ...mark, bestBpm: bpm };
+  return { ...mark, best: { ...mark.best, [person.key]: bpm } };
+}
+
+export function bookmarksFor(person: Person, marks: readonly Bookmark[]): Bookmark[] {
+  return marks.map(({ best, bestBpm, ...mark }) => {
+    const mine = bookmarkBestFor(person, { best, bestBpm });
+    return mine > 0 ? { ...mark, bestBpm: mine } : mark;
+  });
+}
+
+export function pieceFor(person: Person, piece: Piece): Piece {
+  return { ...piece, bookmarks: bookmarksFor(person, piece.bookmarks) };
+}
+
+export function keepBookmarkTempos(
+  incoming: readonly BookmarkMark[],
+  stored: readonly Bookmark[],
+): Bookmark[] {
+  const have = new Map(stored.map((mark) => [mark.id, mark]));
+  return incoming.map((mark) => {
+    const kept = have.get(mark.id);
+    return {
+      ...mark,
+      ...(kept?.targetBpm === undefined ? {} : { targetBpm: kept.targetBpm }),
+      ...(kept?.bestBpm === undefined ? {} : { bestBpm: kept.bestBpm }),
+      ...(kept?.best === undefined ? {} : { best: kept.best }),
+    };
+  });
 }

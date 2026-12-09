@@ -123,6 +123,13 @@
   align-items: center;
 }
 
+.spot-controls {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
 .zoom-label {
   min-width: 44px;
   text-align: center;

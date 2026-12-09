@@ -1,7 +1,7 @@
 ---
 title: Practice timer and log
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # Practice timer and log
@@ -19,6 +19,9 @@ updated: 2026-12-04
   note names the file, the bars looped and the top speed ("Play-along: Gran Vals, looped bars 12–16, up to
   75% speed"), and the tempo is the file's tempo × that speed, so the chart shows the hard bits getting
   faster. Delete it from the log like any other session.
+- **A hard spot on a PDF does not log** (9 Dec 2026, ADR [0038](../adr/0038-pdf-hard-spots.md)): **📈 I managed…** on a
+  bookmark records the tempo on the spot and stamps it as tried, but adds no session, so the BPM chart, the streak and
+  "last practised" count only timed practice.
 - The **Practice log** page shows the day streak (today counts once you practise), minutes this week
   (weeks start Monday), sessions logged, a four-week bar chart, and recent sessions. It refreshes when a save
   finishes, so a session logged as you left a piece appears without reloading.

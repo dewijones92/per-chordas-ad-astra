@@ -1,7 +1,7 @@
 ---
 title: Library, search, tags and setlists
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # Library
@@ -57,6 +57,9 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   tomorrow. A hard bit's best reads like its play-along chip: `Right 100% · Left 85% · Both 60%` when a hand has a
   best of its own (4 Dec 2026). Per person, and hidden entirely when there is nothing to suggest. The rule is in ADR
   [0025](../adr/0025-practise-today.md).
+  A **PDF hard spot** (9 Dec 2026: a score bookmark given a target tempo) is ranked by the same rule, by its best tempo
+  over its target: "📌 ‘Bars 17-32’ in Etude: best 60 of 100 BPM, last tried 3 days ago". Its line opens the piece on
+  the Score view at that bookmark. Plain bookmarks never appear. ADR [0038](../adr/0038-pdf-hard-spots.md).
 - **Continue** row: the four most recently opened pieces, shown on All pieces with no search or tag.
 - **Card badges**: when it was last practised and the total time (or "Not practised yet"), plus the
   added/edited/opened time when that is the sort.
@@ -72,5 +75,5 @@ Files: `apps/web/src/library/*` (`sort.ts` is the pure sort/stats/pick module, `
 `apps/web/src/piece/SourceLine.tsx`, `packages/shared/src/source.ts` (site names, link and number parsing, `applySourceEdit`).
 Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts`, `e2e/source.spec.ts`,
 `apps/web/test/search.test.ts`, `apps/web/test/library-sort.test.ts`, `apps/web/test/practise-today.test.ts`,
-`apps/server/test/data-repo.test.ts`, `e2e/library.spec.ts`, `apps/server/test/find-*.test.ts`,
+`apps/server/test/data-repo.test.ts`, `e2e/library.spec.ts`, `e2e/hard-spots.spec.ts`, `apps/server/test/find-*.test.ts`,
 `apps/web/test/find-view.test.ts`, `e2e/find.spec.ts`.

@@ -241,14 +241,18 @@ test('playing a hard bit’s loop notes the try, so Practise today rests it for 
   await page.getByTestId('playalong-play').click();
   await expect
     .poll(() =>
-      page.evaluate(() =>
-        Object.keys(
-          (
-            JSON.parse(localStorage.getItem('pcaa.resume.v2') ?? '{}') as {
-              bitsTried?: Record<string, unknown>;
-            }
-          ).bitsTried ?? {},
-        ).join(),
+      page.evaluate(
+        (prefix) =>
+          Object.keys(
+            (
+              JSON.parse(localStorage.getItem('pcaa.resume.v2') ?? '{}') as {
+                bitsTried?: Record<string, unknown>;
+              }
+            ).bitsTried ?? {},
+          )
+            .filter((key) => key.startsWith(prefix))
+            .join(),
+        `${id}/`,
       ),
     )
     .toBe(`${id}/tried-waltz.mscz/b1`);

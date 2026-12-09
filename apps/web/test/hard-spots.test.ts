@@ -1,0 +1,55 @@
+import { Piece } from '@pcaa/shared';
+import { describe, expect, it } from 'vitest';
+import { isHardSpot, linkedSpotOf, parseSpotTempo, spotLinkOf } from '../src/piece/hard-spots.ts';
+
+const piece = Piece.parse({
+  id: 'etude',
+  title: 'Etude',
+  bookmarks: [
+    { id: 'm1', name: 'Bars 17-32', score: 'etude.pdf', page: 2, y: 100, targetBpm: 100 },
+    { id: 'm2', name: 'Coda', score: 'etude.pdf', page: 3, y: 10 },
+    { id: 'm3', name: 'Other file', score: 'other.pdf', page: 1, y: 0 },
+  ],
+  createdAt: '2026-10-07T12:00:00.000Z',
+  updatedAt: '2026-10-07T12:00:00.000Z',
+});
+
+describe('parseSpotTempo', () => {
+  it('reads a whole tempo, rounding a fraction, and treats an empty answer as clearing', () => {
+    expect(parseSpotTempo('90')).toEqual({ kind: 'tempo', bpm: 90 });
+    expect(parseSpotTempo(' 87.6 ')).toEqual({ kind: 'tempo', bpm: 88 });
+    expect(parseSpotTempo('')).toEqual({ kind: 'empty' });
+    expect(parseSpotTempo('   ')).toEqual({ kind: 'empty' });
+  });
+
+  it('refuses words and tempos outside 20 to 400', () => {
+    for (const text of ['fast', '19', '401', '-5', '90 bpm', 'NaN', 'Infinity']) {
+      expect(parseSpotTempo(text)).toEqual({ kind: 'invalid' });
+    }
+    expect(parseSpotTempo('20')).toEqual({ kind: 'tempo', bpm: 20 });
+    expect(parseSpotTempo('400')).toEqual({ kind: 'tempo', bpm: 400 });
+  });
+});
+
+describe('hard spot links', () => {
+  it('reads a spot and its file from the address, and nothing when either is missing', () => {
+    expect(spotLinkOf('spot=m1&file=etude.pdf')).toEqual({ spot: 'm1', file: 'etude.pdf' });
+    expect(spotLinkOf('spot=b+1&file=a+b.pdf')).toEqual({ spot: 'b 1', file: 'a b.pdf' });
+    expect(spotLinkOf('spot=m1')).toBeNull();
+    expect(spotLinkOf('bit=b1&file=a.mscz')).toBeNull();
+    expect(spotLinkOf('')).toBeNull();
+  });
+
+  it('finds the bookmark on that file only', () => {
+    expect(linkedSpotOf(piece, { spot: 'm1', file: 'etude.pdf' })?.name).toBe('Bars 17-32');
+    expect(linkedSpotOf(piece, { spot: 'm1', file: 'other.pdf' })).toBeNull();
+    expect(linkedSpotOf(piece, { spot: 'gone', file: 'etude.pdf' })).toBeNull();
+    expect(linkedSpotOf(piece, null)).toBeNull();
+  });
+});
+
+describe('isHardSpot', () => {
+  it('is true only for a bookmark that has a target tempo', () => {
+    expect(piece.bookmarks.map(isHardSpot)).toEqual([true, false, false]);
+  });
+});

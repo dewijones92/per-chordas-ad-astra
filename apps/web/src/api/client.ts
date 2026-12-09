@@ -124,6 +124,24 @@ const httpApi = {
     tracked('piece', request(`/api/pieces/${enc(id)}`, Piece, jsonInit('PATCH', patch, keepalive))),
   deletePiece: (id: string) =>
     tracked('delete', request(`/api/pieces/${enc(id)}`, z.undefined(), { method: 'DELETE' })),
+  putBookmarkTarget: (id: string, bookmark: string, targetBpm: number | null) =>
+    tracked(
+      'hard spot',
+      request(
+        `/api/pieces/${enc(id)}/bookmarks/${enc(bookmark)}/target`,
+        Piece,
+        jsonInit('PUT', { targetBpm }),
+      ),
+    ),
+  putBookmarkBest: (id: string, bookmark: string, bpm: number) =>
+    tracked(
+      'hard spot',
+      request(
+        `/api/pieces/${enc(id)}/bookmarks/${enc(bookmark)}/best`,
+        Piece,
+        jsonInit('PUT', { bpm }),
+      ),
+    ),
   uploadScore: (id: string, file: File) =>
     tracked('upload', request(`/api/pieces/${enc(id)}/scores`, ScoreRef, upload(file))),
   uploadTrack: (id: string, file: File) =>

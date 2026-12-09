@@ -19,7 +19,7 @@ import { UpstreamError } from './find/polite-fetch.ts';
 import { isTrusted } from './http/ip.ts';
 import { serveFile } from './http/serve-file.ts';
 import type { Logger } from './log.ts';
-import { PERSON_HEADER, personOf, type Person } from './person.ts';
+import { PERSON_HEADER, personOf, pieceFor, type Person } from './person.ts';
 import type { ResumeStore } from './store/resume-store.ts';
 import {
   InvalidDataError,
@@ -155,11 +155,23 @@ export function createApp(deps: AppDeps): Hono {
     personOf(c.req.header(PERSON_HEADER), deps.ownerPerson ?? '');
   const file = (c: Context) => FileName.parse(c.req.param('file'));
 
-  api.get('/pieces', async (c) => c.json(await repo.listPieces()));
+  api.get('/pieces', async (c) =>
+    c.json((await repo.listPieces()).map((piece) => pieceFor(person(c), piece))),
+  );
   api.post('/pieces', async (c) => c.json(await repo.createPiece(await c.req.json()), 201));
-  api.get('/pieces/:id', async (c) => c.json(await repo.getPiece(slug(c))));
+  api.get('/pieces/:id', async (c) => c.json(pieceFor(person(c), await repo.getPiece(slug(c)))));
   api.patch('/pieces/:id', async (c) =>
-    c.json(await repo.updatePiece(slug(c), await c.req.json())),
+    c.json(pieceFor(person(c), await repo.updatePiece(slug(c), await c.req.json()))),
+  );
+  api.put('/pieces/:id/bookmarks/:bookmark/target', async (c) =>
+    c.json(
+      await repo.putBookmarkTarget(slug(c), c.req.param('bookmark'), await c.req.json(), person(c)),
+    ),
+  );
+  api.put('/pieces/:id/bookmarks/:bookmark/best', async (c) =>
+    c.json(
+      await repo.putBookmarkBest(slug(c), c.req.param('bookmark'), await c.req.json(), person(c)),
+    ),
   );
   api.delete('/pieces/:id', async (c) => {
     await repo.deletePiece(slug(c));
@@ -184,7 +196,7 @@ export function createApp(deps: AppDeps): Hono {
     return serveFile(c, await repo.filePath(id, name), name);
   });
   api.delete('/pieces/:id/files/:file', async (c) =>
-    c.json(await repo.removeFile(slug(c), file(c))),
+    c.json(pieceFor(person(c), await repo.removeFile(slug(c), file(c)))),
   );
 
   api.get('/pieces/:id/annotations/:file', async (c) =>

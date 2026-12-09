@@ -1,7 +1,7 @@
 ---
 title: Score viewer and annotation
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-09
 ---
 
 # Score viewer and annotation
@@ -34,6 +34,16 @@ belong to the notation, so `Ctrl+Z` never undoes the PDF's marks.
 **Bookmarks.** "🔖 Bookmark" under the score saves the current page and offset with a name; the jump
 bar scrolls back to it.
 
+**Hard spots** (9 Dec 2026, ADR [0038](../adr/0038-pdf-hard-spots.md)). A bookmark becomes a hard spot when it is given a
+target tempo: **🎯 Make a hard spot** asks for the BPM (prefilled with the piece's target tempo or the metronome's), and
+leaving the answer empty later makes it plain again. A hard spot reads `🔥 Bars 17-32: 60 of 100 BPM` (click to jump), with
+**🎯 Target tempo** and **📈 I managed…**, which asks for the BPM you managed today (prefilled with the metronome's) and keeps
+it only if it beats your best. Recording also marks the spot as tried today; it does not add to the practice log, which
+holds only timed practice. Each save shows ⏳, then ✅ or ❌ beside the buttons. The tempo fields are `targetBpm`, `bestBpm` (the owner's) and a
+`best` map (other people's) on the bookmark in `piece.json`; they are written only through
+`PUT /api/pieces/:id/bookmarks/:bookmark/target` and `/best`, so saving the bookmark list from a device never loses them.
+Hard spots feed Practise today ([library](library.md)); plain bookmarks do not.
+
 **Saving.** 800 ms after the last change what changed since the last save is sent (`PATCH`: the marks added or
 edited, and the ids removed; ADR 0030), and the server applies it to what it holds, so marks made meanwhile in
 another tab or by the other person are kept. It describes which pages changed. Hiding the page or leaving the piece sends a keepalive save and a flush; when a save is already on its way the
@@ -41,5 +51,5 @@ keepalive one carries everything not yet confirmed, so a save that then fails ca
 (2 s, 5 s, 15 s, then every 30 s) with a visible "Drawings not saved yet" strip; if the existing drawings could not
 be loaded, drawing is paused (with Retry) so a save can never overwrite them.
 
-Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`.
-Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`.
+Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx` and `hard-spots.ts`, `CoreRepo.putBookmarkTarget/putBookmarkBest`.
+Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`.

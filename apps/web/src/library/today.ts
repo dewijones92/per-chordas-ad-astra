@@ -2,9 +2,11 @@ import {
   bitKey,
   pieceKey,
   speedPercent,
+  spotSpeed,
   type TodayBit,
   type TodayFacts,
   type TodayPiece,
+  type TodaySpot,
 } from '@pcaa/shared';
 import { bestHandParts } from '../music/hard-bit-best.ts';
 import { strings, units } from '../strings.ts';
@@ -29,6 +31,7 @@ export interface TodaySuggestion {
   pieceId: string;
   title: string;
   bit: TodayBit | null;
+  spot: TodaySpot | null;
   score: number;
   triedAt: number | null;
   lastPractisedAt: number | null;
@@ -37,9 +40,39 @@ export interface TodaySuggestion {
 }
 
 type Stamps = ReadonlyMap<string, number>;
+type Rated = Omit<TodaySuggestion, 'bit' | 'spot'>;
+
+interface Practised {
+  file: string;
+  id: string;
+  bestSpeed: number;
+}
 
 export function sameLocalDay(a: number, b: number): boolean {
   return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
+function rate(
+  piece: TodayPiece,
+  what: Practised,
+  triedAt: number | null,
+  now: number,
+): Rated | null {
+  const days = triedAt === null ? null : (now - triedAt) / DAY_MS;
+  if (days !== null && days < BIT_REST_DAYS) return null;
+  const gap = Math.max(0, 1 - what.bestSpeed);
+  const stale = days !== null && days >= BIT_STALE_DAYS;
+  if (gap < BIT_SLOW_GAP && !stale) return null;
+  return {
+    key: bitKey(piece.id, what.file, what.id),
+    pieceId: piece.id,
+    title: piece.title,
+    score: gap * 100 + Math.min(days ?? BIT_STALE_DAYS, BIT_STALE_CAP_DAYS) * BIT_STALE_WEIGHT,
+    triedAt,
+    lastPractisedAt: piece.lastPractisedAt,
+    bestBpm: piece.bestBpm,
+    targetBpm: piece.targetBpm,
+  };
 }
 
 function bitCandidate(
@@ -48,22 +81,18 @@ function bitCandidate(
   triedAt: number | null,
   now: number,
 ): TodaySuggestion | null {
-  const days = triedAt === null ? null : (now - triedAt) / DAY_MS;
-  if (days !== null && days < BIT_REST_DAYS) return null;
-  const gap = Math.max(0, 1 - bit.bestSpeed);
-  const stale = days !== null && days >= BIT_STALE_DAYS;
-  if (gap < BIT_SLOW_GAP && !stale) return null;
-  return {
-    key: bitKey(piece.id, bit.file, bit.id),
-    pieceId: piece.id,
-    title: piece.title,
-    bit,
-    score: gap * 100 + Math.min(days ?? BIT_STALE_DAYS, BIT_STALE_CAP_DAYS) * BIT_STALE_WEIGHT,
-    triedAt,
-    lastPractisedAt: piece.lastPractisedAt,
-    bestBpm: piece.bestBpm,
-    targetBpm: piece.targetBpm,
-  };
+  const rated = rate(piece, bit, triedAt, now);
+  return rated && { ...rated, bit, spot: null };
+}
+
+function spotCandidate(
+  piece: TodayPiece,
+  spot: TodaySpot,
+  triedAt: number | null,
+  now: number,
+): TodaySuggestion | null {
+  const rated = rate(piece, { ...spot, bestSpeed: spotSpeed(spot) }, triedAt, now);
+  return rated && { ...rated, bit: null, spot };
 }
 
 function pieceCandidate(piece: TodayPiece, now: number): TodaySuggestion | null {
@@ -75,6 +104,7 @@ function pieceCandidate(piece: TodayPiece, now: number): TodaySuggestion | null 
     pieceId: piece.id,
     title: piece.title,
     bit: null,
+    spot: null,
     score:
       PIECE_BASE_SCORE +
       Math.min(days ?? PIECE_STALE_CAP_DAYS, PIECE_STALE_CAP_DAYS) * PIECE_STALE_WEIGHT,
@@ -85,6 +115,10 @@ function pieceCandidate(piece: TodayPiece, now: number): TodaySuggestion | null 
   };
 }
 
+export const itemName = (s: TodaySuggestion): string => s.bit?.name ?? s.spot?.name ?? s.title;
+
+const isItem = (s: TodaySuggestion): boolean => s.bit !== null || s.spot !== null;
+
 export function rankToday(
   facts: TodayFacts,
   tried: Stamps,
@@ -94,12 +128,18 @@ export function rankToday(
 ): TodaySuggestion[] {
   const candidates: TodaySuggestion[] = [];
   for (const piece of facts.pieces) {
-    const bits = piece.bits.flatMap((b) => {
-      const c = bitCandidate(piece, b, tried.get(bitKey(piece.id, b.file, b.id)) ?? null, now);
-      return c ? [c] : [];
-    });
-    const asPiece = bits.length === 0 ? pieceCandidate(piece, now) : null;
-    candidates.push(...bits, ...(asPiece ? [asPiece] : []));
+    const items = [
+      ...piece.bits.flatMap((b) => {
+        const c = bitCandidate(piece, b, tried.get(bitKey(piece.id, b.file, b.id)) ?? null, now);
+        return c ? [c] : [];
+      }),
+      ...piece.spots.flatMap((s) => {
+        const c = spotCandidate(piece, s, tried.get(bitKey(piece.id, s.file, s.id)) ?? null, now);
+        return c ? [c] : [];
+      }),
+    ];
+    const asPiece = items.length === 0 ? pieceCandidate(piece, now) : null;
+    candidates.push(...items, ...(asPiece ? [asPiece] : []));
   }
   const open = candidates.filter((c) => {
     const at = done.get(c.key);
@@ -109,14 +149,14 @@ export function rankToday(
     (a, b) =>
       b.score - a.score ||
       a.title.localeCompare(b.title) ||
-      (a.bit?.name ?? '').localeCompare(b.bit?.name ?? ''),
+      (a.bit?.name ?? a.spot?.name ?? '').localeCompare(b.bit?.name ?? b.spot?.name ?? ''),
   );
   const perPiece = new Map<string, number>();
   const chosen: TodaySuggestion[] = [];
   for (const c of open) {
     if (chosen.length >= limit) break;
     const used = perPiece.get(c.pieceId) ?? 0;
-    if (c.bit !== null && used >= TODAY_MAX_BITS_PER_PIECE) continue;
+    if (isItem(c) && used >= TODAY_MAX_BITS_PER_PIECE) continue;
     perPiece.set(c.pieceId, used + 1);
     chosen.push(c);
   }
@@ -125,6 +165,8 @@ export function rankToday(
 
 export function describeSuggestion(s: TodaySuggestion, now: number): string {
   const u = units.today;
+  const tried = (best: string) =>
+    s.triedAt === null ? best : `${best}, ${u.lastTried(ago(s.triedAt, now))}`;
   if (s.bit) {
     const hands = bestHandParts(s.bit);
     const best = hands
@@ -132,8 +174,14 @@ export function describeSuggestion(s: TodaySuggestion, now: number): string {
       : s.bit.bestSpeed > 0
         ? u.best(speedPercent(s.bit.bestSpeed))
         : u.noBest;
-    const detail = s.triedAt === null ? best : `${best}, ${u.lastTried(ago(s.triedAt, now))}`;
-    return strings.library.today.bit(s.bit.name, s.title, detail);
+    return strings.library.today.bit(s.bit.name, s.title, tried(best));
+  }
+  if (s.spot) {
+    const best =
+      s.spot.bestBpm > 0
+        ? u.bpm(s.spot.bestBpm, s.spot.targetBpm)
+        : u.noBestTempo(s.spot.targetBpm);
+    return strings.library.today.bit(s.spot.name, s.title, tried(best));
   }
   const last =
     s.lastPractisedAt === null ? u.notPractised : u.lastPractised(ago(s.lastPractisedAt, now));
@@ -143,7 +191,13 @@ export function describeSuggestion(s: TodaySuggestion, now: number): string {
 }
 
 export function suggestionHref(s: TodaySuggestion): string {
-  if (!s.bit) return `/piece/${s.pieceId}`;
-  const params = new URLSearchParams({ bit: s.bit.id, file: s.bit.file });
-  return `/piece/${s.pieceId}?${params.toString()}`;
+  if (s.bit) {
+    const params = new URLSearchParams({ bit: s.bit.id, file: s.bit.file });
+    return `/piece/${s.pieceId}?${params.toString()}`;
+  }
+  if (s.spot) {
+    const params = new URLSearchParams({ spot: s.spot.id, file: s.spot.file });
+    return `/piece/${s.pieceId}?${params.toString()}`;
+  }
+  return `/piece/${s.pieceId}`;
 }

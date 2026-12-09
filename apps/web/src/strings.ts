@@ -245,6 +245,17 @@ export const strings = {
       files: '📁 Files',
     },
     useTarget: (bpm: number) => `🎯 Use target (${String(bpm)} bpm)`,
+    spotTargetPrompt: (name: string) =>
+      `🎯 Target tempo for “${name}” in BPM (leave empty to make it a plain bookmark again)`,
+    spotBestPrompt: (name: string) => `📈 How fast did you play “${name}” today, in BPM?`,
+    spotInvalid: '⚠️ Enter a tempo between 20 and 400 BPM.',
+    spotTarget: '🎯 Make a hard spot',
+    spotSaving: (name: string) => `⏳ Saving “${name}”…`,
+    spotSaved: (name: string) => `✅ Saved “${name}”`,
+    spotFailed: (name: string, why: string) => `❌ Could not save “${name}”: ${why}`,
+    spotRecord: '📈 I managed…',
+    spotChip: (name: string, best: number, target: number) =>
+      `🔥 ${name}: ${best > 0 ? String(best) : '–'} of ${String(target)} BPM`,
     sessionsTotal: (count: number, total: string) =>
       `📊 ${String(count)} sessions · ${total} in total`,
     targetTempo: '🎯 Target tempo',
@@ -708,6 +719,12 @@ export const tips = {
     bookmark: 'Bookmark the current position',
     bookmarks: 'Bookmarks',
     deleteBookmark: (name: string) => `Delete bookmark ${name}`,
+    spotTarget: (name: string) =>
+      `Give ${name} a target tempo so it shows up in Practise today, or change or clear its target`,
+    spotRecord: (name: string) =>
+      `Record the tempo you managed ${name} at today; only a faster tempo than your best is kept`,
+    spotChip: (name: string, best: number, target: number) =>
+      `Hard spot ${name}: your best is ${best > 0 ? String(best) : 'not set'} of a ${String(target)} BPM target. Click to jump there`,
     notesPlaceholder: 'Practice notes, chord shapes, what to focus on…',
     rename: 'Click to rename',
     pin: 'Pin to the top of the library',
@@ -1062,6 +1079,7 @@ export const units = {
   today: {
     best: (percent: number) => `best ${String(percent)}%`,
     noBest: 'no best speed yet',
+    noBestTempo: (target: number) => `no best tempo yet, aiming for ${String(target)} BPM`,
     lastTried: (ago: string) => `last tried ${ago}`,
     lastPractised: (ago: string) => `last practised ${ago}`,
     notPractised: 'not practised yet',
