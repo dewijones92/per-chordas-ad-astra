@@ -90,6 +90,7 @@ import {
   scoreKey,
 } from '../resume/resume.ts';
 import { useAsync } from '../ui/use-async.ts';
+import { useSessionBridge, type PlayAlongHandle } from '../practice/session-bridge.ts';
 import { staffColours } from './colours.ts';
 import {
   barEdgeAt,
@@ -702,6 +703,7 @@ export function PlayAlong({
   const loaded = usePerformance(pieceId, music.file);
   const basePerf = loaded.data?.perf;
   const key = scoreKey(pieceId, music.file);
+  const sessionBridge = useSessionBridge();
   const [prefs, setPrefs] = useState<PlayAlongPrefs>(() => savedPlayAlong(key));
   const variation = useMemo(
     () => (basePerf ? varyRhythm(basePerf, prefs.rhythmVariation) : null),
@@ -1068,6 +1070,7 @@ export function PlayAlong({
       if (event.kind === 'state') {
         setPlaying(event.playing);
         setReplaying(event.playing && instance.replayingTake);
+        if (!event.playing) sessionBridge.playbackStopped();
       }
       if (event.kind === 'samples') {
         setSamples(
@@ -1082,6 +1085,7 @@ export function PlayAlong({
         console.info('dewidebug play-along ended; back to the start');
       }
       if (event.kind === 'loop') {
+        sessionBridge.passEnded();
         recorder.wrap(event.position);
         updatePrefs((p) => {
           if (Math.abs(p.speed - event.speed) < 1e-9) return p;
@@ -1092,7 +1096,7 @@ export function PlayAlong({
     };
     const instance = new PianoPlayer(basePerf, onEvent);
     return instance;
-  }, [basePerf, updatePrefs, recorder]);
+  }, [basePerf, updatePrefs, recorder, sessionBridge]);
 
   useEffect(() => {
     if (!player || !basePerf) return;
@@ -1625,6 +1629,30 @@ export function PlayAlong({
       });
     }
   }, [player, updatePrefs, waitBeforePlay, cleanGate]);
+
+  const loopSwitchedOn = activeLoop(prefs) !== null;
+  const sessionProbe = useRef<PlayAlongHandle>({
+    playingLoop: () => false,
+    pause: () => undefined,
+  });
+  useEffect(() => {
+    sessionProbe.current = {
+      playingLoop: () => player !== null && player.active && loopSwitchedOn,
+      pause: () => {
+        if (player && (player.active || player.starting)) toggle();
+      },
+    };
+  }, [player, loopSwitchedOn, toggle]);
+  useEffect(
+    () =>
+      sessionBridge.register({
+        playingLoop: () => sessionProbe.current.playingLoop(),
+        pause: () => {
+          sessionProbe.current.pause();
+        },
+      }),
+    [sessionBridge],
+  );
 
   const toggleRecord = useCallback(
     (how: 'button' | 'key') => {

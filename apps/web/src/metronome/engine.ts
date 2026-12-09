@@ -1,4 +1,4 @@
-import { playClick } from './click.ts';
+import { playChime, playClick } from './click.ts';
 import { drumHits, hitSeconds } from '../drums/grooves.ts';
 import { playDrum } from '../drums/voices.ts';
 import { tickSounds, TickScheduler, type MetronomeSettings, type Tick } from './scheduler.ts';
@@ -50,6 +50,21 @@ export class MetronomeEngine {
       this.pump();
     }, PUMP_MS);
     this.pump();
+  }
+
+  async unlock(): Promise<void> {
+    this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
+    if (this.ctx.state !== 'running') await this.ctx.resume();
+    console.info('dewidebug audio unlocked for the chime', { state: this.ctx.state });
+  }
+
+  async chime(): Promise<void> {
+    await this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const at = ctx.currentTime + START_DELAY_SEC;
+    playChime(ctx, ctx.destination, at, this.volume);
+    console.info('dewidebug chime played', { at: at.toFixed(3), state: ctx.state });
   }
 
   retune(settings: MetronomeSettings): void {

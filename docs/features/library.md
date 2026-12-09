@@ -60,6 +60,15 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   A **PDF hard spot** (9 Dec 2026: a score bookmark given a target tempo) is ranked by the same rule, by its best tempo
   over its target: "📌 ‘Bars 17-32’ in Etude: best 60 of 100 BPM, last tried 3 days ago". Its line opens the piece on
   the Score view at that bookmark. Plain bookmarks never appear. ADR [0038](../adr/0038-pdf-hard-spots.md).
+  **⏱️ Start a timed session** (9 Dec 2026) walks the list a few minutes per item (**⏲️ Minutes per item**, 1 to 60,
+  default 5, remembered per person). It opens the first item the way a click on its line does and counts down. When
+  time is up it chimes (three rising clicks from the metronome's click sound) and waits; if Play-along is looping it
+  lets the current pass finish and then pauses. The card then offers **➡️ Next item**, **➕ 2 more minutes** (from the
+  moment it is pressed) and **⏹️ End session**; nothing opens by itself. The last item, or End, shows a short summary,
+  `✅ 3 of 5 items · ⏱️ 14 min`. The card is the first block of a piece's side dock and a small fixed card on other
+  pages, so the score area never changes; a session survives moving between pages (opening another piece keeps it
+  counting) but not a reload. It logs nothing itself: real practice time is logged as ever by the timer and Play-along, and the summary
+  minutes are display only. No keyboard shortcut. ADR [0039](../adr/0039-timed-practise-session.md).
 - **Continue** row: the four most recently opened pieces, shown on All pieces with no search or tag.
 - **Card badges**: when it was last practised and the total time (or "Not practised yet"), plus the
   added/edited/opened time when that is the sort.
@@ -71,9 +80,13 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
 
 Files: `apps/web/src/library/*` (`sort.ts` is the pure sort/stats/pick module, `today.ts` the pure Practise-today ranking, `TodaySection.tsx` the list), `GET /api/today` and `DataRepo.getTodayFacts`, `rememberOpened` and
 `lastOpenedAt` in `apps/web/src/resume/resume.ts`, `DataRepo.createPiece/updatePiece/deletePiece/putSetlists`.
+The timed session: `apps/web/src/practice/timed-session.ts` (the pure machine), `TimedSession.tsx` (provider and cards),
+`session-bridge.ts` (what Play-along tells it), `playChime` in `apps/web/src/metronome/click.ts`, `sessionMinutes` in
+`packages/shared/src/resume.ts`.
 `apps/server/src/find/*` (the sites, the polite client, the service), `apps/web/src/library/FindScore.tsx`.
 `apps/web/src/piece/SourceLine.tsx`, `packages/shared/src/source.ts` (site names, link and number parsing, `applySourceEdit`).
 Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts`, `e2e/source.spec.ts`,
 `apps/web/test/search.test.ts`, `apps/web/test/library-sort.test.ts`, `apps/web/test/practise-today.test.ts`,
 `apps/server/test/data-repo.test.ts`, `e2e/library.spec.ts`, `e2e/hard-spots.spec.ts`, `apps/server/test/find-*.test.ts`,
-`apps/web/test/find-view.test.ts`, `e2e/find.spec.ts`.
+`apps/web/test/find-view.test.ts`, `e2e/find.spec.ts`, `apps/web/test/timed-session.test.ts`,
+`apps/web/test/timed-session-provider.test.tsx`, `apps/web/test/chime.test.ts`, `e2e/timed-session.spec.ts`.

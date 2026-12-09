@@ -190,6 +190,10 @@ export function describeSuggestion(s: TodaySuggestion, now: number): string {
   return strings.library.today.piece(s.title, detail);
 }
 
+export function sessionLabel(s: TodaySuggestion): string {
+  return s.bit || s.spot ? units.session.nameIn(itemName(s), s.title) : s.title;
+}
+
 export function suggestionHref(s: TodaySuggestion): string {
   if (s.bit) {
     const params = new URLSearchParams({ bit: s.bit.id, file: s.bit.file });

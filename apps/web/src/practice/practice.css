@@ -97,3 +97,54 @@
   border: 2px solid var(--line);
   border-radius: var(--radius-sm);
 }
+
+.timed-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px 12px;
+  background: var(--teal-wash);
+}
+
+.timed-dock {
+  border-bottom: 2px solid var(--ink);
+}
+
+.timed-float {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 30;
+  width: min(340px, calc(100vw - 32px));
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--pop);
+}
+
+.timed-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.timed-line {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.timed-clock {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.timed-status {
+  min-height: 1.4em;
+  color: var(--danger);
+}
+
+.timed-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

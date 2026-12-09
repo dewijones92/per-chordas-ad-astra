@@ -333,6 +333,10 @@
   font-size: 18px;
 }
 
+.today-session {
+  gap: 12px;
+}
+
 .today-list {
   list-style: none;
   margin: 0;

@@ -1,0 +1,319 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useLocation, useRoute } from 'wouter';
+import { useMetronome } from '../metronome/MetronomeProvider.tsx';
+import { strings, tips } from '../strings.ts';
+import {
+  SessionBridgeContext,
+  type PlayAlongHandle,
+  type SessionBridge,
+} from './session-bridge.ts';
+import {
+  currentItem,
+  endSession,
+  EXTRA_MINUTES,
+  extend,
+  isLastItem,
+  nextItem,
+  remainingMs,
+  settle,
+  startSession,
+  summaryOf,
+  tick,
+  type SessionItem,
+  type SessionState,
+} from './timed-session.ts';
+import { formatDuration } from './timer.ts';
+import './practice.css';
+
+const EXPIRY_CHECK_MS = 250;
+const DISPLAY_TICK_MS = 250;
+
+export interface TimedSessionApi {
+  state: SessionState | null;
+  start: (items: readonly SessionItem[], minutes: number) => void;
+  next: () => void;
+  more: () => void;
+  end: () => void;
+  dismiss: () => void;
+}
+
+const SessionContext = createContext<TimedSessionApi | null>(null);
+const OpenNonceContext = createContext(0);
+
+const isLive = (state: SessionState | null): state is SessionState =>
+  state !== null && state.phase !== 'summary';
+
+export function TimedSessionProvider({ children }: { children: ReactNode }) {
+  const { chime, unlockAudio } = useMetronome();
+  const [, navigate] = useLocation();
+  const [state, setState] = useState<SessionState | null>(null);
+  const [openNonce, setOpenNonce] = useState(0);
+  const stateRef = useRef<SessionState | null>(null);
+  const handleRef = useRef<PlayAlongHandle | null>(null);
+  const live = isLive(state);
+
+  const commit = useCallback((next: SessionState | null, why: string) => {
+    stateRef.current = next;
+    setState(next);
+    console.info('dewidebug timed session', {
+      why,
+      phase: next?.phase ?? null,
+      index: next?.index ?? null,
+      items: next?.items.length ?? null,
+      allowedMs: next?.allowedMs ?? null,
+      done: next?.done ?? null,
+    });
+  }, []);
+
+  const open = useCallback(
+    (item: SessionItem) => {
+      console.info('dewidebug timed session opens an item', { key: item.key, href: item.href });
+      setOpenNonce((n) => n + 1);
+      navigate(item.href);
+    },
+    [navigate],
+  );
+
+  const start = useCallback(
+    (items: readonly SessionItem[], minutes: number) => {
+      if (isLive(stateRef.current)) {
+        console.info('dewidebug timed session not started: one is already running');
+        return;
+      }
+      const first = startSession(items, minutes, Date.now());
+      if (!first) {
+        console.info('dewidebug timed session not started: nothing to practise');
+        return;
+      }
+      unlockAudio();
+      commit(first, 'start');
+      const item = currentItem(first);
+      if (item) open(item);
+    },
+    [commit, open, unlockAudio],
+  );
+
+  const next = useCallback(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    const moved = nextItem(s, Date.now());
+    commit(moved, 'next item');
+    const item = moved.phase === 'summary' ? null : currentItem(moved);
+    if (item) open(item);
+  }, [commit, open]);
+
+  const more = useCallback(() => {
+    const s = stateRef.current;
+    if (!s || s.phase === 'summary') return;
+    commit(extend(s, Date.now()), 'more minutes');
+  }, [commit]);
+
+  const end = useCallback(() => {
+    const s = stateRef.current;
+    if (!s || s.phase === 'summary') return;
+    commit(endSession(s, Date.now()), 'ended');
+  }, [commit]);
+
+  const dismiss = useCallback(() => {
+    commit(null, 'closed');
+  }, [commit]);
+
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => {
+      const s = stateRef.current;
+      if (!s) return;
+      const playingLoop = handleRef.current?.playingLoop() ?? false;
+      const result = tick(s, Date.now(), playingLoop);
+      if (result.state === s) return;
+      console.info('dewidebug timed session time check', {
+        from: s.phase,
+        to: result.state.phase,
+        playingLoop,
+        chime: result.chime,
+      });
+      commit(result.state, result.chime ? 'time is up' : 'waited long enough for a pass');
+      if (result.chime) chime();
+    }, EXPIRY_CHECK_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [live, commit, chime]);
+
+  const bridge = useMemo<SessionBridge>(
+    () => ({
+      register: (handle) => {
+        handleRef.current = handle;
+        return () => {
+          if (handleRef.current === handle) handleRef.current = null;
+        };
+      },
+      passEnded: () => {
+        const s = stateRef.current;
+        if (!s) return;
+        if (s.phase !== 'finishing') {
+          console.info('dewidebug timed session ignores a loop pass end', { phase: s.phase });
+          return;
+        }
+        const handle = handleRef.current;
+        window.setTimeout(() => {
+          handle?.pause();
+        }, 0);
+        commit(settle(s), 'the pass finished, play-along paused');
+      },
+      playbackStopped: () => {
+        const s = stateRef.current;
+        if (s?.phase !== 'finishing') return;
+        commit(settle(s), 'play-along stopped while finishing a pass');
+      },
+    }),
+    [commit],
+  );
+
+  const api = useMemo<TimedSessionApi>(
+    () => ({ state, start, next, more, end, dismiss }),
+    [state, start, next, more, end, dismiss],
+  );
+
+  return (
+    <SessionBridgeContext value={bridge}>
+      <OpenNonceContext value={openNonce}>
+        <SessionContext value={api}>{children}</SessionContext>
+      </OpenNonceContext>
+    </SessionBridgeContext>
+  );
+}
+
+export function useTimedSession(): TimedSessionApi {
+  const api = useContext(SessionContext);
+  if (!api) throw new Error('useTimedSession must be used inside TimedSessionProvider');
+  return api;
+}
+
+export function useSessionOpenNonce(): number {
+  return useContext(OpenNonceContext);
+}
+
+function useNow(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const timer = window.setInterval(() => {
+      setNow(Date.now());
+    }, DISPLAY_TICK_MS);
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [active]);
+  return now;
+}
+
+export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
+  const session = useContext(SessionContext);
+  const state = session?.state ?? null;
+  const now = useNow(isLive(state));
+  if (!session || !state) return null;
+  const { next, more, end, dismiss } = session;
+  const className = `timed-card timed-${variant}`;
+
+  if (state.phase === 'summary') {
+    const summary = summaryOf(state);
+    return (
+      <section
+        className={className}
+        data-testid="session-card"
+        data-phase="summary"
+        aria-label={tips.session.panel}
+      >
+        <h3 className="timed-title">{strings.session.summaryTitle}</h3>
+        <p className="timed-line" data-testid="session-summary" role="status">
+          {strings.session.summary(summary.done, summary.total, summary.minutes)}
+        </p>
+        <div className="timed-buttons">
+          <button type="button" className="btn small" data-testid="session-close" onClick={dismiss}>
+            {strings.session.close}
+          </button>
+        </div>
+      </section>
+    );
+  }
+
+  const item = currentItem(state);
+  const status =
+    state.phase === 'finishing'
+      ? strings.session.finishing
+      : state.phase === 'timeUp'
+        ? strings.session.timeUp
+        : '';
+  return (
+    <section
+      className={className}
+      data-testid="session-card"
+      data-phase={state.phase}
+      aria-label={tips.session.panel}
+    >
+      <h3 className="timed-title">{strings.session.title}</h3>
+      <p className="timed-line" data-testid="session-item">
+        {strings.session.item(state.index + 1, state.items.length, item?.name ?? '')}
+      </p>
+      <p
+        className="timed-line timed-clock"
+        data-testid="session-clock"
+        title={tips.session.countdown}
+      >
+        {strings.session.left(formatDuration(remainingMs(state, now)))}
+      </p>
+      <p
+        className={`timed-line timed-status ${state.phase}`}
+        data-testid="session-status"
+        role="status"
+      >
+        {status}
+      </p>
+      <div className="timed-buttons">
+        <button
+          type="button"
+          className="btn small teal"
+          data-testid="session-next"
+          title={tips.session.next}
+          onClick={next}
+        >
+          {isLastItem(state) ? strings.session.finishList : strings.session.next}
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          data-testid="session-more"
+          title={tips.session.more}
+          onClick={more}
+        >
+          {strings.session.more(EXTRA_MINUTES)}
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          data-testid="session-end"
+          title={tips.session.end}
+          onClick={end}
+        >
+          {strings.session.end}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function SessionFloat() {
+  const [onPiece] = useRoute('/piece/:id');
+  if (onPiece) return null;
+  return <SessionCard variant="float" />;
+}

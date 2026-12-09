@@ -25,6 +25,8 @@ export interface MetronomeApi {
   tap: () => void;
   tick: Tick | null;
   played: number;
+  unlockAudio: () => void;
+  chime: () => void;
 }
 
 const MetronomeContext = createContext<MetronomeApi | null>(null);
@@ -195,9 +197,36 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
     };
   }, [toggle, running]);
 
+  const unlockAudio = useCallback(() => {
+    getEngine()
+      .unlock()
+      .catch((error: unknown) => {
+        console.error('dewidebug audio could not be unlocked', error);
+      });
+  }, []);
+
+  const chime = useCallback(() => {
+    getEngine()
+      .chime()
+      .catch((error: unknown) => {
+        console.error('dewidebug chime could not play', error);
+      });
+  }, []);
+
   const value = useMemo<MetronomeApi>(
-    () => ({ settings, update, setBpm, running, toggle, tap, tick, played }),
-    [settings, update, setBpm, running, toggle, tap, tick, played],
+    () => ({
+      settings,
+      update,
+      setBpm,
+      running,
+      toggle,
+      tap,
+      tick,
+      played,
+      unlockAudio,
+      chime,
+    }),
+    [settings, update, setBpm, running, toggle, tap, tick, played, unlockAudio, chime],
   );
   return <MetronomeContext value={value}>{children}</MetronomeContext>;
 }

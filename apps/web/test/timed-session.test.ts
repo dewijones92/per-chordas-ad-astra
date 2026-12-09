@@ -1,0 +1,186 @@
+import { describe, expect, it } from 'vitest';
+import {
+  clampSessionMinutes,
+  currentItem,
+  endSession,
+  EXTRA_MINUTES,
+  extend,
+  FINISH_PASS_CAP_MS,
+  isLastItem,
+  MINUTE_MS,
+  nextItem,
+  remainingMs,
+  settle,
+  startSession,
+  summaryOf,
+  tick,
+  type SessionItem,
+  type SessionState,
+} from '../src/practice/timed-session.ts';
+
+const T0 = Date.parse('2026-12-09T10:00:00.000Z');
+const item = (key: string): SessionItem => ({ key, name: key, href: `/piece/${key}` });
+const three = [item('a'), item('b'), item('c')];
+
+function started(minutes = 5, items: readonly SessionItem[] = three): SessionState {
+  const state = startSession(items, minutes, T0);
+  if (!state) throw new Error('no session');
+  return state;
+}
+
+describe('startSession', () => {
+  it('opens on the first item with the whole time to run, and never on an empty list', () => {
+    const s = started(5);
+    expect(currentItem(s)).toEqual(item('a'));
+    expect(s).toMatchObject({ phase: 'running', index: 0, done: 0, spentMs: 0, expiredAt: null });
+    expect(remainingMs(s, T0)).toBe(5 * MINUTE_MS);
+    expect(startSession([], 5, T0)).toBeNull();
+  });
+
+  it('keeps the minutes within what the setting allows, and falls back to five for nonsense', () => {
+    expect(clampSessionMinutes(0)).toBe(1);
+    expect(clampSessionMinutes(500)).toBe(60);
+    expect(clampSessionMinutes(7.6)).toBe(8);
+    expect(clampSessionMinutes(Number.NaN)).toBe(5);
+    expect(started(0).minutes).toBe(1);
+  });
+});
+
+describe('the countdown and time being up', () => {
+  it('counts down from the start of the item and stops at zero', () => {
+    const s = started(5);
+    expect(remainingMs(s, T0 + 90_000)).toBe(5 * MINUTE_MS - 90_000);
+    expect(remainingMs(s, T0 + 99 * MINUTE_MS)).toBe(0);
+  });
+
+  it('does nothing before the time is up', () => {
+    const s = started(5);
+    const result = tick(s, T0 + 5 * MINUTE_MS - 1, false);
+    expect(result.state).toBe(s);
+    expect(result.chime).toBe(false);
+  });
+
+  it('chimes once and waits when nothing is looping', () => {
+    const s = started(5);
+    const up = tick(s, T0 + 5 * MINUTE_MS, false);
+    expect(up.chime).toBe(true);
+    expect(up.state).toMatchObject({ phase: 'timeUp', index: 0, expiredAt: T0 + 5 * MINUTE_MS });
+    const again = tick(up.state, T0 + 6 * MINUTE_MS, false);
+    expect(again.state).toBe(up.state);
+    expect(again.chime).toBe(false);
+  });
+
+  it('lets a looping pass finish: chimes now, then waits for the pass to end', () => {
+    const s = started(5);
+    const up = tick(s, T0 + 5 * MINUTE_MS, true);
+    expect(up.chime).toBe(true);
+    expect(up.state.phase).toBe('finishing');
+    const waiting = tick(up.state, T0 + 5 * MINUTE_MS + 10_000, true);
+    expect(waiting.state).toBe(up.state);
+    expect(settle(up.state).phase).toBe('timeUp');
+  });
+
+  it('gives up waiting for a pass that never ends, so it cannot hang for ever', () => {
+    const up = tick(started(5), T0 + 5 * MINUTE_MS, true).state;
+    const early = tick(up, T0 + 5 * MINUTE_MS + FINISH_PASS_CAP_MS - 1, true);
+    expect(early.state.phase).toBe('finishing');
+    const late = tick(up, T0 + 5 * MINUTE_MS + FINISH_PASS_CAP_MS, true);
+    expect(late.state.phase).toBe('timeUp');
+    expect(late.chime).toBe(false);
+  });
+
+  it('settles only a session that is finishing a pass', () => {
+    const running = started(5);
+    expect(settle(running)).toBe(running);
+    const waiting = tick(running, T0 + 5 * MINUTE_MS, false).state;
+    expect(settle(waiting)).toBe(waiting);
+  });
+});
+
+describe('more minutes', () => {
+  it('adds two minutes to this item and runs again, from time up or while finishing', () => {
+    const up = tick(started(5), T0 + 5 * MINUTE_MS, false).state;
+    const more = extend(up, T0 + 5 * MINUTE_MS);
+    expect(more).toMatchObject({ phase: 'running', expiredAt: null });
+    expect(remainingMs(more, T0 + 5 * MINUTE_MS)).toBe(EXTRA_MINUTES * MINUTE_MS);
+    const finishing = tick(started(5), T0 + 5 * MINUTE_MS, true).state;
+    expect(extend(finishing, T0 + 5 * MINUTE_MS).phase).toBe('running');
+  });
+
+  it('counts the two minutes from the moment it is asked, however long the chime was left', () => {
+    const up = tick(started(5), T0 + 5 * MINUTE_MS, false).state;
+    const more = extend(up, T0 + 15 * MINUTE_MS);
+    expect(remainingMs(more, T0 + 15 * MINUTE_MS)).toBe(EXTRA_MINUTES * MINUTE_MS);
+    expect(tick(more, T0 + 15 * MINUTE_MS + 1_000, false).chime).toBe(false);
+  });
+
+  it('adds to the time still left when asked before time is up', () => {
+    const more = extend(started(5), T0 + 3 * MINUTE_MS);
+    expect(remainingMs(more, T0 + 3 * MINUTE_MS)).toBe((2 + EXTRA_MINUTES) * MINUTE_MS);
+    expect(more.phase).toBe('running');
+  });
+
+  it('chimes again when the extra time runs out', () => {
+    const more = extend(tick(started(5), T0 + 5 * MINUTE_MS, false).state, T0 + 5 * MINUTE_MS);
+    expect(tick(more, T0 + 7 * MINUTE_MS - 1, false).chime).toBe(false);
+    expect(tick(more, T0 + 7 * MINUTE_MS, false).chime).toBe(true);
+  });
+});
+
+describe('next item', () => {
+  it('moves on with a fresh full time, counting the item as done and the time really spent', () => {
+    const s = nextItem(started(5), T0 + 3 * MINUTE_MS);
+    expect(currentItem(s)).toEqual(item('b'));
+    expect(s).toMatchObject({ phase: 'running', done: 1, spentMs: 3 * MINUTE_MS, expiredAt: null });
+    expect(remainingMs(s, T0 + 3 * MINUTE_MS)).toBe(5 * MINUTE_MS);
+  });
+
+  it('gives the next item the original minutes, not the extra ones from the last', () => {
+    const more = extend(tick(started(5), T0 + 5 * MINUTE_MS, false).state, T0 + 5 * MINUTE_MS);
+    const s = nextItem(more, T0 + 6 * MINUTE_MS);
+    expect(s.allowedMs).toBe(5 * MINUTE_MS);
+  });
+
+  it('shows the summary after the last item instead of going on', () => {
+    let s = started(5, [item('a'), item('b')]);
+    expect(isLastItem(s)).toBe(false);
+    s = nextItem(s, T0 + 5 * MINUTE_MS);
+    expect(isLastItem(s)).toBe(true);
+    s = nextItem(s, T0 + 9 * MINUTE_MS);
+    expect(s.phase).toBe('summary');
+    expect(summaryOf(s)).toEqual({ done: 2, total: 2, minutes: 9 });
+  });
+
+  it('does nothing once the session is over', () => {
+    const over = endSession(started(5), T0 + MINUTE_MS);
+    expect(nextItem(over, T0 + 2 * MINUTE_MS)).toBe(over);
+    expect(extend(over, T0 + 2 * MINUTE_MS)).toBe(over);
+    expect(endSession(over, T0 + 3 * MINUTE_MS)).toBe(over);
+  });
+});
+
+describe('ending the session', () => {
+  it('counts the item as done only if its time was up, and sums the time really spent', () => {
+    const early = endSession(started(5), T0 + 2 * MINUTE_MS);
+    expect(summaryOf(early)).toEqual({ done: 0, total: 3, minutes: 2 });
+    const timeUp = tick(started(5), T0 + 5 * MINUTE_MS, false).state;
+    expect(summaryOf(endSession(timeUp, T0 + 6 * MINUTE_MS))).toEqual({
+      done: 1,
+      total: 3,
+      minutes: 6,
+    });
+  });
+
+  it('adds up several items, extra minutes included, and rounds to whole minutes', () => {
+    let s = started(5);
+    s = nextItem(s, T0 + 5 * MINUTE_MS);
+    s = extend(tick(s, T0 + 10 * MINUTE_MS, false).state, T0 + 10 * MINUTE_MS);
+    s = endSession(s, T0 + 12 * MINUTE_MS + 20_000);
+    expect(summaryOf(s)).toEqual({ done: 1, total: 3, minutes: 12 });
+  });
+
+  it('never counts a negative time if the clock went backwards', () => {
+    const s = endSession(started(5), T0 - 5_000);
+    expect(s.spentMs).toBe(0);
+  });
+});

@@ -6,6 +6,10 @@ const at = z.number().int().nonnegative();
 const key = z.string().min(1).max(200);
 const bitKeyText = z.string().min(1).max(260);
 
+export const SESSION_MINUTES_MIN = 1;
+export const SESSION_MINUTES_MAX = 60;
+export const SESSION_MINUTES_DEFAULT = 5;
+
 export const HEAT_MAX_PLAYS = 9999;
 export const BarHeat = z.object({
   heat: z.number().min(0).max(1),
@@ -50,6 +54,10 @@ export const ResumeState = z.object({
     .default({}),
   bitsTried: z.record(bitKeyText, z.object({ at })).default({}),
   todayDone: z.record(bitKeyText, z.object({ at })).default({}),
+  sessionMinutes: z
+    .object({ minutes: z.int().min(SESSION_MINUTES_MIN).max(SESSION_MINUTES_MAX), at })
+    .nullable()
+    .default(null),
   trouble: z.record(key, z.object({ at, bars: TroubleBars })).default({}),
   looped: z.record(key, LoopedSpans).default({}),
 });
@@ -71,6 +79,7 @@ export const emptyResume = (): ResumeState => ({
   pieceView: {},
   bitsTried: {},
   todayDone: {},
+  sessionMinutes: null,
   trouble: {},
   looped: {},
 });
@@ -110,6 +119,7 @@ export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
     pieceView: newest(a.pieceView, b.pieceView),
     bitsTried: newest(a.bitsTried, b.bitsTried),
     todayDone: newest(a.todayDone, b.todayDone),
+    sessionMinutes: newerOf(a.sessionMinutes, b.sessionMinutes),
     trouble: newest(a.trouble, b.trouble),
     looped: mergeLoopedFiles(a.looped, b.looped),
   };

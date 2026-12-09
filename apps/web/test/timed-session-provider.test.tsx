@@ -1,0 +1,275 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { strings } from '../src/strings.ts';
+
+const chime = vi.fn();
+const unlockAudio = vi.fn();
+
+vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
+  useMetronome: () => ({ chime, unlockAudio }),
+}));
+
+import { useSessionBridge, type SessionBridge } from '../src/practice/session-bridge.ts';
+import {
+  SessionCard,
+  TimedSessionProvider,
+  useSessionOpenNonce,
+  useTimedSession,
+  type TimedSessionApi,
+} from '../src/practice/TimedSession.tsx';
+import { MINUTE_MS, type SessionItem } from '../src/practice/timed-session.ts';
+
+const items: SessionItem[] = [
+  { key: 'a', name: '‘Opening’ in Waltz', href: '/piece/waltz?bit=b1&file=waltz.mscz' },
+  { key: 'b', name: 'Etude', href: '/piece/etude' },
+];
+
+const seen: { api: TimedSessionApi | null; bridge: SessionBridge | null; nonce: number } = {
+  api: null,
+  bridge: null,
+  nonce: 0,
+};
+
+function Probe() {
+  const api = useTimedSession();
+  const bridge = useSessionBridge();
+  const nonce = useSessionOpenNonce();
+  useEffect(() => {
+    seen.api = api;
+    seen.bridge = bridge;
+    seen.nonce = nonce;
+  });
+  return null;
+}
+
+const api = (): TimedSessionApi => {
+  if (!seen.api) throw new Error('not rendered');
+  return seen.api;
+};
+const bridge = (): SessionBridge => {
+  if (!seen.bridge) throw new Error('not rendered');
+  return seen.bridge;
+};
+const here = () => window.location.pathname + window.location.search;
+const phase = () => screen.getByTestId('session-card').getAttribute('data-phase');
+const elapse = (ms: number) => {
+  act(() => {
+    vi.advanceTimersByTime(ms);
+  });
+};
+
+function mount() {
+  render(
+    <TimedSessionProvider>
+      <Probe />
+      <SessionCard variant="float" />
+    </TimedSessionProvider>,
+  );
+}
+
+describe('the timed Practise today session', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({
+      toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout', 'Date'],
+    });
+    vi.setSystemTime(Date.parse('2026-12-09T10:00:00.000Z'));
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    window.history.pushState(null, '', '/');
+    chime.mockClear();
+    unlockAudio.mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('shows nothing until it starts, then opens the first item and counts down', () => {
+    mount();
+    expect(screen.queryByTestId('session-card')).toBeNull();
+    act(() => {
+      api().start(items, 5);
+    });
+    expect(here()).toBe('/piece/waltz?bit=b1&file=waltz.mscz');
+    expect(unlockAudio).toHaveBeenCalledTimes(1);
+    expect(seen.nonce).toBe(1);
+    expect(phase()).toBe('running');
+    expect(screen.getByTestId('session-item')).toHaveTextContent(
+      strings.session.item(1, 2, '‘Opening’ in Waltz'),
+    );
+    expect(screen.getByTestId('session-clock')).toHaveTextContent(strings.session.left('5:00'));
+    elapse(90_000);
+    expect(screen.getByTestId('session-clock')).toHaveTextContent(strings.session.left('3:30'));
+    expect(chime).not.toHaveBeenCalled();
+  });
+
+  it('chimes and waits when time is up with nothing looping, and never moves by itself', () => {
+    mount();
+    act(() => {
+      api().start(items, 5);
+    });
+    elapse(5 * MINUTE_MS + 500);
+    expect(chime).toHaveBeenCalledTimes(1);
+    expect(phase()).toBe('timeUp');
+    expect(screen.getByTestId('session-status')).toHaveTextContent(strings.session.timeUp);
+    elapse(20 * MINUTE_MS);
+    expect(chime).toHaveBeenCalledTimes(1);
+    expect(phase()).toBe('timeUp');
+    expect(here()).toBe('/piece/waltz?bit=b1&file=waltz.mscz');
+    expect(seen.nonce).toBe(1);
+  });
+
+  it('lets a looping pass finish, then pauses play-along and shows the choices', () => {
+    mount();
+    const pause = vi.fn();
+    let unregister: () => void = () => undefined;
+    act(() => {
+      unregister = bridge().register({ playingLoop: () => true, pause });
+      api().start(items, 5);
+    });
+    elapse(5 * MINUTE_MS + 500);
+    expect(chime).toHaveBeenCalledTimes(1);
+    expect(phase()).toBe('finishing');
+    expect(screen.getByTestId('session-status')).toHaveTextContent(strings.session.finishing);
+    expect(pause).not.toHaveBeenCalled();
+
+    act(() => {
+      bridge().passEnded();
+    });
+    elapse(10);
+    expect(pause).toHaveBeenCalledTimes(1);
+    expect(phase()).toBe('timeUp');
+    expect(chime).toHaveBeenCalledTimes(1);
+    unregister();
+  });
+
+  it('ignores a loop pass ending while there is still time, and a stop with no pass to finish', () => {
+    mount();
+    const pause = vi.fn();
+    act(() => {
+      bridge().register({ playingLoop: () => true, pause });
+      api().start(items, 5);
+    });
+    act(() => {
+      bridge().passEnded();
+      bridge().playbackStopped();
+    });
+    elapse(10);
+    expect(phase()).toBe('running');
+    expect(pause).not.toHaveBeenCalled();
+  });
+
+  it('settles at once, without pausing again, if play-along is stopped while finishing a pass', () => {
+    mount();
+    const pause = vi.fn();
+    act(() => {
+      bridge().register({ playingLoop: () => true, pause });
+      api().start(items, 1);
+    });
+    elapse(MINUTE_MS + 500);
+    expect(phase()).toBe('finishing');
+    act(() => {
+      bridge().playbackStopped();
+    });
+    expect(phase()).toBe('timeUp');
+    expect(pause).not.toHaveBeenCalled();
+  });
+
+  it('stops waiting for a pass that never ends', () => {
+    mount();
+    act(() => {
+      bridge().register({ playingLoop: () => true, pause: vi.fn() });
+      api().start(items, 1);
+    });
+    elapse(MINUTE_MS + 500);
+    expect(phase()).toBe('finishing');
+    elapse(90_000);
+    expect(phase()).toBe('timeUp');
+    expect(chime).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds two minutes on request and chimes again when they run out', () => {
+    mount();
+    act(() => {
+      api().start(items, 1);
+    });
+    elapse(MINUTE_MS + 500);
+    expect(phase()).toBe('timeUp');
+    fireEvent.click(screen.getByTestId('session-more'));
+    expect(phase()).toBe('running');
+    elapse(500);
+    expect(screen.getByTestId('session-clock')).toHaveTextContent(strings.session.left('1:59'));
+    elapse(2 * MINUTE_MS);
+    expect(phase()).toBe('timeUp');
+    expect(chime).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the next item only when asked, finishing with a summary after the last', () => {
+    mount();
+    act(() => {
+      api().start(items, 5);
+    });
+    elapse(5 * MINUTE_MS + 500);
+    expect(here()).toBe('/piece/waltz?bit=b1&file=waltz.mscz');
+    fireEvent.click(screen.getByTestId('session-next'));
+    expect(here()).toBe('/piece/etude');
+    expect(seen.nonce).toBe(2);
+    expect(phase()).toBe('running');
+    expect(screen.getByTestId('session-next')).toHaveTextContent(strings.session.finishList);
+    elapse(2 * MINUTE_MS);
+    fireEvent.click(screen.getByTestId('session-next'));
+    expect(phase()).toBe('summary');
+    expect(seen.nonce).toBe(2);
+    expect(screen.getByTestId('session-summary')).toHaveTextContent(
+      strings.session.summary(2, 2, 7),
+    );
+    fireEvent.click(screen.getByTestId('session-close'));
+    expect(screen.queryByTestId('session-card')).toBeNull();
+  });
+
+  it('ends early on request, counting only the time really spent', () => {
+    mount();
+    act(() => {
+      api().start(items, 5);
+    });
+    elapse(2 * MINUTE_MS);
+    fireEvent.click(screen.getByTestId('session-end'));
+    expect(screen.getByTestId('session-summary')).toHaveTextContent(
+      strings.session.summary(0, 2, 2),
+    );
+    elapse(10 * MINUTE_MS);
+    expect(chime).not.toHaveBeenCalled();
+  });
+
+  it('keeps one session at a time, and an empty list never starts', () => {
+    mount();
+    act(() => {
+      api().start([], 5);
+    });
+    expect(screen.queryByTestId('session-card')).toBeNull();
+    act(() => {
+      api().start(items, 5);
+    });
+    window.history.pushState(null, '', '/log');
+    act(() => {
+      api().start([items[1]!], 9);
+    });
+    expect(here()).toBe('/log');
+    expect(screen.getByTestId('session-item')).toHaveTextContent('Opening');
+  });
+
+  it('forgets a play-along that went away, so a later pass end cannot pause a dead player', () => {
+    mount();
+    const pause = vi.fn();
+    let unregister: () => void = () => undefined;
+    act(() => {
+      unregister = bridge().register({ playingLoop: () => true, pause });
+      api().start(items, 1);
+    });
+    unregister();
+    elapse(MINUTE_MS + 500);
+    expect(phase()).toBe('timeUp');
+    expect(pause).not.toHaveBeenCalled();
+  });
+});

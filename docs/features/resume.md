@@ -22,6 +22,9 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
   loop was last played (`bitsTried`) and which suggestions you marked done for today (`todayDone`). A PDF hard spot
   (ADR [0038](../adr/0038-pdf-hard-spots.md)) is stamped in `bitsTried` when you record a tempo on it, under the same key
   shape `<piece>/<pdf>/<bookmark>`.
+- **Timed session minutes** (ADR [0039](../adr/0039-timed-practise-session.md), 9 Dec 2026) keep the number of
+  minutes per item in Practise today's timed session (`sessionMinutes`: `{ minutes, at }`, 1 to 60, empty means 5; the
+  newest stamp wins). The running session itself is not stored: a reload ends it.
 - **Trouble spots** (ADR [0013](../adr/0013-where-preferences-live.md), 4 Dec 2026) keep, per music file, how hot each
   written bar is and how often it was played (`trouble`: `{ at, bars: { <measure>: { heat, plays } } }`), so the bar strip
   colours the same bars on every device. The newest stamp wins per file; clearing is a stamped empty entry.

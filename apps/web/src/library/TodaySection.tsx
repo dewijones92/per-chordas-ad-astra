@@ -1,13 +1,25 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api/client.ts';
-import { readResume, rememberTodayDone, stampTimes } from '../resume/resume.ts';
+import { SESSION_MINUTES_MAX, SESSION_MINUTES_MIN } from '@pcaa/shared';
+import { useTimedSession } from '../practice/TimedSession.tsx';
+import type { SessionItem } from '../practice/timed-session.ts';
+import {
+  readResume,
+  rememberSessionMinutes,
+  rememberTodayDone,
+  savedSessionMinutes,
+  stampTimes,
+} from '../resume/resume.ts';
+import { CountInput } from '../ui/CountInput.tsx';
 import { useAsync } from '../ui/use-async.ts';
-import { describeSuggestion, itemName, rankToday, suggestionHref } from './today.ts';
+import { describeSuggestion, itemName, rankToday, sessionLabel, suggestionHref } from './today.ts';
 import { strings, tips } from '../strings.ts';
 
 export function TodaySection({ now }: { now: number }) {
   const facts = useAsync(() => api.getToday(), 'today');
+  const session = useTimedSession();
+  const [minutes, setMinutes] = useState(savedSessionMinutes);
   const [done, setDone] = useState(() => stampTimes(readResume().todayDone));
   const tried = useMemo(() => stampTimes(readResume().bitsTried), []);
   const items = useMemo(
@@ -25,10 +37,47 @@ export function TodaySection({ now }: { now: number }) {
     });
   }, [facts.data, tried, done, items]);
 
+  const sessionItems = useMemo<SessionItem[]>(
+    () => items.map((s) => ({ key: s.key, name: sessionLabel(s), href: suggestionHref(s) })),
+    [items],
+  );
+
   if (items.length === 0) return null;
   return (
     <section className="today" aria-label={tips.library.today.list} data-testid="today">
       <h2>{strings.library.today.title}</h2>
+      <div className="today-session row">
+        <button
+          type="button"
+          className="btn small teal"
+          title={tips.session.start}
+          data-testid="session-start"
+          disabled={session.state !== null && session.state.phase !== 'summary'}
+          onClick={() => {
+            console.info('dewidebug practise today session start pressed', {
+              items: sessionItems.length,
+              minutes,
+            });
+            session.start(sessionItems, minutes);
+          }}
+        >
+          {strings.session.start}
+        </button>
+        <label className="row small-field">
+          {strings.session.minutesLabel}
+          <CountInput
+            value={minutes}
+            min={SESSION_MINUTES_MIN}
+            max={SESSION_MINUTES_MAX}
+            label={tips.session.minutes}
+            testId="session-minutes"
+            onChange={(value) => {
+              setMinutes(value);
+              rememberSessionMinutes(value);
+            }}
+          />
+        </label>
+      </div>
       <ul className="today-list">
         {items.map((s) => (
           <li key={s.key} className="today-item" data-testid="today-item">

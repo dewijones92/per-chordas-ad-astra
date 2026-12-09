@@ -554,6 +554,24 @@ export const strings = {
     limit: (minutes: number) =>
       `⏱️ Recording stopped at ${String(minutes)} minutes, the biggest a track can be.`,
   },
+  session: {
+    start: '⏱️ Start a timed session',
+    minutesLabel: '⏲️ Minutes per item',
+    title: '⏱️ Timed session',
+    item: (n: number, total: number, name: string) =>
+      `📌 ${String(n)} of ${String(total)}: ${name}`,
+    left: (clock: string) => `⏳ ${clock} left`,
+    finishing: '⏰ Time’s up: finishing this pass',
+    timeUp: '⏰ Time’s up',
+    next: '➡️ Next item',
+    finishList: '🏁 Finish the list',
+    more: (minutes: number) => `➕ ${String(minutes)} more minutes`,
+    end: '⏹️ End session',
+    summaryTitle: '🏁 Session finished',
+    summary: (done: number, total: number, minutes: number) =>
+      `✅ ${String(done)} of ${String(total)} items · ⏱️ ${String(minutes)} min`,
+    close: '👍 Close',
+  },
   timer: {
     practise: '▶️ Practise',
     resume: '▶️ Resume',
@@ -999,6 +1017,16 @@ export const tips = {
     discard: 'Throw this recording away',
     loopsNeedTrack: 'Keep this recording as a track to save loops on it',
   },
+  session: {
+    start:
+      'Walk through the suggestions above, a few minutes each. It chimes when time is up, lets a looping pass finish, then waits for you. It carries on while you move between pages; a reload ends it.',
+    minutes: 'Minutes to spend on each item. Remembered for next time.',
+    panel: 'Timed practise session',
+    countdown: 'Time left on this item',
+    next: 'Open the next item; nothing moves on by itself',
+    more: 'Keep going on this item for a little longer',
+    end: 'Stop the session and see how it went',
+  },
   timer: {
     panel: 'Practice timer',
     note: 'What went well? What next?',
@@ -1076,6 +1104,9 @@ export const names = {
 } as const;
 
 export const units = {
+  session: {
+    nameIn: (name: string, piece: string) => `‘${name}’ in ${piece}`,
+  },
   today: {
     best: (percent: number) => `best ${String(percent)}%`,
     noBest: 'no best speed yet',

@@ -22,6 +22,10 @@ updated: 2026-12-09
 - **A hard spot on a PDF does not log** (9 Dec 2026, ADR [0038](../adr/0038-pdf-hard-spots.md)): **📈 I managed…** on a
   bookmark records the tempo on the spot and stamps it as tried, but adds no session, so the BPM chart, the streak and
   "last practised" count only timed practice.
+- **A timed Practise today session does not log** (9 Dec 2026, ADR [0039](../adr/0039-timed-practise-session.md)): its
+  countdown is a pacing aid and its summary minutes are on screen only. Real practice inside it is logged as usual, by the
+  practice timer and by Play-along when you leave each piece; moving from one item to the next on the same piece
+  remounts the piece, which logs what Play-along had played so far.
 - The **Practice log** page shows the day streak (today counts once you practise), minutes this week
   (weeks start Monday), sessions logged, a four-week bar chart, and recent sessions. It refreshes when a save
   finishes, so a session logged as you left a piece appears without reloading.

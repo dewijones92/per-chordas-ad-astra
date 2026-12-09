@@ -8,6 +8,11 @@ import { MetronomeProvider, useMetronome } from './metronome/MetronomeProvider.t
 import { PiecePage } from './piece/PiecePage.tsx';
 import { LogPage } from './practice/LogPage.tsx';
 import {
+  SessionFloat,
+  TimedSessionProvider,
+  useSessionOpenNonce,
+} from './practice/TimedSession.tsx';
+import {
   flushResume,
   pullResume,
   readResume,
@@ -52,6 +57,11 @@ function MiniMetronome() {
   );
 }
 
+function PieceRoute({ id }: { id: string }) {
+  const opened = useSessionOpenNonce();
+  return <PiecePage key={`${id}:${String(opened)}`} id={id} />;
+}
+
 function useResumeReady(storageVersion: number): boolean {
   const [readyVersion, setReadyVersion] = useState<number | null>(null);
   useEffect(() => {
@@ -93,82 +103,83 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
   const ready = useResumeReady(storageVersion);
   return (
     <MetronomeProvider key={storageVersion}>
-      <div className="shell">
-        <header className="topbar">
-          <Link href="/" className="brand" aria-label={tips.nav.brand}>
-            <svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
-              <rect width="64" height="64" rx="14" fill="#6d3df2" />
-              <path
-                d="M32 9l6.6 14.2 15.4 1.8-11.4 10.6 3.1 15.3L32 43.2l-13.7 7.7 3.1-15.3L10 25l15.4-1.8z"
-                fill="#ffc53d"
-                stroke="#1d1533"
-                strokeWidth="3"
-                strokeLinejoin="round"
-              />
-            </svg>
-            <span>
-              {names.app.first} <em>{names.app.second}</em>
-            </span>
-          </Link>
-          <nav className="nav">
-            <NavLink href="/">{strings.nav.library}</NavLink>
-            <NavLink href="/log">{strings.common.practiceLog}</NavLink>
-            <NavLink href="/tools">{strings.nav.tools}</NavLink>
-          </nav>
-          <span className="spacer" />
-          <a
-            href={SPONSOR_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="btn small sun topbar-sponsor"
-            data-testid="topbar-sponsor"
-            title={tips.nav.support}
-          >
-            {strings.nav.support}
-          </a>
-          {IS_STATIC_MODE && (
+      <TimedSessionProvider>
+        <div className="shell">
+          <header className="topbar">
+            <Link href="/" className="brand" aria-label={tips.nav.brand}>
+              <svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
+                <rect width="64" height="64" rx="14" fill="#6d3df2" />
+                <path
+                  d="M32 9l6.6 14.2 15.4 1.8-11.4 10.6 3.1 15.3L32 43.2l-13.7 7.7 3.1-15.3L10 25l15.4-1.8z"
+                  fill="#ffc53d"
+                  stroke="#1d1533"
+                  strokeWidth="3"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>
+                {names.app.first} <em>{names.app.second}</em>
+              </span>
+            </Link>
+            <nav className="nav">
+              <NavLink href="/">{strings.nav.library}</NavLink>
+              <NavLink href="/log">{strings.common.practiceLog}</NavLink>
+              <NavLink href="/tools">{strings.nav.tools}</NavLink>
+            </nav>
+            <span className="spacer" />
             <a
-              href={`${import.meta.env.BASE_URL}privacy.html`}
+              href={SPONSOR_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn small ghost topbar-privacy"
-              data-testid="topbar-privacy"
-              title={tips.nav.privacy}
+              className="btn small sun topbar-sponsor"
+              data-testid="topbar-sponsor"
+              title={tips.nav.support}
             >
-              {strings.nav.privacy}
+              {strings.nav.support}
             </a>
-          )}
-          <KeysHelp />
-          <MiniMetronome />
-          <SyncPill />
-        </header>
-        <main className="content" key={storageVersion}>
-          {!ready && <p className="muted boot">{strings.nav.finding}</p>}
-          {ready && <ResumeTracker />}
-          {ready && (
-            <Switch>
-              <Route path="/">
-                <LibraryPage />
-              </Route>
-              <Route path="/piece/:id">
-                {(params) => <PiecePage key={params.id} id={params.id} />}
-              </Route>
-              <Route path="/log">
-                <LogPage />
-              </Route>
-              <Route path="/tools">
-                <ToolsPage />
-              </Route>
-              <Route>
-                <div className="piece-missing">
-                  <h1>{strings.nav.lost}</h1>
-                  <Link href="/">{strings.nav.backToLibrary}</Link>
-                </div>
-              </Route>
-            </Switch>
-          )}
-        </main>
-      </div>
+            {IS_STATIC_MODE && (
+              <a
+                href={`${import.meta.env.BASE_URL}privacy.html`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn small ghost topbar-privacy"
+                data-testid="topbar-privacy"
+                title={tips.nav.privacy}
+              >
+                {strings.nav.privacy}
+              </a>
+            )}
+            <KeysHelp />
+            <MiniMetronome />
+            <SyncPill />
+          </header>
+          <main className="content" key={storageVersion}>
+            {!ready && <p className="muted boot">{strings.nav.finding}</p>}
+            {ready && <ResumeTracker />}
+            {ready && (
+              <Switch>
+                <Route path="/">
+                  <LibraryPage />
+                </Route>
+                <Route path="/piece/:id">{(params) => <PieceRoute id={params.id} />}</Route>
+                <Route path="/log">
+                  <LogPage />
+                </Route>
+                <Route path="/tools">
+                  <ToolsPage />
+                </Route>
+                <Route>
+                  <div className="piece-missing">
+                    <h1>{strings.nav.lost}</h1>
+                    <Link href="/">{strings.nav.backToLibrary}</Link>
+                  </div>
+                </Route>
+              </Switch>
+            )}
+          </main>
+          <SessionFloat />
+        </div>
+      </TimedSessionProvider>
     </MetronomeProvider>
   );
 }

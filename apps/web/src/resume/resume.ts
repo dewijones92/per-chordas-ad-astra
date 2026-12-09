@@ -8,6 +8,7 @@ import {
   type LoopedSpans,
   mergeResume,
   ResumeState,
+  SESSION_MINUTES_DEFAULT,
   SortChoice,
   type TroubleBars,
   ViewMode,
@@ -284,6 +285,14 @@ export function savedLooped(key: string): LoopedSpans {
 
 export function rememberTodayDone(key: string): void {
   updateResume((s) => ({ ...s, todayDone: { ...s.todayDone, [key]: { at: now() } } }));
+}
+
+export function savedSessionMinutes(): number {
+  return readResume().sessionMinutes?.minutes ?? SESSION_MINUTES_DEFAULT;
+}
+
+export function rememberSessionMinutes(minutes: number): void {
+  updateResume((s) => ({ ...s, sessionMinutes: { minutes, at: now() } }));
 }
 
 export function stampTimes(stamps: Record<string, { at: number }>): Map<string, number> {

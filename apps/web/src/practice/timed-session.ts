@@ -1,0 +1,149 @@
+import { SESSION_MINUTES_DEFAULT, SESSION_MINUTES_MAX, SESSION_MINUTES_MIN } from '@pcaa/shared';
+
+export const MINUTE_MS = 60_000;
+export const EXTRA_MINUTES = 2;
+export const FINISH_PASS_CAP_MS = 90_000;
+
+export interface SessionItem {
+  key: string;
+  name: string;
+  href: string;
+}
+
+export type SessionPhase = 'running' | 'finishing' | 'timeUp' | 'summary';
+
+export interface SessionState {
+  items: readonly SessionItem[];
+  index: number;
+  minutes: number;
+  phase: SessionPhase;
+  itemStartedAt: number;
+  allowedMs: number;
+  expiredAt: number | null;
+  done: number;
+  spentMs: number;
+}
+
+export interface SessionSummary {
+  done: number;
+  total: number;
+  minutes: number;
+}
+
+export function clampSessionMinutes(value: number): number {
+  if (!Number.isFinite(value)) return SESSION_MINUTES_DEFAULT;
+  return Math.min(SESSION_MINUTES_MAX, Math.max(SESSION_MINUTES_MIN, Math.round(value)));
+}
+
+export function startSession(
+  items: readonly SessionItem[],
+  minutes: number,
+  now: number,
+): SessionState | null {
+  if (items.length === 0) return null;
+  const each = clampSessionMinutes(minutes);
+  return {
+    items,
+    index: 0,
+    minutes: each,
+    phase: 'running',
+    itemStartedAt: now,
+    allowedMs: each * MINUTE_MS,
+    expiredAt: null,
+    done: 0,
+    spentMs: 0,
+  };
+}
+
+export function currentItem(state: SessionState): SessionItem | null {
+  return state.items[state.index] ?? null;
+}
+
+export function isLastItem(state: SessionState): boolean {
+  return state.index >= state.items.length - 1;
+}
+
+export function remainingMs(state: SessionState, now: number): number {
+  if (state.phase === 'summary') return 0;
+  return Math.max(0, state.allowedMs - (now - state.itemStartedAt));
+}
+
+export interface TickResult {
+  state: SessionState;
+  chime: boolean;
+}
+
+export function tick(state: SessionState, now: number, passInProgress: boolean): TickResult {
+  if (state.phase === 'running' && remainingMs(state, now) === 0) {
+    return {
+      state: { ...state, phase: passInProgress ? 'finishing' : 'timeUp', expiredAt: now },
+      chime: true,
+    };
+  }
+  if (
+    state.phase === 'finishing' &&
+    state.expiredAt !== null &&
+    now - state.expiredAt >= FINISH_PASS_CAP_MS
+  ) {
+    return { state: { ...state, phase: 'timeUp' }, chime: false };
+  }
+  return { state, chime: false };
+}
+
+export function settle(state: SessionState): SessionState {
+  return state.phase === 'finishing' ? { ...state, phase: 'timeUp' } : state;
+}
+
+export function extend(state: SessionState, now: number): SessionState {
+  if (state.phase === 'summary') return state;
+  const base =
+    state.phase === 'running'
+      ? state.allowedMs
+      : Math.max(state.allowedMs, now - state.itemStartedAt);
+  return {
+    ...state,
+    phase: 'running',
+    allowedMs: base + EXTRA_MINUTES * MINUTE_MS,
+    expiredAt: null,
+  };
+}
+
+function spentOn(state: SessionState, now: number): number {
+  return state.spentMs + Math.max(0, now - state.itemStartedAt);
+}
+
+export function nextItem(state: SessionState, now: number): SessionState {
+  if (state.phase === 'summary') return state;
+  const done = state.done + 1;
+  const spentMs = spentOn(state, now);
+  if (isLastItem(state)) return { ...state, phase: 'summary', done, spentMs, expiredAt: null };
+  return {
+    ...state,
+    index: state.index + 1,
+    phase: 'running',
+    itemStartedAt: now,
+    allowedMs: state.minutes * MINUTE_MS,
+    expiredAt: null,
+    done,
+    spentMs,
+  };
+}
+
+export function endSession(state: SessionState, now: number): SessionState {
+  if (state.phase === 'summary') return state;
+  return {
+    ...state,
+    phase: 'summary',
+    done: state.done + (state.phase === 'running' ? 0 : 1),
+    spentMs: spentOn(state, now),
+    expiredAt: null,
+  };
+}
+
+export function summaryOf(state: SessionState): SessionSummary {
+  return {
+    done: state.done,
+    total: state.items.length,
+    minutes: Math.round(state.spentMs / MINUTE_MS),
+  };
+}

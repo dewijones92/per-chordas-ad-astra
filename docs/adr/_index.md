@@ -45,6 +45,7 @@ updated: 2026-12-09
 | [0036](0036-record-myself.md)                               | Record myself: a take from the microphone that opens in the looper, kept as a WAV track   | accepted           |
 | [0037](0037-rhythm-variations.md)                           | Rhythm variations: a time-warp over the played notes inside each beat, bars stay written  | accepted           |
 | [0038](0038-pdf-hard-spots.md)                              | PDF hard spots: a bookmark with a target tempo that feeds Practise today                  | accepted           |
+| [0039](0039-timed-practise-session.md)                      | Timed Practise today session: chimes when time is up, waits, never jumps mid-pass         | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

@@ -32,6 +32,7 @@ import { PlayAlongPractice } from '../music/practice-session.ts';
 import { useMetronome, useSpaceForMetronome } from '../metronome/MetronomeProvider.tsx';
 import { BpmChart } from '../practice/BpmChart.tsx';
 import { PracticeTimer } from '../practice/PracticeTimer.tsx';
+import { SessionCard } from '../practice/TimedSession.tsx';
 import { bestBpmByDay } from '../practice/stats.ts';
 import { formatMinutes } from '../practice/timer.ts';
 import type { PDFPageProxy } from '../score/pdf.ts';
@@ -818,6 +819,7 @@ export function PiecePage({ id }: { id: string }) {
             </div>
           )}
           <div ref={setPlayBarSlot} className="dock-playbar" data-testid="dock-playbar" />
+          <SessionCard variant="dock" />
           <Section title={strings.common.metronome} testId="dock-metronome">
             <MetronomePanel compact />
             {current.targetBpm !== null && (

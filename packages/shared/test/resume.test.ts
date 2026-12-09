@@ -211,3 +211,18 @@ describe('practise-today stamps', () => {
     expect(ResumeState.parse({}).todayDone).toEqual({});
   });
 });
+
+describe('timed session minutes', () => {
+  it('default to none, keep the newest choice when merged, and refuse a value out of range', () => {
+    expect(ResumeState.parse({}).sessionMinutes).toBeNull();
+    expect(emptyResume().sessionMinutes).toBeNull();
+    const older = ResumeState.parse({ sessionMinutes: { minutes: 5, at: 10 } });
+    const newer = ResumeState.parse({ sessionMinutes: { minutes: 8, at: 20 } });
+    expect(mergeResume(older, newer).sessionMinutes).toEqual({ minutes: 8, at: 20 });
+    expect(mergeResume(newer, older).sessionMinutes).toEqual({ minutes: 8, at: 20 });
+    expect(mergeResume(older, emptyResume()).sessionMinutes).toEqual({ minutes: 5, at: 10 });
+    expect(ResumeState.safeParse({ sessionMinutes: { minutes: 0, at: 1 } }).success).toBe(false);
+    expect(ResumeState.safeParse({ sessionMinutes: { minutes: 61, at: 1 } }).success).toBe(false);
+    expect(ResumeState.safeParse({ sessionMinutes: { minutes: 2.5, at: 1 } }).success).toBe(false);
+  });
+});

@@ -359,6 +359,23 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   bookmark id), and each person reads only their own best; old bookmarks parse unchanged. The ranking reuses the hard-bit
   function, so a spot rests for a day, comes back after a week and never sits beside its own piece.
 
+- Timed Practise today session (`apps/web/test/timed-session.test.ts`, `timed-session-provider.test.tsx`,
+  `chime.test.ts`, `packages/shared/test/resume.test.ts` 'timed session minutes', `e2e/timed-session.spec.ts`; ADR 0039):
+  the pure machine with a fake clock (full time to run, time up chimes once and waits, a looping pass makes it
+  `finishing` until the pass ends, a 90 s cap on a pass that never ends, `➕ 2 more minutes` counted from the press, Next
+  gives the next item the original minutes, the summary counts items finished and minutes spent, a clock that went
+  backwards never counts negative time); the provider with fake timers and a registered Play-along handle (it opens the
+  first item and counts down, chimes and never moves by itself, pauses play-along only after the pass-end event, ignores
+  a pass end while there is time, settles without pausing when play-along stops, forgets an unregistered player, keeps
+  one session at a time); the chime is the metronome's three clicks, rising, through the engine's own audio context;
+  the minutes setting merges newest-wins and refuses 0, 61 and a fraction. The e2e drives the Playwright clock (no real
+  minutes): Start opens the first item, time up chimes three triangle voices and stays on the page for ten more minutes,
+  `➕ 2 more minutes` runs again and chimes again, Next opens the second item with its loop set, the small fixed card
+  shows on the library and the dock card on a piece, opening another piece keeps the session, End shows the summary and
+  the minutes are remembered; a second test plays a looping bit, runs the clock past the time and sees Play-along paused
+  once the pass ends, then a reload ends the session. **Not checked automatically:** that the chime is audible, and the
+  look of the card (it needs a screenshot at 1440 x 900 and on a narrow window).
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 
