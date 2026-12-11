@@ -42,8 +42,11 @@ settings** and **the practice log and best speeds**; drawings stay shared.
   bit's stored bests. (That did not stop a stale tab's whole-list save dropping a bit someone else added: the list
   replaced the stored one. Corrected 4 Dec 2026: `PUT …/hard-bits/<file>` now only adds or updates the bits it names
   and never removes one, and ✕ is `DELETE …/hard-bits/<file>/<bit>`.) Removing a music
-  file rewrites the other files' hard bits from the raw file, keeping everyone's bests. It also deletes that file's
-  own hard bits, with every person's bests, and its fingering; that stays the intended behaviour, and since 11 Dec
+  file deletes that file's own hard bits, with every person's bests, and its fingering, and leaves the other files'
+  hard bits exactly as they were. (This ADR first said removing a music file "rewrites the other files' hard bits
+  from the raw file, keeping everyone's bests". That was wrong: `CoreRepo.removeFile` only drops the removed file's
+  key from `hard-bits.json` and writes the rest back as it read it. Corrected 11 Dec 2026.) That stays the intended
+  behaviour, and since 11 Dec
   2026 the confirmation says so (the count of the file's hard bits, and that its fingering goes), and says "could
   not be counted" or "could not be checked" when a read failed instead of claiming none. Every API reply carries
   `X-Person`; the browser drops its cached resume state when the person changes, and says whose cache it pushes
