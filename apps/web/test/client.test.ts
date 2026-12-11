@@ -123,6 +123,20 @@ describe('api client', () => {
     expect(calls[1]?.[1]).toMatchObject({ method: 'DELETE' });
   });
 
+  it('adds and removes one piece on a setlist by its own URL, never sending the whole document', async () => {
+    respond(200, { setlists: [{ id: 'warm up', name: 'Warm-ups', pieceIds: ['romanza'] }] });
+    await api.addToSetlist('warm up', 'romanza');
+    await api.removeFromSetlist('warm up', 'romanza');
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls[0]?.[0]).toBe('/api/setlists/warm%20up/pieces');
+    expect(calls[0]?.[1]).toMatchObject({
+      method: 'POST',
+      body: JSON.stringify({ pieceId: 'romanza' }),
+    });
+    expect(calls[1]?.[0]).toBe('/api/setlists/warm%20up/pieces/romanza');
+    expect(calls[1]?.[1]).toMatchObject({ method: 'DELETE' });
+  });
+
   it('detects expired sign-in from 401, opaque redirect, 302, or HTML sign-in page', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
 

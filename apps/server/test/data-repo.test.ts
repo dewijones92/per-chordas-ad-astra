@@ -1724,3 +1724,76 @@ describe('DataRepo bookmarks one at a time', () => {
     expect(await idsOf(id)).toEqual([]);
   });
 });
+
+describe('DataRepo setlist membership one at a time', () => {
+  let cleanup: () => Promise<void>;
+  let changes: RecordingChanges;
+  let repo: DataRepo;
+
+  beforeEach(async () => {
+    let dir: string;
+    ({ path: dir, cleanup } = await tempDir());
+    changes = new RecordingChanges();
+    repo = new DataRepo({ dir, changes, log: silentLog });
+  });
+  afterEach(async () => cleanup());
+
+  async function threePieces() {
+    const a = await repo.createPiece({ title: 'Alpha' });
+    const b = await repo.createPiece({ title: 'Beta' });
+    const c = await repo.createPiece({ title: 'Gamma' });
+    await repo.putSetlists({
+      setlists: [
+        { id: 'warm', name: 'Warm-ups', pieceIds: [a.id] },
+        { id: 'gig', name: 'Gig', pieceIds: [c.id] },
+      ],
+    });
+    return { a: a.id, b: b.id, c: c.id };
+  }
+  const idsOf = async (list: string) =>
+    (await repo.getSetlists()).setlists.find((s) => s.id === list)?.pieceIds;
+
+  it('keeps a piece another device added when a stale device adds a different one', async () => {
+    const { a, b, c } = await threePieces();
+    await repo.addToSetlist('warm', { pieceId: b });
+    const next = await repo.addToSetlist('warm', { pieceId: c });
+    expect(next.setlists.find((s) => s.id === 'warm')?.pieceIds).toEqual([a, b, c]);
+    expect(await idsOf('warm')).toEqual([a, b, c]);
+    expect(await idsOf('gig')).toEqual([c]);
+    expect(changes.descriptions.at(-1)).toBe("Add 'Gamma' to setlist 'Warm-ups'");
+  });
+
+  it('removes one piece by id, and a device that still shows it cannot bring it back by adding another', async () => {
+    const { a, b } = await threePieces();
+    await repo.addToSetlist('warm', { pieceId: b });
+    const left = await repo.removeFromSetlist('warm', a);
+    expect(left.setlists.find((s) => s.id === 'warm')?.pieceIds).toEqual([b]);
+    expect(changes.descriptions.at(-1)).toBe("Remove 'Alpha' from setlist 'Warm-ups'");
+    await repo.addToSetlist('gig', { pieceId: b });
+    expect(await idsOf('warm')).toEqual([b]);
+  });
+
+  it('writes nothing when the piece is already there, or already gone', async () => {
+    const { a, b } = await threePieces();
+    const writes = changes.descriptions.length;
+    await repo.addToSetlist('warm', { pieceId: a });
+    await repo.removeFromSetlist('warm', b);
+    await repo.removeFromSetlist('vanished', b);
+    expect(changes.descriptions).toHaveLength(writes);
+    expect(await idsOf('warm')).toEqual([a]);
+  });
+
+  it('refuses a piece that does not exist and a setlist that is not there, and writes nothing', async () => {
+    const { a } = await threePieces();
+    const writes = changes.descriptions.length;
+    await expect(repo.addToSetlist('warm', { pieceId: Slug.parse('nope') })).rejects.toThrow(
+      /Unknown piece/,
+    );
+    await expect(repo.addToSetlist('vanished', { pieceId: a })).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
+    await expect(repo.addToSetlist('warm', { id: a })).rejects.toThrow();
+    expect(changes.descriptions).toHaveLength(writes);
+    expect(await idsOf('warm')).toEqual([a]);
+  });
+});

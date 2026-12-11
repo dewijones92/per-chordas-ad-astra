@@ -727,6 +727,72 @@ describe('HTTP API with two people', () => {
     expect((await read()).map((b) => b.id)).toEqual(['b']);
   });
 
+  it('adds and removes one piece on a setlist at a time, keeping what other devices put there', async () => {
+    const make = async (title: string) => {
+      const res = await app.request('/api/pieces', as(DEWI, send('POST', { title })));
+      return ((await res.json()) as Piece).id;
+    };
+    const alpha = await make('Alpha');
+    const beta = await make('Beta');
+    const gamma = await make('Gamma');
+    const saved = await app.request(
+      '/api/setlists',
+      as(DEWI, send('PUT', { setlists: [{ id: 'warm', name: 'Warm-ups', pieceIds: [alpha] }] })),
+    );
+    expect(saved.status).toBe(200);
+    const members = async () =>
+      (
+        (await (await app.request('/api/setlists', as(DEWI))).json()) as {
+          setlists: { id: string; pieceIds: string[] }[];
+        }
+      ).setlists[0]?.pieceIds;
+
+    const first = await app.request(
+      '/api/setlists/warm/pieces',
+      as(DEWI, send('POST', { pieceId: beta })),
+    );
+    expect(first.status).toBe(200);
+    expect(
+      ((await first.json()) as { setlists: { pieceIds: string[] }[] }).setlists[0]?.pieceIds,
+    ).toEqual([alpha, beta]);
+    const stale = await app.request(
+      '/api/setlists/warm/pieces',
+      as(WIFE, send('POST', { pieceId: gamma })),
+    );
+    expect(stale.status).toBe(200);
+    expect(await members()).toEqual([alpha, beta, gamma]);
+
+    const removed = await app.request(
+      `/api/setlists/warm/pieces/${beta}`,
+      as(DEWI, { method: 'DELETE' }),
+    );
+    expect(removed.status).toBe(200);
+    expect(await members()).toEqual([alpha, gamma]);
+    const again = await app.request(
+      `/api/setlists/warm/pieces/${beta}`,
+      as(DEWI, { method: 'DELETE' }),
+    );
+    expect(again.status).toBe(200);
+    expect(await members()).toEqual([alpha, gamma]);
+
+    const noPiece = await app.request(
+      '/api/setlists/warm/pieces',
+      as(DEWI, send('POST', { pieceId: 'nope' })),
+    );
+    expect(noPiece.status).toBe(422);
+    const noList = await app.request(
+      '/api/setlists/vanished/pieces',
+      as(DEWI, send('POST', { pieceId: alpha })),
+    );
+    expect(noList.status).toBe(404);
+    const malformed = await app.request(
+      '/api/setlists/warm/pieces',
+      as(DEWI, send('POST', { id: alpha })),
+    );
+    expect(malformed.status).toBe(400);
+    expect(await members()).toEqual([alpha, gamma]);
+  });
+
   describe('resume state of a deleted piece', () => {
     interface Resume {
       lastPath: { path: string } | null;

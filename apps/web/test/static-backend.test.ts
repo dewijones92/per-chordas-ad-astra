@@ -35,6 +35,18 @@ describe('static backend', () => {
     expect((await api.getPiece(created.id)).bookmarks.map((b) => b.id)).toEqual(['b']);
   });
 
+  it('adds and removes one piece on a setlist at a time', async () => {
+    const api = createStaticApi();
+    const alpha = await api.createPiece({ title: 'Alpha' });
+    const beta = await api.createPiece({ title: 'Beta' });
+    await api.putSetlists({ setlists: [{ id: 'warm', name: 'Warm-ups', pieceIds: [alpha.id] }] });
+    const two = await api.addToSetlist('warm', beta.id);
+    expect(two.setlists[0]?.pieceIds).toEqual([alpha.id, beta.id]);
+    const left = await api.removeFromSetlist('warm', alpha.id);
+    expect(left.setlists[0]?.pieceIds).toEqual([beta.id]);
+    expect((await api.getSetlists()).setlists[0]?.pieceIds).toEqual([beta.id]);
+  });
+
   it('forgets the resume state of a deleted piece, and keeps that of the others', async () => {
     const api = createStaticApi();
     const gone = await api.createPiece({ title: 'Gone' });
