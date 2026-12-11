@@ -1,7 +1,13 @@
 import { TrackRef } from '@pcaa/shared';
 import { act, renderHook } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MicRecordingHandlers, StartMicRecording } from '../src/looper/mic-recording.ts';
+import {
+  NO_BRIDGE,
+  SessionBridgeContext,
+  type SessionBridge,
+} from '../src/practice/session-bridge.ts';
 import {
   isOverRecordingLimit,
   MAX_RECORDING_SECONDS,
@@ -38,16 +44,22 @@ const handlersOf = (mic: { handlers: MicRecordingHandlers | null }): MicRecordin
   return mic.handlers;
 };
 
-function setup(deps = fakeRecorderDeps()) {
+function setup(deps = fakeRecorderDeps(), bridge: SessionBridge = NO_BRIDGE) {
   const onRecorded = vi.fn();
   const onKept = vi.fn();
-  const hook = renderHook(() =>
-    useRecorder({
-      pieceId: 'piece-1',
-      onRecorded,
-      onKept,
-      deps: { start: deps.start, toWav: deps.toWav, upload: deps.upload, now: deps.now },
-    }),
+  const hook = renderHook(
+    () =>
+      useRecorder({
+        pieceId: 'piece-1',
+        onRecorded,
+        onKept,
+        deps: { start: deps.start, toWav: deps.toWav, upload: deps.upload, now: deps.now },
+      }),
+    {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <SessionBridgeContext value={bridge}>{children}</SessionBridgeContext>
+      ),
+    },
   );
   return { ...deps, ...hook, onRecorded, onKept };
 }
@@ -368,6 +380,74 @@ describe('recording yourself', () => {
       await Promise.resolve();
     });
     expect(t.upload).toHaveBeenCalledTimes(1);
+  });
+
+  describe('telling the timed session whether a take would be lost', () => {
+    const withBridge = () => {
+      const unkeptTake = vi.fn<(unkept: boolean) => void>();
+      const bridge: SessionBridge = { ...NO_BRIDGE, unkeptTake };
+      const t = setup(fakeRecorderDeps(), bridge);
+      const reported = () => unkeptTake.mock.lastCall?.[0] ?? false;
+      return { ...t, reported };
+    };
+
+    it('reports nothing to lose before anything is recorded', () => {
+      const t = withBridge();
+      expect(t.reported()).toBe(false);
+    });
+
+    it('reports a take in progress, and a finished one that has not been kept', async () => {
+      const t = withBridge();
+      act(() => {
+        t.result.current.start();
+      });
+      act(() => {
+        handlersOf(t.mic).onRecording();
+      });
+      expect(t.reported()).toBe(true);
+      await act(async () => {
+        handlersOf(t.mic).onFinished(new Blob([new Uint8Array(10)], { type: 'audio/webm' }));
+        await Promise.resolve();
+      });
+      expect(t.result.current.recording).not.toBeNull();
+      expect(t.reported()).toBe(true);
+    });
+
+    it('keeps reporting a take whose save failed, and stops once it is kept', async () => {
+      const t = withBridge();
+      await recordOne(t);
+      t.upload.mockRejectedValueOnce(new Error('Audio is over 50 MB'));
+      await act(async () => {
+        t.result.current.keepAsTrack();
+        await Promise.resolve();
+      });
+      expect(t.result.current.keep.kind).toBe('failed');
+      expect(t.reported()).toBe(true);
+      await act(async () => {
+        t.result.current.keepAsTrack();
+        await Promise.resolve();
+      });
+      expect(t.result.current.keep.kind).toBe('saved');
+      expect(t.reported()).toBe(false);
+    });
+
+    it('stops reporting a take that was discarded', async () => {
+      const t = withBridge();
+      await recordOne(t);
+      expect(t.reported()).toBe(true);
+      act(() => {
+        t.result.current.discard();
+      });
+      expect(t.reported()).toBe(false);
+    });
+
+    it('stops reporting when the piece is left', async () => {
+      const t = withBridge();
+      await recordOne(t);
+      expect(t.reported()).toBe(true);
+      t.unmount();
+      expect(t.reported()).toBe(false);
+    });
   });
 
   it('discards an unkept recording and stops recording when the piece is left', async () => {

@@ -10,6 +10,13 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
   useMetronome: () => ({ chime, unlockAudio }),
 }));
 
+import { TrackRef } from '@pcaa/shared';
+import type { MicRecordingHandlers } from '../src/looper/mic-recording.ts';
+import {
+  useRecorder,
+  type RecorderDeps,
+  type RecorderState,
+} from '../src/looper/use-recorder.ts';
 import { useSessionBridge, type SessionBridge } from '../src/practice/session-bridge.ts';
 import {
   SessionCard,
@@ -344,6 +351,177 @@ describe('the timed Practise today session', () => {
     expect(screen.getByTestId('session-gone')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('session-end'));
     expect(screen.getByTestId('session-summary')).toBeInTheDocument();
+  });
+
+  describe('Next while a recorded take has not been kept', () => {
+    const realCreate = URL.createObjectURL;
+    const realRevoke = URL.revokeObjectURL;
+    const mic: { handlers: MicRecordingHandlers | null } = { handlers: null };
+    const seenRecorder: { current: RecorderState | null } = { current: null };
+    const recorderDeps: Partial<RecorderDeps> = {
+      start: (handlers) => {
+        mic.handlers = handlers;
+        return { stop: vi.fn(), cancel: vi.fn() };
+      },
+      toWav: () => Promise.resolve({ wav: new ArrayBuffer(100), seconds: 2.5 }),
+      upload: () => Promise.resolve(TrackRef.parse({ file: 'take.wav', name: 'take' })),
+      now: () => new Date(2026, 11, 9, 14, 5),
+    };
+
+    function RecorderProbe() {
+      const recorder = useRecorder({
+        pieceId: 'waltz',
+        onRecorded: () => undefined,
+        onKept: () => undefined,
+        deps: recorderDeps,
+      });
+      useEffect(() => {
+        seenRecorder.current = recorder;
+      });
+      return null;
+    }
+
+    const recorder = (): RecorderState => {
+      if (!seenRecorder.current) throw new Error('not rendered');
+      return seenRecorder.current;
+    };
+
+    const handlers = (): MicRecordingHandlers => {
+      if (!mic.handlers) throw new Error('the recorder was never started');
+      return mic.handlers;
+    };
+
+    const mountWithRecorder = () => {
+      render(
+        <TimedSessionProvider>
+          <Probe />
+          <RecorderProbe />
+          <SessionCard variant="float" />
+        </TimedSessionProvider>,
+      );
+    };
+
+    const recordATake = async () => {
+      act(() => {
+        recorder().start();
+      });
+      act(() => {
+        handlers().onRecording();
+      });
+      await act(async () => {
+        handlers().onFinished(new Blob([new Uint8Array(10)], { type: 'audio/webm' }));
+        await Promise.resolve();
+      });
+      expect(recorder().recording).not.toBeNull();
+    };
+
+    beforeEach(() => {
+      URL.createObjectURL = vi.fn(() => 'blob:take');
+      URL.revokeObjectURL = vi.fn();
+      mic.handlers = null;
+      seenRecorder.current = null;
+    });
+
+    afterEach(() => {
+      URL.createObjectURL = realCreate;
+      URL.revokeObjectURL = realRevoke;
+    });
+
+    it('asks first, and stays on the item when the answer is no', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      mountWithRecorder();
+      act(() => {
+        api().start(items, 5);
+      });
+      await recordATake();
+
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(confirm).toHaveBeenCalledWith(strings.session.unkeptTakeConfirm);
+      expect(here()).toBe('/piece/waltz?bit=b1&file=waltz.mscz');
+      expect(seen.nonce).toBe(1);
+      expect(phase()).toBe('running');
+      expect(screen.getByTestId('session-item')).toHaveTextContent('Opening');
+      expect(recorder().recording).not.toBeNull();
+    });
+
+    it('opens the next item when the answer is yes', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      mountWithRecorder();
+      act(() => {
+        api().start(items, 5);
+      });
+      await recordATake();
+
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(here()).toBe('/piece/etude');
+      expect(seen.nonce).toBe(2);
+    });
+
+    it('does not ask when there is no take', () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      mountWithRecorder();
+      act(() => {
+        api().start(items, 5);
+      });
+
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(here()).toBe('/piece/etude');
+    });
+
+    it('does not ask once the take has been kept as a track', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      mountWithRecorder();
+      act(() => {
+        api().start(items, 5);
+      });
+      await recordATake();
+      await act(async () => {
+        recorder().keepAsTrack();
+        await Promise.resolve();
+      });
+      expect(recorder().keep.kind).toBe('saved');
+
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(here()).toBe('/piece/etude');
+    });
+
+    it('does not ask when Next only finishes the list, since the take stays where it is', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      mountWithRecorder();
+      act(() => {
+        api().start(items, 5);
+      });
+      fireEvent.click(screen.getByTestId('session-next'));
+      expect(here()).toBe('/piece/etude');
+      await recordATake();
+
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(phase()).toBe('summary');
+    });
+
+    it('does not ask when the session is ended, which navigates nowhere', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+      mountWithRecorder();
+      act(() => {
+        api().start(items, 5);
+      });
+      await recordATake();
+
+      fireEvent.click(screen.getByTestId('session-end'));
+
+      expect(confirm).not.toHaveBeenCalled();
+      expect(phase()).toBe('summary');
+    });
   });
 
   it('does not call the item gone when some other page is missing', () => {
