@@ -17,6 +17,7 @@ class RecordingChanges {
 
 const pdf = makePdf(['Exercise 1', 'Exercise 2']);
 const slug = (s: string) => Slug.parse(s);
+const mp3 = () => new Blob([new TextEncoder().encode('ID3'), new Uint8Array(13)]);
 const file = (s: string) => FileName.parse(s);
 const changesTo = (doc: Annotations) => diffAnnotations(emptyAnnotations(), doc);
 
@@ -71,6 +72,43 @@ describe('DataRepo', () => {
     await expect(
       repo.addTrack(piece.id, 'big.mp3', new Blob([new Uint8Array(51 * 1024 * 1024)])),
     ).rejects.toThrow(/over 50 MB/);
+  });
+
+  it('refuses a track whose bytes are not the audio its name says, and keeps nothing of it', async () => {
+    const piece = await repo.createPiece({ title: 'Loop' });
+    const text = () => new Blob([new TextEncoder().encode('This is a text file, not audio.')]);
+    const refused = (n: string, b: Blob) => expect(repo.addTrack(piece.id, n, b)).rejects;
+    await refused('song.mp3', text()).toThrow(/not an MP3/);
+    await refused('song.wav', mp3()).toThrow(/not a WAV/);
+    await refused('song.ogg', mp3()).toThrow(/not an Ogg/);
+    await refused('song.flac', mp3()).toThrow(/not a FLAC/);
+    await refused('song.m4a', mp3()).toThrow(/not an M4A/);
+    await refused('song.mp3', new Blob([])).toThrow(/not an MP3/);
+    await refused('song.mp3', new Blob([new Uint8Array(16)])).toBeInstanceOf(RejectedError);
+    expect((await repo.getPiece(piece.id)).tracks).toEqual([]);
+    expect(changes.descriptions.filter((d) => d.includes('song'))).toEqual([]);
+  });
+
+  it('takes each audio type when its bytes are right', async () => {
+    const piece = await repo.createPiece({ title: 'Loop' });
+    const text = (head: string) => new Blob([new TextEncoder().encode(head), new Uint8Array(12)]);
+    const frame = new Blob([new Uint8Array([0xff, 0xfb, 0x90, 0x00]), new Uint8Array(12)]);
+    const taken = [
+      await repo.addTrack(piece.id, 'tagged.mp3', mp3()),
+      await repo.addTrack(piece.id, 'bare.mp3', frame),
+      await repo.addTrack(piece.id, 'tone.wav', text('RIFF\0\0\0\0WAVE')),
+      await repo.addTrack(piece.id, 'voice.ogg', text('OggS')),
+      await repo.addTrack(piece.id, 'lossless.flac', text('fLaC')),
+      await repo.addTrack(piece.id, 'phone.m4a', text('\0\0\0\x20ftyp')),
+    ];
+    expect(taken.map((t) => t.file)).toEqual([
+      'tagged.mp3',
+      'bare.mp3',
+      'tone.wav',
+      'voice.ogg',
+      'lossless.flac',
+      'phone.m4a',
+    ]);
   });
 
   it('only lets a patch rename or reorder files, never invent them', async () => {
@@ -298,7 +336,7 @@ describe('DataRepo', () => {
 
   it('validates loops against the piece’s tracks', async () => {
     const piece = await repo.createPiece({ title: 'Jam' });
-    const track = await repo.addTrack(piece.id, 'Backing.mp3', new Blob([new Uint8Array(16)]));
+    const track = await repo.addTrack(piece.id, 'Backing.mp3', mp3());
     const loop = { id: 'l1', name: 'Solo', startSec: 10, endSec: 20, rate: 0.75 };
     await repo.putLoop(piece.id, track.file, loop);
     expect((await repo.getLoops(piece.id)).tracks[track.file]).toEqual([loop]);
@@ -469,8 +507,8 @@ describe('DataRepo review fixes', () => {
 
   it('saves and removes loops one at a time, by id, without touching other loops or tracks', async () => {
     const piece = await repo.createPiece({ title: 'Loops' });
-    const t1 = await repo.addTrack(piece.id, 'one.mp3', new Blob([new Uint8Array(8)]));
-    const t2 = await repo.addTrack(piece.id, 'two.mp3', new Blob([new Uint8Array(8)]));
+    const t1 = await repo.addTrack(piece.id, 'one.mp3', mp3());
+    const t2 = await repo.addTrack(piece.id, 'two.mp3', mp3());
     const loop = { id: 'l', name: 'L', startSec: 1, endSec: 2, rate: 1 };
     await repo.putLoop(piece.id, t1.file, loop);
     await repo.putLoop(piece.id, t2.file, { ...loop, id: 'm' });
@@ -486,7 +524,7 @@ describe('DataRepo review fixes', () => {
 
   it('keeps a loop another device saved when a stale device saves a different one, and does not bring back one that was removed', async () => {
     const piece = await repo.createPiece({ title: 'Loops' });
-    const track = await repo.addTrack(piece.id, 'one.mp3', new Blob([new Uint8Array(8)]));
+    const track = await repo.addTrack(piece.id, 'one.mp3', mp3());
     const mk = (id: string) => ({ id, name: id, startSec: 1, endSec: 2, rate: 1 });
     await repo.putLoop(piece.id, track.file, mk('a'));
     await repo.putLoop(piece.id, track.file, mk('b'));
@@ -500,7 +538,7 @@ describe('DataRepo review fixes', () => {
 
   it('writes nothing for a loop that is already saved as it is, or already gone', async () => {
     const piece = await repo.createPiece({ title: 'Loops' });
-    const track = await repo.addTrack(piece.id, 'one.mp3', new Blob([new Uint8Array(8)]));
+    const track = await repo.addTrack(piece.id, 'one.mp3', mp3());
     const loop = { id: 'a', name: 'A', startSec: 1, endSec: 2, rate: 1 };
     await repo.putLoop(piece.id, track.file, loop);
     const writes = changes.descriptions.length;
@@ -785,7 +823,7 @@ describe('DataRepo edited time and pins', () => {
 
   it('saving loops marks the piece edited', async () => {
     const piece = await repo.createPiece({ title: 'Jam' });
-    const track = await repo.addTrack(piece.id, 'Backing.mp3', new Blob([new Uint8Array(16)]));
+    const track = await repo.addTrack(piece.id, 'Backing.mp3', mp3());
     const at = later('2026-10-09T11:00:00.000Z');
     await repo.putLoop(piece.id, track.file, {
       id: 'l1',

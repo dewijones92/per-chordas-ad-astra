@@ -793,6 +793,23 @@ describe('HTTP API with two people', () => {
     expect(await members()).toEqual([alpha, gamma]);
   });
 
+  it('refuses a track whose bytes are not audio with a 422 that says so, and lists none', async () => {
+    const piece = (await (
+      await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Jam' })))
+    ).json()) as Piece;
+    const upload = await app.request(`/api/pieces/${piece.id}/tracks`, {
+      method: 'POST',
+      headers: { 'x-file-name': 'backing.mp3' },
+      body: new TextEncoder().encode('This is a web page, not audio.'),
+    });
+    expect(upload.status).toBe(422);
+    expect(((await upload.json()) as { error: string }).error).toMatch(/not an MP3/);
+    const after = (await (
+      await app.request(`/api/pieces/${piece.id}`, as(DEWI))
+    ).json()) as Piece;
+    expect(after.tracks).toEqual([]);
+  });
+
   it('saves and removes loops one at a time by id, and no longer takes a track whole', async () => {
     const piece = (await (
       await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Jam' })))

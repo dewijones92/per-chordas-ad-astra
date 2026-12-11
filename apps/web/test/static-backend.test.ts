@@ -35,6 +35,16 @@ describe('static backend', () => {
     expect((await api.getPiece(created.id)).bookmarks.map((b) => b.id)).toEqual(['b']);
   });
 
+  it('refuses a track that is not audio and keeps nothing of it', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'Jam' });
+    const page = new File([new TextEncoder().encode('<html>not audio</html>')], 'backing.mp3', {
+      type: 'audio/mpeg',
+    });
+    await expect(api.uploadTrack(created.id, page)).rejects.toThrow(/not an MP3/);
+    expect((await api.getPiece(created.id)).tracks).toEqual([]);
+  });
+
   it('saves and removes loops one at a time', async () => {
     const api = createStaticApi();
     const created = await api.createPiece({ title: 'Jam' });
