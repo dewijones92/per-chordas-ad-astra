@@ -262,3 +262,33 @@ test('playing a hard bit’s loop notes the try, so Practise today rests it for 
   await expect(page.getByTestId('piece-card').first()).toBeVisible();
   await expect(item).toHaveCount(0);
 });
+
+test('a file that cannot be removed says why in its row, stays, and can be tried again', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Stuck File');
+  await page.getByText(strings.piece.sections.files).click();
+  const files = page.locator('.file-list');
+  await expect(files.locator('li')).toHaveCount(1);
+  await page.route(`**/api/pieces/${id}/files/*`, (route) =>
+    route.request().method() === 'DELETE'
+      ? route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'disk full' }),
+        })
+      : route.fallback(),
+  );
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await files.getByRole('button', { name: /^Remove / }).click();
+  await expect(page.getByTestId('file-remove-error')).toHaveText(/^❌ Could not remove .*disk full/);
+  await expect(files.locator('li')).toHaveCount(1);
+  await expect(files.getByRole('button', { name: /^Remove / })).toBeEnabled();
+
+  await page.unroute(`**/api/pieces/${id}/files/*`);
+  page.once('dialog', (dialog) => void dialog.accept());
+  await files.getByRole('button', { name: /^Remove / }).click();
+  await expect(files.locator('li')).toHaveCount(0);
+  await expect(page.getByTestId('file-remove-error')).toHaveCount(0);
+});

@@ -1,6 +1,13 @@
 import { Fingering, HardBits } from '@pcaa/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { hardBitsOnMusic, hasFingeringOn, readRemovalFacts } from '../src/piece/file-removal.ts';
+import {
+  hardBitsOnMusic,
+  hasFingeringOn,
+  readRemovalFacts,
+  runRemoval,
+  type RemovalStatus,
+  type RemovalSteps,
+} from '../src/piece/file-removal.ts';
 import { strings } from '../src/strings.ts';
 
 const bit = (id: string) => ({
@@ -102,6 +109,72 @@ describe('the confirmation for removing a music file', () => {
     expect(unknownFingering).toMatch(/could not be checked/);
     expect(confirm('Waltz.mscz', null, null)).toMatch(
       /any hard bits it has .*could not be counted.* and any fingering it has .*could not be checked/,
+    );
+  });
+});
+
+describe('removing a file shows what happens, and why when it fails', () => {
+  const steps = (
+    overrides: Partial<RemovalSteps<string>> = {},
+  ): { seen: RemovalStatus[]; run: () => Promise<string | null> } => {
+    const seen: RemovalStatus[] = [];
+    return {
+      seen,
+      run: () =>
+        runRemoval<string>({
+          file: 'waltz.mscz',
+          ask: () => Promise.resolve('sure?'),
+          confirm: () => true,
+          remove: () => Promise.resolve('the piece without it'),
+          report: (status) => {
+            seen.push(status);
+          },
+          ...overrides,
+        }),
+    };
+  };
+
+  it('checks, removes, then goes quiet, and hands back what the server answered', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const { seen, run } = steps();
+    expect(await run()).toBe('the piece without it');
+    expect(seen).toEqual([{ kind: 'checking' }, { kind: 'removing' }, { kind: 'idle' }]);
+  });
+
+  it('removes nothing and goes quiet when the question is declined', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const remove = vi.fn(() => Promise.resolve('never'));
+    const { seen, run } = steps({ confirm: () => false, remove });
+    expect(await run()).toBeNull();
+    expect(remove).not.toHaveBeenCalled();
+    expect(seen).toEqual([{ kind: 'checking' }, { kind: 'idle' }]);
+  });
+
+  it('says why when the server refuses, and does not throw', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { seen, run } = steps({ remove: () => Promise.reject(new Error('disk full')) });
+    expect(await run()).toBeNull();
+    expect(seen).toEqual([
+      { kind: 'checking' },
+      { kind: 'removing' },
+      { kind: 'failed', why: 'disk full' },
+    ]);
+  });
+
+  it('says why when the question could not even be put, and removes nothing', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const remove = vi.fn(() => Promise.resolve('never'));
+    const { seen, run } = steps({ ask: () => Promise.reject(new Error('offline')), remove });
+    expect(await run()).toBeNull();
+    expect(remove).not.toHaveBeenCalled();
+    expect(seen).toEqual([{ kind: 'checking' }, { kind: 'failed', why: 'offline' }]);
+  });
+
+  it('words the failure with the file and the reason', () => {
+    expect(strings.piece.removeFileFailed('Waltz.mscz', 'disk full')).toBe(
+      '❌ Could not remove “Waltz.mscz”: disk full',
     );
   });
 });
