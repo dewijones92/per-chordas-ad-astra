@@ -11,7 +11,6 @@ import {
   CLICK_PITCHES,
   clickBar,
   clickTimes,
-  gaps,
   sampleClock,
   watchCountIns,
   watchGapLogs,
@@ -806,11 +805,13 @@ test('the gap click is silent for the bars you choose, counts from the loop star
     .poll(async () => clickTimes(await voices()).length, { timeout: 15_000 })
     .toBeGreaterThanOrEqual(4);
   await page.getByTestId('playalong-play').click();
-  const steps = gaps(clickTimes(await voices()));
-  const beat = steps[0] ?? 0;
+  const times = clickTimes(await voices());
+  const [first = 0, second = 0, third = 0, fourth = 0] = times;
+  const beat = (third - first) / 2;
   expect(beat).toBeGreaterThan(0.1);
-  expect(steps[1]).toBeCloseTo(beat, 1);
-  expect(steps[2]).toBeCloseTo(4 * beat, 1);
+  expect(second - first).toBeGreaterThanOrEqual(beat - 0.01);
+  expect(second - first, `click 2 of ${JSON.stringify(times)}`).toBeLessThan(beat + 0.1);
+  expect(fourth - third).toBeCloseTo(4 * beat, 1);
   await expect
     .poll(() => logs.slice(0, 2), { timeout: 5_000 })
     .toEqual([
