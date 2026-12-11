@@ -273,8 +273,12 @@ describe('DataRepo', () => {
   it('removing a score also removes its annotations and bookmarks', async () => {
     const piece = await repo.createPiece({ title: 'Gone' });
     const ref = await repo.addScore(piece.id, 'gone.pdf', new Blob([pdf]));
-    await repo.updatePiece(piece.id, {
-      bookmarks: [{ id: 'b1', name: 'Bridge', score: ref.file, page: 2, y: 100 }],
+    await repo.putBookmark(piece.id, {
+      id: 'b1',
+      name: 'Bridge',
+      score: ref.file,
+      page: 2,
+      y: 100,
     });
     await repo.changeAnnotations(
       piece.id,
@@ -1471,12 +1475,14 @@ describe('DataRepo hard spots', () => {
   async function etude() {
     const piece = await repo.createPiece({ title: 'Etude' });
     const ref = await repo.addScore(piece.id, 'etude.pdf', new Blob([pdf]));
-    await repo.updatePiece(piece.id, {
-      bookmarks: [
-        { id: 'm1', name: 'Bars 17-32', score: ref.file, page: 2, y: 100 },
-        { id: 'm2', name: 'Coda', score: ref.file, page: 3, y: 10 },
-      ],
+    await repo.putBookmark(piece.id, {
+      id: 'm1',
+      name: 'Bars 17-32',
+      score: ref.file,
+      page: 2,
+      y: 100,
     });
+    await repo.putBookmark(piece.id, { id: 'm2', name: 'Coda', score: ref.file, page: 3, y: 10 });
     return piece.id;
   }
   const markOf = async (id: Slug, bookmark: string) => {
@@ -1550,20 +1556,18 @@ describe('DataRepo hard spots', () => {
     expect(pieceFor(wife, await repo.getPiece(id)).bookmarks[0]?.bestBpm).toBe(45);
   });
 
-  it('keeps every tempo when a device saves the whole bookmark list, renamed or reordered', async () => {
+  it('keeps every tempo when a device renames a bookmark, whatever tempo fields it still holds', async () => {
     const id = await etude();
     await repo.putBookmarkTarget(id, 'm1', { targetBpm: 100 }, dewi);
     await repo.putBookmarkBest(id, 'm1', { bpm: 80 }, dewi);
     await repo.putBookmarkBest(id, 'm1', { bpm: 45 }, wife);
     const stored = (await repo.getPiece(id)).bookmarks;
-    const sent = [
-      { ...stored[1]!, name: 'The end' },
-      { ...stored[0]!, name: 'Renamed', targetBpm: 5, bestBpm: 5, best: { wife: 5 } },
-    ];
-    const next = await repo.updatePiece(id, { bookmarks: sent });
-    expect(next.bookmarks.map((b) => b.name)).toEqual(['The end', 'Renamed']);
-    expect(next.bookmarks[1]).toMatchObject({ targetBpm: 100, bestBpm: 80, best: { wife: 45 } });
-    expect(next.bookmarks[0]).not.toHaveProperty('targetBpm');
+    const sent = { ...stored[0]!, name: 'Renamed', targetBpm: 5, bestBpm: 5, best: { wife: 5 } };
+    const next = await repo.putBookmark(id, sent, dewi);
+    expect(next.bookmarks.map((b) => b.name)).toEqual(['Renamed', 'Coda']);
+    expect(next.bookmarks[0]).toMatchObject({ targetBpm: 100, bestBpm: 80 });
+    expect((await repo.getPiece(id)).bookmarks[0]).toMatchObject({ best: { wife: 45 } });
+    expect(next.bookmarks[1]).not.toHaveProperty('targetBpm');
   });
 
   it('serves a piece written before hard spots existed, and a spot writes only its own fields', async () => {

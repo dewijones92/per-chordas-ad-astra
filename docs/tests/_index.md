@@ -442,6 +442,28 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   already recorded is not recorded a second time (the stored one is returned). Red before the fix because every one of
   those reads came from the cache and was written back whole.
 
+**Bookmarks one at a time (11 Dec 2026; ADR 0038 decision 8), written red first:**
+
+- `apps/server/test/data-repo.test.ts` 'DataRepo bookmarks one at a time': a second bookmark added by a device that
+  never saw the first leaves both; one removed by id stays removed when a device that still shows it adds another; removing
+  one that is gone writes nothing; adding an id that exists updates it with no duplicate and keeps the target, the
+  owner's best and the other person's best (a rename that sends old tempo fields cannot change them); a score the piece
+  does not have is refused (422); the answer is the piece as the asker sees it; the whole list is no longer a piece
+  patch. Red before the fix because `putBookmark`/`removeBookmark` did not exist and `updatePiece` took the list.
+- `apps/server/test/http.test.ts`: `POST /api/pieces/:id/bookmarks` and `DELETE …/:bookmark` for two people (200 with
+  the piece, an update by id, a repeat delete is 200 and changes nothing, 422 for a missing score, 400 for a malformed
+  body), and `PATCH` with `bookmarks` is a 400.
+- `packages/shared/test/hard-spots.test.ts`: `PiecePatch` refuses `bookmarks`; `BookmarkMark` strips tempo fields.
+  `slug.test.ts` now uses another field to show `PiecePatch` parses a partial.
+- `apps/web/test/client.test.ts`, `static-backend.test.ts`: the client sends the one bookmark to its own URL
+  (`POST`, `DELETE` with an encoded id) and the browser-only backend does the same through `CoreRepo`.
+- `apps/web/test/drive-stale-writes.test.ts`: on a Google Drive with two devices, a stale device adds its bookmark
+  beside the other's and a bookmark removed meanwhile is not brought back.
+- `e2e/annotate.spec.ts`: two browsers add one bookmark each and both are kept; the browser that still shows a bookmark
+  deleted in the other deletes the second and the first does not come back. Seeds in `e2e/hard-spots.spec.ts` now
+  `POST` each bookmark. Not covered by a unit test: the jump bar's `⏳`/`✅`/`❌` line (`bookmark-status.ts` has no test of
+  its own) and that it does not change the jump bar's height.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 

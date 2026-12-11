@@ -5,8 +5,8 @@ import { strings } from '../apps/web/src/strings.ts';
 const NAME = 'Bars 17-32';
 
 async function bookmarkOnPageThree(page: Page, id: string, file: string): Promise<void> {
-  const saved = await page.request.patch(`/api/pieces/${id}`, {
-    data: { bookmarks: [{ id: 'm1', name: NAME, score: file, page: 3, y: 10 }] },
+  const saved = await page.request.post(`/api/pieces/${id}/bookmarks`, {
+    data: { id: 'm1', name: NAME, score: file, page: 3, y: 10 },
   });
   expect(saved.status()).toBe(200);
   await page.reload();
@@ -124,8 +124,10 @@ test('giving a bookmark a target tempo and recording a best never resizes the pa
     page: (i % 3) + 1,
     y: 10,
   }));
-  const saved = await page.request.patch(`/api/pieces/${id}`, { data: { bookmarks: marks } });
-  expect(saved.status()).toBe(200);
+  for (const mark of marks) {
+    const saved = await page.request.post(`/api/pieces/${id}/bookmarks`, { data: mark });
+    expect(saved.status()).toBe(200);
+  }
   await page.reload();
   await expect(page.getByTestId('plain-bookmark')).toHaveCount(4);
   await expect(page.locator('.page').first()).toBeVisible();

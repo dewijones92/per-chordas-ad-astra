@@ -167,7 +167,6 @@ export const PiecePatch = z
     tracks: z.array(TrackRef),
     music: z.array(MusicRef),
     transposeFile: TransposeFile,
-    bookmarks: z.array(BookmarkMark),
     pinned: z.boolean(),
     source: SourceEdit.nullable(),
     fileSource: FileSourceEdit,

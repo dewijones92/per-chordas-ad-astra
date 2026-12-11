@@ -1,7 +1,6 @@
 import {
   personFromEmail,
   type Bookmark,
-  type BookmarkMark,
   type ColdTry,
   type HandBests,
   type HardBit,
@@ -161,20 +160,4 @@ export function bookmarksFor(person: Person, marks: readonly Bookmark[]): Bookma
 
 export function pieceFor(person: Person, piece: Piece): Piece {
   return { ...piece, bookmarks: bookmarksFor(person, piece.bookmarks) };
-}
-
-export function keepBookmarkTempos(
-  incoming: readonly BookmarkMark[],
-  stored: readonly Bookmark[],
-): Bookmark[] {
-  const have = new Map(stored.map((mark) => [mark.id, mark]));
-  return incoming.map((mark) => {
-    const kept = have.get(mark.id);
-    return {
-      ...mark,
-      ...(kept?.targetBpm === undefined ? {} : { targetBpm: kept.targetBpm }),
-      ...(kept?.bestBpm === undefined ? {} : { bestBpm: kept.bestBpm }),
-      ...(kept?.best === undefined ? {} : { best: kept.best }),
-    };
-  });
 }

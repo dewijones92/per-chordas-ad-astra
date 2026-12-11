@@ -613,7 +613,7 @@ describe('HTTP API with two people', () => {
     expect(hers.pieces[0]?.bits.map((b) => b.bestSpeed)).toEqual([0.8]);
   });
 
-  it('keeps hard spot tempos per person through the bookmark routes, and a whole-list patch keeps them', async () => {
+  it('keeps hard spot tempos per person through the bookmark routes, and renaming one keeps them', async () => {
     const piece = (await (
       await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Etude' })))
     ).json()) as Piece;
@@ -627,7 +627,9 @@ describe('HTTP API with two people', () => {
       { id: 'm1', name: 'Bars 17-32', score: 'etude.pdf', page: 1, y: 10 },
       { id: 'm2', name: 'Coda', score: 'etude.pdf', page: 1, y: 90 },
     ];
-    await app.request(`/api/pieces/${piece.id}`, as(DEWI, send('PATCH', { bookmarks: marks })));
+    for (const mark of marks) {
+      await app.request(`/api/pieces/${piece.id}/bookmarks`, as(DEWI, send('POST', mark)));
+    }
     const route = (mark: string, leaf: string) =>
       `/api/pieces/${piece.id}/bookmarks/${mark}/${leaf}`;
     const read = async (email: string) =>
@@ -650,8 +652,8 @@ describe('HTTP API with two people', () => {
     expect((await read(DEWI))[1]).not.toHaveProperty('targetBpm');
 
     const renamed = await app.request(
-      `/api/pieces/${piece.id}`,
-      as(WIFE, send('PATCH', { bookmarks: [{ ...marks[0], name: 'Renamed' }, marks[1]] })),
+      `/api/pieces/${piece.id}/bookmarks`,
+      as(WIFE, send('POST', { ...marks[0], name: 'Renamed' })),
     );
     expect(renamed.status).toBe(200);
     expect((await read(DEWI))[0]).toMatchObject({ name: 'Renamed', targetBpm: 100, bestBpm: 80 });

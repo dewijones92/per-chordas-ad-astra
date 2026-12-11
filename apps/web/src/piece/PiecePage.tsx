@@ -7,6 +7,7 @@ import {
   newId,
   parseTags,
   SCORE_ACCEPT,
+  type BookmarkMark,
   type PieceView,
   type Piece,
   type PiecePatch,
@@ -57,6 +58,12 @@ import { useAsync } from '../ui/use-async.ts';
 import { useDraft } from '../ui/use-draft.ts';
 import './piece.css';
 import { SourceLine } from './SourceLine.tsx';
+import {
+  BOOKMARK_IDLE,
+  bookmarkStatusText,
+  type BookmarkAction,
+  type BookmarkStatus,
+} from './bookmark-status.ts';
 import { readRemovalFacts } from './file-removal.ts';
 import { holdsSpotData, spotLinkOf, spotsOnScore } from './hard-spots.ts';
 import { SpotControls } from './SpotControls.tsx';
@@ -109,7 +116,6 @@ function FocusBody({ on }: { on: boolean }) {
 function ScoreArea({
   piece,
   file,
-  onPatch,
   onPiece,
   openSpot,
   onSpotOpened,
@@ -118,7 +124,6 @@ function ScoreArea({
 }: {
   piece: Piece;
   file: string;
-  onPatch: (p: PiecePatch) => void;
   onPiece: (next: Piece) => void;
   openSpot: string | null;
   onSpotOpened: () => void;
@@ -277,7 +282,6 @@ function ScoreArea({
         piece={piece}
         file={file}
         tempo={metronome.settings.bpm}
-        onPatch={onPatch}
         onPiece={onPiece}
         onJump={(p) => viewer.current?.goTo(p)}
         getPosition={() => viewer.current?.position() ?? null}
@@ -353,14 +357,12 @@ function RemoveFileButton({
 }
 
 function BookmarkButton({
-  piece,
   file,
-  onPatch,
+  onAdd,
   getPosition,
 }: {
-  piece: Piece;
   file: string;
-  onPatch: (p: PiecePatch) => void;
+  onAdd: (mark: BookmarkMark) => void;
   getPosition: () => { page: number; y: number } | null;
 }) {
   return (
@@ -374,16 +376,12 @@ function BookmarkButton({
         if (!position) return;
         const name = window.prompt(strings.piece.bookmarkPrompt, `Page ${String(position.page)}`);
         if (!name?.trim()) return;
-        const bookmarks = [
-          ...piece.bookmarks,
-          {
-            id: newId(),
-            name: name.trim(),
-            score: file as Piece['bookmarks'][number]['score'],
-            ...position,
-          },
-        ];
-        onPatch({ bookmarks });
+        onAdd({
+          id: newId(),
+          name: name.trim(),
+          score: file as BookmarkMark['score'],
+          ...position,
+        });
       }}
     >
       {strings.piece.bookmark}
@@ -395,7 +393,6 @@ function JumpTargets({
   piece,
   file,
   tempo,
-  onPatch,
   onPiece,
   onJump,
   getPosition,
@@ -403,15 +400,48 @@ function JumpTargets({
   piece: Piece;
   file: string;
   tempo: number;
-  onPatch: (p: PiecePatch) => void;
   onPiece: (next: Piece) => void;
   onJump: (p: { page: number; y: number }) => void;
   getPosition: () => { page: number; y: number } | null;
 }) {
   const marks = piece.bookmarks.filter((b) => b.score === file);
+  const [status, setStatus] = useState<BookmarkStatus>(BOOKMARK_IDLE);
+  const save = (
+    action: BookmarkAction,
+    name: string,
+    bookmark: string,
+    work: () => Promise<Piece>,
+  ) => {
+    console.info('dewidebug bookmark saving', { piece: piece.id, action, bookmark });
+    setStatus({ kind: 'saving', action, name });
+    work().then(
+      (next) => {
+        console.info('dewidebug bookmark saved', {
+          piece: piece.id,
+          action,
+          bookmark,
+          bookmarks: next.bookmarks.length,
+        });
+        onPiece(next);
+        setStatus({ kind: 'done', action, name });
+      },
+      (error: unknown) => {
+        const why = error instanceof Error ? error.message : String(error);
+        console.warn('dewidebug bookmark save failed', { piece: piece.id, action, bookmark, why });
+        setStatus({ kind: 'failed', action, name, why });
+      },
+    );
+  };
+  const statusText = bookmarkStatusText(status);
   return (
     <div className="jump-bar row" aria-label={tips.piece.bookmarks} data-testid="jump-bar">
-      <BookmarkButton piece={piece} file={file} onPatch={onPatch} getPosition={getPosition} />
+      <BookmarkButton
+        file={file}
+        onAdd={(mark) => {
+          save('add', mark.name, mark.id, () => api.addBookmark(piece.id, mark));
+        }}
+        getPosition={getPosition}
+      />
       {marks.length > 0 && <span className="muted">{strings.piece.jumpTo}</span>}
       {marks.map((b) => (
         <span key={b.id} className="jump">
@@ -436,13 +466,22 @@ function JumpTargets({
                 });
                 return;
               }
-              onPatch({ bookmarks: piece.bookmarks.filter((x) => x.id !== b.id) });
+              save('remove', b.name, b.id, () => api.deleteBookmark(piece.id, b.id));
             }}
           >
             ✕
           </button>
         </span>
       ))}
+      {statusText !== null && (
+        <span
+          className={status.kind === 'failed' ? 'error' : 'muted'}
+          role="status"
+          data-testid="bookmark-status"
+        >
+          {statusText}
+        </span>
+      )}
     </div>
   );
 }
@@ -841,7 +880,6 @@ export function PiecePage({ id }: { id: string }) {
                 key={scoreFile}
                 piece={current}
                 file={scoreFile}
-                onPatch={stablePatch}
                 onPiece={(next) => {
                   setData(() => next);
                 }}

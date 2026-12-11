@@ -21,6 +21,7 @@ import {
   sourceOf,
   writeJsonToStore,
   type AnnotationChanges,
+  type BookmarkMark,
   type ColdTry,
   type FileName,
   type FileStore,
@@ -484,6 +485,10 @@ export function createStaticApi() {
         staticStorage.evictFileUrl(id);
         return undefined;
       }),
+    addBookmark: (id: string, mark: BookmarkMark) =>
+      tracked('bookmark', () => runRepo((r) => r.putBookmark(id as Slug, mark))),
+    deleteBookmark: (id: string, bookmark: string) =>
+      tracked('bookmark', () => runRepo((r) => r.removeBookmark(id as Slug, bookmark))),
     putBookmarkTarget: (id: string, bookmark: string, targetBpm: number | null) =>
       tracked('hard spot', () =>
         runRepo((r) => r.putBookmarkTarget(id as Slug, bookmark, { targetBpm })),

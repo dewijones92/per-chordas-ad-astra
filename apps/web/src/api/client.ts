@@ -2,6 +2,7 @@ import {
   Annotations,
   FindImportResponse,
   FindSearchResponse,
+  type BookmarkMark,
   type FoundScore,
   type PdfImportRequest,
   type QuarterTurn,
@@ -125,6 +126,13 @@ const httpApi = {
     tracked('piece', request(`/api/pieces/${enc(id)}`, Piece, jsonInit('PATCH', patch, keepalive))),
   deletePiece: (id: string) =>
     tracked('delete', request(`/api/pieces/${enc(id)}`, z.undefined(), { method: 'DELETE' })),
+  addBookmark: (id: string, mark: BookmarkMark) =>
+    tracked('bookmark', request(`/api/pieces/${enc(id)}/bookmarks`, Piece, jsonInit('POST', mark))),
+  deleteBookmark: (id: string, bookmark: string) =>
+    tracked(
+      'bookmark',
+      request(`/api/pieces/${enc(id)}/bookmarks/${enc(bookmark)}`, Piece, { method: 'DELETE' }),
+    ),
   putBookmarkTarget: (id: string, bookmark: string, targetBpm: number | null) =>
     tracked(
       'hard spot',

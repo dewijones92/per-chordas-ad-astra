@@ -59,9 +59,10 @@ describe('static backend', () => {
     const turned = await api.turnPage(created.id, score.file, 1, 90);
     expect(turned.turns?.['1']).toBe(90);
 
-    await api.patchPiece(created.id, {
-      bookmarks: [{ id: 'bm1', name: 'Bars 5-8', score: score.file, page: 1, y: 40 }],
-    });
+    await api.addBookmark(
+      created.id,
+      BookmarkMark.parse({ id: 'bm1', name: 'Bars 5-8', score: score.file, page: 1, y: 40 }),
+    );
     const aiming = await api.putBookmarkTarget(created.id, 'bm1', 90);
     expect(aiming.bookmarks[0]?.targetBpm).toBe(90);
     const managed = await api.putBookmarkBest(created.id, 'bm1', 60);

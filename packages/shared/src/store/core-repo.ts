@@ -17,6 +17,7 @@ import {
   AnnotationChanges,
   Annotations,
   BookmarkBest,
+  BookmarkMark,
   BookmarkTarget,
   ColdTry,
   emptyAnnotations,
@@ -71,7 +72,6 @@ import {
   bookmarkBestFor,
   coldFor,
   hardBitsFor,
-  keepBookmarkTempos,
   mergeHardBitsFrom,
   pieceFor,
   SOLE_USER,
@@ -351,13 +351,9 @@ export class CoreRepo {
             ? undefined
             : applySourceEdit(current.source, sourceEdit, now.slice(0, 10));
       const today = now.slice(0, 10);
-      const bookmarks = patch.bookmarks
-        ? keepBookmarkTempos(patch.bookmarks, current.bookmarks)
-        : undefined;
       const merged = Piece.parse({
         ...current,
         ...rest,
-        ...(bookmarks ? { bookmarks } : {}),
         ...(transposeFile ? { music } : {}),
         source,
         updatedAt: pinOnly ? current.updatedAt : now,
@@ -962,6 +958,78 @@ export class CoreRepo {
         );
       }
       return this.getHardBits(id, person);
+    });
+  }
+
+  async putBookmark(id: Slug, input: unknown, person: Person = SOLE_USER): Promise<Piece> {
+    const incoming = BookmarkMark.parse(input);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id, FRESH);
+      if (!piece.scores.some((s) => s.file === incoming.score)) {
+        throw new RejectedError(`Unknown score: ${incoming.score}`);
+      }
+      const stored = piece.bookmarks.find((b) => b.id === incoming.id);
+      const changed = stored === undefined ? incoming : { ...stored, ...incoming };
+      if (stored !== undefined && JSON.stringify(stored) === JSON.stringify(changed)) {
+        this.log.debug(
+          { person: person.key, bookmark: incoming.id },
+          'dewidebug repo bookmark not written: it is already exactly that',
+        );
+        return pieceFor(person, piece);
+      }
+      const bookmarks =
+        stored === undefined
+          ? [...piece.bookmarks, changed]
+          : piece.bookmarks.map((b) => (b.id === incoming.id ? changed : b));
+      const next = Piece.parse({ ...piece, bookmarks, updatedAt: this.now().toISOString() });
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.log.info(
+        {
+          person: person.key,
+          owner: person.owner,
+          bookmark: incoming.id,
+          added: stored === undefined,
+          score: incoming.score,
+          page: incoming.page,
+          bookmarks: bookmarks.length,
+        },
+        'dewidebug repo bookmark saved; the other bookmarks are untouched',
+      );
+      this.changes.markDirty(
+        stored === undefined
+          ? `Add bookmark ${quote(incoming.name)} to ${quote(piece.title)}`
+          : `Edit bookmark ${quote(incoming.name)} in ${quote(piece.title)}`,
+      );
+      return pieceFor(person, next);
+    });
+  }
+
+  async removeBookmark(id: Slug, bookmarkId: string, person: Person = SOLE_USER): Promise<Piece> {
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id, FRESH);
+      const mark = piece.bookmarks.find((b) => b.id === bookmarkId);
+      if (!mark) {
+        this.log.info(
+          { person: person.key, bookmark: bookmarkId },
+          'dewidebug repo bookmark not removed: it is not there',
+        );
+        return pieceFor(person, piece);
+      }
+      const bookmarks = piece.bookmarks.filter((b) => b.id !== bookmarkId);
+      const next = Piece.parse({ ...piece, bookmarks, updatedAt: this.now().toISOString() });
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.log.info(
+        {
+          person: person.key,
+          owner: person.owner,
+          bookmark: bookmarkId,
+          hadTempo: mark.targetBpm !== undefined,
+          left: bookmarks.length,
+        },
+        'dewidebug repo bookmark removed',
+      );
+      this.changes.markDirty(`Remove bookmark ${quote(mark.name)} from ${quote(piece.title)}`);
+      return pieceFor(person, next);
     });
   }
 

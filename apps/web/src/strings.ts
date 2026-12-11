@@ -253,6 +253,9 @@ export const strings = {
     spotSaving: (name: string) => `⏳ Saving “${name}”…`,
     spotSaved: (name: string) => `✅ Saved “${name}”`,
     spotFailed: (name: string, why: string) => `❌ Could not save “${name}”: ${why}`,
+    bookmarkRemoving: (name: string) => `⏳ Removing “${name}”…`,
+    bookmarkRemoved: (name: string) => `✅ Removed “${name}”`,
+    bookmarkRemoveFailed: (name: string, why: string) => `❌ Could not remove “${name}”: ${why}`,
     spotNotFaster: (name: string, best: number) =>
       `⚠️ Not faster than your best of ${String(best)} bpm, so “${name}” is unchanged`,
     spotRecord: '📈 I managed…',

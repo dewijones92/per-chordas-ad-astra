@@ -2,7 +2,7 @@
 title: PDF hard spots, a bookmark with a target tempo that feeds Practise today
 status: accepted
 date: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 0038 · PDF hard spots: a bookmark with a target tempo, in Practise today
@@ -22,15 +22,15 @@ that **only a bookmark that has been given a tempo feeds Practise today**; plain
    shared by everyone), `bestBpm` (the owner's, or the sole user's, best) and `best` (everyone else's, keyed by
    `PersonKey`). This is the per-person shape of a hard bit's best speed (ADR 0019). Old `piece.json` files parse
    unchanged and a bookmark with none of the fields is exactly what it was. `BookmarkMark` is the plain shape
-   (`id`, `name`, `score`, `page`, `y`) that `PiecePatch.bookmarks` accepts, so a device can never write a tempo
-   through the whole-list patch.
+   (`id`, `name`, `score`, `page`, `y`) that `POST /api/pieces/:id/bookmarks` accepts (it first said
+   `PiecePatch.bookmarks`; see decision 8), so a device can never write a tempo through it.
 2. **Tempo is written by two raise-only routes, not by the whole list.** `PUT /api/pieces/:id/bookmarks/:bookmark/target`
    (`{ targetBpm }`, `null` makes it a plain bookmark again and keeps the bests) and `.../best` (`{ bpm }`, kept only
    when faster than the asker's own best, refused with 422 when the bookmark has no target). Both run under the piece
    lock, say what changed in the commit message (`Hard spot 'Bars 17-32' up to 60 bpm for wife in 'Etude'`), do not
-   touch `updatedAt` (as for a hard bit), and return the piece as that person sees it. `updatePiece` re-attaches the
-   stored tempo fields by bookmark id when a device saves the whole bookmark list, so renaming, reordering or adding
-   a bookmark from a device that knows only its own person's best loses nobody's numbers (`keepBookmarkTempos`).
+   touch `updatedAt` (as for a hard bit), and return the piece as that person sees it. (This decision first said
+   `updatePiece` re-attached the stored tempo fields when a device saved the whole bookmark list, with
+   `keepBookmarkTempos`; the whole list is gone, decision 8, and so is that function.)
 3. **Each person sees their own best.** Every route that returns a piece goes through `pieceFor(person, piece)`,
    which gives each bookmark the asker's best as `bestBpm` and drops the `best` map, the same filtering as
    `hardBitsFor`. The static build (ADR 0031) runs the same `CoreRepo` as the sole user and has both methods.
@@ -65,6 +65,20 @@ last tried 3 days ago`, or `no best tempo yet, aiming for 100 bpm`. It links to
    day) and raises its best, nothing more. The app does not know how long the spot was practised for, so a session would
    put invented minutes into the log's totals; only real, timed practice is logged. The spot's own "last tried" stamp is
    what Practise today uses, so "last practised" and the streak are unchanged by it (Dewi's decision, 9 Dec 2026).
+
+8. **Bookmarks are added and removed one at a time (11 Dec 2026).** A bookmark used to be saved as the whole list
+   (`PATCH /api/pieces/:id` with `bookmarks`), the same flaw ADR 0019 records for hard bits: a stale device dropped a
+   bookmark another device had added, or brought back one that had been deleted. The whole list is no longer a piece
+   patch (`PiecePatch` has no `bookmarks`; sending one is a 400) and nothing in the app needs it. The routes, in both
+   back ends through the one `CoreRepo`: `POST /api/pieces/:id/bookmarks` (body `BookmarkMark`) adds one, and a body
+   whose id exists **updates that bookmark's name, score, page and position** and keeps its tempo fields, so adding an
+   id twice never duplicates it; `DELETE /api/pieces/:id/bookmarks/:bookmark` removes one by id, and removing one that
+   is already gone is an answer, not an error, and writes nothing. Both run under the piece lock on a fresh read of
+   `piece.json` (ADR 0031 decision 8), return the piece as the asker sees it, and bump `updatedAt` as the list did. A
+   bookmark on a score the piece does not have is refused with 422 (the list never checked). The ✕ asks first only for
+   a hard spot, as before, and the jump bar shows `⏳`, then `✅` or `❌` for an add or a remove, as it does for a tempo.
+   The target and best routes (decision 2) were already per bookmark. There is no route to rename or move a bookmark:
+   no screen does either, and the add of an existing id is the way if one ever does.
 
 ## Consequences
 

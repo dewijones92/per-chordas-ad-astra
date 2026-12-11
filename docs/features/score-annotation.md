@@ -1,7 +1,7 @@
 ---
 title: Score viewer and annotation
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Score viewer and annotation
@@ -32,7 +32,11 @@ belong to the notation, so `Ctrl+Z` never undoes the PDF's marks.
 **Marks from other apps.** The first time a score opens, marks made in other apps (Preview's handwriting, highlights, strike-outs, lines and text boxes) are copied into the app's own drawings, with the same shape, colour and place, and the PDF's copies stop being painted, so each mark shows once and can be selected, moved, erased and undone. The PDF file itself is untouched. If a PDF holds a kind of mark the app cannot convert, it is left exactly as it was. See [ADR 0011](../adr/0011-import-pdf-annotations-as-drawings.md).
 
 **Bookmarks.** "🔖 Bookmark" under the score saves the current page and offset with a name; the jump
-bar scrolls back to it.
+bar scrolls back to it. Each bookmark is added (`POST /api/pieces/:id/bookmarks`) or removed
+(`DELETE /api/pieces/:id/bookmarks/:bookmark`) on its own, never as the whole list, so a second device or browser that
+still shows an old list cannot drop a bookmark someone else added or bring back one that was deleted (11 Dec 2026, ADR
+[0038](../adr/0038-pdf-hard-spots.md) decision 8). The jump bar shows ⏳ then ✅ or ❌ beside the buttons for each add or
+remove.
 
 **Hard spots** (9 Dec 2026, ADR [0038](../adr/0038-pdf-hard-spots.md)). A bookmark becomes a hard spot when it is given a
 target tempo: **🎯 Make a hard spot** asks for the bpm (prefilled with the piece's target tempo or the metronome's), and
@@ -41,7 +45,7 @@ leaving the answer empty later makes it plain again. A hard spot reads `🔥 Bar
 it only if it beats your best. Recording also marks the spot as tried today; it does not add to the practice log, which
 holds only timed practice. Each save shows ⏳, then ✅ or ❌ beside the buttons. The tempo fields are `targetBpm`, `bestBpm` (the owner's) and a
 `best` map (other people's) on the bookmark in `piece.json`; they are written only through
-`PUT /api/pieces/:id/bookmarks/:bookmark/target` and `/best`, so saving the bookmark list from a device never loses them.
+`PUT /api/pieces/:id/bookmarks/:bookmark/target` and `/best`; adding a bookmark again by its id changes only its name and place and keeps them.
 Hard spots feed Practise today ([library](library.md)); plain bookmarks do not.
 
 **Saving.** 800 ms after the last change what changed since the last save is sent (`PATCH`: the marks added or
@@ -51,5 +55,5 @@ keepalive one carries everything not yet confirmed, so a save that then fails ca
 (2 s, 5 s, 15 s, then every 30 s) with a visible "Drawings not saved yet" strip; if the existing drawings could not
 be loaded, drawing is paused (with Retry) so a save can never overwrite them.
 
-Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx` and `hard-spots.ts`, `CoreRepo.putBookmarkTarget/putBookmarkBest`.
+Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `hard-spots.ts` and `bookmark-status.ts`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest`.
 Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`.

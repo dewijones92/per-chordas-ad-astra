@@ -10,7 +10,6 @@ import {
 import {
   bookmarkBestFor,
   bookmarksFor,
-  keepBookmarkTempos,
   personOf,
   pieceFor,
   withBookmarkBest,
@@ -55,8 +54,8 @@ describe('bookmarks written before hard spots existed', () => {
   });
 
   it('are sent by a device as plain bookmarks, whatever tempo fields it still holds', () => {
-    const patch = PiecePatch.parse({ bookmarks: [{ ...plain, targetBpm: 100, bestBpm: 60 }] });
-    expect(patch.bookmarks?.[0]).toEqual(plain);
+    const sent = BookmarkMark.parse({ ...plain, targetBpm: 100, bestBpm: 60, best: { wife: 5 } });
+    expect(sent).toEqual(plain);
   });
 });
 
@@ -98,34 +97,6 @@ describe('a whole bookmark list', () => {
   it('is not a piece patch: bookmarks are added and removed one at a time', () => {
     expect(PiecePatch.safeParse({ bookmarks: [plain] }).success).toBe(false);
     expect(PiecePatch.safeParse({ bookmarks: [] }).success).toBe(false);
-  });
-});
-
-describe('keeping stored tempos when a device sends the whole bookmark list', () => {
-  const stored = [
-    Bookmark.parse({ ...plain, targetBpm: 100, bestBpm: 60, best: { wife: 40 } }),
-    Bookmark.parse({ ...plain, id: 'm2', name: 'Coda' }),
-  ];
-
-  it('re-attaches every tempo field by bookmark id, so a rename or reorder loses nothing', () => {
-    const sent = [
-      { ...plain, id: 'm2', name: 'Coda' },
-      { ...plain, name: 'Renamed' },
-    ];
-    const kept = keepBookmarkTempos(sent, stored);
-    expect(kept[0]).toEqual({ ...plain, id: 'm2', name: 'Coda' });
-    expect(kept[1]).toEqual({
-      ...plain,
-      name: 'Renamed',
-      targetBpm: 100,
-      bestBpm: 60,
-      best: { wife: 40 },
-    });
-  });
-
-  it('gives a new bookmark no tempo, and drops the tempo of one that was removed', () => {
-    const kept = keepBookmarkTempos([{ ...plain, id: 'new' }], stored);
-    expect(kept).toEqual([{ ...plain, id: 'new' }]);
   });
 });
 

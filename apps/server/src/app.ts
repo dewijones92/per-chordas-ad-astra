@@ -163,6 +163,12 @@ export function createApp(deps: AppDeps): Hono {
   api.patch('/pieces/:id', async (c) =>
     c.json(pieceFor(person(c), await repo.updatePiece(slug(c), await c.req.json()))),
   );
+  api.post('/pieces/:id/bookmarks', async (c) =>
+    c.json(await repo.putBookmark(slug(c), await c.req.json(), person(c))),
+  );
+  api.delete('/pieces/:id/bookmarks/:bookmark', async (c) =>
+    c.json(await repo.removeBookmark(slug(c), c.req.param('bookmark'), person(c))),
+  );
   api.put('/pieces/:id/bookmarks/:bookmark/target', async (c) =>
     c.json(
       await repo.putBookmarkTarget(slug(c), c.req.param('bookmark'), await c.req.json(), person(c)),

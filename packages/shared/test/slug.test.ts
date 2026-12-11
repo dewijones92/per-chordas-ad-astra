@@ -32,7 +32,7 @@ describe('schemas', () => {
       updatedAt: '2026-10-07T10:00:00.000Z',
     });
     expect(p).toMatchObject({ tags: [], scores: [], targetBpm: null });
-    expect(PiecePatch.parse({ bookmarks: [] })).toEqual({ bookmarks: [] });
+    expect(PiecePatch.parse({ tags: [] })).toEqual({ tags: [] });
     expect(() => PiecePatch.parse({ id: 'sneaky' })).toThrow();
   });
 });
