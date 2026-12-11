@@ -53,6 +53,14 @@ load failure (`loadError`: nothing to show) from a refresh failure (`error` with
 its error screen only for the first. A refresh that fails is logged (`dewidebug piece refresh failed`); the failed save
 itself is the pill's red `Not saved`, as for every other save.
 
+**Notes, tags and the target tempo retry a failed save** (11 Dec 2026). Their save (`useDraft`) used to forget the edit as
+soon as it was sent, so a failed `PATCH` was never sent again unless the page was left before the next edit. The save
+now returns its promise: on failure the edit stays pending, the field shows `❌ Not saved yet. Trying again.`, and it is
+sent again after the ordinary 0.9 s pause, doubled for each failure in a row (capped at 30 s). A new edit goes back to
+the ordinary pause, leaving the page (or hiding it) still sends the pending edit with keepalive, and the message goes
+when a save works. The piece page's `patchPiece` rejects after it has logged and reloaded; the callers that do not
+need the result (rename, pin, transpose) go through `stablePatch`, which swallows it because the pill already shows it.
+
 If a save lands while a push is being rebased over a newer GitHub copy of the same file, git cannot always put the save
 back; the pill shows `Not committed` with the conflicting files in its tooltip, nothing more is committed (so conflict
 markers never reach the data repo), and the edit waits in `git stash` on the Pi until someone resolves the files, runs

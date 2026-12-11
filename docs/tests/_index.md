@@ -450,6 +450,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   kept is a refresh failure (`error` set, `loadError` null), a first load that fails is a load failure and clears when
   a reload works; end to end, a failed `PATCH` plus a failed reload leaves the piece page, notes field and title in
   place with the pill red, and a later successful save clears the pill.
+- `apps/web/test/use-draft.test.tsx`, `draft-fields.test.tsx` (`docs/features/sync.md`): a draft whose save rejects
+  stays pending and shows failed, is retried after twice the pause, then four times, a later edit goes back to the
+  ordinary pause, leaving the field still flushes with keepalive, and failed clears when a save works; the notes, tags
+  and target tempo fields each show `❌ Not saved yet. Trying again.` and drop it once a retry works.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

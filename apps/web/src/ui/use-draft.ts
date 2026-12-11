@@ -1,11 +1,15 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
+const RETRY_CAP_MS = 30_000;
+
 export function useDraft<T>(
   value: T,
-  save: (value: T, keepalive: boolean) => void,
+  save: (value: T, keepalive: boolean) => Promise<void>,
   delayMs = 900,
-): readonly [T, (next: T) => void] {
+): readonly [T, (next: T) => void, boolean] {
   const [draft, setDraft] = useState(value);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const latest = useRef(draft);
   const pending = useRef(false);
   useLayoutEffect(() => {
@@ -15,18 +19,33 @@ export function useDraft<T>(
   const flush = useEffectEvent((keepalive: boolean) => {
     if (!pending.current) return;
     pending.current = false;
-    save(latest.current, keepalive);
+    Promise.resolve(save(latest.current, keepalive)).then(
+      () => {
+        setFailed(false);
+        setAttempt(0);
+      },
+      (error: unknown) => {
+        pending.current = true;
+        setFailed(true);
+        setAttempt((n) => n + 1);
+        console.warn('dewidebug draft save failed; keeping the edit to try again', {
+          keepalive,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      },
+    );
   });
 
   useEffect(() => {
     if (!pending.current) return;
+    const wait = Math.min(delayMs * 2 ** attempt, RETRY_CAP_MS);
     const timer = window.setTimeout(() => {
       flush(false);
-    }, delayMs);
+    }, wait);
     return () => {
       window.clearTimeout(timer);
     };
-  }, [draft, delayMs]);
+  }, [draft, delayMs, attempt]);
 
   useEffect(() => {
     const onHide = () => {
@@ -46,7 +65,8 @@ export function useDraft<T>(
 
   const change = (next: T) => {
     pending.current = true;
+    setAttempt(0);
     setDraft(next);
   };
-  return [draft, change] as const;
+  return [draft, change, failed] as const;
 }

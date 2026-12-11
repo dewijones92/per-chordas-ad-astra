@@ -264,6 +264,7 @@ export const strings = {
     sessionsTotal: (count: number, total: string) =>
       `📊 ${String(count)} sessions · ${total} in total`,
     targetTempo: '🎯 Target tempo',
+    draftNotSaved: '❌ Not saved yet. Trying again.',
     addTrack: '➕ Add backing track',
     addMusic: '➕ Add MuseScore / MusicXML / MIDI',
     addPdf: '➕ Add PDF',

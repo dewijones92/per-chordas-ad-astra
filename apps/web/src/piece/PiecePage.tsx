@@ -642,8 +642,8 @@ export function PiecePage({ id }: { id: string }) {
   const current = piece.data;
 
   const { setData, reload } = piece;
-  const stablePatch = useCallback(
-    (p: PiecePatch, keepalive = false) => {
+  const patchPiece = useCallback(
+    (p: PiecePatch, keepalive = false): Promise<void> =>
       api.patchPiece(id, p, keepalive).then(
         (next) => {
           setData(() => next);
@@ -651,10 +651,16 @@ export function PiecePage({ id }: { id: string }) {
         (e: unknown) => {
           console.warn('dewidebug piece patch failed', { id, error: String(e) });
           reload();
+          throw e;
         },
-      );
-    },
+      ),
     [id, setData, reload],
+  );
+  const stablePatch = useCallback(
+    (p: PiecePatch, keepalive = false) => {
+      patchPiece(p, keepalive).catch(() => undefined);
+    },
+    [patchPiece],
   );
 
   const loaded = current !== undefined;
@@ -940,7 +946,7 @@ export function PiecePage({ id }: { id: string }) {
             </p>
             <label className="row small-field">
               {strings.piece.targetTempo}
-              <TargetTempoField piece={current} onPatch={stablePatch} />
+              <TargetTempoField piece={current} onPatch={patchPiece} />
             </label>
             <BpmChart points={bestBpmByDay(pieceSessions)} target={current.targetBpm} />
           </Section>
@@ -1022,13 +1028,13 @@ export function PiecePage({ id }: { id: string }) {
           </Section>
 
           <Section title={strings.piece.sections.notes} open={current.notes !== ''}>
-            <NotesEditor piece={current} onPatch={stablePatch} />
+            <NotesEditor piece={current} onPatch={patchPiece} />
           </Section>
 
           <Section title={strings.piece.sections.tags} open={false}>
             <label className="field">
               {strings.newPiece.tags}
-              <TagsField piece={current} onPatch={stablePatch} />
+              <TagsField piece={current} onPatch={patchPiece} />
             </label>
             {lists.length === 0 && <p className="muted">{strings.piece.noSetlists}</p>}
             {lists.map((s) => (
