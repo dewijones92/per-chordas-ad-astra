@@ -16,7 +16,7 @@ import {
 import { RecordingControls } from './RecordingControls.tsx';
 import { useRecorder } from './use-recorder.ts';
 import './looper.css';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 
 const BUCKETS = 480;
 const RATES = [0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 1, 1.1, 1.25];
@@ -155,34 +155,81 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
     : (tracks[0]?.file ?? null);
   const [trackLoop, setTrackLoop] = useState<LoopWindow | null>(saved?.loop ?? null);
   const [showRecording, setShowRecording] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [rate, setRate] = useState(saved?.rate ?? 1);
+  const [recordingLoop, setRecordingLoop] = useState<LoopWindow | null>(null);
+  const [loopError, setLoopError] = useState<string | null>(null);
+  const takeOnScreen = useRef<{ open: boolean; loop: LoopWindow | null; rate: number }>({
+    open: false,
+    loop: null,
+    rate: 1,
+  });
+  const carriedOver = useRef<{ file: string; positionSec: number } | null>(null);
   const recorder = useRecorder({
     pieceId,
     onRecorded: () => {
       setShowRecording(true);
     },
     onKept: (ref) => {
-      setTrackLoop(null);
+      const take = takeOnScreen.current;
+      const positionSec = take.open ? (audioRef.current?.currentTime ?? 0) : 0;
+      console.info('dewidebug looper take kept; carrying its place over to the new track', {
+        file: ref.file,
+        takeShown: take.open,
+        positionSec,
+        loop: take.loop,
+        rate: take.rate,
+      });
       setTrackFile(ref.file);
-      onTrackAdded();
+      if (!take.open) {
+        setTrackLoop(null);
+        onTrackAdded();
+        return;
+      }
+      carriedOver.current = { file: ref.file, positionSec };
+      setTrackLoop(take.loop);
+      const marked = take.loop;
+      if (!marked) {
+        onTrackAdded();
+        return;
+      }
+      api
+        .putLoop(pieceId, ref.file, {
+          id: newId(),
+          name: units.loopName(1),
+          startSec: marked.startSec,
+          endSec: marked.endSec,
+          rate: take.rate,
+        })
+        .then(
+          () => {
+            setLoopError(null);
+          },
+          (e: unknown) => {
+            console.info('dewidebug looper take loop not saved on the new track', {
+              why: String(e),
+            });
+            setLoopError(strings.looper.notSaved(whyOf(e)));
+          },
+        )
+        .then(() => {
+          onTrackAdded();
+        });
     },
   });
   const { recording, keep } = recorder;
   const keptListed = keep.kind === 'saved' && tracks.some((t) => t.file === keep.file);
   const recordingAvailable = recording !== null && !keptListed;
   const openRecording = showRecording && recordingAvailable ? recording : null;
-  const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
-  const [rate, setRate] = useState(saved?.rate ?? 1);
-  const [recordingLoop, setRecordingLoop] = useState<LoopWindow | null>(null);
   const loop = openRecording ? recordingLoop : trackLoop;
   const setLoop = openRecording ? setRecordingLoop : setTrackLoop;
   const [looping, setLooping] = useState(saved?.looping ?? true);
   const loopsKey = `loops:${pieceId}:${tracks.map((t) => t.file).join(',')}`;
   const loopsState = useAsync(() => api.getLoops(pieceId), loopsKey);
   const loops = loopsState.data;
-  const [loopError, setLoopError] = useState<string | null>(null);
   const [mark, setMark] = useState<number | null>(null);
   const trackUrl = useFileUrl(pieceId, trackFile);
   const url = openRecording?.url ?? trackUrl;
@@ -223,6 +270,10 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
   useEffect(() => {
     rememberLater();
   }, [trackFile, rate, loop, looping]);
+
+  useEffect(() => {
+    takeOnScreen.current = { open: openRecording !== null, loop, rate };
+  });
 
   useEffect(() => {
     const onHide = () => {
@@ -363,7 +414,17 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
           setDuration(audio.duration);
           audio.preservesPitch = true;
           audio.playbackRate = rate;
-          if (!restored.current && saved?.track === trackFile && saved.positionSec > 0) {
+          const carried = carriedOver.current;
+          if (carried && carried.file === trackFile) {
+            carriedOver.current = null;
+            audio.currentTime = Math.min(carried.positionSec, Math.max(0, audio.duration - 0.1));
+            setPosition(audio.currentTime);
+            console.info('dewidebug looper opened the kept take at its place', {
+              track: trackFile,
+              at: audio.currentTime,
+              loop,
+            });
+          } else if (!restored.current && saved?.track === trackFile && saved.positionSec > 0) {
             audio.currentTime = Math.min(saved.positionSec, Math.max(0, audio.duration - 0.1));
             setPosition(audio.currentTime);
             console.info('dewidebug looper resumed', {
@@ -480,7 +541,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
               onClick={() => {
                 const name = window.prompt(
                   strings.looper.namePrompt,
-                  `Loop ${String(savedLoops.length + 1)}`,
+                  units.loopName(savedLoops.length + 1),
                 );
                 if (!name) return;
                 saveLoop({ id: newId(), name, startSec: loop.startSec, endSec: loop.endSec, rate });

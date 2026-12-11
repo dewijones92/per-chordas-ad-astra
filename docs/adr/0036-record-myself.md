@@ -34,6 +34,15 @@ key presses; this records sound.
    The recorder tells the session through the session bridge (`unkeptTake`, the same app-level channel Play-along uses),
    so nothing is drilled through the app. Next on the last item (it opens nothing), End, and leaving the piece any other
    way (the back link, a typed address, a reload) keep the behaviour above, with no dialog.
+
+   **Keeping carries the take's place over (11 Dec 2026).** Keeping used to clear the A-B loop marked on the take and
+   open the new track at the start, so the stretch being practised was lost at the moment it was kept. When the take is
+   the source on screen, the new track now opens with the same loop, at the playhead the take had, and the loop is
+   saved on the new track through the per-loop route (ADR 0041), named `Loop 1` at the speed the looper was at. If
+   no loop was marked only the playhead is carried; if the take was not the source on screen (another source was
+   chosen while it uploaded) the new track opens as before, at the start with no loop. A failed save of that loop shows
+   the looper's usual `❌` line and the loop is still set, only unsaved. This is an interpretation of "carry the loop
+   and position over"; saving the loop is the part that was not asked for by name.
 4. **One at a time.** Recording is refused while one is running; a new recording replaces an unkept one only once it has
    finished successfully, so a refused microphone loses nothing.
 5. **Saved as WAV, not as the browser's format.** `MediaRecorder` writes WebM or MP4 with no duration or seek index
@@ -61,7 +70,8 @@ key presses; this records sound.
 
 - Loops cannot be saved on an unkept recording, since `loops.json` is keyed by track; the Save loop button is disabled
   with a tooltip saying to keep it first. The loop window itself works, and each source keeps its own: switching to a
-  track and back clears the recording's loop, not the track's.
+  track and back clears the recording's loop, not the track's. Keeping the recording moves its loop to the new track
+  and saves it there (decision 3).
 - The browser's own recorder decides the codec it records in. The WAV conversion needs `decodeAudioData` to accept it,
   which every browser that has `MediaRecorder` does.
 - Decoded audio is held in memory while converting: a 13 minute take is about 100 MB of 48 kHz floats for a moment.

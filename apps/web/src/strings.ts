@@ -1166,6 +1166,7 @@ export const units = {
     bpm: (best: number, target: number) => `best ${String(best)} of ${String(target)} bpm`,
   },
   seconds: (n: number) => `${String(n)} s`,
+  loopName: (n: number) => `Loop ${String(n)}`,
   bestRight: (percent: number) => `Right ${String(percent)}%`,
   bestLeft: (percent: number) => `Left ${String(percent)}%`,
   bestBoth: (percent: number) => `Both ${String(percent)}%`,

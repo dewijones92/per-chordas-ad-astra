@@ -1191,6 +1191,10 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   nothing is kept, while each of the five types is taken with its own signature; in the looper a failed decode, a 404, an
   audio element error and a refused `play()` each show `❌` in `looper-track-error` and drop the loading hint, a later
   play that works clears the play message, and a track that loads and plays shows nothing.
+- `e2e/record-myself.spec.ts` (first test; `docs/features/looper.md`, ADR 0036): with a loop marked on a take and the
+  playhead about 60% in, keeping it opens the new track with the same loop shown, the playhead near where the take
+  was, one saved loop on the track in the list and `loops.json` holding it as `Loop 1` at the take's speed (red before:
+  the loop was cleared and the track opened at the start).
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

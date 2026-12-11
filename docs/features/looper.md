@@ -44,7 +44,9 @@ updated: 2026-12-11
 - **A timed Practise today session's Next asks first** (11 Dec 2026, ADR 0036 decision 3, ADR 0039 decision 13) when a
   take is recording or has not been kept, and stays on the item on no. Leaving the piece any other way still throws the
   take away with no dialog.
-- Saved loops need a track, so **Save loop** is disabled for an unkept take until it is kept.
+- Saved loops need a track, so **Save loop** is disabled for an unkept take until it is kept. **Keep as a track** carries
+  the take's A-B loop and playhead over (11 Dec 2026): the new track opens with that loop, where the take was, and the
+  loop is saved on it as `Loop 1` at the current speed; with no loop marked only the playhead moves.
 - The take is converted to 16-bit mono 32 kHz WAV before playback (the browser's WebM has no duration or seek index),
   so a kept take is about 64 KB a second and recording stops by itself at 13 minutes (the 50 MB track limit). A
   background tab throttles the timer that shows the countdown (Chrome can run it once a minute), so the limit is also
