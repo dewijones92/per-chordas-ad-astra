@@ -1611,3 +1611,112 @@ describe('DataRepo hard spots', () => {
     expect((await repo.getTodayFacts(dewi)).pieces).toEqual([]);
   });
 });
+
+describe('DataRepo bookmarks one at a time', () => {
+  let cleanup: () => Promise<void>;
+  let changes: RecordingChanges;
+  let repo: DataRepo;
+  const dewi = personOf('dewi@example.com', 'dewi');
+  const wife = personOf('wife@example.com', 'dewi');
+  const mark = (id: string, name: string, page = 1) => ({
+    id,
+    name,
+    score: 'etude.pdf',
+    page,
+    y: 10,
+  });
+
+  beforeEach(async () => {
+    let dir: string;
+    ({ path: dir, cleanup } = await tempDir());
+    changes = new RecordingChanges();
+    repo = new DataRepo({ dir, changes, log: silentLog });
+  });
+  afterEach(async () => cleanup());
+
+  async function etude() {
+    const piece = await repo.createPiece({ title: 'Etude' });
+    await repo.addScore(piece.id, 'etude.pdf', new Blob([pdf]));
+    return piece.id;
+  }
+  const idsOf = async (id: Slug) => (await repo.getPiece(id)).bookmarks.map((b) => b.id);
+
+  it('keeps both bookmarks when a device that never saw the first adds a second', async () => {
+    const id = await etude();
+    await repo.putBookmark(id, mark('a', 'Intro'), dewi);
+    const next = await repo.putBookmark(id, mark('b', 'Coda', 3), dewi);
+    expect(next.bookmarks.map((b) => b.id)).toEqual(['a', 'b']);
+    expect(await idsOf(id)).toEqual(['a', 'b']);
+    expect(changes.descriptions.at(-1)).toBe("Add bookmark 'Coda' to 'Etude'");
+  });
+
+  it('removes one bookmark by id, and a device that still shows it cannot bring it back by adding another', async () => {
+    const id = await etude();
+    await repo.putBookmark(id, mark('a', 'Intro'), dewi);
+    await repo.putBookmark(id, mark('b', 'Coda'), dewi);
+    const left = await repo.removeBookmark(id, 'a', dewi);
+    expect(left.bookmarks.map((b) => b.id)).toEqual(['b']);
+    expect(changes.descriptions.at(-1)).toBe("Remove bookmark 'Intro' from 'Etude'");
+    await repo.putBookmark(id, mark('c', 'Bridge'), dewi);
+    expect(await idsOf(id)).toEqual(['b', 'c']);
+  });
+
+  it('writes nothing when the bookmark to remove is already gone', async () => {
+    const id = await etude();
+    await repo.putBookmark(id, mark('a', 'Intro'), dewi);
+    await repo.removeBookmark(id, 'a', dewi);
+    const writes = changes.descriptions.length;
+    const again = await repo.removeBookmark(id, 'a', dewi);
+    expect(again.bookmarks).toEqual([]);
+    expect(changes.descriptions).toHaveLength(writes);
+  });
+
+  it('treats adding an id that exists as an update: no duplicate, and the tempos stay', async () => {
+    const id = await etude();
+    await repo.putBookmark(id, mark('a', 'Intro'), dewi);
+    await repo.putBookmarkTarget(id, 'a', { targetBpm: 100 }, dewi);
+    await repo.putBookmarkBest(id, 'a', { bpm: 80 }, dewi);
+    await repo.putBookmarkBest(id, 'a', { bpm: 45 }, wife);
+    const next = await repo.putBookmark(id, { ...mark('a', 'Renamed', 2), y: 99 }, dewi);
+    expect(next.bookmarks).toHaveLength(1);
+    expect(next.bookmarks[0]).toMatchObject({
+      id: 'a',
+      name: 'Renamed',
+      page: 2,
+      y: 99,
+      targetBpm: 100,
+      bestBpm: 80,
+    });
+    expect((await repo.getPiece(id)).bookmarks[0]).toMatchObject({ best: { wife: 45 } });
+    expect(changes.descriptions.at(-1)).toBe("Edit bookmark 'Renamed' in 'Etude'");
+    const writes = changes.descriptions.length;
+    await repo.putBookmark(id, { ...mark('a', 'Renamed', 2), y: 99 }, dewi);
+    expect(changes.descriptions).toHaveLength(writes);
+  });
+
+  it('refuses a bookmark on a score the piece does not have, and a malformed one', async () => {
+    const id = await etude();
+    await expect(
+      repo.putBookmark(id, { ...mark('a', 'Intro'), score: 'ghost.pdf' }, dewi),
+    ).rejects.toBeInstanceOf(RejectedError);
+    await expect(repo.putBookmark(id, { id: 'a', name: '' }, dewi)).rejects.toThrow();
+    expect(await idsOf(id)).toEqual([]);
+  });
+
+  it('answers with the piece as the asker sees it', async () => {
+    const id = await etude();
+    await repo.putBookmark(id, mark('a', 'Intro'), dewi);
+    await repo.putBookmarkTarget(id, 'a', { targetBpm: 100 }, dewi);
+    await repo.putBookmarkBest(id, 'a', { bpm: 80 }, dewi);
+    await repo.putBookmarkBest(id, 'a', { bpm: 45 }, wife);
+    const hers = await repo.putBookmark(id, mark('b', 'Coda'), wife);
+    expect(hers.bookmarks[0]).toMatchObject({ id: 'a', bestBpm: 45 });
+    expect(hers.bookmarks[0]).not.toHaveProperty('best');
+  });
+
+  it('no longer takes the whole list as a piece patch', async () => {
+    const id = await etude();
+    await expect(repo.updatePiece(id, { bookmarks: [mark('a', 'Intro')] })).rejects.toThrow();
+    expect(await idsOf(id)).toEqual([]);
+  });
+});

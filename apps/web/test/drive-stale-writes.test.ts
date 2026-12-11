@@ -120,12 +120,10 @@ describe('CoreRepo over Google Drive decides on what Drive holds now', () => {
     const { laptop, phone } = twoDevices();
     const piece = await laptop.repo.createPiece({ title: 'Etude' });
     const score = await laptop.repo.addScore(piece.id, 'etude.pdf', PDF);
-    await laptop.repo.updatePiece(piece.id, { bookmarks: [mark('y', score.file)] });
+    await laptop.repo.putBookmark(piece.id, mark('y', score.file));
     await phone.repo.getPiece(piece.id);
 
-    await laptop.repo.updatePiece(piece.id, {
-      bookmarks: [mark('y', score.file), mark('x', score.file)],
-    });
+    await laptop.repo.putBookmark(piece.id, mark('x', score.file));
     await phone.repo.putBookmarkTarget(piece.id, 'y', { targetBpm: 90 });
 
     laptop.store.clearCache();
@@ -133,6 +131,26 @@ describe('CoreRepo over Google Drive decides on what Drive holds now', () => {
     expect(stored.bookmarks.map((b) => [b.id, b.targetBpm])).toEqual([
       ['y', 90],
       ['x', undefined],
+    ]);
+  });
+
+  it('keeps both bookmarks when two devices add one each, and does not bring back one removed meanwhile', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Etude' });
+    const score = await laptop.repo.addScore(piece.id, 'etude.pdf', PDF);
+    await laptop.repo.putBookmark(piece.id, mark('y', score.file));
+    await phone.repo.getPiece(piece.id);
+
+    await laptop.repo.putBookmark(piece.id, mark('x', score.file));
+    await phone.repo.putBookmark(piece.id, mark('z', score.file));
+    await laptop.repo.removeBookmark(piece.id, 'y');
+    await phone.repo.putBookmark(piece.id, mark('w', score.file));
+
+    laptop.store.clearCache();
+    expect((await laptop.repo.getPiece(piece.id)).bookmarks.map((b) => b.id)).toEqual([
+      'x',
+      'z',
+      'w',
     ]);
   });
 

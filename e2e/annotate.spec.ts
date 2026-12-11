@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createPiece, eventuallyInRemote, remoteLog, waitForGitHub } from './support/helpers.ts';
+import { tips } from '../apps/web/src/strings.ts';
 
 interface Doc {
   pages: Record<string, { kind: string; text?: string; glyph?: string }[]>;
@@ -104,6 +105,44 @@ test('a bookmark is saved and jumps back to its page', async ({ page }) => {
       timeout: 5000,
     })
     .toBeGreaterThan(300);
+});
+
+test('bookmarks from two browsers are kept one at a time, and a browser that still shows a deleted one cannot bring it back', async ({
+  browser,
+  page,
+}) => {
+  const id = await createPiece(page, 'Two Browsers');
+  await expect(page.locator('.page')).toHaveCount(3);
+  const laptop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const other = await laptop.newPage();
+  await other.goto(`/piece/${id}`);
+  await expect(other.locator('.page')).toHaveCount(3);
+  await page.waitForTimeout(800);
+
+  const add = async (who: Page, name: string) => {
+    who.once('dialog', (d) => void d.accept(name));
+    await who.getByTestId('add-bookmark').click();
+    await expect(
+      who.getByTestId('jump-bar').getByRole('button', { name, exact: true }),
+    ).toBeVisible();
+  };
+  const stored = async () =>
+    (
+      (await (await page.request.get(`/api/pieces/${id}`)).json()) as {
+        bookmarks: { name: string }[];
+      }
+    ).bookmarks.map((b) => b.name);
+
+  await add(page, 'First');
+  await add(other, 'Second');
+  await expect.poll(stored).toEqual(['First', 'Second']);
+
+  await page.getByRole('button', { name: tips.piece.deleteBookmark('First') }).click();
+  await expect.poll(stored).toEqual(['Second']);
+
+  await other.getByRole('button', { name: tips.piece.deleteBookmark('Second') }).click();
+  await expect.poll(stored).toEqual([]);
+  await laptop.close();
 });
 
 test('a long score only draws the pages near the screen, and redraws them on the way back', async ({

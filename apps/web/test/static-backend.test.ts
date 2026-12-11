@@ -1,4 +1,4 @@
-import { emptyResume } from '@pcaa/shared';
+import { BookmarkMark, emptyResume } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../src/api/errors.ts';
 import { createStaticApi, staticStorage } from '../src/storage/static-backend.ts';
@@ -16,6 +16,23 @@ describe('static backend', () => {
     for (const p of await api.listPieces()) {
       await api.deletePiece(p.id);
     }
+  });
+
+  it('adds and removes bookmarks one at a time', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'Prelude' });
+    const pdf = new File([new TextEncoder().encode('%PDF-1.4\nbody')], 'prelude.pdf', {
+      type: 'application/pdf',
+    });
+    const score = await api.uploadScore(created.id, pdf);
+    const mark = (id: string, name: string) =>
+      BookmarkMark.parse({ id, name, score: score.file, page: 1, y: 5 });
+    await api.addBookmark(created.id, mark('a', 'Intro'));
+    const two = await api.addBookmark(created.id, mark('b', 'Coda'));
+    expect(two.bookmarks.map((b) => b.id)).toEqual(['a', 'b']);
+    const left = await api.deleteBookmark(created.id, 'a');
+    expect(left.bookmarks.map((b) => b.id)).toEqual(['b']);
+    expect((await api.getPiece(created.id)).bookmarks.map((b) => b.id)).toEqual(['b']);
   });
 
   it('implements the full ApiClient contract locally without a server', async () => {

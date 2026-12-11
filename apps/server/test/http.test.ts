@@ -673,6 +673,58 @@ describe('HTTP API with two people', () => {
     expect(missing.status).toBe(404);
   });
 
+  it('adds and removes bookmarks one at a time, and no longer takes the whole list', async () => {
+    const piece = (await (
+      await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Etude' })))
+    ).json()) as Piece;
+    const upload = await app.request(`/api/pieces/${piece.id}/scores`, {
+      method: 'POST',
+      headers: { 'x-file-name': 'etude.pdf' },
+      body: makePdf(['Etude']),
+    });
+    expect(upload.status).toBe(201);
+    const base = `/api/pieces/${piece.id}/bookmarks`;
+    const mark = (id: string, name: string) => ({
+      id,
+      name,
+      score: 'etude.pdf',
+      page: 1,
+      y: 10,
+    });
+    const read = async () =>
+      ((await (await app.request(`/api/pieces/${piece.id}`, as(DEWI))).json()) as Piece).bookmarks;
+
+    const first = await app.request(base, as(DEWI, send('POST', mark('a', 'Intro'))));
+    expect(first.status).toBe(200);
+    expect(((await first.json()) as Piece).bookmarks.map((b) => b.id)).toEqual(['a']);
+    const second = await app.request(base, as(WIFE, send('POST', mark('b', 'Coda'))));
+    expect(((await second.json()) as Piece).bookmarks.map((b) => b.id)).toEqual(['a', 'b']);
+    const again = await app.request(base, as(DEWI, send('POST', mark('a', 'Intro again'))));
+    expect(again.status).toBe(200);
+    expect((await read()).map((b) => b.name)).toEqual(['Intro again', 'Coda']);
+
+    const removed = await app.request(`${base}/a`, as(DEWI, { method: 'DELETE' }));
+    expect(removed.status).toBe(200);
+    expect(((await removed.json()) as Piece).bookmarks.map((b) => b.id)).toEqual(['b']);
+    const gone = await app.request(`${base}/a`, as(DEWI, { method: 'DELETE' }));
+    expect(gone.status).toBe(200);
+    expect((await read()).map((b) => b.id)).toEqual(['b']);
+
+    const noScore = await app.request(
+      base,
+      as(DEWI, send('POST', { ...mark('c', 'Ghost'), score: 'ghost.pdf' })),
+    );
+    expect(noScore.status).toBe(422);
+    const malformed = await app.request(base, as(DEWI, send('POST', { id: 'c' })));
+    expect(malformed.status).toBe(400);
+    const wholeList = await app.request(
+      `/api/pieces/${piece.id}`,
+      as(DEWI, send('PATCH', { bookmarks: [mark('z', 'Whole')] })),
+    );
+    expect(wholeList.status).toBe(400);
+    expect((await read()).map((b) => b.id)).toEqual(['b']);
+  });
+
   async function pieceWithTwoFiles(): Promise<string> {
     const piece = (await (
       await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Two Files' })))

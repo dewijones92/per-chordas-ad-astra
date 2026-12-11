@@ -1,3 +1,4 @@
+import { BookmarkMark } from '@pcaa/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError, AuthExpiredError } from '../src/api/client.ts';
 import { saves } from '../src/sync/saves.ts';
@@ -102,6 +103,24 @@ describe('api client', () => {
     const call = vi.mocked(fetch).mock.calls[0];
     expect(call?.[0]).toBe('/api/pieces/romanza/hard-bits/a%20b.mscz/b1/cold');
     expect(call?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify(cold) });
+  });
+
+  it('adds and removes a bookmark by its own id, never sending the whole list', async () => {
+    respond(200, piece);
+    const mark = BookmarkMark.parse({
+      id: 'm 1',
+      name: 'Bars 17-32',
+      score: 'a-b.pdf',
+      page: 2,
+      y: 10,
+    });
+    await api.addBookmark('romanza', mark);
+    await api.deleteBookmark('romanza', 'm 1');
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls[0]?.[0]).toBe('/api/pieces/romanza/bookmarks');
+    expect(calls[0]?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify(mark) });
+    expect(calls[1]?.[0]).toBe('/api/pieces/romanza/bookmarks/m%201');
+    expect(calls[1]?.[1]).toMatchObject({ method: 'DELETE' });
   });
 
   it('detects expired sign-in from 401, opaque redirect, 302, or HTML sign-in page', async () => {

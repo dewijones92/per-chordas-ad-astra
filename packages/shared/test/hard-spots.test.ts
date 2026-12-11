@@ -94,6 +94,13 @@ describe('hard spot bests per person', () => {
   });
 });
 
+describe('a whole bookmark list', () => {
+  it('is not a piece patch: bookmarks are added and removed one at a time', () => {
+    expect(PiecePatch.safeParse({ bookmarks: [plain] }).success).toBe(false);
+    expect(PiecePatch.safeParse({ bookmarks: [] }).success).toBe(false);
+  });
+});
+
 describe('keeping stored tempos when a device sends the whole bookmark list', () => {
   const stored = [
     Bookmark.parse({ ...plain, targetBpm: 100, bestBpm: 60, best: { wife: 40 } }),
