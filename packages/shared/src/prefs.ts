@@ -33,6 +33,40 @@ export const SpeedTrainer = z.object({
   maxBpm: z.number().min(1).max(1000),
 });
 export type SpeedTrainer = z.infer<typeof SpeedTrainer>;
+export const TRAINER_STEP_MIN = 1;
+export const TRAINER_STEP_MAX = 40;
+export const TRAINER_EVERY_MIN = 1;
+export const TRAINER_EVERY_MAX = 64;
+export const DEFAULT_SPEED_TRAINER: SpeedTrainer = {
+  enabled: false,
+  stepBpm: 5,
+  everyBars: 4,
+  maxBpm: 160,
+};
+
+const wholeWithin = (value: unknown, min: number, max: number, fallback: number): number =>
+  typeof value === 'number' && Number.isFinite(value)
+    ? Math.min(max, Math.max(min, Math.round(value)))
+    : fallback;
+
+export function clampTrainer(trainer: { [K in keyof SpeedTrainer]?: unknown }): SpeedTrainer {
+  return {
+    enabled: trainer.enabled === true,
+    stepBpm: wholeWithin(
+      trainer.stepBpm,
+      TRAINER_STEP_MIN,
+      TRAINER_STEP_MAX,
+      DEFAULT_SPEED_TRAINER.stepBpm,
+    ),
+    everyBars: wholeWithin(
+      trainer.everyBars,
+      TRAINER_EVERY_MIN,
+      TRAINER_EVERY_MAX,
+      DEFAULT_SPEED_TRAINER.everyBars,
+    ),
+    maxBpm: wholeWithin(trainer.maxBpm, MIN_BPM, MAX_BPM, DEFAULT_SPEED_TRAINER.maxBpm),
+  };
+}
 
 export const GAP_MIN_BARS = 1;
 export const GAP_MAX_BARS = 16;

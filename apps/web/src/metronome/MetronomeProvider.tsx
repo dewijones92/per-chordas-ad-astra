@@ -8,12 +8,18 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { MetronomeSettings as SettingsSchema, type MetronomeSave } from '@pcaa/shared';
+import {
+  clampTrainer,
+  MetronomeSettings as SettingsSchema,
+  type MetronomeSave,
+} from '@pcaa/shared';
 import { api } from '../api/client.ts';
+import { saves } from '../sync/saves.ts';
 import { MetronomeEngine } from './engine.ts';
 import { clampBpm, type MetronomeSettings, type Tick } from './scheduler.ts';
 import { loadSettings, reconcile, saveSettings, type StampedSettings } from './settings-store.ts';
 import { tapTempo } from './tap-tempo.ts';
+import { units } from '../strings.ts';
 import { shortcutOf } from '../ui/shortcuts.ts';
 
 export interface MetronomeApi {
@@ -53,8 +59,16 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
   const getEngine = () => (engine.current ??= new MetronomeEngine());
 
   const push = useCallback((save: MetronomeSave, keepalive: boolean) => {
-    if (!SettingsSchema.safeParse(save.settings).success) {
-      console.warn('dewidebug metronome settings out of range; kept in this browser only', save);
+    const checked = SettingsSchema.safeParse(save.settings);
+    if (!checked.success) {
+      const why = checked.error.issues
+        .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+        .join('; ');
+      console.warn('dewidebug metronome settings out of range; kept in this browser only', {
+        why,
+        save,
+      });
+      saves.fail('metronome', units.settingsOutOfRange(why));
       return;
     }
     unsent.current = null;
@@ -147,7 +161,12 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
 
   const update = useCallback((patch: Partial<MetronomeSettings>) => {
     setHeld((h) => ({
-      settings: { ...h.settings, ...patch, bpm: clampBpm(patch.bpm ?? h.settings.bpm) },
+      settings: {
+        ...h.settings,
+        ...patch,
+        bpm: clampBpm(patch.bpm ?? h.settings.bpm),
+        trainer: clampTrainer(patch.trainer ?? h.settings.trainer),
+      },
       at: Math.max(Date.now(), h.at + 1),
       origin: 'user',
     }));

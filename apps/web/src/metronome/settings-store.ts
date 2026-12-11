@@ -1,4 +1,5 @@
 import {
+  clampTrainer,
   GapClick,
   Groove,
   MetronomeSound,
@@ -25,11 +26,15 @@ function normalise(raw: unknown): MetronomeSettings {
     ...base.gap,
     ...(storedGap !== null && typeof storedGap === 'object' ? storedGap : {}),
   });
+  const storedTrainer: unknown = parsed.trainer;
   return {
     ...base,
     ...parsed,
     bpm: clampBpm(typeof parsed.bpm === 'number' ? parsed.bpm : base.bpm),
-    trainer: { ...base.trainer, ...parsed.trainer },
+    trainer: clampTrainer({
+      ...base.trainer,
+      ...(storedTrainer !== null && typeof storedTrainer === 'object' ? storedTrainer : {}),
+    }),
     sound: MetronomeSound.catch(base.sound).parse(parsed.sound),
     groove: Groove.catch(base.groove).parse(parsed.groove),
     gap: gap.success ? gap.data : base.gap,

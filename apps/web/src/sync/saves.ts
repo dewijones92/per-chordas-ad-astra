@@ -33,6 +33,12 @@ function createSaves() {
       if (snapshot.authExpired === authExpired) return;
       emit({ ...snapshot, authExpired });
     },
+    fail: (label: string, message: string): void => {
+      console.info('dewidebug save failed', { label, message, authExpired: false });
+      failed.delete(label);
+      failed.set(label, `Could not save ${label}: ${message}`);
+      emit({ ...snapshot, lastError: newestFailure(), lastSettledAt: Date.now() });
+    },
     track: async <T>(label: string, promise: Promise<T>): Promise<T> => {
       emit({ ...snapshot, inFlight: snapshot.inFlight + 1 });
       try {

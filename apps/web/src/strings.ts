@@ -1027,6 +1027,9 @@ export const tips = {
     gap: 'Play the click for some bars, then leave it silent for some, over and over, so you keep the time yourself; the beats keep moving while it is quiet',
     gapPlay: 'How many bars the click plays',
     gapMute: 'How many bars the click is silent',
+    trainerStep: 'How many bpm the speed trainer adds each time',
+    trainerEvery: 'How many bars pass between each step',
+    trainerUpTo: 'The tempo the speed trainer stops at',
     groove: 'The drum pattern; picking one sets the beats per bar to match',
     grooves: {
       rock: 'Kick on 1 and 3, snare on 2 and 4, in four',
@@ -1183,6 +1186,7 @@ export const units = {
   semitone: 'semitone',
   semitones: 'semitones',
   moreWarnings: (count: number) => ` (+${String(count)})`,
+  settingsOutOfRange: (why: string) => `these settings are out of range (${why})`,
   bpm: 'bpm',
   plusBpm: '+bpm',
   everyBars: 'every bars',

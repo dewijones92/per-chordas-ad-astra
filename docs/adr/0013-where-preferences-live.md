@@ -2,7 +2,7 @@
 title: Metronome settings in the data repo; view preferences in the resume state
 status: accepted
 date: 2026-10-14
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # 0013 · Where preferences live
@@ -52,6 +52,12 @@ commit for every zoom step and noise in the data repo's history, which the spec 
   Play-along's gap
   (`clickGap`) is a per-file play-along preference in the resume state, per person. Both are the `GapClick` shape and
   both call `gapSilent`, so a sounding or silent bar means the same thing on either side.
+
+- **🚂 Speed trainer limits** (11 Dec 2026): +1 to 40 bpm, every 1 to 64 bars, a ceiling of 20 to 400 bpm, exported once from
+  `packages/shared/src/prefs.ts` (`TRAINER_STEP_MIN/MAX`, `TRAINER_EVERY_MIN/MAX`, `MIN_BPM/MAX_BPM`) and enforced by
+  `clampTrainer` wherever settings are made or read. The stored schema keeps accepting 1 to 1000 for each number, on
+  purpose: the old boxes let a value up to 1000 through, so a file already in the data repo may hold one, and a tighter
+  schema would refuse to read it. A push the schema does refuse is shown in the sync pill, not only logged.
 
 ## Consequences
 

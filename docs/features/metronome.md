@@ -1,7 +1,7 @@
 ---
 title: Metronome
 status: shipped
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # Metronome
@@ -14,7 +14,16 @@ updated: 2026-12-04
   shuffled at triplets) and 🌴 Bossa nova. Picking a groove sets the beats per bar to its own meter; changing the
   beats afterwards is fine and the groove cycles by its own length. Accent 1 lifts the bar's first beat, and the
   speed trainer works as before. The choice and groove are saved in `settings.json` like the rest.
-- **Speed trainer**: +N bpm every M bars up to a ceiling, applied from the bar it changes on.
+- **Speed trainer**: +N bpm every M bars up to a ceiling, applied from the bar it changes on. Its three numbers have
+  limits in one place, `packages/shared/src/prefs.ts`: +1 to 40 bpm, every 1 to 64 bars, a ceiling of 20 to 400 bpm
+  (11 Dec 2026). The step and bars boxes are the shared `CountInput` (a typed number is pulled into the range, an emptied
+  box is ignored); the ceiling box settles on leaving it (`clampOn="blur"`), so 150 can be typed digit by digit without
+  the first digit jumping to 20. They used to be raw inputs that turned anything into a number, so 5000 produced
+  settings the schema refuses; the provider then dropped every push with a console warning only, and nothing synced.
+  Now `clampTrainer` holds a trainer to the limits wherever one is made (the boxes, the provider's `update`, and
+  `normalise` when settings are read, so a bad stored one heals), and a push the schema still refuses shows in the sync
+  pill as `Not saved` (`Could not save metronome: these settings are out of range (…)`) until a metronome save works. The
+  stored schema itself still accepts 1 to 1000 for each, so a settings file written before this is never refused.
 - **🤫 Gap click** (4 Dec 2026): the click, or the drums, play for N bars (1–16) and go silent for M (1–16), over and
   over, counted from the bar you pressed Start at, so you have to keep the time yourself. Off by default, two on and
   two off when ticked; saved in `settings.json` as `gap` with the other settings. The ticks keep coming while it is

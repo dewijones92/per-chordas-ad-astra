@@ -466,6 +466,13 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   whose save failed is kept and handed out again once (ahead of newer minutes, never twice, with its own file's name even
   when a file switch cut it off, and without making the idle rule fire); on the piece page the first `POST` on page hide
   is failed, the next page hide sends the same session again, and a third and the unmount send nothing more.
+- `packages/shared/test/speed-trainer.test.ts`, `apps/web/test/settings-store.test.ts`, `count-input.test.tsx`,
+  `metronome-panel.test.tsx`, `metronome-provider-push.test.tsx` (`docs/features/metronome.md`, ADR 0013): the trainer
+  limits are accepted by the schema at both ends and inside what a stored file may hold, `clampTrainer` pulls each
+  field in and falls back to the default for junk, a stored bad trainer heals on load; `CountInput` clamps as typed by
+  default and, with `clampOn="blur"`, lets a wide-range number be typed digit by digit and settles it on blur; the
+  trainer boxes clamp (5000 to 40, 100 bars to 64, 9999 to 400 on blur) and ignore an emptied box; a push the schema
+  refuses is a `Could not save metronome` pill state that a later metronome save clears.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

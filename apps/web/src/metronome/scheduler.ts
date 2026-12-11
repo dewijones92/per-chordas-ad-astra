@@ -1,5 +1,6 @@
 import {
   DEFAULT_GAP_CLICK,
+  DEFAULT_SPEED_TRAINER,
   gapSilent,
   MAX_BPM,
   MIN_BPM,
@@ -35,7 +36,7 @@ export const defaultSettings = (): MetronomeSettings => ({
   beatsPerBar: 4,
   subdivision: 1,
   accentFirstBeat: true,
-  trainer: { enabled: false, stepBpm: 5, everyBars: 4, maxBpm: 160 },
+  trainer: { ...DEFAULT_SPEED_TRAINER },
   sound: 'click',
   groove: 'rock',
   gap: { ...DEFAULT_GAP_CLICK },

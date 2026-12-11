@@ -3,8 +3,13 @@ import {
   GAP_MIN_BARS,
   GROOVES,
   METRONOME_SOUNDS,
+  TRAINER_EVERY_MAX,
+  TRAINER_EVERY_MIN,
+  TRAINER_STEP_MAX,
+  TRAINER_STEP_MIN,
   type GapClick,
   type Groove,
+  type SpeedTrainer,
 } from '@pcaa/shared';
 import { MAX_BPM, MIN_BPM, silentBarOf } from './scheduler.ts';
 import { useMetronome } from './MetronomeProvider.tsx';
@@ -30,6 +35,10 @@ export function MetronomePanel({ compact = false }: { compact?: boolean }) {
       enabled: next.enabled,
     });
     m.update({ gap: next });
+  };
+  const setTrainer = (next: SpeedTrainer) => {
+    console.info('dewidebug metronome trainer', next);
+    m.update({ trainer: next });
   };
 
   return (
@@ -208,49 +217,41 @@ export function MetronomePanel({ compact = false }: { compact?: boolean }) {
           <div className="row trainer-fields">
             <label className="field">
               {units.plusBpm}
-              <input
-                className="input mini"
-                type="number"
-                min={1}
-                max={40}
+              <CountInput
                 value={settings.trainer.stepBpm}
-                onChange={(e) => {
-                  m.update({
-                    trainer: { ...settings.trainer, stepBpm: Number(e.target.value) || 1 },
-                  });
+                min={TRAINER_STEP_MIN}
+                max={TRAINER_STEP_MAX}
+                label={tips.metronome.trainerStep}
+                testId="metronome-trainer-step"
+                onChange={(stepBpm) => {
+                  setTrainer({ ...settings.trainer, stepBpm });
                 }}
               />
             </label>
             <label className="field">
               {units.everyBars}
-              <input
-                className="input mini"
-                type="number"
-                min={1}
-                max={64}
+              <CountInput
                 value={settings.trainer.everyBars}
-                onChange={(e) => {
-                  m.update({
-                    trainer: { ...settings.trainer, everyBars: Number(e.target.value) || 1 },
-                  });
+                min={TRAINER_EVERY_MIN}
+                max={TRAINER_EVERY_MAX}
+                label={tips.metronome.trainerEvery}
+                testId="metronome-trainer-every"
+                onChange={(everyBars) => {
+                  setTrainer({ ...settings.trainer, everyBars });
                 }}
               />
             </label>
             <label className="field">
               {units.upTo}
-              <input
-                className="input mini"
-                type="number"
+              <CountInput
+                value={settings.trainer.maxBpm}
                 min={MIN_BPM}
                 max={MAX_BPM}
-                value={settings.trainer.maxBpm}
-                onChange={(e) => {
-                  m.update({
-                    trainer: {
-                      ...settings.trainer,
-                      maxBpm: Number(e.target.value) || settings.bpm,
-                    },
-                  });
+                clampOn="blur"
+                label={tips.metronome.trainerUpTo}
+                testId="metronome-trainer-max"
+                onChange={(maxBpm) => {
+                  setTrainer({ ...settings.trainer, maxBpm });
                 }}
               />
             </label>
