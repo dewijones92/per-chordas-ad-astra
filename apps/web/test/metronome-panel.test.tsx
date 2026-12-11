@@ -22,7 +22,7 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
 import { MetronomePanel } from '../src/metronome/MetronomePanel.tsx';
 import { units } from '../src/strings.ts';
 
-const field = (label: string) => screen.getByLabelText(label) as HTMLInputElement;
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
 const type = (label: string, text: string) => {
   fireEvent.change(field(label), { target: { value: text } });
 };

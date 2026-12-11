@@ -52,9 +52,7 @@ describe('the piece target tempo field', () => {
       await type(value);
 
       expect(onPatch).not.toHaveBeenCalled();
-      expect(screen.getByTestId('target-bpm-status')).toHaveTextContent(
-        strings.piece.tempoInvalid,
-      );
+      expect(screen.getByTestId('target-bpm-status')).toHaveTextContent(strings.piece.tempoInvalid);
     },
   );
 

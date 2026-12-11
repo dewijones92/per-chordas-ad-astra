@@ -12,11 +12,7 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
 
 import { TrackRef } from '@pcaa/shared';
 import type { MicRecordingHandlers } from '../src/looper/mic-recording.ts';
-import {
-  useRecorder,
-  type RecorderDeps,
-  type RecorderState,
-} from '../src/looper/use-recorder.ts';
+import { useRecorder, type RecorderDeps, type RecorderState } from '../src/looper/use-recorder.ts';
 import { useSessionBridge, type SessionBridge } from '../src/practice/session-bridge.ts';
 import {
   SessionCard,

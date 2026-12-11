@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createPiece } from './support/helpers.ts';
+import { strings } from '../apps/web/src/strings.ts';
 
 test('a failed save whose reload fails too keeps the piece page, and says the save failed', async ({
   page,
@@ -26,8 +27,7 @@ test('a failed save whose reload fails too keeps the piece page, and says the sa
   await page.waitForTimeout(500);
 
   await expect(page.getByTestId('piece-title')).toBeVisible();
-  await expect(page.getByTestId('piece-notes')).toBeVisible();
-  await expect(page.locator('.piece-missing')).toHaveCount(0);
+  await expect(page.getByText(strings.piece.sections.notes)).toBeVisible();  await expect(page.locator('.piece-missing')).toHaveCount(0);
   await expect(page.getByTestId('sync-pill')).toHaveAttribute('data-tone', 'error');
 
   broken = false;

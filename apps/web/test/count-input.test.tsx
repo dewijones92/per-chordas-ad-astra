@@ -33,7 +33,7 @@ function Harness({
   );
 }
 
-const input = () => screen.getByTestId('count') as HTMLInputElement;
+const input = () => screen.getByTestId<HTMLInputElement>('count');
 const type = (text: string) => {
   fireEvent.change(input(), { target: { value: text } });
 };
