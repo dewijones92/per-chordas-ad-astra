@@ -158,3 +158,42 @@ it('starts them when the piece reaches its end', async () => {
   expect(events.some((event) => event.kind === 'ended')).toBe(true);
   player.dispose();
 });
+
+it('shares one preparation between calls made while it is still loading', async () => {
+  const player = await newPlayer(30);
+  const first = player.prepare();
+  const second = player.prepare();
+  const third = player.prepare();
+  expect(second).toBe(first);
+  expect(third).toBe(first);
+  await Promise.all([first, second, third]);
+
+  await vi.waitFor(() => {
+    expect(sampleEvents().at(-1)).toEqual({ kind: 'samples', loaded: 6, total: 6 });
+  });
+  expect(sampleEvents()).toEqual([
+    { kind: 'samples', loaded: 2, total: 6 },
+    { kind: 'samples', loaded: 6, total: 6 },
+  ]);
+  expect(sampleFiles()).toEqual(ALL_FILES);
+  await player.prepare();
+  expect(sampleEvents()).toHaveLength(2);
+  player.dispose();
+});
+
+it('says once that the samples are unavailable when calls overlap, and tries again on the next call', async () => {
+  const working = fetch;
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+  const player = await newPlayer(30);
+  await Promise.all([player.prepare(), player.prepare()]);
+  expect(sampleEvents()).toEqual([
+    { kind: 'samples', loaded: 0, total: 0, error: 'Error: offline' },
+  ]);
+
+  vi.stubGlobal('fetch', working);
+  await player.prepare();
+  await vi.waitFor(() => {
+    expect(sampleFiles()).toEqual(ALL_FILES);
+  });
+  player.dispose();
+});
