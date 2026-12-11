@@ -120,6 +120,31 @@ export function musicHeadProblem(name: string, head: Uint8Array): RejectedError 
   return text.startsWith('<') ? null : new RejectedError(`That .${ext} file is not XML`);
 }
 
+const ascii = (head: Uint8Array, from: number, to: number): string =>
+  String.fromCharCode(...head.subarray(from, to));
+
+const AUDIO_HEADS: Record<string, { label: string; matches: (head: Uint8Array) => boolean }> = {
+  mp3: {
+    label: 'an MP3',
+    matches: (head) =>
+      ascii(head, 0, 3) === 'ID3' || (head[0] === 0xff && ((head[1] ?? 0) & 0xe0) === 0xe0),
+  },
+  m4a: { label: 'an M4A', matches: (head) => ascii(head, 4, 8) === 'ftyp' },
+  ogg: { label: 'an Ogg', matches: (head) => ascii(head, 0, 4) === 'OggS' },
+  wav: {
+    label: 'a WAV',
+    matches: (head) => ascii(head, 0, 4) === 'RIFF' && ascii(head, 8, 12) === 'WAVE',
+  },
+  flac: { label: 'a FLAC', matches: (head) => ascii(head, 0, 4) === 'fLaC' },
+};
+
+export function audioHeadProblem(name: string, head: Uint8Array): RejectedError | null {
+  const ext = extensionOf(name);
+  const rule = AUDIO_HEADS[ext];
+  if (!rule || rule.matches(head)) return null;
+  return new RejectedError(`That .${ext} file is not ${rule.label} audio file`);
+}
+
 export function scoreHeadProblem(head: Uint8Array): RejectedError | null {
   return new TextDecoder().decode(head.subarray(0, 5)) === '%PDF-'
     ? null
@@ -463,6 +488,7 @@ export class CoreRepo {
     return this.addFile(id, originalName, source, 'tracks', {
       maxBytes: MAX_TRACK_BYTES,
       tooLarge,
+      checkHead: (head) => audioHeadProblem(originalName, head),
     });
   }
 

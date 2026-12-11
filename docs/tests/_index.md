@@ -1185,6 +1185,12 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - `e2e/annotate.spec.ts` ('drawings survive failed saves…', `docs/features/score-annotation.md`): the first page's
   bounding box is the same before any drawing, while the `Drawings not saved yet` strip shows and after the save works
   and the strip is gone (red before: the strip was a paragraph in the column and the page shrank while it showed).
+- `apps/server/test/data-repo.test.ts`, `http.test.ts`, `apps/web/test/static-backend.test.ts`,
+  `looper-failures.test.tsx` (`docs/features/looper.md`): a track whose bytes are not the audio its name says (text as
+  `.mp3`, an MP3 as `.wav`, `.ogg`, `.flac` or `.m4a`, an empty file) is refused naming the type, 422 over HTTP, and
+  nothing is kept, while each of the five types is taken with its own signature; in the looper a failed decode, a 404, an
+  audio element error and a refused `play()` each show `❌` in `looper-track-error` and drop the loading hint, a later
+  play that works clears the play message, and a track that loads and plays shows nothing.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

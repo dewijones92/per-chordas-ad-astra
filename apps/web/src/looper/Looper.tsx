@@ -28,36 +28,49 @@ interface Props {
   onTrackAdded: () => void;
 }
 
+const whyOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 async function decodePeaks(url: string): Promise<Float32Array> {
-  const bytes = await (await fetch(url)).arrayBuffer();
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
+  const bytes = await response.arrayBuffer();
   const ctx = new OfflineAudioContext(1, 1, 22_050);
   const audio = await ctx.decodeAudioData(bytes);
   console.info('dewidebug looper waveform decoded', { url, seconds: Math.round(audio.duration) });
   return computePeaks(audio.getChannelData(0), BUCKETS);
 }
 
-function usePeaks(url: string | null): Float32Array | null {
-  const [result, setResult] = useState<{ url: string; peaks: Float32Array } | null>(null);
+interface Peaks {
+  peaks: Float32Array | null;
+  failure: string | null;
+}
+
+function usePeaks(url: string | null): Peaks {
+  const [result, setResult] = useState<{ url: string } & Peaks>();
   useEffect(() => {
     if (!url) return;
     const state = { cancelled: false };
     decodePeaks(url).then(
       (peaks) => {
-        if (!state.cancelled) setResult({ url, peaks });
+        if (!state.cancelled) setResult({ url, peaks, failure: null });
       },
       (e: unknown) => {
         console.warn('dewidebug looper waveform decode failed', { url, error: String(e) });
+        if (!state.cancelled) {
+          setResult({ url, peaks: null, failure: strings.looper.trackFailed(whyOf(e)) });
+        }
       },
     );
     return () => {
       state.cancelled = true;
     };
   }, [url]);
-  return result?.url === url ? result.peaks : null;
+  return result?.url === url ? result : { peaks: null, failure: null };
 }
 
 function Waveform({
   peaks,
+  failed,
   duration,
   position,
   loop,
@@ -65,6 +78,7 @@ function Waveform({
   onSelect,
 }: {
   peaks: Float32Array | null;
+  failed: boolean;
   duration: number;
   position: number;
   loop: LoopWindow | null;
@@ -124,7 +138,9 @@ function Waveform({
         />
       )}
       <div className="playhead" style={{ left: pct(position) }} />
-      {!peaks && <span className="waveform-hint muted">{strings.looper.loadingWaveform}</span>}
+      {!peaks && !failed && (
+        <span className="waveform-hint muted">{strings.looper.loadingWaveform}</span>
+      )}
     </div>
   );
 }
@@ -170,7 +186,13 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
   const [mark, setMark] = useState<number | null>(null);
   const trackUrl = useFileUrl(pieceId, trackFile);
   const url = openRecording?.url ?? trackUrl;
-  const peaks = usePeaks(url);
+  const waveform = usePeaks(url);
+  const [mediaProblem, setMediaProblem] = useState<{ url: string; text: string } | null>(null);
+  const [playProblem, setPlayProblem] = useState<{ url: string; text: string } | null>(null);
+  const trackProblem =
+    (mediaProblem?.url === url ? mediaProblem.text : null) ??
+    waveform.failure ??
+    (playProblem?.url === url ? playProblem.text : null);
   const wraps = useRef(0);
   const restored = useRef(false);
   const lastSaved = useRef(0);
@@ -256,13 +278,24 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
     if (a) a.currentTime = sec;
     setPosition(sec);
   };
+  const startPlayback = (a: HTMLAudioElement) => {
+    a.play().then(
+      () => {
+        setPlayProblem(null);
+      },
+      (e: unknown) => {
+        console.warn('dewidebug looper play refused', { url, why: String(e) });
+        setPlayProblem({ url, text: strings.looper.playFailed(whyOf(e)) });
+      },
+    );
+  };
   const toggle = () => {
     const a = audio();
     if (!a) return;
     if (a.paused) {
       if (looping && loop && (a.currentTime < loop.startSec || a.currentTime >= loop.endSec))
         a.currentTime = loop.startSec;
-      void a.play();
+      startPlayback(a);
     } else a.pause();
   };
   const savedLoops = openRecording || !trackFile ? [] : (loops?.tracks[trackFile] ?? []);
@@ -342,6 +375,18 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
           }
           restored.current = true;
         }}
+        onError={(e) => {
+          const why = e.currentTarget.error?.message ?? '';
+          console.warn('dewidebug looper audio element error', {
+            url,
+            code: e.currentTarget.error?.code ?? null,
+            why,
+          });
+          setMediaProblem({
+            url,
+            text: why ? strings.looper.trackFailed(why) : strings.looper.trackFailedUnknown,
+          });
+        }}
         onPlay={() => {
           setPlaying(true);
         }}
@@ -354,7 +399,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
           if (looping && loop) {
             audio.currentTime = loop.startSec;
             wraps.current += 1;
-            void audio.play();
+            startPlayback(audio);
             console.info('dewidebug looper wrapped at the end of the track', { loop });
             return;
           }
@@ -362,7 +407,8 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
         }}
       />
       <Waveform
-        peaks={peaks}
+        peaks={waveform.peaks}
+        failed={waveform.failure !== null}
         duration={duration}
         position={position}
         loop={loop}
@@ -456,6 +502,11 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
         )}
       </div>
       <RecordingControls recorder={recorder} />
+      {trackProblem && (
+        <p className="error" role="alert" data-testid="looper-track-error">
+          {trackProblem}
+        </p>
+      )}
       {(loopError ?? loopsState.error) && (
         <p className="error" data-testid="looper-error">
           {loopError ?? strings.looper.loadFailed(loopsState.error ?? '')}{' '}

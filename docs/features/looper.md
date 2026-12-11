@@ -6,7 +6,16 @@ updated: 2026-12-11
 
 # Slow-down looper
 
-- Upload backing tracks (MP3, M4A, OGG, WAV, FLAC; up to 50 MB) per piece.
+- Upload backing tracks (MP3, M4A, OGG, WAV, FLAC; up to 50 MB) per piece. The file's first bytes must be what its
+  name says (`ID3` or an MPEG frame sync for MP3, `ftyp` at byte 4 for M4A, `OggS`, `RIFF…WAVE`, `fLaC`), as scores and
+  music files are checked, so a web page or an empty file called `.mp3` is refused with
+  `That .mp3 file is not an MP3 audio file` (422) and nothing is stored (11 Dec 2026). An MP3 that starts with junk or
+  padding before its first frame is refused too; re-save it from an audio editor.
+- **A track that cannot be used says so** (11 Dec 2026): a track the server cannot send, a file the browser cannot
+  decode, an error from the audio element and a `play()` the browser refuses each show a red `❌` line under the
+  controls (`looper-track-error`) with the reason, instead of a waveform that says it is loading for ever or a Play
+  button that does nothing. The waveform's loading hint goes away when the decode failed. A play that works clears a
+  refused-play message; changing source clears them all.
 - Speeds 50–125% with pitch preserved by the browser ([ADR 0007](../adr/0007-native-pitch-preserving-playback.md)).
 - A waveform (decoded once, 480 peaks): click to seek, drag to select a loop. Or press **A** then **B**
   while playing. Loops wrap on the next animation frame. **🔁 Loop** (the same switch as Play-along's) turns
