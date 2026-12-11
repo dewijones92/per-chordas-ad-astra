@@ -168,6 +168,51 @@ describe('resume store', () => {
     expect(readResume().lastPath?.path).toBe('/tools');
   });
 
+  it.each([
+    ['the server refuses it', () => Promise.resolve(new Response('', { status: 502 })), '502'],
+    ['the server cannot be reached', () => Promise.reject(new Error('offline')), 'offline'],
+  ])('tells the sync pill the place is not synced when %s, and clears it when a push works', async (_when, fail, why) => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const fetchMock = vi.fn(fail as () => Promise<Response>);
+    vi.stubGlobal('fetch', fetchMock);
+    rememberPath('/piece/a');
+
+    flushResume();
+    await vi.waitFor(() => {
+      expect(saves.getSnapshot().placeError).toEqual(expect.stringContaining(why));
+    });
+    expect(saves.getSnapshot().lastError).toBeNull();
+
+    fetchMock.mockImplementation(() => Promise.resolve(new Response('{}')));
+    flushResume();
+    await vi.waitFor(() => {
+      expect(saves.getSnapshot().placeError).toBeNull();
+    });
+  });
+
+  it('leaves an expired sign-in to its own handling, not as an unsynced place', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+    flushResume();
+    await vi.waitFor(() => {
+      expect(saves.getSnapshot().placeError).toBeNull();
+    });
+    saves.setAuthExpired(false);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('', { status: 401 }))),
+    );
+    flushResume();
+    await vi.waitFor(() => {
+      expect(saves.getSnapshot().authExpired).toBe(true);
+    });
+    expect(saves.getSnapshot().placeError).toBeNull();
+    saves.setAuthExpired(false);
+  });
+
   it('marks sign-in expired when /api/resume returns the sign-in HTML page', async () => {
     vi.stubGlobal(
       'fetch',

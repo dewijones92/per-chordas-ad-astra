@@ -15,7 +15,13 @@ const status = (over: Partial<SyncStatus> = {}): SyncStatus => ({
   nextRetryAt: null,
   ...over,
 });
-const idle = { inFlight: 0, lastError: null, lastSettledAt: 0, authExpired: false };
+const idle = {
+  inFlight: 0,
+  lastError: null,
+  lastSettledAt: 0,
+  authExpired: false,
+  placeError: null,
+};
 
 describe('describeSync', () => {
   it('reports the strongest problem first', () => {
@@ -33,6 +39,19 @@ describe('describeSync', () => {
     expect(describeSync(idle, status(), false).tone).toBe('offline');
     expect(describeSync({ ...idle, inFlight: 1 }, status(), true).text).toBe(strings.sync.saving);
     expect(describeSync(idle, null, true).text).toBe(strings.sync.checking);
+  });
+
+  it('shows a place that could not be sent as a quiet pill, below every real problem', () => {
+    const unsent = { ...idle, placeError: '502 Bad Gateway' };
+    const quiet = describeSync(unsent, status(), true);
+    expect(quiet).toMatchObject({ tone: 'pi', text: strings.sync.placeNotSynced });
+    expect(quiet.text.startsWith('📍')).toBe(true);
+    expect(quiet.detail).toContain('502 Bad Gateway');
+    expect(describeSync({ ...unsent, lastError: 'boom' }, status(), true).tone).toBe('error');
+    expect(describeSync({ ...unsent, authExpired: true }, status(), true).tone).toBe('auth');
+    expect(describeSync(unsent, status(), false).tone).toBe('offline');
+    expect(describeSync({ ...unsent, inFlight: 1 }, status(), true).text).toBe(strings.sync.saving);
+    expect(describeSync(idle, status(), true).text).toBe(strings.sync.github);
   });
 
   it('maps every server phase to a pill', () => {
