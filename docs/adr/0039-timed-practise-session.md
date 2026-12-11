@@ -55,6 +55,8 @@ real, timed practice is logged).
 7. **`➕ 2 more minutes` counts from the moment it is pressed**, not from when the item started, so a chime left for ten
    minutes does not re-fire at once. Pressed before the time is up it adds two minutes to what is left. The extra time is
    for this item only; the next item gets the minutes setting again.
+   (11 Dec 2026) Pressed after time was up, it folds the minutes the countdown ran into the item's spent time and starts
+   a fresh two-minute countdown from the press, so the wait at the chime is never counted (decision 12).
 8. **Where it shows, and what stays put.** On a piece the session card is the first block of the dock, under the
    Play-along bar and above the Metronome section; the score area is not touched, so nothing appears or vanishes above
    the score and no Play-along control row gains a line. On every other page a small card is fixed to the bottom right
@@ -71,6 +73,9 @@ real, timed practice is logged).
     Play-along's own logging when the piece is left. The summary (`✅ 3 of 5 items · ⏱️ 14 min`) counts items finished
     with Next, or with End after the time was up, and the minutes the countdown ran. It is on screen only and is never
     written to the practice log, which would put invented minutes into the totals.
+    (11 Dec 2026, a bug against this decision: the minutes were counted from the start of the item to the press of
+    Next or End, so the wait at `⏰ Time’s up` was counted, and a five minute item left for a quarter of an hour
+    showed 15 min. Each item now adds at most the length of its countdown, and an extension adds only what it gave.)
 
 13. **Next asks before it throws away an unkept recorded take** (11 Dec 2026, Dewi: "sensible decisions"; an exception
     to ADR 0036 decision 3's "no confirmation on leaving"). Next opens another page and unmounts the piece, which

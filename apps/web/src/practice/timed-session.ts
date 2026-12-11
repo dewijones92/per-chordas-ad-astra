@@ -102,20 +102,21 @@ export function settle(state: SessionState): SessionState {
 
 export function extend(state: SessionState, now: number): SessionState {
   if (state.phase === 'summary') return state;
-  const base =
-    state.phase === 'running'
-      ? state.allowedMs
-      : Math.max(state.allowedMs, now - state.itemStartedAt);
+  if (state.phase === 'running') {
+    return { ...state, allowedMs: state.allowedMs + EXTRA_MINUTES * MINUTE_MS, expiredAt: null };
+  }
   return {
     ...state,
     phase: 'running',
-    allowedMs: base + EXTRA_MINUTES * MINUTE_MS,
+    itemStartedAt: now,
+    allowedMs: EXTRA_MINUTES * MINUTE_MS,
+    spentMs: spentOn(state, now),
     expiredAt: null,
   };
 }
 
 function spentOn(state: SessionState, now: number): number {
-  return state.spentMs + Math.max(0, now - state.itemStartedAt);
+  return state.spentMs + Math.min(Math.max(0, now - state.itemStartedAt), state.allowedMs);
 }
 
 export function nextItem(state: SessionState, now: number): SessionState {

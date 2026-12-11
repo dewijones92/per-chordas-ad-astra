@@ -66,7 +66,9 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   time is up it chimes (three rising clicks from the metronome's click sound) and waits; if Play-along is looping it
   lets the current pass finish and then pauses. The card then offers **➡️ Next item**, **➕ 2 more minutes** (from the
   moment it is pressed) and **⏹️ End session**; nothing opens by itself. The last item, or End, shows a short summary,
-  `✅ 3 of 5 items · ⏱️ 14 min`. The card is the first block of a piece's side dock and a small fixed card on other
+  `✅ 3 of 5 items · ⏱️ 14 min`, the minutes being those each countdown ran (the wait after a chime is not counted;
+  11 Dec 2026). Next asks first when a recorded take has not been kept as a track, because opening the next item throws
+  it away (ADR [0036](../adr/0036-record-myself.md)). The card is the first block of a piece's side dock and a small fixed card on other
   pages, so the score area never changes; a session survives moving between pages (opening another piece keeps it
   counting) but not a reload. Time is checked every 250 ms and at once when a hidden tab becomes visible again, so a
   chime due while the tab was in the background sounds as it comes back. It logs nothing itself: real practice time is logged as ever by the timer and Play-along, and the summary

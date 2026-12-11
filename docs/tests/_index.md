@@ -466,6 +466,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   whose save failed is kept and handed out again once (ahead of newer minutes, never twice, with its own file's name even
   when a file switch cut it off, and without making the idle rule fire); on the piece page the first `POST` on page hide
   is failed, the next page hide sends the same session again, and a third and the unmount send nothing more.
+- `apps/web/test/timed-session.test.ts`, `timed-session-provider.test.tsx` (ADR 0039 decision 12): Next and End after
+  Time's up, or while a looping pass is let finish, count only the minutes the countdown ran; each extension adds only
+  what it gave however late it was pressed; the summary on screen shows 6 min, not 16, for a five minute item left
+  waiting and a one minute one.
 - `packages/shared/test/speed-trainer.test.ts`, `apps/web/test/settings-store.test.ts`, `count-input.test.tsx`,
   `metronome-panel.test.tsx`, `metronome-provider-push.test.tsx` (`docs/features/metronome.md`, ADR 0013): the trainer
   limits are accepted by the schema at both ends and inside what a stored file may hold, `clampTrainer` pulls each
