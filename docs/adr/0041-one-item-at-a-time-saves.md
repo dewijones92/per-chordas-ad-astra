@@ -27,7 +27,8 @@ track's whole loop list.
    404 on an add and a quiet answer on a remove. The commit says what happened: `Add 'Etude' to setlist 'Warm-ups'`.
 2. **Creating, renaming, deleting and reordering setlists stay whole-document saves** (`PUT /api/setlists`). They are
    about the setlists themselves, not one membership, and the library is the only screen that does them. Reordering is
-   the one that could drop another device's change; it is left as it was and noted in the backlog.
+   the one that could drop another device's change; it is left as it was, and is the next thing to give a per-item route
+   if it ever bites.
 3. **One helper for every screen that changes a membership.** `useSetlistMembership` (`apps/web/src/setlists`) is used
    by the piece page's tick and the library card's remove. It shows the change at once, shows `⏳ Adding to “Warm-ups”…`,
    then `✅`, or on a refusal puts back only that one change (a removal goes back where it was) and shows `❌` with the
