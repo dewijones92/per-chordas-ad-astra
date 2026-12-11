@@ -793,6 +793,62 @@ describe('HTTP API with two people', () => {
     expect(await members()).toEqual([alpha, gamma]);
   });
 
+  it('saves and removes loops one at a time by id, and no longer takes a track whole', async () => {
+    const piece = (await (
+      await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Jam' })))
+    ).json()) as Piece;
+    const upload = await app.request(`/api/pieces/${piece.id}/tracks`, {
+      method: 'POST',
+      headers: { 'x-file-name': 'backing.wav' },
+      body: new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0, 0, 0, 0]),
+    });
+    expect(upload.status).toBe(201);
+    const base = `/api/pieces/${piece.id}/loops/backing.wav`;
+    const loop = (id: string, name: string) => ({ id, name, startSec: 2, endSec: 4, rate: 0.75 });
+    const read = async () =>
+      (
+        (await (await app.request(`/api/pieces/${piece.id}/loops`, as(DEWI))).json()) as {
+          tracks: Record<string, { id: string; name: string }[]>;
+        }
+      ).tracks['backing.wav']?.map((l) => `${l.id}:${l.name}`);
+
+    const first = await app.request(base, as(DEWI, send('POST', loop('a', 'Intro'))));
+    expect(first.status).toBe(200);
+    expect(
+      ((await first.json()) as { tracks: Record<string, { id: string }[]> }).tracks[
+        'backing.wav'
+      ]?.map((l) => l.id),
+    ).toEqual(['a']);
+    const stale = await app.request(base, as(WIFE, send('POST', loop('b', 'Coda'))));
+    expect(stale.status).toBe(200);
+    const again = await app.request(base, as(DEWI, send('POST', loop('a', 'Intro again'))));
+    expect(again.status).toBe(200);
+    expect(await read()).toEqual(['a:Intro again', 'b:Coda']);
+
+    const removed = await app.request(`${base}/a`, as(DEWI, { method: 'DELETE' }));
+    expect(removed.status).toBe(200);
+    expect(await read()).toEqual(['b:Coda']);
+    const gone = await app.request(`${base}/a`, as(DEWI, { method: 'DELETE' }));
+    expect(gone.status).toBe(200);
+    expect(await read()).toEqual(['b:Coda']);
+
+    const backwards = await app.request(
+      base,
+      as(DEWI, send('POST', { ...loop('c', 'Bad'), startSec: 9 })),
+    );
+    expect(backwards.status).toBe(422);
+    const noTrack = await app.request(
+      `/api/pieces/${piece.id}/loops/ghost.wav`,
+      as(DEWI, send('POST', loop('c', 'Ghost'))),
+    );
+    expect(noTrack.status).toBe(422);
+    const malformed = await app.request(base, as(DEWI, send('POST', { id: 'c' })));
+    expect(malformed.status).toBe(400);
+    const wholeList = await app.request(base, as(DEWI, send('PUT', [loop('z', 'Whole')])));
+    expect(wholeList.ok).toBe(false);
+    expect(await read()).toEqual(['b:Coda']);
+  });
+
   describe('resume state of a deleted piece', () => {
     interface Resume {
       lastPath: { path: string } | null;

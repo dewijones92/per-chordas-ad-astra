@@ -35,6 +35,24 @@ describe('static backend', () => {
     expect((await api.getPiece(created.id)).bookmarks.map((b) => b.id)).toEqual(['b']);
   });
 
+  it('saves and removes loops one at a time', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'Jam' });
+    const wav = new File(
+      [new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0, 0, 0, 0])],
+      'backing.wav',
+      { type: 'audio/wav' },
+    );
+    const track = await api.uploadTrack(created.id, wav);
+    const loop = (id: string, name: string) => ({ id, name, startSec: 2, endSec: 4, rate: 1 });
+    await api.putLoop(created.id, track.file, loop('a', 'Intro'));
+    const two = await api.putLoop(created.id, track.file, loop('b', 'Coda'));
+    expect(two.tracks[track.file]?.map((l) => l.id)).toEqual(['a', 'b']);
+    const left = await api.deleteLoop(created.id, track.file, 'a');
+    expect(left.tracks[track.file]?.map((l) => l.id)).toEqual(['b']);
+    expect((await api.getLoops(created.id)).tracks[track.file]?.map((l) => l.id)).toEqual(['b']);
+  });
+
   it('adds and removes one piece on a setlist at a time', async () => {
     const api = createStaticApi();
     const alpha = await api.createPiece({ title: 'Alpha' });

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createPiece, eventuallyInRemote, toneFile } from './support/helpers.ts';
-import { strings } from '../apps/web/src/strings.ts';
+import { strings, tips } from '../apps/web/src/strings.ts';
 
 test('a timed practice session is logged with its tempo', async ({ page }) => {
   await createPiece(page, 'Scales', { pdf: false });
@@ -55,6 +55,42 @@ test('a backing track slows down, loops, and its saved loop reaches GitHub', asy
     tracks: Record<string, { name: string; rate: number; startSec: number }[]>;
   };
   expect(loops.tracks['backing.wav']?.[0]).toMatchObject({ name: 'Middle bit', rate: 0.75 });
+});
+
+test('saving or deleting a loop leaves the loops another device saved meanwhile', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Loop Merge', { pdf: false });
+  await page.getByTestId('upload-track').setInputFiles(toneFile('Backing.wav'));
+  await expect(page.getByTestId('looper-audio')).toHaveCount(1);
+  await expect(page.locator('.waveform canvas')).toBeVisible();
+
+  const wave = await page.getByTestId('waveform').boundingBox();
+  if (!wave) throw new Error('no waveform');
+  await page.mouse.move(wave.x + wave.width * 0.25, wave.y + wave.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(wave.x + wave.width * 0.5, wave.y + wave.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByTestId('looper-loop')).toContainText('0:02.0 → 0:04.0');
+
+  const elsewhere = await page.request.post(`/api/pieces/${id}/loops/backing.wav`, {
+    data: { id: 'elsewhere', name: 'Other device', startSec: 5, endSec: 6, rate: 1 },
+  });
+  expect(elsewhere.ok()).toBe(true);
+
+  page.once('dialog', (d) => void d.accept('Mine'));
+  await page.getByTestId('looper-save').click();
+  const both = JSON.parse(
+    await eventuallyInRemote(`pieces/${id}/loops.json`, (t) => t.includes('Mine')),
+  ) as { tracks: Record<string, { id: string }[]> };
+  expect(both.tracks['backing.wav']?.map((l) => l.id)).toContain('elsewhere');
+  expect(both.tracks['backing.wav']).toHaveLength(2);
+
+  await page.getByRole('button', { name: tips.looper.deleteLoop('Mine') }).click();
+  const left = JSON.parse(
+    await eventuallyInRemote(`pieces/${id}/loops.json`, (t) => !t.includes('Mine')),
+  ) as { tracks: Record<string, { id: string }[]> };
+  expect(left.tracks['backing.wav']?.map((l) => l.id)).toEqual(['elsewhere']);
 });
 
 test('a note typed just before leaving the piece is still saved', async ({ page }) => {

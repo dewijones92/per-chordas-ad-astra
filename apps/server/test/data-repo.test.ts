@@ -300,14 +300,13 @@ describe('DataRepo', () => {
     const piece = await repo.createPiece({ title: 'Jam' });
     const track = await repo.addTrack(piece.id, 'Backing.mp3', new Blob([new Uint8Array(16)]));
     const loop = { id: 'l1', name: 'Solo', startSec: 10, endSec: 20, rate: 0.75 };
-    await repo.putTrackLoops(piece.id, track.file, [loop]);
+    await repo.putLoop(piece.id, track.file, loop);
     expect((await repo.getLoops(piece.id)).tracks[track.file]).toEqual([loop]);
-    await expect(repo.putTrackLoops(piece.id, file('other.mp3'), [loop])).rejects.toThrow(
-      /Unknown track/,
+    await expect(repo.putLoop(piece.id, file('other.mp3'), loop)).rejects.toThrow(/Unknown track/);
+    await expect(repo.putLoop(piece.id, track.file, { ...loop, endSec: 5 })).rejects.toThrow(
+      /end after it starts/,
     );
-    await expect(
-      repo.putTrackLoops(piece.id, track.file, [{ ...loop, endSec: 5 }]),
-    ).rejects.toThrow(/end after it starts/);
+    await expect(repo.putLoop(piece.id, track.file, [loop])).rejects.toThrow();
   });
 
   it('keeps setlists consistent with the pieces that exist', async () => {
@@ -468,16 +467,51 @@ describe('DataRepo review fixes', () => {
     }
   });
 
-  it('saves loops one track at a time without touching other tracks', async () => {
+  it('saves and removes loops one at a time, by id, without touching other loops or tracks', async () => {
     const piece = await repo.createPiece({ title: 'Loops' });
     const t1 = await repo.addTrack(piece.id, 'one.mp3', new Blob([new Uint8Array(8)]));
     const t2 = await repo.addTrack(piece.id, 'two.mp3', new Blob([new Uint8Array(8)]));
     const loop = { id: 'l', name: 'L', startSec: 1, endSec: 2, rate: 1 };
-    await repo.putTrackLoops(piece.id, t1.file, [loop]);
-    await repo.putTrackLoops(piece.id, t2.file, [{ ...loop, id: 'm' }]);
-    await repo.putTrackLoops(piece.id, t1.file, []);
+    await repo.putLoop(piece.id, t1.file, loop);
+    await repo.putLoop(piece.id, t2.file, { ...loop, id: 'm' });
+    const two = await repo.putLoop(piece.id, t1.file, { ...loop, id: 'n', name: 'N' });
+    expect(two.tracks[t1.file]?.map((l) => l.id)).toEqual(['l', 'n']);
+    const renamed = await repo.putLoop(piece.id, t1.file, { ...loop, name: 'Renamed' });
+    expect(renamed.tracks[t1.file]?.map((l) => l.name)).toEqual(['Renamed', 'N']);
+    await repo.removeLoop(piece.id, t1.file, 'l');
+    await repo.removeLoop(piece.id, t1.file, 'n');
     expect((await repo.getLoops(piece.id)).tracks).toEqual({ [t2.file]: [{ ...loop, id: 'm' }] });
-    await expect(repo.putTrackLoops(piece.id, file('gone.mp3'), [loop])).rejects.toThrow();
+    await expect(repo.putLoop(piece.id, file('gone.mp3'), loop)).rejects.toThrow(/Unknown track/);
+  });
+
+  it('keeps a loop another device saved when a stale device saves a different one, and does not bring back one that was removed', async () => {
+    const piece = await repo.createPiece({ title: 'Loops' });
+    const track = await repo.addTrack(piece.id, 'one.mp3', new Blob([new Uint8Array(8)]));
+    const mk = (id: string) => ({ id, name: id, startSec: 1, endSec: 2, rate: 1 });
+    await repo.putLoop(piece.id, track.file, mk('a'));
+    await repo.putLoop(piece.id, track.file, mk('b'));
+    await repo.removeLoop(piece.id, track.file, 'a');
+    await repo.putLoop(piece.id, track.file, mk('c'));
+    expect((await repo.getLoops(piece.id)).tracks[track.file]?.map((l) => l.id)).toEqual([
+      'b',
+      'c',
+    ]);
+  });
+
+  it('writes nothing for a loop that is already saved as it is, or already gone', async () => {
+    const piece = await repo.createPiece({ title: 'Loops' });
+    const track = await repo.addTrack(piece.id, 'one.mp3', new Blob([new Uint8Array(8)]));
+    const loop = { id: 'a', name: 'A', startSec: 1, endSec: 2, rate: 1 };
+    await repo.putLoop(piece.id, track.file, loop);
+    const writes = changes.descriptions.length;
+    await repo.putLoop(piece.id, track.file, loop);
+    await repo.removeLoop(piece.id, track.file, 'nope');
+    await repo.removeLoop(piece.id, file('gone.mp3'), 'a');
+    expect(changes.descriptions).toHaveLength(writes);
+    await repo.putLoop(piece.id, track.file, { ...loop, name: 'B' });
+    expect(changes.descriptions.at(-1)).toBe(`Save loop 'B' for 'Loops' (${track.file})`);
+    await repo.removeLoop(piece.id, track.file, 'a');
+    expect(changes.descriptions.at(-1)).toBe(`Remove loop 'B' from 'Loops' (${track.file})`);
   });
 });
 
@@ -753,9 +787,13 @@ describe('DataRepo edited time and pins', () => {
     const piece = await repo.createPiece({ title: 'Jam' });
     const track = await repo.addTrack(piece.id, 'Backing.mp3', new Blob([new Uint8Array(16)]));
     const at = later('2026-10-09T11:00:00.000Z');
-    await repo.putTrackLoops(piece.id, track.file, [
-      { id: 'l1', name: 'Solo', startSec: 10, endSec: 20, rate: 0.75 },
-    ]);
+    await repo.putLoop(piece.id, track.file, {
+      id: 'l1',
+      name: 'Solo',
+      startSec: 10,
+      endSec: 20,
+      rate: 0.75,
+    });
     expect((await repo.getPiece(piece.id)).updatedAt).toBe(at);
   });
 

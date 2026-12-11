@@ -123,6 +123,18 @@ describe('api client', () => {
     expect(calls[1]?.[1]).toMatchObject({ method: 'DELETE' });
   });
 
+  it('saves and removes a loop by its own id, never sending a track’s whole list', async () => {
+    respond(200, { tracks: {} });
+    const loop = { id: 'l 1', name: 'Solo', startSec: 2, endSec: 4, rate: 0.75 };
+    await api.putLoop('romanza', 'a b.wav', loop);
+    await api.deleteLoop('romanza', 'a b.wav', 'l 1');
+    const calls = vi.mocked(fetch).mock.calls;
+    expect(calls[0]?.[0]).toBe('/api/pieces/romanza/loops/a%20b.wav');
+    expect(calls[0]?.[1]).toMatchObject({ method: 'POST', body: JSON.stringify(loop) });
+    expect(calls[1]?.[0]).toBe('/api/pieces/romanza/loops/a%20b.wav/l%201');
+    expect(calls[1]?.[1]).toMatchObject({ method: 'DELETE' });
+  });
+
   it('adds and removes one piece on a setlist by its own URL, never sending the whole document', async () => {
     respond(200, { setlists: [{ id: 'warm up', name: 'Warm-ups', pieceIds: ['romanza'] }] });
     await api.addToSetlist('warm up', 'romanza');
