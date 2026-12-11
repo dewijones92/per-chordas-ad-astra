@@ -1,9 +1,11 @@
-import { emptyResume, mergeResume, ResumeState } from '@pcaa/shared';
+import { readdir } from 'node:fs/promises';
+import { emptyResume, mergeResume, pruneResumeForPiece, ResumeState } from '@pcaa/shared';
 import type { Logger } from '../log.ts';
 import { SOLE_USER, type Person } from '../person.ts';
 import { readJson, resolveInside, writeJson } from './files.ts';
 
 export const STATE_DIR = '.state';
+const RESUME_FILE = /^resume(-[^/]+)?\.json$/;
 
 export class ResumeStore {
   private readonly dataDir: string;
@@ -29,6 +31,36 @@ export class ResumeStore {
       this.log.warn({ err: error }, 'dewidebug resume state unreadable, starting fresh');
       return emptyResume();
     }
+  }
+
+  forgetPiece(pieceId: string): Promise<number> {
+    const run = this.chain.then(async () => {
+      const stateDir = resolveInside(this.dataDir, STATE_DIR);
+      const listed = await readdir(stateDir).catch((error: NodeJS.ErrnoException): string[] => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      });
+      const names = listed.filter((name) => RESUME_FILE.test(name));
+      let changed = 0;
+      for (const name of names) {
+        const path = resolveInside(this.dataDir, STATE_DIR, name);
+        const before = await readJson(path, ResumeState, emptyResume);
+        const after = pruneResumeForPiece(before, pieceId);
+        const touched = JSON.stringify(after) !== JSON.stringify(before);
+        if (touched) {
+          await writeJson(path, after, this.tmp);
+          changed += 1;
+        }
+        this.log.debug({ pieceId, file: name, touched }, 'dewidebug resume state pruned for piece');
+      }
+      this.log.info(
+        { pieceId, files: names.length, changed },
+        'dewidebug resume state forgot a piece for every person',
+      );
+      return changed;
+    });
+    this.chain = run.catch(() => undefined);
+    return run;
   }
 
   merge(input: unknown, person: Person = SOLE_USER): Promise<ResumeState> {

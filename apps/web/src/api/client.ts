@@ -126,6 +126,8 @@ const httpApi = {
     tracked('piece', request(`/api/pieces/${enc(id)}`, Piece, jsonInit('PATCH', patch, keepalive))),
   deletePiece: (id: string) =>
     tracked('delete', request(`/api/pieces/${enc(id)}`, z.undefined(), { method: 'DELETE' })),
+  forgetResumePiece: (id: string) =>
+    request(`/api/resume/pieces/${enc(id)}`, z.undefined(), { method: 'DELETE' }),
   addBookmark: (id: string, mark: BookmarkMark) =>
     tracked('bookmark', request(`/api/pieces/${enc(id)}/bookmarks`, Piece, jsonInit('POST', mark))),
   deleteBookmark: (id: string, bookmark: string) =>

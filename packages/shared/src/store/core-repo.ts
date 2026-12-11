@@ -287,6 +287,16 @@ export class CoreRepo {
     return readJsonFromStore(this.store, ['pieces', id, 'piece.json'], Piece, undefined, options);
   }
 
+  async pieceExists(id: Slug): Promise<boolean> {
+    try {
+      await this.getPiece(id, FRESH);
+      return true;
+    } catch (error) {
+      if (error instanceof NotFoundError) return false;
+      throw error;
+    }
+  }
+
   async createPiece(input: unknown): Promise<Piece> {
     const draft = PieceDraft.parse(input);
     return this.locked('pieces', async () => {

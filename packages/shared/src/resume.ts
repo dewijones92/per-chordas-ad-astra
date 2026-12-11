@@ -86,6 +86,38 @@ export const emptyResume = (): ResumeState => ({
   loopedGone: {},
 });
 
+const PIECE_PATH = /^\/piece\/([^/?#]+)/;
+
+function without<T>(map: Record<string, T>, isDead: (key: string) => boolean): Record<string, T> {
+  return Object.fromEntries(Object.entries(map).filter(([key]) => !isDead(key)));
+}
+
+export function pruneResumeForPiece(state: ResumeState, pieceId: string): ResumeState {
+  const ownKey = (key: string): boolean => key.split('/')[0] === pieceId;
+  const todayKey = (key: string): boolean => {
+    const parts = key.split('/');
+    return parts.length === 2 && parts[0] === 'piece' ? parts[1] === pieceId : ownKey(key);
+  };
+  const lastPiece = state.lastPath === null ? null : PIECE_PATH.exec(state.lastPath.path)?.[1];
+  return {
+    ...state,
+    lastPath: lastPiece === pieceId ? null : state.lastPath,
+    scores: without(state.scores, ownKey),
+    pieceScore: without(state.pieceScore, ownKey),
+    loopers: without(state.loopers, ownKey),
+    timers: without(state.timers, ownKey),
+    opened: without(state.opened, ownKey),
+    zoom: without(state.zoom, ownKey),
+    playAlong: without(state.playAlong, ownKey),
+    pieceView: without(state.pieceView, ownKey),
+    bitsTried: without(state.bitsTried, ownKey),
+    todayDone: without(state.todayDone, todayKey),
+    trouble: without(state.trouble, ownKey),
+    looped: without(state.looped, ownKey),
+    loopedGone: without(state.loopedGone, ownKey),
+  };
+}
+
 function newest<T extends { at: number }>(
   a: Record<string, T>,
   b: Record<string, T>,

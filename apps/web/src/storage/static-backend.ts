@@ -15,6 +15,7 @@ import {
   mergeResume,
   NotFoundError,
   parseCommons,
+  pruneResumeForPiece,
   readJsonFromStore,
   RejectedError,
   ResumeState,
@@ -313,6 +314,14 @@ export class StaticStorageManager {
     return merged;
   }
 
+  async forgetPieceResume(pieceId: string): Promise<void> {
+    const before = await this.getResume();
+    const after = pruneResumeForPiece(before, pieceId);
+    const touched = JSON.stringify(after) !== JSON.stringify(before);
+    console.info('dewidebug static resume pruned for piece', { pieceId, touched });
+    if (touched) await writeJsonToStore(this.activeStore, ['resume.json'], after);
+  }
+
   private createDriveStore(): GoogleDriveFileStore {
     return new GoogleDriveFileStore({
       getToken: () => {
@@ -483,8 +492,24 @@ export function createStaticApi() {
       tracked('delete', async () => {
         await runRepo((r) => r.deletePiece(id as Slug));
         staticStorage.evictFileUrl(id);
+        try {
+          await staticStorage.forgetPieceResume(id);
+        } catch (error) {
+          console.warn('dewidebug static piece deleted but its resume state could not be pruned', {
+            id,
+            error: String(error),
+          });
+        }
         return undefined;
       }),
+    forgetResumePiece: async (id: string) => {
+      if (await runRepo((r) => r.pieceExists(id as Slug))) {
+        console.warn('dewidebug static resume forget refused: the piece still exists', { id });
+        throw new ApiError(422, `Piece ${id} still exists`);
+      }
+      await staticStorage.forgetPieceResume(id);
+      return undefined;
+    },
     addBookmark: (id: string, mark: BookmarkMark) =>
       tracked('bookmark', () => runRepo((r) => r.putBookmark(id as Slug, mark))),
     deleteBookmark: (id: string, bookmark: string) =>

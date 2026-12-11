@@ -1,7 +1,7 @@
 ---
 title: Resume where you left off
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Resume where you left off
@@ -33,6 +33,12 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
   above they have no stamp of their own: spans merge one by one, taking the larger count and fastest speed and the later
   `last`, so two devices that both looped a stretch never lose each other's rounds. At most 60 spans a file are written by
   the app and a merge keeps at most 120 (the most recently looped).
+
+**A deleted piece is forgotten** (11 Dec 2026, ADR [0010](../adr/0010-resume-state-on-the-server.md)): deleting a piece
+removes its place from every person's resume state (and from the browser-only build's `resume.json`), and the browser
+that deleted it forgets it too. A device that never saw the deletion and opens the dead piece (a 404) forgets it itself and
+asks the server to, and if it got there by resuming, opens the library instead of the error page. The one function is
+`pruneResumeForPiece` in `packages/shared/src/resume.ts`.
 
 **Per person** (ADR 0019): with `OWNER_PERSON` set, each person signed in through the gate has their own resume
 state, so their last piece, play-along settings and zoom are their own.

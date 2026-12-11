@@ -17,7 +17,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { SyncPill } from '../sync/SyncPill.tsx';
-import { api, useFileUrl } from '../api/client.ts';
+import { api, ApiError, useFileUrl } from '../api/client.ts';
 import { Toolbar } from '../annotate/Toolbar.tsx';
 import { DrawingStatus } from '../annotate/DrawingStatus.tsx';
 import { shortcutOf } from '../ui/shortcuts.ts';
@@ -41,6 +41,8 @@ import type { PDFPageProxy } from '../score/pdf.ts';
 import { ScoreViewer, type ScoreViewerHandle, type ViewMode } from '../score/ScoreViewer.tsx';
 import { stepZoom, zoomKeyOf } from '../score/zoom.ts';
 import {
+  forgetDeadPiece,
+  forgetPieceOnceLeft,
   pullResume,
   readResume,
   rememberOpened,
@@ -53,6 +55,7 @@ import {
   savedScoreFocus,
   savedViewMode,
   scoreKey,
+  takeResumedTo,
 } from '../resume/resume.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { useDraft } from '../ui/use-draft.ts';
@@ -597,7 +600,20 @@ function TagsField({ piece, onPatch }: { piece: Piece; onPatch: Patcher }) {
 }
 
 export function PiecePage({ id }: { id: string }) {
-  const piece = useAsync(() => api.getPiece(id), `piece:${id}`);
+  const [, navigate] = useLocation();
+  const piece = useAsync(
+    () =>
+      api.getPiece(id).catch((error: unknown) => {
+        if (error instanceof ApiError && error.status === 404) {
+          const resumed = takeResumedTo(`/piece/${id}`);
+          console.info('dewidebug piece is gone; forgetting its place', { id, resumed });
+          void forgetDeadPiece(id);
+          if (resumed) navigate('/', { replace: true });
+        }
+        throw error instanceof Error ? error : new Error(String(error));
+      }),
+    `piece:${id}`,
+  );
   const [learnKey, setLearnKey] = useLearnKey();
   const freshResume = useAsync(() => pullResume(800), `resume:${id}`);
   const sessions = useAsync(() => api.listSessions(id), `sessions:${id}`);
@@ -613,7 +629,6 @@ export function PiecePage({ id }: { id: string }) {
     },
     [id],
   );
-  const [, navigate] = useLocation();
   const search = useSearch();
   const [playBarSlot, setPlayBarSlot] = useState<HTMLDivElement | null>(null);
   const [playAlongFocus, setPlayAlongFocus] = useState(false);
@@ -1128,6 +1143,7 @@ export function PiecePage({ id }: { id: string }) {
                 if (!window.confirm(strings.piece.deleteConfirm(current.title))) return;
                 void api.deletePiece(current.id).then(() => {
                   navigate('/');
+                  forgetPieceOnceLeft(current.id);
                 });
               }}
             >

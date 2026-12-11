@@ -2,7 +2,7 @@
 title: Keep "where you left off" on the Pi, git-ignored, merged newest-wins across devices
 status: accepted
 date: 2026-10-07
-updated: 2026-10-14
+updated: 2026-12-11
 ---
 
 # 0010 · Resume state lives on the server, outside git
@@ -29,6 +29,26 @@ Writing positions into the data repo would mean a commit for every scroll.
 - One entry is written on opening: `opened` per piece, used by the library's Recently opened sort and
   Continue row ([0012](0012-library-sort-facts.md)). It has its own key, so it never overwrites a spot.
 - Zoom per score, the page layout and the library sort live here too ([0013](0013-where-preferences-live.md)).
+- **A deleted piece is forgotten (11 Dec 2026).** Nothing here ever removed a key, so a deleted piece's place stayed in
+  every person's file (its score spots, looper, timer, tried bits, today ticks, play-along settings, loop ribbons and
+  the last path) and the deleting browser pushed its own copy straight back. The decision:
+  1. `pruneResumeForPiece` in `packages/shared` is the one function that drops a piece from the state. A key belongs to a
+     piece by its first `/` segment (a piece id has no `/`), so `etude` never takes `etude-two`; the only exception is a
+     today tick for a whole piece, `piece/<id>`. The last path goes only if it was `/piece/<id>`. A unit test fills every
+     map of `emptyResume()` and fails if a map is not pruned, so a map added later cannot be forgotten.
+  2. Deleting a piece prunes **every** person's resume file in `.state` (`resume.json`, `resume-<person>.json`) on the Pi,
+     and `resume.json` in the browser-only build, then the deleting browser prunes its own copy once its page has gone
+     (the looper records its place as it unmounts, so pruning before that would be undone).
+  3. **A device that never saw the deletion** still holds the keys, and a merge only ever adds. Such a device now heals
+     itself: when it opens a piece and the answer is 404 it prunes its own copy and calls
+     `DELETE /api/resume/pieces/:id`, which prunes every person's file on the server, but only if the piece really does
+     not exist (422 otherwise), so a stale list can never wipe the place of a piece that is there. The alternative, a
+     server merge that drops keys of pieces it cannot find, was rejected: it would have to list the pieces on every push,
+     and on Google Drive the cached listing can miss a piece another device just made, which would silently drop real
+     places. A key a stale device pushes before it finds out stays until that device opens the dead piece or someone
+     deletes it again; it costs a few bytes and no screen shows it.
+  4. If the app resumes to a piece that is gone (the last path survived on a device that did not delete it) it opens the
+     library, not the error page; an address typed or followed by hand still shows the error page with its link back.
 
 ## Consequences
 

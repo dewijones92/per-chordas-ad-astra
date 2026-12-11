@@ -180,7 +180,16 @@ export function createApp(deps: AppDeps): Hono {
     ),
   );
   api.delete('/pieces/:id', async (c) => {
-    await repo.deletePiece(slug(c));
+    const id = slug(c);
+    await repo.deletePiece(id);
+    try {
+      await deps.resume.forgetPiece(id);
+    } catch (error) {
+      log.error(
+        { err: error, id },
+        'dewidebug piece deleted but its resume state could not be pruned; a device that opens it forgets it later',
+      );
+    }
     return c.body(null, 204);
   });
 
@@ -306,6 +315,16 @@ export function createApp(deps: AppDeps): Hono {
       return c.json({ error: 'This browser cache belongs to someone else' }, 409);
     }
     return c.json(await deps.resume.merge(await c.req.json(), who));
+  });
+
+  api.delete('/resume/pieces/:id', async (c) => {
+    const id = slug(c);
+    if (await repo.pieceExists(id)) {
+      log.warn({ id }, 'dewidebug resume forget refused: the piece still exists');
+      throw new RejectedError(`Piece ${id} still exists`);
+    }
+    await deps.resume.forgetPiece(id);
+    return c.body(null, 204);
   });
 
   api.get('/sync', (c) => c.json(sync.status()));

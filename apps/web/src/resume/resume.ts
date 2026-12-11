@@ -7,6 +7,7 @@ import {
   emptyResume,
   type LoopedSpans,
   mergeResume,
+  pruneResumeForPiece,
   ResumeState,
   retireLooped,
   SESSION_MINUTES_DEFAULT,
@@ -14,7 +15,7 @@ import {
   type TroubleBars,
   ViewMode,
 } from '@pcaa/shared';
-import { checkAuthResponse, IS_STATIC_MODE } from '../api/client.ts';
+import { api, checkAuthResponse, IS_STATIC_MODE } from '../api/client.ts';
 import { staticStorage } from '../storage/static-backend.ts';
 
 export type { ResumeState };
@@ -187,6 +188,42 @@ export async function pullResume(timeoutMs = 1500): Promise<void> {
 }
 
 const now = () => Date.now();
+
+export function forgetPiece(pieceId: string): void {
+  console.info('dewidebug resume forgetting piece in this browser', { pieceId });
+  updateResume((s) => pruneResumeForPiece(s, pieceId));
+}
+
+export function forgetPieceOnceLeft(pieceId: string): void {
+  window.setTimeout(() => {
+    forgetPiece(pieceId);
+  }, 0);
+}
+
+export async function forgetDeadPiece(pieceId: string): Promise<void> {
+  forgetPiece(pieceId);
+  try {
+    await api.forgetResumePiece(pieceId);
+    console.info('dewidebug resume forgot a deleted piece on the server too', { pieceId });
+  } catch (error) {
+    console.warn('dewidebug resume could not forget a deleted piece on the server', {
+      pieceId,
+      error: String(error),
+    });
+  }
+}
+
+let resumedTo: string | null = null;
+
+export function markResumedTo(path: string): void {
+  resumedTo = path;
+}
+
+export function takeResumedTo(path: string): boolean {
+  const matches = resumedTo === path;
+  if (matches) resumedTo = null;
+  return matches;
+}
 
 export function rememberPath(path: string): void {
   updateResume((s) => ({ ...s, lastPath: { path, at: now() } }));

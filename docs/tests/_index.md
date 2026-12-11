@@ -464,6 +464,26 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   `POST` each bookmark. Not covered by a unit test: the jump bar's `⏳`/`✅`/`❌` line (`bookmark-status.ts` has no test of
   its own) and that it does not change the jump bar's height.
 
+**A deleted piece is forgotten in the resume state (11 Dec 2026; ADR 0010), written red first:**
+
+- `packages/shared/test/resume.test.ts` 'pruneResumeForPiece': every map of `emptyResume()` is filled and pruned (the
+  guard that fails if a map is added and not pruned), the id is matched exactly (`etude` leaves `etude-two` and
+  `etudes/…`), the whole-piece today key `piece/<id>` is told from a bit key even for a piece called `piece`, the last
+  path goes only when it was that piece, settings that belong to no piece stay, the input is not changed, and a merge
+  with a stale copy brings the keys back (the reason the server has to be told).
+- `apps/server/test/http.test.ts` 'resume state of a deleted piece': deleting a piece prunes it from the owner's and the
+  other person's file and keeps another piece's; `DELETE /api/resume/pieces/:id` prunes a dead piece for everyone and is
+  refused with 422 for one that exists; deleting a piece that does not exist is a 404 and prunes nothing (this one passes
+  before the change and guards it).
+- `apps/web/test/static-backend.test.ts`: the same two in the browser-only backend.
+- `apps/web/test/resume.test.ts`: `forgetPiece` prunes this browser's copy, `forgetPieceOnceLeft` prunes after what the
+  leaving page records, `forgetDeadPiece` asks the server and does not throw when it is offline, and
+  `markResumedTo`/`takeResumedTo` tell a resume redirect from a typed address.
+- `e2e/resume.spec.ts`: after a delete nothing of the piece comes back on the server, even after the browser's push
+  delay; a tab that reopens a dead piece through a stale last path lands in the library and the server forgets it. Not
+  covered: the looper's place being re-recorded as its page unmounts (only the timer-based unit test stands in), and
+  a push already in flight from another device when the piece is deleted.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 

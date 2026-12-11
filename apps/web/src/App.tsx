@@ -14,6 +14,7 @@ import {
 } from './practice/TimedSession.tsx';
 import {
   flushResume,
+  markResumedTo,
   pullResume,
   readResume,
   rememberPath,
@@ -90,6 +91,7 @@ function ResumeTracker() {
       const target = shouldResumeTo(location, readResume());
       console.info('dewidebug resume on open', { at: location, target });
       if (target) {
+        markResumedTo(target);
         navigate(target, { replace: true });
         return;
       }
