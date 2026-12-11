@@ -192,9 +192,14 @@ test('drawings survive failed saves and reach GitHub once the server answers aga
   });
   const box = await page.getByTestId('annotation-layer-1').boundingBox();
   if (!box) throw new Error('no layer');
+  const pageBox = () => page.locator('.page[data-page="1"]').boundingBox();
+  const before = await pageBox();
+  expect(before).not.toBeNull();
   await page.keyboard.press('s');
   await page.mouse.click(box.x + 100, box.y + 100);
   await expect(page.getByTestId('drawings-save-error')).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(await pageBox()).toEqual(before);
   await page.mouse.click(box.x + 160, box.y + 100);
   const doc = await eventuallyInRemote(
     'pieces/flaky-network/annotations/flaky-network.pdf.json',
@@ -203,6 +208,8 @@ test('drawings survive failed saves and reach GitHub once the server answers aga
   expect(failures).toBe(2);
   expect(doc).toContain('"stamp"');
   await expect(page.getByTestId('drawings-save-error')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  expect(await pageBox()).toEqual(before);
 });
 
 test('two tabs drawing on one score keep each other’s marks, and an undo in one takes only its own', async ({
