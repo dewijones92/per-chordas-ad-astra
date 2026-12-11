@@ -1,7 +1,7 @@
 ---
 title: Slow-down looper
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Slow-down looper
@@ -31,11 +31,14 @@ updated: 2026-12-09
   or a new recording throws an unkept take away; the recording's tooltip says so. One recording at a time.
 - Saved loops need a track, so **Save loop** is disabled for an unkept take until it is kept.
 - The take is converted to 16-bit mono 32 kHz WAV before playback (the browser's WebM has no duration or seek index),
-  so a kept take is about 64 KB a second and recording stops by itself at 13 minutes (the 50 MB track limit).
+  so a kept take is about 64 KB a second and recording stops by itself at 13 minutes (the 50 MB track limit). A
+  background tab throttles the timer that shows the countdown (Chrome can run it once a minute), so the limit is also
+  checked on every recorded chunk, which the recorder delivers every second even in a background tab; one function
+  decides "over the limit" for both (11 Dec 2026).
 - No keyboard shortcut: a button only.
 - Not the same as Play-along's **⏺️ Record** / **🎧 My take**, which records key presses (ADR 0033).
 
 Files: `apps/web/src/looper/*` (`RecordingControls.tsx`, `use-recorder.ts`, `mic-recording.ts`, `recording-audio.ts`),
 `apps/web/src/tuner/microphone.ts` (shared microphone access), `apps/server/src/http/serve-file.ts`.
-Tests: `test/looper.test.ts`, `test/recording-audio.test.ts`, `test/use-recorder.test.tsx`, `test/microphone.test.ts`,
+Tests: `test/looper.test.ts`, `test/recording-audio.test.ts`, `test/use-recorder.test.tsx`, `test/mic-recording.test.ts`, `test/microphone.test.ts`,
 `apps/server/test/http.test.ts`, `e2e/practice.spec.ts`, `e2e/record-myself.spec.ts`.

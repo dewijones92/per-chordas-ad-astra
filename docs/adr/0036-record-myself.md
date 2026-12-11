@@ -2,7 +2,7 @@
 title: Record myself, a take from the microphone that opens in the looper
 status: accepted
 date: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 0036 · Record myself, a take from the microphone that opens in the looper
@@ -35,7 +35,10 @@ key presses; this records sound.
    PCM at 32 kHz (`recording-audio.ts`), a type the server, the file-name rules and byte-range serving already accept, so
    no server or shared change was needed. The cost is size in the data repo: about 64 KB a second, so a ten-minute take
    is about 38 MB. Recording therefore stops itself at 13 minutes and says so, so that a kept take is never refused
-   for the 50 MB track limit. Adding WebM as a track type would need the server's type lists, the file-name rule and the
+   for the 50 MB track limit. The limit is judged by one function (`isOverRecordingLimit`) from two places: the 250 ms
+   timer that drives the visible countdown, and every chunk the recorder delivers (`start(1000)`, a chunk a second even
+   in a background tab, where Chrome can throttle the timer to once a minute and a recording would run past the limit
+   that exists so a kept take is never refused; 11 Dec 2026). Adding WebM as a track type would need the server's type lists, the file-name rule and the
    content types extended, and a duration fix-up for the seek index; not done.
 6. **The file is named by the time.** `My recording 2026-12-09 14-05.wav`, stored as `my-recording-2026-12-09-14-05.wav`
    by the usual file-name rules (a clash gets the usual `-2`). The track's name is the name without its extension.

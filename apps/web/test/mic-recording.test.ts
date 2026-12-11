@@ -64,6 +64,11 @@ describe('the microphone recorder', () => {
     return { handlers, recorder };
   }
 
+  it('asks for a chunk every second, which is what a background tab is checked against', () => {
+    const { recorder } = open();
+    expect(recorder.start).toHaveBeenCalledWith(1000);
+  });
+
   it('tells the hook about every chunk, so it can check the limit without a timer', () => {
     const { handlers, recorder } = open();
     recorder.ondataavailable?.({ data: new Blob([new Uint8Array(5)]) });

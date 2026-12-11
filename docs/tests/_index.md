@@ -421,6 +421,17 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   or many hard bits, fingering, the list in plain English, and "could not be counted" or "could not be checked"
   instead of zero). Not covered by a unit test: the ✕ button's wiring and its ⏳ state on a piece page.
 
+**Background-tab timers (11 Dec 2026; ADR 0036, ADR 0039), written red first:**
+
+- `apps/web/test/use-recorder.test.tsx`: `isOverRecordingLimit` at the limit and not before; with the timer never
+  ticking (a throttled tab), a chunk past the limit stops the recording with the notice, a chunk under it does not, two
+  chunks stop it once, and a chunk after the recording ended is ignored.
+- `apps/web/test/mic-recording.test.ts`: the `MediaRecorder` wrapper asks for a chunk every second and tells the hook
+  about every chunk, empty ones included (a fake `MediaRecorder` and a mocked `openMicrophone`).
+- `apps/web/test/timed-session-provider.test.tsx`: time lost while the tab was hidden (the clock moved without a timer
+  tick) chimes and shows the choices when the tab becomes visible, once; becoming hidden checks nothing; a looping pass
+  is still let finish.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 

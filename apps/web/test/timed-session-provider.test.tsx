@@ -114,6 +114,13 @@ describe('the timed Practise today session', () => {
       expect(chime).toHaveBeenCalledTimes(1);
     });
 
+    it('checks nothing when the tab is only becoming hidden', () => {
+      startThenLoseTime();
+      setTabVisibility('hidden');
+      expect(chime).not.toHaveBeenCalled();
+      expect(phase()).toBe('running');
+    });
+
     it('lets a looping pass finish, exactly as the ordinary check does', () => {
       mount();
       act(() => {

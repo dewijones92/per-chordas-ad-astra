@@ -128,27 +128,47 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
     commit(null, 'closed');
   }, [commit]);
 
-  useEffect(() => {
-    if (!live) return;
-    const timer = window.setInterval(() => {
+  const checkExpiry = useCallback(
+    (via: 'interval' | 'visible') => {
       const s = stateRef.current;
       if (!s) return;
       const playingLoop = handleRef.current?.playingLoop() ?? false;
       const result = tick(s, Date.now(), playingLoop);
+      if (via === 'visible')
+        console.info('dewidebug timed session checked as the tab became visible', {
+          phase: s.phase,
+          playingLoop,
+          changed: result.state !== s,
+          chime: result.chime,
+        });
       if (result.state === s) return;
       console.info('dewidebug timed session time check', {
         from: s.phase,
         to: result.state.phase,
         playingLoop,
         chime: result.chime,
+        via,
       });
       commit(result.state, result.chime ? 'time is up' : 'waited long enough for a pass');
       if (result.chime) chime();
+    },
+    [commit, chime],
+  );
+
+  useEffect(() => {
+    if (!live) return;
+    const timer = window.setInterval(() => {
+      checkExpiry('interval');
     }, EXPIRY_CHECK_MS);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') checkExpiry('visible');
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [live, commit, chime]);
+  }, [live, checkExpiry]);
 
   const bridge = useMemo<SessionBridge>(
     () => ({

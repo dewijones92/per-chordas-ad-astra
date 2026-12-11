@@ -18,6 +18,10 @@ import {
 
 export const MAX_RECORDING_SECONDS = maxRecordingSeconds(MAX_TRACK_BYTES, RECORDING_SAMPLE_RATE);
 
+export const isOverRecordingLimit = (seconds: number): boolean => seconds >= MAX_RECORDING_SECONDS;
+
+const secondsSince = (startedAt: number): number => (performance.now() - startedAt) / 1000;
+
 export interface Recording {
   id: number;
   url: string;
@@ -95,6 +99,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
   const keepBusy = useRef(false);
   const nextId = useRef(1);
   const held = useRef<Recording | null>(null);
+  const recordingStartedAt = useRef<number | null>(null);
 
   const replaceRecording = useCallback((next: Recording | null) => {
     const previous = held.current;
@@ -113,9 +118,44 @@ export function useRecorder(options: RecorderOptions): RecorderState {
     if (generation.current !== mine) return;
     busy.current = false;
     started.current = false;
+    recordingStartedAt.current = null;
     session.current = null;
     setPhase({ kind: 'idle' });
   }, []);
+
+  const stop = useCallback(() => {
+    const active = session.current;
+    if (!active) {
+      console.info('dewidebug recording stop ignored: nothing is being recorded');
+      return;
+    }
+    if (!started.current) {
+      console.info('dewidebug recording stopped before the microphone opened; nothing kept');
+      generation.current += 1;
+      busy.current = false;
+      session.current = null;
+      setPhase({ kind: 'idle' });
+    } else if (stopping.current) {
+      console.info('dewidebug recording stop ignored: already stopping');
+      return;
+    }
+    stopping.current = true;
+    active.stop();
+  }, []);
+
+  const stopIfOverLimit = useCallback(
+    (seconds: number, via: 'tick' | 'chunk') => {
+      if (!isOverRecordingLimit(seconds) || stopping.current) return;
+      console.info('dewidebug recording reached the size limit of a track; stopping', {
+        seconds,
+        limit: MAX_RECORDING_SECONDS,
+        via,
+      });
+      setNotice(strings.recording.limit(Math.floor(MAX_RECORDING_SECONDS / 60)));
+      stop();
+    },
+    [stop],
+  );
 
   const start = useCallback(() => {
     if (busy.current) {
@@ -181,9 +221,16 @@ export function useRecorder(options: RecorderOptions): RecorderState {
       onRecording: () => {
         if (generation.current !== mine) return;
         started.current = true;
+        const startedAt = performance.now();
+        recordingStartedAt.current = startedAt;
         setElapsedSec(0);
-        setPhase({ kind: 'recording', startedAt: performance.now() });
+        setPhase({ kind: 'recording', startedAt });
         console.info('dewidebug recording in progress');
+      },
+      onChunk: () => {
+        const startedAt = recordingStartedAt.current;
+        if (generation.current !== mine || !started.current || startedAt === null) return;
+        stopIfOverLimit(secondsSince(startedAt), 'chunk');
       },
       onFinished: (recorded) => {
         if (generation.current !== mine) return;
@@ -210,27 +257,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
         finish(mine);
       },
     });
-  }, [finish, replaceRecording]);
-
-  const stop = useCallback(() => {
-    const active = session.current;
-    if (!active) {
-      console.info('dewidebug recording stop ignored: nothing is being recorded');
-      return;
-    }
-    if (!started.current) {
-      console.info('dewidebug recording stopped before the microphone opened; nothing kept');
-      generation.current += 1;
-      busy.current = false;
-      session.current = null;
-      setPhase({ kind: 'idle' });
-    } else if (stopping.current) {
-      console.info('dewidebug recording stop ignored: already stopping');
-      return;
-    }
-    stopping.current = true;
-    active.stop();
-  }, []);
+  }, [finish, replaceRecording, stopIfOverLimit]);
 
   const discard = useCallback(() => {
     console.info('dewidebug recording discarded by the user', { id: held.current?.id ?? null });
@@ -281,21 +308,14 @@ export function useRecorder(options: RecorderOptions): RecorderState {
     if (phase.kind !== 'recording') return;
     const startedAt = phase.startedAt;
     const timer = window.setInterval(() => {
-      const seconds = (performance.now() - startedAt) / 1000;
+      const seconds = secondsSince(startedAt);
       setElapsedSec(seconds);
-      if (seconds >= MAX_RECORDING_SECONDS) {
-        console.info('dewidebug recording reached the size limit of a track; stopping', {
-          seconds,
-          limit: MAX_RECORDING_SECONDS,
-        });
-        setNotice(strings.recording.limit(Math.floor(MAX_RECORDING_SECONDS / 60)));
-        stop();
-      }
+      stopIfOverLimit(seconds, 'tick');
     }, TICK_MS);
     return () => {
       window.clearInterval(timer);
     };
-  }, [phase, stop]);
+  }, [phase, stopIfOverLimit]);
 
   useEffect(
     () => () => {

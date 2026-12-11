@@ -10,6 +10,7 @@ export type RecorderFailure = 'unsupported' | 'recorder-error';
 
 export interface MicRecordingHandlers {
   onRecording(): void;
+  onChunk(): void;
   onFinished(recorded: Blob): void;
   onFailed(reason: RecorderFailure): void;
   onRefused(message: string): void;
@@ -53,6 +54,7 @@ export const startMicRecording: StartMicRecording = (handlers) => {
       recorder = created;
       created.ondataavailable = (event) => {
         if (event.data.size > 0) chunks.push(event.data);
+        handlers.onChunk();
       };
       created.onerror = () => {
         console.warn('dewidebug recording recorder error; discarding what was captured', {

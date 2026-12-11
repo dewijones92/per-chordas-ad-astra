@@ -1,7 +1,7 @@
 ---
 title: Library, search, tags and setlists
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Library
@@ -68,7 +68,8 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   moment it is pressed) and **⏹️ End session**; nothing opens by itself. The last item, or End, shows a short summary,
   `✅ 3 of 5 items · ⏱️ 14 min`. The card is the first block of a piece's side dock and a small fixed card on other
   pages, so the score area never changes; a session survives moving between pages (opening another piece keeps it
-  counting) but not a reload. It logs nothing itself: real practice time is logged as ever by the timer and Play-along, and the summary
+  counting) but not a reload. Time is checked every 250 ms and at once when a hidden tab becomes visible again, so a
+  chime due while the tab was in the background sounds as it comes back. It logs nothing itself: real practice time is logged as ever by the timer and Play-along, and the summary
   minutes are display only. No keyboard shortcut. ADR [0039](../adr/0039-timed-practise-session.md).
 - **Continue** row: the four most recently opened pieces, shown on All pieces with no search or tag.
 - **Card badges**: when it was last practised and the total time (or "Not practised yet"), plus the

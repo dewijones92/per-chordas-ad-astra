@@ -2,7 +2,7 @@
 title: A timed Practise today session that chimes and waits, never jumping mid-pass
 status: accepted
 date: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # 0039 · A timed Practise today session
@@ -35,7 +35,9 @@ real, timed practice is logged).
    because a restored countdown would chime for a session the player has long forgotten. The Start tooltip says so.
    One session at a time: Start is disabled while one is running, and a finished session's summary is replaced by the
    next Start.
-5. **Time up chimes and waits.** `tick` is checked every 250 ms. When the item's time runs out it chimes once
+5. **Time up chimes and waits.** `tick` is checked every 250 ms, and also at once when the tab becomes visible (11 Dec
+   2026: a hidden tab throttles the interval, so a chime due while it was hidden was late until the next tick; both
+   call one `checkExpiry`, so a looping pass still finishes first). When the item's time runs out it chimes once
    (`playChime`: three rising clicks, 784, 1175 and 1760 Hz, from the metronome's own `playClick`, so there is no second
    sound engine and no sampled file; the rising triple is not a beat the metronome ever plays). The metronome engine owns
    the audio context (`unlock()`, `chime()`); Start unlocks it from the click so the chime is allowed to sound later.
