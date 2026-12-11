@@ -727,6 +727,92 @@ describe('HTTP API with two people', () => {
     expect((await read()).map((b) => b.id)).toEqual(['b']);
   });
 
+  describe('resume state of a deleted piece', () => {
+    interface Resume {
+      lastPath: { path: string } | null;
+      opened: Record<string, unknown>;
+      scores: Record<string, unknown>;
+      bitsTried: Record<string, unknown>;
+      todayDone: Record<string, unknown>;
+    }
+    const resumeOf = async (email: string): Promise<Resume> =>
+      (await (await app.request('/api/resume', as(email))).json()) as Resume;
+    const remember = async (email: string, id: string, at: number): Promise<void> => {
+      const res = await app.request(
+        '/api/resume',
+        as(
+          email,
+          send('PUT', {
+            lastPath: { path: `/piece/${id}`, at },
+            opened: { [id]: { at } },
+            scores: { [`${id}/a.pdf`]: { page: 2, y: 1, at } },
+            bitsTried: { [`${id}/a.mscz/b1`]: { at } },
+            todayDone: { [`piece/${id}`]: { at } },
+          }),
+        ),
+      );
+      expect(res.status).toBe(200);
+    };
+    const newPiece = async (title: string): Promise<string> => {
+      const res = await app.request('/api/pieces', as(DEWI, send('POST', { title })));
+      return ((await res.json()) as Piece).id;
+    };
+
+    it('is removed from every person when the piece is deleted, and other pieces keep theirs', async () => {
+      const gone = await newPiece('Gone');
+      const kept = await newPiece('Kept');
+      await remember(DEWI, kept, 10);
+      await remember(DEWI, gone, 20);
+      await remember(WIFE, kept, 11);
+      await remember(WIFE, gone, 21);
+
+      const deleted = await app.request(`/api/pieces/${gone}`, as(DEWI, { method: 'DELETE' }));
+      expect(deleted.status).toBe(204);
+
+      for (const email of [DEWI, WIFE]) {
+        const state = await resumeOf(email);
+        expect(Object.keys(state.opened), email).toEqual([kept]);
+        expect(Object.keys(state.scores), email).toEqual([`${kept}/a.pdf`]);
+        expect(Object.keys(state.bitsTried), email).toEqual([`${kept}/a.mscz/b1`]);
+        expect(Object.keys(state.todayDone), email).toEqual([`piece/${kept}`]);
+        expect(state.lastPath, email).toBeNull();
+      }
+    });
+
+    it('is forgotten on request by a device that finds the piece gone, but never for a piece that exists', async () => {
+      const live = await newPiece('Live');
+      await remember(DEWI, live, 5);
+      const refused = await app.request(
+        `/api/resume/pieces/${live}`,
+        as(DEWI, { method: 'DELETE' }),
+      );
+      expect(refused.status).toBe(422);
+      expect(Object.keys((await resumeOf(DEWI)).opened)).toEqual([live]);
+
+      await remember(DEWI, 'long-gone', 7);
+      await remember(WIFE, 'long-gone', 8);
+      const forgotten = await app.request(
+        '/api/resume/pieces/long-gone',
+        as(WIFE, { method: 'DELETE' }),
+      );
+      expect(forgotten.status).toBe(204);
+      for (const email of [DEWI, WIFE]) {
+        const state = await resumeOf(email);
+        expect(Object.keys(state.opened), email).not.toContain('long-gone');
+        expect(Object.keys(state.scores), email).not.toContain('long-gone/a.pdf');
+        expect(state.lastPath?.path, email).not.toBe('/piece/long-gone');
+      }
+      expect(Object.keys((await resumeOf(DEWI)).opened)).toEqual([live]);
+    });
+
+    it('is not touched by deleting a piece that does not exist, which is still a 404', async () => {
+      await remember(DEWI, 'never-made', 3);
+      const missing = await app.request('/api/pieces/never-made', as(DEWI, { method: 'DELETE' }));
+      expect(missing.status).toBe(404);
+      expect(Object.keys((await resumeOf(DEWI)).opened)).toEqual(['never-made']);
+    });
+  });
+
   async function pieceWithTwoFiles(): Promise<string> {
     const piece = (await (
       await app.request('/api/pieces', as(DEWI, send('POST', { title: 'Two Files' })))

@@ -128,3 +128,32 @@ test('a stale tab opening a piece takes the newer position instead of overwritin
   expect(await serverPage()).toBe(3);
   await laptop.close();
 });
+
+test('a deleted piece leaves no place behind, and a tab that reopens it lands in the library', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Doomed Study', { pdf: false });
+  const serverOpened = async () =>
+    Object.keys(
+      ((await (await page.request.get('/api/resume')).json()) as { opened: Record<string, unknown> })
+        .opened,
+    );
+  await expect.poll(serverOpened, { timeout: 8000 }).toContain(id);
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: strings.piece.deletePiece }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect.poll(serverOpened, { timeout: 8000 }).not.toContain(id);
+  await page.waitForTimeout(2500);
+  expect(await serverOpened()).not.toContain(id);
+
+  const old = Date.now() + 60_000;
+  const pushed = await page.request.put('/api/resume', {
+    data: { lastPath: { path: `/piece/${id}`, at: old }, opened: { [id]: { at: old } } },
+  });
+  expect(pushed.status()).toBe(200);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible();
+  await expect.poll(serverOpened, { timeout: 8000 }).not.toContain(id);
+});

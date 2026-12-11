@@ -3,9 +3,13 @@ import { saves } from '../src/sync/saves.ts';
 import {
   emptyResume,
   flushResume,
+  forgetDeadPiece,
+  forgetPiece,
+  forgetPieceOnceLeft,
   parseResume,
   pullResume,
   readResume,
+  rememberOpened,
   rememberPath,
   rememberPieceScore,
   rememberScore,
@@ -19,8 +23,10 @@ import {
   savedViewMode,
   savedZoom,
   savedTimer,
+  markResumedTo,
   scoreKey,
   shouldResumeTo,
+  takeResumedTo,
 } from '../src/resume/resume.ts';
 
 describe('resume store', () => {
@@ -159,6 +165,67 @@ describe('resume store', () => {
       (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
     ) as { lastPath: { path: string } };
     expect(body.lastPath.path).toBe('/piece/b');
+  });
+
+  it('forgets a deleted piece in this browser, so the next push cannot bring it back', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+    rememberOpened('romanza');
+    rememberOpened('etude');
+    rememberScore(scoreKey('romanza', 'a.pdf'), { page: 3, y: 120 });
+    rememberScore(scoreKey('etude', 'a.pdf'), { page: 1, y: 0 });
+    rememberPath('/piece/romanza');
+    forgetPiece('romanza');
+    const state = readResume();
+    expect(Object.keys(state.opened)).toEqual(['etude']);
+    expect(Object.keys(state.scores)).toEqual(['etude/a.pdf']);
+    expect(state.lastPath).toBeNull();
+  });
+
+  it('forgets a deleted piece once its page has gone, so what the page records on leaving is forgotten too', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+    rememberOpened('romanza');
+    forgetPieceOnceLeft('romanza');
+    expect(readResume().opened).toHaveProperty('romanza');
+    rememberOpened('romanza');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(readResume().opened).toEqual({});
+  });
+
+  it('asks the server to forget a piece it finds gone, and forgets it here whatever the server says', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(new Response(null, { status: 204 })),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    rememberOpened('romanza');
+    await forgetDeadPiece('romanza');
+    const call = fetchMock.mock.calls.find(([url]) => url === '/api/resume/pieces/romanza');
+    expect(call?.[1]?.method).toBe('DELETE');
+    expect(readResume().opened).toEqual({});
+
+    rememberOpened('etude');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.reject(new Error('offline'))),
+    );
+    await expect(forgetDeadPiece('etude')).resolves.toBeUndefined();
+    expect(readResume().opened).toEqual({});
+  });
+
+  it('remembers once that it opened on a place by resuming, so a missing piece sends you to the library', () => {
+    expect(takeResumedTo('/piece/a')).toBe(false);
+    markResumedTo('/piece/a');
+    expect(takeResumedTo('/piece/b')).toBe(false);
+    expect(takeResumedTo('/piece/a')).toBe(true);
+    expect(takeResumedTo('/piece/a')).toBe(false);
   });
 
   it('only resumes from the front page, and only to a known kind of place', () => {

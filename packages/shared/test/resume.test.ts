@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LOOPED_MERGE_CEILING } from '../src/looped.ts';
-import { emptyResume, mergeResume, ResumeState } from '../src/resume.ts';
+import { emptyResume, mergeResume, pruneResumeForPiece, ResumeState } from '../src/resume.ts';
 
 describe('mergeResume', () => {
   const laptop = ResumeState.parse({
@@ -268,5 +268,96 @@ describe('timed session minutes', () => {
     expect(ResumeState.safeParse({ sessionMinutes: { minutes: 0, at: 1 } }).success).toBe(false);
     expect(ResumeState.safeParse({ sessionMinutes: { minutes: 61, at: 1 } }).success).toBe(false);
     expect(ResumeState.safeParse({ sessionMinutes: { minutes: 2.5, at: 1 } }).success).toBe(false);
+  });
+});
+
+describe('pruneResumeForPiece', () => {
+  const stamp = { at: 1 };
+  const recordFields = (): string[] =>
+    Object.entries(emptyResume())
+      .filter(([, value]) => value !== null && typeof value === 'object')
+      .map(([name]) => name);
+
+  const holding = (keys: string[]): ResumeState => {
+    const state: Record<string, unknown> = { ...emptyResume() };
+    for (const name of recordFields()) {
+      state[name] = Object.fromEntries(keys.map((key) => [key, stamp]));
+    }
+    return state as ResumeState;
+  };
+
+  it('knows every map of the resume state, so a new one cannot be forgotten', () => {
+    const pruned = pruneResumeForPiece(
+      holding(['gone', 'gone/a.pdf', 'gone/a.mscz/b1', 'kept', 'kept/a.pdf']),
+      'gone',
+    ) as unknown as Record<string, Record<string, unknown>>;
+    for (const name of recordFields()) {
+      expect(Object.keys(pruned[name] ?? {}), name).toEqual(['kept', 'kept/a.pdf']);
+    }
+  });
+
+  it('matches the piece id exactly, never a piece whose id only starts the same', () => {
+    const pruned = pruneResumeForPiece(
+      holding(['etude', 'etude/a.pdf', 'etude-two', 'etude-two/a.pdf', 'etudes/a.pdf']),
+      'etude',
+    ) as unknown as Record<string, Record<string, unknown>>;
+    for (const name of recordFields()) {
+      expect(Object.keys(pruned[name] ?? {}), name).toEqual([
+        'etude-two',
+        'etude-two/a.pdf',
+        'etudes/a.pdf',
+      ]);
+    }
+  });
+
+  it('drops the whole-piece today entry but not that of a piece named after a file', () => {
+    const state = ResumeState.parse({
+      todayDone: {
+        'piece/gone': stamp,
+        'piece/kept': stamp,
+        'gone/a.mscz/b1': stamp,
+        'piece/a.mscz/b1': stamp,
+      },
+    });
+    expect(Object.keys(pruneResumeForPiece(state, 'gone').todayDone).sort()).toEqual([
+      'piece/a.mscz/b1',
+      'piece/kept',
+    ]);
+    expect(Object.keys(pruneResumeForPiece(state, 'piece').todayDone).sort()).toEqual([
+      'gone/a.mscz/b1',
+      'piece/gone',
+      'piece/kept',
+    ]);
+  });
+
+  it('forgets where the app was last open only when that was the piece', () => {
+    const at = (path: string) => ({ ...emptyResume(), lastPath: { path, at: 5 } });
+    expect(pruneResumeForPiece(at('/piece/gone'), 'gone').lastPath).toBeNull();
+    expect(pruneResumeForPiece(at('/piece/gone-too'), 'gone').lastPath?.path).toBe(
+      '/piece/gone-too',
+    );
+    expect(pruneResumeForPiece(at('/log'), 'gone').lastPath?.path).toBe('/log');
+  });
+
+  it('keeps the settings that belong to no piece, and does not change the state it is given', () => {
+    const state = ResumeState.parse({
+      viewMode: { mode: 'page', at: 3 },
+      librarySort: { sort: 'title', reversed: false, at: 4 },
+      learnKey: { on: true, at: 5 },
+      scoreFocus: { on: true, at: 6 },
+      sessionMinutes: { minutes: 8, at: 7 },
+      opened: { gone: stamp, kept: stamp },
+    });
+    const before = JSON.stringify(state);
+    const pruned = pruneResumeForPiece(state, 'gone');
+    expect(JSON.stringify(state)).toBe(before);
+    expect({ ...pruned, opened: state.opened }).toEqual(state);
+    expect(Object.keys(pruned.opened)).toEqual(['kept']);
+  });
+
+  it('stays dropped when merged with a copy that no longer has the keys, but not with a stale one', () => {
+    const stale = ResumeState.parse({ opened: { gone: { at: 9 } } });
+    expect(mergeResume(pruneResumeForPiece(stale, 'gone'), emptyResume()).opened).toEqual({});
+    expect(mergeResume(pruneResumeForPiece(stale, 'gone'), stale).opened).toHaveProperty('gone');
   });
 });

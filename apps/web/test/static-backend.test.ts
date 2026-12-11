@@ -35,6 +35,44 @@ describe('static backend', () => {
     expect((await api.getPiece(created.id)).bookmarks.map((b) => b.id)).toEqual(['b']);
   });
 
+  it('forgets the resume state of a deleted piece, and keeps that of the others', async () => {
+    const api = createStaticApi();
+    const gone = await api.createPiece({ title: 'Gone' });
+    const kept = await api.createPiece({ title: 'Kept' });
+    const stamp = { at: 50 };
+    await staticStorage.mergeResumeState({
+      ...emptyResume(),
+      lastPath: { path: `/piece/${gone.id}`, at: 50 },
+      opened: { [gone.id]: stamp, [kept.id]: stamp },
+      bitsTried: { [`${gone.id}/a.mscz/b1`]: stamp, [`${kept.id}/a.mscz/b1`]: stamp },
+    });
+
+    await api.deletePiece(gone.id);
+
+    const resume = await staticStorage.getResume();
+    expect(Object.keys(resume.opened)).toEqual([kept.id]);
+    expect(Object.keys(resume.bitsTried)).toEqual([`${kept.id}/a.mscz/b1`]);
+    expect(resume.lastPath).toBeNull();
+  });
+
+  it('forgets a dead piece on request, and refuses to for one that still exists', async () => {
+    const api = createStaticApi();
+    const live = await api.createPiece({ title: 'Live' });
+    const stamp = { at: 60 };
+    await staticStorage.mergeResumeState({
+      ...emptyResume(),
+      opened: { [live.id]: stamp, 'long-gone': stamp },
+    });
+
+    await expect(api.forgetResumePiece(live.id)).rejects.toBeInstanceOf(ApiError);
+    expect(Object.keys((await staticStorage.getResume()).opened).sort()).toEqual(
+      [live.id, 'long-gone'].sort(),
+    );
+
+    await api.forgetResumePiece('long-gone');
+    expect(Object.keys((await staticStorage.getResume()).opened)).toEqual([live.id]);
+  });
+
   it('implements the full ApiClient contract locally without a server', async () => {
     const api = createStaticApi();
     const created = await api.createPiece({ title: 'Nocturne', artist: 'Chopin', tags: ['piano'] });
