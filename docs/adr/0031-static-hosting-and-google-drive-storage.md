@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-02
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # 0031 — Static hosting on GitHub Pages with browser and Google Drive storage
@@ -68,12 +68,23 @@ branch or duplicate client-side data layer would cause drift.
    overlapping first writes create one file; an append asks Drive for the current file immediately before writing; a
    first write looks once more for a file made elsewhere before it creates one. Two files of the same name (two
    devices created it at once) are resolved by taking the newest modified one, in both a single lookup and a folder
-   listing, and `dewidebug drive found the same name twice` is logged. Limit: a read-modify-write that `CoreRepo` does
-   across `readText` and `writeText` of one JSON document still trusts the read cache until **Refresh from Drive**,
-   so two devices editing the same document at once can overwrite each other (drawings are saved as changes, loops
-   per track and hard bits per bit for this reason; the resume state is the other whole document). A resume read
+   listing, and `dewidebug drive found the same name twice` is logged. A resume read
    that fails is surfaced, never taken for an empty state: `getResume` returns empty only for a file that is not
    valid, so a Drive read that fails on the network cannot make the next merge overwrite the saved state.
+
+   **Corrected 11 Dec 2026: a read-modify-write decides on what Drive holds now.** The limit this decision first
+   recorded (a `CoreRepo` read-modify-write across `readText` and `writeText` of one JSON document trusting the read
+   cache until Refresh from Drive) was a real bug, not a limit to live with: a stale device's cold first try check,
+   hard-bit best, bookmark write or any `piece.json` update decided on old data and wrote it back over another
+   device's change (Pi mode never had this, `NodeFileStore` reads the disk every time). `FileStore.readText` now takes
+   `{ fresh: true }` (`FRESH` in `packages/shared`); only `GoogleDriveFileStore` acts on it, by asking Drive for the
+   file's current copy (through the same per-path queue as a write, refreshing the cache), and `CoreRepo` passes it on
+   the first read of each file inside every locked read-modify-write (`updatePiece`, `deletePiece`, `removeFile`,
+   uploads, drawings, page turns, PDF-mark import, loops, fingering, hard bits and their best and cold tries, bookmark
+   targets and bests, metronome settings, the setlist prune). Later reads of the same file in that lock use the
+   refreshed cache. A write now costs one lookup and one download per file it reads, which is fine because writes are
+   rare. Still not covered: the static resume merge (`mergeResumeState`) reads its cache, and so does the practice
+   log's whole-file listing; the log's appends re-read already.
 
 9. **The first connect copies what Drive lacks, and can be resumed** (found 4 Dec 2026). It used to copy the
    browser's pieces only when Drive held no pieces at all, so a copy that failed halfway, or a Drive that already

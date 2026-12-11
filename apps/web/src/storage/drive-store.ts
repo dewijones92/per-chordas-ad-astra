@@ -1,4 +1,10 @@
-import { readUploadBytes, type FileStore, type UploadRules, type UploadSource } from '@pcaa/shared';
+import {
+  readUploadBytes,
+  type FileStore,
+  type ReadOptions,
+  type UploadRules,
+  type UploadSource,
+} from '@pcaa/shared';
 import { z } from 'zod';
 import { AuthExpiredError } from '../api/errors.ts';
 
@@ -109,8 +115,11 @@ export class GoogleDriveFileStore implements FileStore {
     this.bytesCache.clear();
   }
 
-  async readText(parts: readonly string[]): Promise<string | null> {
+  async readText(parts: readonly string[], options?: ReadOptions): Promise<string | null> {
     const key = keyOf(parts);
+    if (options?.fresh === true) {
+      return this.serialised(key, () => this.readCurrent(parts, 'fresh read before a write'));
+    }
     if (this.textCache.has(key)) return this.textCache.get(key) ?? null;
     return this.downloadText(key, await this.findNode(parts));
   }
@@ -123,14 +132,7 @@ export class GoogleDriveFileStore implements FileStore {
   async appendLine(parts: readonly string[], line: string): Promise<void> {
     const key = keyOf(parts);
     await this.serialised(key, async () => {
-      const cached = this.textCache.get(key);
-      const current = await this.downloadText(key, await this.refreshNode(parts));
-      console.info('dewidebug drive append re-read before writing', {
-        key,
-        cachedLength: cached?.length ?? null,
-        currentLength: current?.length ?? null,
-        changedElsewhere: cached !== undefined && cached !== current,
-      });
+      const current = await this.readCurrent(parts, 'append re-read before writing');
       const lead = current && current.length > 0 && !current.endsWith('\n') ? '\n' : '';
       const text = `${current ?? ''}${lead}${line}\n`;
       await this.writeBytesLocked(parts, new TextEncoder().encode(text), text);
@@ -213,6 +215,19 @@ export class GoogleDriveFileStore implements FileStore {
       if (this.pathQueues.get(key) === settled) this.pathQueues.delete(key);
     });
     return run;
+  }
+
+  private async readCurrent(parts: readonly string[], why: string): Promise<string | null> {
+    const key = keyOf(parts);
+    const cached = this.textCache.get(key);
+    const current = await this.downloadText(key, await this.refreshNode(parts));
+    console.info(`dewidebug drive ${why}`, {
+      key,
+      cachedLength: cached?.length ?? null,
+      currentLength: current?.length ?? null,
+      changedElsewhere: cached !== undefined && cached !== current,
+    });
+    return current;
   }
 
   private async downloadText(key: string, node: DriveNode | null): Promise<string | null> {

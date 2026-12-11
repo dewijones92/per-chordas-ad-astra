@@ -29,8 +29,14 @@ export interface UploadRules {
   checkHead?: (head: Uint8Array) => Error | null;
 }
 
+export interface ReadOptions {
+  fresh?: boolean;
+}
+
+export const FRESH: ReadOptions = { fresh: true };
+
 export interface FileStore {
-  readText(parts: readonly string[]): Promise<string | null>;
+  readText(parts: readonly string[], options?: ReadOptions): Promise<string | null>;
   writeText(parts: readonly string[], text: string): Promise<void>;
   appendLine(parts: readonly string[], line: string): Promise<void>;
   readBytes(parts: readonly string[]): Promise<Uint8Array | null>;
@@ -77,9 +83,10 @@ export async function readJsonFromStore<S extends z.ZodType>(
   parts: readonly string[],
   schema: S,
   fallback?: () => z.output<S>,
+  options?: ReadOptions,
 ): Promise<z.output<S>> {
   const path = parts.join('/');
-  const text = await store.readText(parts);
+  const text = await store.readText(parts, options);
   if (text === null) {
     if (fallback) return fallback();
     throw new NotFoundError(path);

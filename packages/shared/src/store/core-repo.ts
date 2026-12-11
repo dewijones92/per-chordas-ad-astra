@@ -51,6 +51,7 @@ import { safeFileName, uniqueSlug } from '../slug.ts';
 import { applySourceEdit, formatStars } from '../source.ts';
 import type { TodayFacts, TodayPiece, TodaySpot } from '../today.ts';
 import {
+  FRESH,
   NOOP_CHANGES,
   NotFoundError,
   PASSTHROUGH_GATE,
@@ -59,6 +60,7 @@ import {
   writeJsonToStore,
   type ChangeRecorder,
   type FileStore,
+  type ReadOptions,
   type RepoGateLike,
   type RepoLogger,
   type UploadRules,
@@ -281,8 +283,8 @@ export class CoreRepo {
     return pieces.sort((a, b) => a.title.localeCompare(b.title));
   }
 
-  async getPiece(id: Slug): Promise<Piece> {
-    return readJsonFromStore(this.store, ['pieces', id, 'piece.json'], Piece);
+  async getPiece(id: Slug, options?: ReadOptions): Promise<Piece> {
+    return readJsonFromStore(this.store, ['pieces', id, 'piece.json'], Piece, undefined, options);
   }
 
   async createPiece(input: unknown): Promise<Piece> {
@@ -305,7 +307,7 @@ export class CoreRepo {
   async updatePiece(id: Slug, input: unknown): Promise<Piece> {
     const patch = PiecePatch.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const current = await this.getPiece(id);
+      const current = await this.getPiece(id, FRESH);
       for (const [key, list] of [
         ['scores', patch.scores],
         ['tracks', patch.tracks],
@@ -408,14 +410,14 @@ export class CoreRepo {
 
   async deletePiece(id: Slug): Promise<void> {
     const piece = await this.locked(`piece:${id}`, async () => {
-      const existing = await this.getPiece(id);
+      const existing = await this.getPiece(id, FRESH);
       await this.store.removeTree(['pieces', id]);
       this.log.info({ id }, 'dewidebug repo piece removed; pruning setlists under their own lock');
       return existing;
     });
     try {
       await this.locked('setlists', async () => {
-        const lists = await this.getSetlists();
+        const lists = await this.getSetlists(FRESH);
         const pruned = {
           setlists: lists.setlists.map((s) => ({
             ...s,
@@ -474,7 +476,7 @@ export class CoreRepo {
 
   async removeFile(id: Slug, file: FileName): Promise<Piece> {
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       const kind = kindOf(file);
       if (!piece[kind].some((r) => r.file === file)) throw new NotFoundError(file);
       await this.store.remove(['pieces', id, kind, file]);
@@ -485,18 +487,18 @@ export class CoreRepo {
         await this.store.remove(['pieces', id, 'annotations', `${file}.falling.json`]);
       }
       if (kind === 'music') {
-        const fingering = await this.readFingering(id);
+        const fingering = await this.readFingering(id, FRESH);
         if (fingering.files[file]) {
           const { [file]: _gone, ...kept } = fingering.files;
           await writeJsonToStore(this.store, ['pieces', id, 'fingering.json'], { files: kept });
         }
-        const bits = await this.readHardBits(id);
+        const bits = await this.readHardBits(id, FRESH);
         if (bits.files[file]) {
           const { [file]: _removed, ...rest } = bits.files;
           await writeJsonToStore(this.store, ['pieces', id, 'hard-bits.json'], { files: rest });
         }
       } else if (kind === 'tracks') {
-        const loops = await this.getLoops(id);
+        const loops = await this.getLoops(id, FRESH);
         const { [file]: _removed, ...rest } = loops.tracks;
         await writeJsonToStore(this.store, ['pieces', id, 'loops.json'], { tracks: rest });
       }
@@ -528,21 +530,22 @@ export class CoreRepo {
     return bytes;
   }
 
-  async getAnnotations(id: Slug, file: FileName): Promise<Annotations> {
+  async getAnnotations(id: Slug, file: FileName, options?: ReadOptions): Promise<Annotations> {
     await this.fileParts(id, file);
     return readJsonFromStore(
       this.store,
       ['pieces', id, 'annotations', `${file}.json`],
       Annotations,
       emptyAnnotations,
+      options,
     );
   }
 
   async changeAnnotations(id: Slug, file: FileName, input: unknown): Promise<Annotations> {
     const changes = AnnotationChanges.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
-      const before = await this.getAnnotations(id, file);
+      const piece = await this.getPiece(id, FRESH);
+      const before = await this.getAnnotations(id, file, FRESH);
       const next = applyAnnotationChanges(before, changes);
       const pages = changedPages(before, next);
       this.logDrawingChange(id, file, 'notation', changes, pages);
@@ -600,9 +603,15 @@ export class CoreRepo {
   async changeFallingDrawings(id: Slug, file: FileName, input: unknown): Promise<Annotations> {
     const changes = AnnotationChanges.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       const parts = await this.fallingParts(id, file);
-      const before = await readJsonFromStore(this.store, parts, Annotations, emptyAnnotations);
+      const before = await readJsonFromStore(
+        this.store,
+        parts,
+        Annotations,
+        emptyAnnotations,
+        FRESH,
+      );
       const { pdfImport: _none, ...next } = applyAnnotationChanges(before, changes);
       const bars = changedPages(before, next);
       this.logDrawingChange(id, file, 'falling', changes, bars);
@@ -620,8 +629,8 @@ export class CoreRepo {
   async turnPage(id: Slug, file: FileName, input: unknown): Promise<Annotations> {
     const { page, turn } = PageTurnRequest.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
-      const before = await this.getAnnotations(id, file);
+      const piece = await this.getPiece(id, FRESH);
+      const before = await this.getAnnotations(id, file, FRESH);
       const key = String(page);
       const was = before.turns?.[key] ?? 0;
       if (was === turn) {
@@ -650,8 +659,8 @@ export class CoreRepo {
       throw new RejectedError('Cannot hide the PDF marks without importing them');
     }
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
-      const before = await this.getAnnotations(id, file);
+      const piece = await this.getPiece(id, FRESH);
+      const before = await this.getAnnotations(id, file, FRESH);
       if (before.pdfImport) {
         this.log.info(
           { id, file, earlier: before.pdfImport.at },
@@ -696,11 +705,15 @@ export class CoreRepo {
     });
   }
 
-  async getLoops(id: Slug): Promise<Loops> {
+  async getLoops(id: Slug, options?: ReadOptions): Promise<Loops> {
     await this.getPiece(id);
-    return readJsonFromStore(this.store, ['pieces', id, 'loops.json'], Loops, () => ({
-      tracks: {},
-    }));
+    return readJsonFromStore(
+      this.store,
+      ['pieces', id, 'loops.json'],
+      Loops,
+      () => ({ tracks: {} }),
+      options,
+    );
   }
 
   async putTrackLoops(id: Slug, track: FileName, input: unknown): Promise<Loops> {
@@ -709,11 +722,11 @@ export class CoreRepo {
       throw new RejectedError('A loop must end after it starts');
     }
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       if (!piece.tracks.some((t) => t.file === track)) {
         throw new RejectedError(`Unknown track: ${track}`);
       }
-      const current = await this.getLoops(id);
+      const current = await this.getLoops(id, FRESH);
       const { [track]: _previous, ...others } = current.tracks;
       const next: Loops = { tracks: loops.length > 0 ? { ...others, [track]: loops } : others };
       await writeJsonToStore(this.store, ['pieces', id, 'loops.json'], next);
@@ -723,11 +736,15 @@ export class CoreRepo {
     });
   }
 
-  private async readFingering(id: Slug): Promise<Fingering> {
+  private async readFingering(id: Slug, options?: ReadOptions): Promise<Fingering> {
     await this.getPiece(id);
-    return readJsonFromStore(this.store, ['pieces', id, 'fingering.json'], Fingering, () => ({
-      files: {},
-    }));
+    return readJsonFromStore(
+      this.store,
+      ['pieces', id, 'fingering.json'],
+      Fingering,
+      () => ({ files: {} }),
+      options,
+    );
   }
 
   async getFingering(id: Slug): Promise<Fingering> {
@@ -737,11 +754,11 @@ export class CoreRepo {
   async putFinger(id: Slug, file: FileName, input: unknown): Promise<FileFingering> {
     const change = FingerChange.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       if (!piece.music.some((m) => m.file === file)) {
         throw new RejectedError(`Unknown music file: ${file}`);
       }
-      const current = await this.readFingering(id);
+      const current = await this.readFingering(id, FRESH);
       const { [file]: previous = {}, ...others } = current.files;
       const { [change.note]: was, ...rest } = previous;
       const notes = change.finger === null ? rest : { ...rest, [change.note]: change.finger };
@@ -766,11 +783,15 @@ export class CoreRepo {
     });
   }
 
-  private async readHardBits(id: Slug): Promise<HardBits> {
+  private async readHardBits(id: Slug, options?: ReadOptions): Promise<HardBits> {
     await this.getPiece(id);
-    return readJsonFromStore(this.store, ['pieces', id, 'hard-bits.json'], HardBits, () => ({
-      files: {},
-    }));
+    return readJsonFromStore(
+      this.store,
+      ['pieces', id, 'hard-bits.json'],
+      HardBits,
+      () => ({ files: {} }),
+      options,
+    );
   }
 
   async getHardBits(id: Slug, person: Person = SOLE_USER): Promise<HardBits> {
@@ -790,11 +811,11 @@ export class CoreRepo {
   ): Promise<HardBits> {
     const incoming = HardBitList.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       if (!piece.music.some((m) => m.file === file)) {
         throw new RejectedError(`Unknown music file: ${file}`);
       }
-      const current = await this.readHardBits(id);
+      const current = await this.readHardBits(id, FRESH);
       const { [file]: previous = [], ...others } = current.files;
       const bits = mergeHardBitsFrom(person, incoming, previous);
       const next: HardBits = { files: bits.length > 0 ? { ...others, [file]: bits } : others };
@@ -832,8 +853,8 @@ export class CoreRepo {
     person: Person = SOLE_USER,
   ): Promise<HardBits> {
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
-      const current = await this.readHardBits(id);
+      const piece = await this.getPiece(id, FRESH);
+      const current = await this.readHardBits(id, FRESH);
       const { [file]: list = [], ...others } = current.files;
       const bit = list.find((b) => b.id === bitId);
       if (!bit) {
@@ -864,8 +885,8 @@ export class CoreRepo {
   ): Promise<HardBits> {
     const { bestSpeed, hand } = HardBitBest.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
-      const current = await this.readHardBits(id);
+      const piece = await this.getPiece(id, FRESH);
+      const current = await this.readHardBits(id, FRESH);
       const list = current.files[file] ?? [];
       const bit = list.find((b) => b.id === bitId);
       if (!bit) throw new NotFoundError(`hard bit ${bitId}`);
@@ -904,8 +925,8 @@ export class CoreRepo {
   ): Promise<HardBits> {
     const cold = ColdTry.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
-      const current = await this.readHardBits(id);
+      const piece = await this.getPiece(id, FRESH);
+      const current = await this.readHardBits(id, FRESH);
       const list = current.files[file] ?? [];
       const bit = list.find((b) => b.id === bitId);
       if (!bit) throw new NotFoundError(`hard bit ${bitId}`);
@@ -952,7 +973,7 @@ export class CoreRepo {
   ): Promise<Piece> {
     const { targetBpm } = BookmarkTarget.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       const mark = piece.bookmarks.find((b) => b.id === bookmarkId);
       if (!mark) throw new NotFoundError(`bookmark ${bookmarkId}`);
       const before = mark.targetBpm ?? null;
@@ -991,7 +1012,7 @@ export class CoreRepo {
   ): Promise<Piece> {
     const { bpm } = BookmarkBest.parse(input);
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       const mark = piece.bookmarks.find((b) => b.id === bookmarkId);
       if (!mark) throw new NotFoundError(`bookmark ${bookmarkId}`);
       if (mark.targetBpm === undefined) {
@@ -1023,8 +1044,14 @@ export class CoreRepo {
     });
   }
 
-  async getSetlists(): Promise<Setlists> {
-    return readJsonFromStore(this.store, ['setlists.json'], Setlists, () => ({ setlists: [] }));
+  async getSetlists(options?: ReadOptions): Promise<Setlists> {
+    return readJsonFromStore(
+      this.store,
+      ['setlists.json'],
+      Setlists,
+      () => ({ setlists: [] }),
+      options,
+    );
   }
 
   async putSetlists(input: unknown): Promise<Setlists> {
@@ -1040,14 +1067,20 @@ export class CoreRepo {
     });
   }
 
-  async getSettings(): Promise<SettingsFile | null> {
-    return readJsonFromStore(this.store, ['settings.json'], SettingsFile.nullable(), () => null);
+  async getSettings(options?: ReadOptions): Promise<SettingsFile | null> {
+    return readJsonFromStore(
+      this.store,
+      ['settings.json'],
+      SettingsFile.nullable(),
+      () => null,
+      options,
+    );
   }
 
   async putMetronome(input: unknown): Promise<SettingsFile | null> {
     const save = MetronomeSave.parse(input);
     return this.locked('settings', async () => {
-      const current = await this.getSettings();
+      const current = await this.getSettings(FRESH);
       const currentAt = current ? Date.parse(current.updatedAt) : -1;
       if (current && currentAt > save.at) {
         this.log.info(
@@ -1206,7 +1239,7 @@ export class CoreRepo {
     rules: UploadRules,
   ): Promise<ScoreRef> {
     return this.locked(`piece:${id}`, async () => {
-      const piece = await this.getPiece(id);
+      const piece = await this.getPiece(id, FRESH);
       const taken = new Set(
         [...piece.scores, ...piece.tracks, ...piece.music].map((r) => r.file as string),
       );

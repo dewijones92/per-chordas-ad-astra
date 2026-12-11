@@ -432,6 +432,16 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   tick) chimes and shows the choices when the tab becomes visible, once; becoming hidden checks nothing; a looping pass
   is still let finish.
 
+**Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
+
+- `apps/web/test/drive-stale-writes.test.ts`: two `GoogleDriveFileStore`s with their own `CoreRepo` on one Drive fake
+  (a laptop and a phone). A fresh read sees another device's text, and a file it removed as gone, while a plain read
+  still serves the cache. A stale device then saves over what the other changed: its hard bit leaves the other's,
+  its best speed leaves the other's raised one, a bookmark target leaves a bookmark the other added, a piece field
+  patch leaves the other's pin, a page turn leaves the other's drawing, and a cold first try for a day another device
+  already recorded is not recorded a second time (the stored one is returned). Red before the fix because every one of
+  those reads came from the cache and was written back whole.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 
