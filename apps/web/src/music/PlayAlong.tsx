@@ -1098,9 +1098,11 @@ export function PlayAlong({
         setSamples(
           event.error
             ? strings.playAlong.samplesFailed
-            : event.loaded < event.total
-              ? strings.playAlong.samplesLoading(event.loaded, event.total)
-              : null,
+            : event.waiting
+              ? strings.playAlong.samplesWaiting
+              : event.loaded < event.total
+                ? strings.playAlong.samplesLoading(event.loaded, event.total)
+                : null,
         );
       }
       if (event.kind === 'ended') {

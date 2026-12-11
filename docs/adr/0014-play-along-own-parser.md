@@ -2,7 +2,7 @@
 title: Play-along reads MuseScore, MusicXML and MIDI with our own parsers, plays a sampled piano
 status: accepted
 date: 2026-10-24
-updated: 2026-11-09
+updated: 2026-12-11
 ---
 
 # 0014 · Our own score reader, MuseScore's repeat tests as the oracle, Salamander piano
@@ -65,6 +65,14 @@ MuseScore writes today.
   `tools/build-piano-samples.sh` rebuilds the 90 Opus files (30 pitches in minor thirds, three
   loudnesses, trimmed and faded, mono) from the original archive, checking its SHA-256. Opus because
   Chromium (CI's browser) decodes it and its pre-skip is honoured, so note onsets are not delayed.
+  Loading (11 Dec 2026): the middle loudness loads before the first note; the other two load only while the
+  player is not active (`layer-loading.ts` decides, `PianoPlayer.releaseExtraLayers` acts): at once when a key
+  press reached `prepare()` while stopped, otherwise when playback pauses or the piece ends, never while it
+  plays, and once started they run to completion. Loading them while the music played had stalled the page
+  past the 150 ms schedule-ahead on a slow machine and `playClick` pulled an overdue click to "now". Until they
+  are in, `chooseSample` still picks the nearest loudness and `sound()` falls back to the first loaded layer
+  of the same pitch, so a first play on the middle loudness alone already worked. The `samples` event carries
+  `waiting` while they are held back, so the UI does not sit on a progress count nobody is advancing.
 - **Drawing**: a 2D canvas, showing 1–20 s ahead (🔭 Look ahead, 3 s by default; labels a fixed 12 px whatever the zoom, 4 Nov 2026). WebGPU was considered; a few hundred rectangles a frame do not need it, and it
   is unreliable on Dewi's WSL.
 - **Scheduling**: the audio clock is the truth. A pure `Transport` maps audio time to song time through

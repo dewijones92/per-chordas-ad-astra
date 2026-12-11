@@ -404,6 +404,16 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   `❌ Hard bits` after a failed write. The e2e changes for these are listed in the builder's report, to be added by the
   parent.
 
+**Piano layers load while paused (11 Dec 2026; ADR 0014), each written red first:**
+
+- `apps/web/test/layer-loading.test.ts`: the middle layer is the one taken first, which layers are still to load
+  (none loaded counts a layer until every pitch of it is in), and the decision (nothing left, wait while playing or
+  starting, start otherwise).
+- `apps/web/test/sample-layers.test.ts`: through the real `PianoPlayer` on the fake audio clock (`fake-audio.ts` now
+  serves a sample manifest and records the files fetched): playing loads only the middle layer and reports
+  `waiting`; pausing starts the rest and reports the progress then the end; a key pressed while playing starts
+  nothing; a key pressed while stopped starts them at once; the end of the piece starts them.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 

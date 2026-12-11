@@ -129,6 +129,18 @@ it('does not start them for a key pressed while the music is playing', async () 
   player.dispose();
 });
 
+it('starts them at once when the first sound is a key pressed while stopped', async () => {
+  const player = await newPlayer(30);
+  player.keyDown(60, 80);
+
+  await vi.waitFor(() => {
+    expect(sampleFiles()).toEqual(ALL_FILES);
+    expect(sampleEvents().at(-1)).toEqual({ kind: 'samples', loaded: 6, total: 6 });
+  });
+  expect(sampleEvents().some((event) => event.waiting === true)).toBe(false);
+  player.dispose();
+});
+
 it('starts them when the piece reaches its end', async () => {
   const player = await newPlayer(3);
   await player.play();

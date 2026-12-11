@@ -13,6 +13,7 @@ import {
   type PerfNote,
   type Performance,
 } from './performance.ts';
+import { layerLoadDecision, layersStillToLoad, middleLayerName } from './layer-loading.ts';
 import { chooseSample, gainFor, SampleManifest, sampleFile } from './samples.ts';
 import { playClick } from '../metronome/click.ts';
 import { countInHits } from '../drums/grooves.ts';
@@ -102,7 +103,7 @@ export type WrapPlanner = (wrapCtx: number, speed: number, loop: Loop) => WrapDe
 
 export type PlayerEvent =
   | { kind: 'state'; playing: boolean }
-  | { kind: 'samples'; loaded: number; total: number; error?: string }
+  | { kind: 'samples'; loaded: number; total: number; error?: string; waiting?: boolean }
   | { kind: 'ended' }
   | { kind: 'loop'; position: number; speed: number };
 
@@ -129,6 +130,12 @@ export class PianoPlayer {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private manifest: SampleManifest | null = null;
+  private extraLayers: {
+    ctx: BaseAudioContext;
+    manifest: SampleManifest;
+    layers: string[];
+    total: number;
+  } | null = null;
   private readonly transport: Transport<PerfNote>;
   private readonly clicks: Transport<PerfClick>;
   private takeTransport: Transport<TakeNote> | null = null;
@@ -200,7 +207,7 @@ export class PianoPlayer {
   }
 
   async replayTake(take: Take): Promise<void> {
-    this.pause();
+    this.halt();
     const mine = new Transport<TakeNote>(take.notes, this.perf.duration);
     mine.speed = this.transport.speed;
     mine.loop = this.transport.loop;
@@ -308,29 +315,61 @@ export class PianoPlayer {
       const manifest = this.manifest;
       const total = manifest.pitches.length * manifest.layers.length;
       const ctx = this.ctx;
-      const report = () => {
-        this.onEvent({ kind: 'samples', loaded: buffers.size, total });
-      };
-      const middle = manifest.layers[Math.floor(manifest.layers.length / 2)]?.name ?? '';
+      const middle = middleLayerName(manifest);
       await loadLayer(ctx, manifest, middle);
-      report();
       console.info('dewidebug play-along piano samples ready (middle layer)', {
         layer: middle,
         buffers: buffers.size,
       });
-      void Promise.all(
-        manifest.layers
-          .filter((l) => l.name !== middle)
-          .map((l) => loadLayer(ctx, manifest, l.name)),
-      ).then(report, (error: unknown) => {
-        console.warn('dewidebug play-along extra sample layers failed', { error: String(error) });
-      });
+      this.extraLayers = {
+        ctx,
+        manifest,
+        layers: layersStillToLoad(manifest, (file) => buffers.has(file)),
+        total,
+      };
+      this.releaseExtraLayers('prepared');
     } catch (error) {
       console.warn('dewidebug play-along samples unavailable; using a simple synth', {
         error: String(error),
       });
       this.onEvent({ kind: 'samples', loaded: 0, total: 0, error: String(error) });
     }
+  }
+
+  private releaseExtraLayers(moment: 'prepared' | 'paused' | 'ended' | 'key' | 'cancelled'): void {
+    const extra = this.extraLayers;
+    if (!extra) return;
+    const busy = this.active || this.startingNow;
+    const decision = layerLoadDecision(extra.layers.length, busy);
+    console.info('dewidebug play-along extra piano layers', {
+      moment,
+      decision,
+      layers: extra.layers,
+      busy,
+      playing: this.transport.playing,
+      held: this.heldAt !== null,
+      starting: this.startingNow,
+      loaded: buffers.size,
+      total: extra.total,
+    });
+    if (decision === 'wait') {
+      this.onEvent({ kind: 'samples', loaded: buffers.size, total: extra.total, waiting: true });
+      return;
+    }
+    this.extraLayers = null;
+    this.onEvent({ kind: 'samples', loaded: buffers.size, total: extra.total });
+    if (decision === 'none') return;
+    Promise.all(extra.layers.map((layer) => loadLayer(extra.ctx, extra.manifest, layer))).then(
+      () => {
+        console.info('dewidebug play-along piano samples ready (all layers)', {
+          buffers: buffers.size,
+        });
+        this.onEvent({ kind: 'samples', loaded: buffers.size, total: extra.total });
+      },
+      (error: unknown) => {
+        console.warn('dewidebug play-along extra sample layers failed', { error: String(error) });
+      },
+    );
   }
 
   setCountIn(count: CountIn): void {
@@ -375,6 +414,7 @@ export class PianoPlayer {
     }
     if (request !== this.startRequest) {
       console.info('dewidebug play-along start cancelled while getting ready', { request });
+      this.releaseExtraLayers('cancelled');
       return;
     }
     const ctx = this.ctx;
@@ -407,6 +447,11 @@ export class PianoPlayer {
   }
 
   pause(): void {
+    this.halt();
+    this.releaseExtraLayers('paused');
+  }
+
+  private halt(): void {
     this.startRequest += 1;
     this.startingNow = false;
     if (this.heldAt !== null) {
@@ -592,6 +637,7 @@ export class PianoPlayer {
     this.wantedKeys.clear();
     this.silenceLive();
     stopAll(this.countInClicks, this.ctx?.currentTime ?? 0);
+    this.extraLayers = null;
     void this.ctx?.close();
     this.ctx = null;
   }
@@ -669,6 +715,7 @@ export class PianoPlayer {
         this.onEvent({ kind: 'state', playing: false });
         this.onEvent({ kind: 'ended' });
         gate?.ended();
+        this.releaseExtraLayers('ended');
       }
     };
     tick();
@@ -821,6 +868,7 @@ export class PianoPlayer {
         if (this.pendingKeys.get(pitch) !== request) return;
         this.pendingKeys.delete(pitch);
         this.startKey(pitch, velocity);
+        this.releaseExtraLayers('key');
       },
       (error: unknown) => {
         console.warn('dewidebug play-along key could not start audio', { error: String(error) });

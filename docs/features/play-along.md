@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Play-along
@@ -167,7 +167,14 @@ keyboard from above, like the bird's-eye piano videos.
 - **Stepping while paused**: `,` / `.`, a bar click or a scrub while paused moves the 📍 Bar readout, the bar
   strip and the notation with the notes (they used to wait until Play).
 - **Sound**: a sampled grand piano (Salamander, CC BY 3.0, credited in the section), 30 notes in minor
-  thirds at three loudnesses, about 3 MB, loaded on the first Play. Dynamics in the file set the loudness.
+  thirds at three loudnesses, about 3 MB. Dynamics in the file set the loudness. Only the middle loudness loads
+  before the first note (on the first Play, or the first key pressed); the other two load while nothing is
+  playing: at once for a key pressed while stopped, otherwise when playback next pauses or the piece ends, and
+  never while the music or a held note is active, because decoding them stalled a slow machine's page past the
+  150 ms schedule-ahead and an overdue click was pulled to "now" (29 to 52 ms late on CI, 11 Dec 2026). Once
+  started they run to completion. Until then the first play uses the nearest loudness that is in, and the small
+  print says `🎹 Piano ready · the fuller sound loads when you pause`; it shows `⏳ Piano 30/90` only while the
+  rest really are loading.
 - **Local time signatures** (one staff showing, say, 18/16 stretched over another's 3/4, as in Goldberg
   variation 26) play at the real bar length, with the stretched staff's notes scaled.
 - **Play order**: repeats, first and second endings, D.C., D.S., al Fine, al Coda and section breaks are

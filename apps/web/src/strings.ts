@@ -488,6 +488,7 @@ export const strings = {
     samplesFailed: '⚠️ Piano sound unavailable; using a simple synth',
     samplesLoading: (loaded: number, total: number) =>
       `⏳ Piano ${String(loaded)}/${String(total)}`,
+    samplesWaiting: '🎹 Piano ready · the fuller sound loads when you pause',
     position: (bar: number, now: string, total: string) =>
       `📍 Bar ${String(bar)} · ${now} / ${total}`,
   },
