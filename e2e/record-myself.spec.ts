@@ -75,6 +75,13 @@ test('Record myself: the recording plays back slowed and looped, is uploaded onl
   await expect(save).toHaveAttribute('title', tips.recording.loopsNeedTrack);
   expect(uploads).toHaveLength(0);
 
+  const wave = await page.getByTestId('waveform').boundingBox();
+  if (!wave) throw new Error('no waveform');
+  await page.mouse.click(wave.x + wave.width * 0.6, wave.y + wave.height / 2);
+  const takeAt = await currentTime(page);
+  expect(takeAt).toBeGreaterThan(0.8);
+  const takeLoop = (await page.getByTestId('looper-loop').textContent()) ?? '';
+
   await page.getByTestId('recording-keep').click();
   await expect(page.getByTestId('recording-saved')).toContainText('My recording');
   expect(uploads).toHaveLength(1);
@@ -83,6 +90,15 @@ test('Record myself: the recording plays back slowed and looped, is uploaded onl
   expect(file).toMatch(/^my-recording-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.wav$/);
   await expect(page.getByTestId('recording-ready')).toHaveCount(0);
   await expect(page.getByTestId('looper-source')).toHaveCount(0);
+
+  await expect(page.getByTestId('looper-loop')).toHaveText(takeLoop);
+  await expect.poll(() => currentTime(page)).toBeGreaterThan(takeAt - 0.5);
+  await expect(page.locator('.saved-loops li')).toHaveCount(1);
+  const loops = JSON.parse(
+    await eventuallyInRemote(`pieces/${id}/loops.json`, (t) => t.includes(file)),
+  ) as { tracks: Record<string, { name: string; rate: number }[]> };
+  expect(loops.tracks[file]).toHaveLength(1);
+  expect(loops.tracks[file]?.[0]).toMatchObject({ name: 'Loop 1', rate: 0.75 });
 
   await page.getByTestId('looper-play').click();
   await expect.poll(() => currentTime(page)).toBeGreaterThan(0.3);
