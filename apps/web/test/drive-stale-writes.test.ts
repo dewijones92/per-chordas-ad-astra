@@ -1,0 +1,173 @@
+import { CoreRepo } from '@pcaa/shared';
+import { describe, expect, it } from 'vitest';
+import { GoogleDriveFileStore } from '../src/storage/drive-store.ts';
+import { createFakeDriveFetch } from './fake-drive.ts';
+
+const MUSIC = new TextEncoder().encode('<?xml version="1.0"?><score-partwise version="3.1"/>');
+const PDF = new TextEncoder().encode('%PDF-1.4\nbody');
+
+const bit = (id: string, over: Record<string, unknown> = {}) => ({
+  id,
+  name: `Bit ${id}`,
+  from: 1,
+  to: 4,
+  fromBar: 1,
+  toBar: 4,
+  bestSpeed: 0,
+  ...over,
+});
+
+const mark = (id: string, score: string) => ({ id, name: `Mark ${id}`, score, page: 1, y: 10 });
+
+function twoDevices() {
+  const fake = createFakeDriveFetch();
+  const device = () => {
+    const store = new GoogleDriveFileStore({
+      getToken: () => Promise.resolve('tok'),
+      fetchImpl: fake.fetchImpl,
+    });
+    return { store, repo: new CoreRepo({ store }) };
+  };
+  return { fake, laptop: device(), phone: device() };
+}
+
+describe('GoogleDriveFileStore fresh reads', () => {
+  it('reads what Drive holds now when asked for a fresh read, and serves the cache otherwise', async () => {
+    const { laptop, phone } = twoDevices();
+    await laptop.store.writeText(['note.json'], 'one');
+    expect(await phone.store.readText(['note.json'])).toBe('one');
+    await laptop.store.writeText(['note.json'], 'two');
+    expect(await phone.store.readText(['note.json'])).toBe('one');
+    expect(await phone.store.readText(['note.json'], { fresh: true })).toBe('two');
+    expect(await phone.store.readText(['note.json'])).toBe('two');
+  });
+
+  it('says a file another device removed is gone on a fresh read', async () => {
+    const { laptop, phone } = twoDevices();
+    await laptop.store.writeText(['note.json'], 'one');
+    expect(await phone.store.readText(['note.json'])).toBe('one');
+    await laptop.store.remove(['note.json']);
+    expect(await phone.store.readText(['note.json'], { fresh: true })).toBeNull();
+  });
+});
+
+describe('CoreRepo over Google Drive decides on what Drive holds now', () => {
+  it('keeps a hard bit another device added when a stale device saves its own', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Gran Vals' });
+    const music = await laptop.repo.addMusic(piece.id, 'tune.musicxml', MUSIC);
+    await laptop.repo.putFileHardBits(piece.id, music.file, [bit('b1')]);
+    expect((await phone.repo.getHardBits(piece.id)).files['tune.musicxml']).toHaveLength(1);
+
+    await laptop.repo.putFileHardBits(piece.id, music.file, [bit('b2')]);
+    await phone.repo.putFileHardBits(piece.id, music.file, [bit('b3')]);
+
+    laptop.store.clearCache();
+    const stored = await laptop.repo.getHardBits(piece.id);
+    expect(stored.files['tune.musicxml']?.map((b) => b.id).sort()).toEqual(['b1', 'b2', 'b3']);
+  });
+
+  it('records a cold first try once a day even when two devices race for it', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Gran Vals' });
+    const music = await laptop.repo.addMusic(piece.id, 'tune.musicxml', MUSIC);
+    await laptop.repo.putFileHardBits(piece.id, music.file, [bit('b1')]);
+    await phone.repo.getHardBits(piece.id);
+
+    const at = '2026-12-11T09:00:00.000Z';
+    await laptop.repo.putHardBitCold(piece.id, music.file, 'b1', {
+      day: '2026-12-11',
+      at,
+      speed: 0.6,
+      hand: 'both',
+    });
+    const answer = await phone.repo.putHardBitCold(piece.id, music.file, 'b1', {
+      day: '2026-12-11',
+      at: '2026-12-11T09:05:00.000Z',
+      speed: 0.9,
+      hand: 'both',
+    });
+
+    expect(answer.files['tune.musicxml']?.[0]?.cold?.speed).toBe(0.6);
+    laptop.store.clearCache();
+    expect((await laptop.repo.getHardBits(piece.id)).files['tune.musicxml']?.[0]?.cold).toEqual({
+      day: '2026-12-11',
+      at,
+      speed: 0.6,
+      hand: 'both',
+    });
+  });
+
+  it('keeps a best speed another device raised when a stale device raises a lower one', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Gran Vals' });
+    const music = await laptop.repo.addMusic(piece.id, 'tune.musicxml', MUSIC);
+    await laptop.repo.putFileHardBits(piece.id, music.file, [bit('b1'), bit('b2')]);
+    await phone.repo.getHardBits(piece.id);
+
+    await laptop.repo.putHardBitBest(piece.id, music.file, 'b1', { bestSpeed: 0.9 });
+    await phone.repo.putHardBitBest(piece.id, music.file, 'b2', { bestSpeed: 0.7 });
+
+    laptop.store.clearCache();
+    const bits = (await laptop.repo.getHardBits(piece.id)).files['tune.musicxml'];
+    expect(bits?.map((b) => [b.id, b.bestSpeed])).toEqual([
+      ['b1', 0.9],
+      ['b2', 0.7],
+    ]);
+  });
+
+  it('keeps a bookmark another device added when a stale device sets a target on its own', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Etude' });
+    const score = await laptop.repo.addScore(piece.id, 'etude.pdf', PDF);
+    await laptop.repo.updatePiece(piece.id, { bookmarks: [mark('y', score.file)] });
+    await phone.repo.getPiece(piece.id);
+
+    await laptop.repo.updatePiece(piece.id, {
+      bookmarks: [mark('y', score.file), mark('x', score.file)],
+    });
+    await phone.repo.putBookmarkTarget(piece.id, 'y', { targetBpm: 90 });
+
+    laptop.store.clearCache();
+    const stored = await laptop.repo.getPiece(piece.id);
+    expect(stored.bookmarks.map((b) => [b.id, b.targetBpm])).toEqual([
+      ['y', 90],
+      ['x', undefined],
+    ]);
+  });
+
+  it('keeps another device’s change to piece.json when a stale device patches a different field', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Etude' });
+    await phone.repo.getPiece(piece.id);
+
+    await laptop.repo.updatePiece(piece.id, { pinned: true });
+    await phone.repo.updatePiece(piece.id, { notes: 'slowly' });
+
+    laptop.store.clearCache();
+    const stored = await laptop.repo.getPiece(piece.id);
+    expect(stored.pinned).toBe(true);
+    expect(stored.notes).toBe('slowly');
+  });
+
+  it('keeps another device’s drawings when a stale device turns a page', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Etude' });
+    const score = await laptop.repo.addScore(piece.id, 'etude.pdf', PDF);
+    await phone.repo.getAnnotations(piece.id, score.file);
+
+    await laptop.repo.changeAnnotations(piece.id, score.file, {
+      version: 1,
+      put: {
+        '1': [{ id: 'm1', kind: 'text', x: 1, y: 2, text: 'legato', size: 14, colour: '#e63946' }],
+      },
+      remove: [],
+    });
+    await phone.repo.turnPage(piece.id, score.file, { page: 2, turn: 90 });
+
+    laptop.store.clearCache();
+    const stored = await laptop.repo.getAnnotations(piece.id, score.file);
+    expect(stored.pages['1']).toHaveLength(1);
+    expect(stored.turns?.['2']).toBe(90);
+  });
+});
