@@ -106,6 +106,73 @@ describe('PlayAlongPractice flushing while playing', () => {
   });
 });
 
+describe('PlayAlongPractice when a session could not be saved', () => {
+  const fileA = { pieceId: 'gran-vals', file: 'gv.mscz', name: 'Gran Vals', baseBpm: 190 };
+  const played = () => {
+    const practice = new PlayAlongPractice();
+    practice.attach(fileA, T0);
+    practice.play(T0, 0.5);
+    practice.pause(T0 + 70_000);
+    return practice;
+  };
+
+  it('keeps the session to send again, once, with its own file name and numbers', () => {
+    const practice = played();
+    const session = practice.flush(T0 + 80_000);
+    expect(session).toMatchObject({ durationSec: 70 });
+    expect(practice.drainUnsent()).toEqual([]);
+    if (!session) throw new Error('nothing to log');
+
+    practice.restore(session);
+
+    expect(practice.drainUnsent()).toEqual([session]);
+    expect(practice.drainUnsent()).toEqual([]);
+  });
+
+  it('does not log the same minutes twice when more are played after a failed save', () => {
+    const practice = played();
+    const failed = practice.flush(T0 + 80_000);
+    if (!failed) throw new Error('nothing to log');
+    practice.restore(failed);
+    practice.play(T0 + 100_000, 0.75);
+    practice.pause(T0 + 170_000);
+
+    const sent = [...practice.drainUnsent(), practice.flush(T0 + 180_000)];
+
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toBe(failed);
+    expect(sent[1]).toMatchObject({ durationSec: 70, startedAt: '2026-10-24T10:01:40.000Z' });
+    expect(practice.drainUnsent()).toEqual([]);
+    expect(practice.flush(T0 + 400_000)).toBeNull();
+  });
+
+  it('keeps a failed session of the file that was switched away from, not the new file', () => {
+    const practice = played();
+    const fileB = { pieceId: 'gran-vals', file: 'alt.mscz', name: 'Alt', baseBpm: 120 };
+    const failed = practice.attach(fileB, T0 + 90_000);
+    if (!failed) throw new Error('nothing to log');
+    practice.restore(failed);
+    practice.play(T0 + 100_000, 1);
+    practice.pause(T0 + 170_000);
+
+    const [old] = practice.drainUnsent();
+    const next = practice.flush(T0 + 180_000);
+
+    expect(old?.note).toContain('Gran Vals');
+    expect(next?.note).toContain('Alt');
+  });
+
+  it('is not due for the idle rule just because something is waiting to be sent', () => {
+    const practice = played();
+    const failed = practice.flush(T0 + 80_000);
+    if (!failed) throw new Error('nothing to log');
+    practice.restore(failed);
+
+    expect(practice.due(T0 + 80_000 + LOG_IDLE_MS)).toBe(false);
+    expect(practice.hasUnsent()).toBe(true);
+  });
+});
+
 describe('PlayAlongPractice', () => {
   it('keeps one session across re-attaching the same file and flushes when switching files', () => {
     const practice = new PlayAlongPractice();

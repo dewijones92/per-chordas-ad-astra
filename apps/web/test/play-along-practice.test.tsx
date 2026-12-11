@@ -171,9 +171,11 @@ describe('PiecePage play-along practice logging across view switches', () => {
     vi.restoreAllMocks();
   });
 
-  it('logs ONE combined practice session when switching Notes -> Score -> Both -> Notes', async () => {
-    let now = Date.parse('2026-11-29T10:00:00.000Z');
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const clock = { now: Date.parse('2026-11-29T10:00:00.000Z') };
+
+  async function openWaltz() {
+    clock.now = Date.parse('2026-11-29T10:00:00.000Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => clock.now);
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.stubGlobal(
@@ -193,13 +195,60 @@ describe('PiecePage play-along practice logging across view switches', () => {
       }),
     );
 
-    const { getByTestId, container, unmount } = render(<PiecePage id="waltz" />);
+    const rendered = render(<PiecePage id="waltz" />);
+    await waitFor(
+      () => {
+        expect(rendered.getByTestId('playalong-play')).toBeTruthy();
+      },
+      { timeout: 5000 },
+    );
+    return rendered;
+  }
+
+  it('keeps the minutes of a play-along session whose save failed, and sends them again once', async () => {
+    addSessionMock.mockRejectedValueOnce(new Error('offline'));
+    const { getByTestId, container, unmount } = await openWaltz();
+    fireEvent.click(
+      container.querySelector<HTMLButtonElement>('[data-piece-view="notes"]') as HTMLElement,
+    );
     await waitFor(
       () => {
         expect(getByTestId('playalong-play')).toBeTruthy();
       },
       { timeout: 5000 },
     );
+
+    fireEvent.click(getByTestId('playalong-play'));
+    clock.now += 65_000;
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    expect(addSessionMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(addSessionMock).toHaveBeenCalledTimes(2);
+    expect(addSessionMock.mock.calls[1]?.[0]).toEqual(addSessionMock.mock.calls[0]?.[0]);
+    expect(addSessionMock.mock.calls[1]?.[0]).toMatchObject({ pieceId: 'waltz', durationSec: 65 });
+
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    act(() => {
+      unmount();
+    });
+    expect(addSessionMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs ONE combined practice session when switching Notes -> Score -> Both -> Notes', async () => {
+    const { getByTestId, container, unmount } = await openWaltz();
 
     const viewBtn = (mode: string) =>
       container.querySelector<HTMLButtonElement>(`[data-piece-view="${mode}"]`)!;
@@ -213,11 +262,11 @@ describe('PiecePage play-along practice logging across view switches', () => {
     );
 
     fireEvent.click(getByTestId('playalong-play'));
-    now += 65_000;
+    clock.now += 65_000;
     fireEvent.click(viewBtn('score'));
     expect(addSessionMock).not.toHaveBeenCalled();
 
-    now += 5_000;
+    clock.now += 5_000;
     fireEvent.click(viewBtn('split'));
     await waitFor(
       () => {
@@ -227,7 +276,7 @@ describe('PiecePage play-along practice logging across view switches', () => {
     );
 
     fireEvent.click(getByTestId('playalong-play'));
-    now += 65_000;
+    clock.now += 65_000;
     fireEvent.click(viewBtn('notes'));
     expect(addSessionMock).not.toHaveBeenCalled();
 
