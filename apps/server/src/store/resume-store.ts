@@ -36,8 +36,8 @@ export class ResumeStore {
   forgetPiece(pieceId: string): Promise<number> {
     const run = this.chain.then(async () => {
       const stateDir = resolveInside(this.dataDir, STATE_DIR);
-      const listed = await readdir(stateDir).catch((error: NodeJS.ErrnoException): string[] => {
-        if (error.code === 'ENOENT') return [];
+      const listed = await readdir(stateDir).catch((error: unknown): string[] => {
+        if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
         throw error;
       });
       const names = listed.filter((name) => RESUME_FILE.test(name));

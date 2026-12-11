@@ -135,11 +135,15 @@ test('a deleted piece leaves no place behind, and a tab that reopens it lands in
   const id = await createPiece(page, 'Doomed Study', { pdf: false });
   const serverOpened = async () =>
     Object.keys(
-      ((await (await page.request.get('/api/resume')).json()) as { opened: Record<string, unknown> })
-        .opened,
+      (
+        (await (await page.request.get('/api/resume')).json()) as {
+          opened: Record<string, unknown>;
+        }
+      ).opened,
     );
   await expect.poll(serverOpened, { timeout: 8000 }).toContain(id);
 
+  await page.getByText(strings.piece.sections.files).click();
   page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: strings.piece.deletePiece }).click();
   await expect(page).toHaveURL(/\/$/);

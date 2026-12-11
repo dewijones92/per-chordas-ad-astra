@@ -251,7 +251,7 @@ export class GoogleDriveFileStore implements FileStore {
     const parentParts = parts.slice(0, -1);
     const name = parts[parts.length - 1];
     if (!name) return null;
-    const parentId = await this.findFolderId(parentParts);
+    const parentId = await this.freshFolderId(parentParts);
     if (parentId === null) {
       this.nodes.set(key, null);
       return null;
@@ -376,6 +376,24 @@ export class GoogleDriveFileStore implements FileStore {
     });
     if (!res.ok) throw new Error(`Google Drive create folder failed (${String(res.status)})`);
     return DriveCreated.parse(await res.json()).id;
+  }
+
+  private async freshFolderId(parts: readonly string[]): Promise<string | null> {
+    const cached = await this.findFolderId(parts);
+    if (cached !== null) return cached;
+    const name = parts[parts.length - 1];
+    if (!name) return null;
+    const parentParts = parts.slice(0, -1);
+    const parentId = await this.freshFolderId(parentParts);
+    if (parentId === null) return null;
+    const found = await this.querySingleChild(parentId, name, true);
+    this.nodes.set(keyOf(parts), found);
+    if (found) this.dirLists.get(keyOf(parentParts))?.set(name, found);
+    console.info('dewidebug drive folder looked up again on a fresh read', {
+      folder: keyOf(parts),
+      found: found !== null,
+    });
+    return found?.isFolder ? found.id : null;
   }
 
   private async findFolderId(parts: readonly string[]): Promise<string | null> {

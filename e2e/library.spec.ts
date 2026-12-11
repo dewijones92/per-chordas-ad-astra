@@ -282,7 +282,9 @@ test('a file that cannot be removed says why in its row, stays, and can be tried
 
   page.once('dialog', (dialog) => void dialog.accept());
   await files.getByRole('button', { name: /^Remove / }).click();
-  await expect(page.getByTestId('file-remove-error')).toHaveText(/^❌ Could not remove .*disk full/);
+  await expect(page.getByTestId('file-remove-error')).toHaveText(
+    /^❌ Could not remove .*disk full/,
+  );
   await expect(files.locator('li')).toHaveCount(1);
   await expect(files.getByRole('button', { name: /^Remove / })).toBeEnabled();
 

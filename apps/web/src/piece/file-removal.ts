@@ -17,10 +17,7 @@ export const hasFingeringOn = (fingering: Fingering, file: string): boolean =>
   Object.keys(fingering.files[file] ?? {}).length > 0;
 
 export type RemovalStatus =
-  | { kind: 'idle' }
-  | { kind: 'checking' }
-  | { kind: 'removing' }
-  | { kind: 'failed'; why: string };
+  { kind: 'idle' } | { kind: 'checking' } | { kind: 'removing' } | { kind: 'failed'; why: string };
 
 export const REMOVAL_IDLE: RemovalStatus = { kind: 'idle' };
 
