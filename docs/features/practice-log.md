@@ -8,6 +8,13 @@ updated: 2026-12-11
 
 - On a piece: **Practise** / Pause / **Done**, then log the top clean tempo (pre-filled from the
   metronome) and a note. One JSON line per session in `log/YYYY/MM.jsonl`.
+- **A laptop's sleep is not practice** (11 Dec 2026). The timer counts wall-clock time, so a lid closed for an hour with
+  it running used to log an hour. While it runs, its 250 ms tick is a heartbeat; when a tick arrives more than 150 s
+  after the last one (`SLEEP_GAP_MS`, set above the once-a-minute tick Chrome gives a hidden tab so a tab left in the
+  background is not mistaken for sleep) the timer is paused at the last heartbeat (`heartbeat` in `timer.ts`, pure and
+  unit tested) and says `💤 The computer was asleep, so about 30 min was left out. Press Resume to carry on.` It stays
+  paused until Resume, and the saved place (resume state) is written with the corrected time too. A sleep shorter than
+  150 s still counts. Play-along's own logging is a separate timer and is not changed.
 - Per piece: session count, total time, a target tempo, and a **BPM-over-time chart** (best tempo per
   day against the target line). The target tempo box takes a whole tempo from 20 to 400 bpm and saves after a pause;
   anything else (500, 15) says `⚠️ Enter a tempo between 20 and 400 bpm.` and saves nothing (11 Dec 2026: it used to

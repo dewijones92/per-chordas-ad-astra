@@ -457,6 +457,11 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
 - `apps/web/test/target-tempo-field.test.tsx` (`docs/features/practice-log.md`, ADR 0038): the piece target tempo shows
   `⚠️ Enter a tempo between 20 and 400 bpm.` and saves nothing for 500, 15, 19, 401, 0 and -5, saves 87.6 as 88 and
   takes 20 and 400 as they are, clears the target when emptied, and removes the message on the next edit.
+- `apps/web/test/practice.test.ts` ('heartbeat'), `practice-timer.test.tsx` (`docs/features/practice-log.md`): the pure
+  `heartbeat` leaves a timer alone for gaps up to 150 s (a throttled hidden tab ticks once a minute), pauses it at the
+  last beat for a longer gap and reports the gap, never counts time before the timer started, ignores a paused timer and
+  a clock that went backwards, and counts only from a restart; the real timer with the system clock jumping 30 min stops
+  at the last tick, shows `💤 …`, counts again only from Resume, and shows nothing for a one-minute gap or a paused timer.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

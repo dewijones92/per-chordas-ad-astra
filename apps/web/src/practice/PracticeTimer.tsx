@@ -6,13 +6,17 @@ import { rememberTimer, savedTimer } from '../resume/resume.ts';
 import {
   elapsedMs,
   formatDuration,
+  heartbeat,
   idleTimer,
   pauseTimer,
+  SLEEP_GAP_MS,
   startTimer,
   type TimerState,
 } from './timer.ts';
 import './practice.css';
 import { strings, tips } from '../strings.ts';
+
+const MINUTE_MS = 60_000;
 
 interface Props {
   pieceId: string;
@@ -32,13 +36,16 @@ export function PracticeTimer({ pieceId, onLogged }: Props) {
   const [bpm, setBpm] = useState('');
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [asleepMs, setAsleepMs] = useState<number | null>(null);
   const running = timer.runningSince !== null;
+  const lastBeat = useRef(0);
 
   const [initialTimer] = useState(timer);
   const lastWritten = useRef<string | null>(null);
   const remember = useEffectEvent(() => {
     if (timer === initialTimer) return;
-    const accumulatedMs = elapsedMs(timer, Date.now());
+    const at = Date.now();
+    const accumulatedMs = elapsedMs(heartbeat(timer, lastBeat.current, at).state, at);
     const spot =
       timer.startedAt === null || accumulatedMs <= 0
         ? null
@@ -75,10 +82,27 @@ export function PracticeTimer({ pieceId, onLogged }: Props) {
   }, [running]);
   const elapsed = elapsedMs(timer, now);
 
+  const beat = useEffectEvent((at: number) => {
+    const checked = heartbeat(timer, lastBeat.current, at);
+    if (checked.asleepMs > 0) {
+      console.info('dewidebug practice timer paused: the computer was asleep', {
+        lastBeatAgoMs: at - lastBeat.current,
+        asleepMs: checked.asleepMs,
+        sleepGapMs: SLEEP_GAP_MS,
+        keptMs: elapsedMs(checked.state, at),
+      });
+      setTimer(checked.state);
+      setAsleepMs(checked.asleepMs);
+    }
+    lastBeat.current = at;
+  });
+
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => {
-      setNow(Date.now());
+      const at = Date.now();
+      setNow(at);
+      beat(at);
     }, 250);
     return () => {
       window.clearInterval(id);
@@ -130,6 +154,8 @@ export function PracticeTimer({ pieceId, onLogged }: Props) {
             data-testid="practice-start"
             onClick={() => {
               const at = Date.now();
+              lastBeat.current = at;
+              setAsleepMs(null);
               setTimer((t) => (running ? pauseTimer(t, at) : startTimer(t, at)));
               setNow(at);
             }}
@@ -152,6 +178,11 @@ export function PracticeTimer({ pieceId, onLogged }: Props) {
           </button>
         )}
       </div>
+      {asleepMs !== null && !running && timer.startedAt !== null && (
+        <p className="muted" role="status" data-testid="practice-slept">
+          {strings.timer.slept(Math.max(1, Math.round(asleepMs / MINUTE_MS)))}
+        </p>
+      )}
       {logging && (
         <form
           className="stack log-form"

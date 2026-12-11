@@ -609,6 +609,8 @@ export const strings = {
     note: '📝 Note',
     log: '💾 Log',
     keepGoing: '💪 Keep going',
+    slept: (minutes: number) =>
+      `💤 The computer was asleep, so about ${String(minutes)} min was left out. Press Resume to carry on.`,
     discard: '🗑️ Discard',
   },
   log: {

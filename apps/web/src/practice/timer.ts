@@ -28,6 +28,21 @@ export function pauseTimer(state: TimerState, now: number): TimerState {
   };
 }
 
+export const SLEEP_GAP_MS = 150_000;
+
+export interface Heartbeat {
+  state: TimerState;
+  asleepMs: number;
+}
+
+export function heartbeat(state: TimerState, lastBeatAt: number, now: number): Heartbeat {
+  if (state.runningSince === null) return { state, asleepMs: 0 };
+  const since = Math.max(lastBeatAt, state.runningSince);
+  const gap = now - since;
+  if (gap <= SLEEP_GAP_MS) return { state, asleepMs: 0 };
+  return { state: pauseTimer(state, since), asleepMs: gap };
+}
+
 export function elapsedMs(state: TimerState, now: number): number {
   return state.accumulatedMs + (state.runningSince === null ? 0 : now - state.runningSince);
 }
