@@ -86,8 +86,8 @@ reversal).
 - **Quick checks locally, the rest in CI** (Totum's rule, adopted 9 Nov 2026). Before a push run `pnpm quick`
   (preflight, format, lint, types, every unit test with coverage, build: about 50 s) and, when a flow changed, its own
   e2e spec file (`pnpm build && pnpm e2e e2e/<spec>.ts`); then push **only when its exit code is 0** and watch CI on
-  that commit to its end, fixing a red run with the very next push. CI runs the full gate, e2e included (about 5½ of
-  its 10 minutes), before it builds the image, so a red push never reaches the Pi. The full `pnpm gate` locally
+  that commit to its end, fixing a red run with the very next push. CI runs the full gate, e2e included (about 12 of
+  its 15 minutes in Dec 2026), before it builds the image, so a red push never reaches the Pi. The full `pnpm gate` locally
   repeated all of that before every push. Kept local because CI cannot do them: looking at the changed screen, the
   real-file corpus (`MUSIC_CORPUS`) and the batch-end soak.
 - **Suppressing a warning is Claude's call, case by case** (Totum's rule, adopted 9 Nov 2026), for eslint,
@@ -143,7 +143,7 @@ reversal).
 pnpm install                 # pnpm 11; esbuild is the only package allowed to run install scripts
 sh tools/install-hooks.sh    # once per clone: preflight on every push
 pnpm quick                   # before a push (~50 s): preflight, format, lint, types, unit+coverage, build
-pnpm gate                    # everything CI runs: quick + e2e (~6 min more); CI's job, run locally only when needed
+pnpm gate                    # everything CI runs: quick + e2e (~12 min more); CI's job, run locally only when needed
 pnpm test                    # vitest: shared, server (real git), web (jsdom)
 pnpm build && pnpm e2e       # Playwright against the built server, bare repo standing in for GitHub
 pnpm dev                     # vite on :5173 proxying /api to the server on :8787 (start the server yourself)

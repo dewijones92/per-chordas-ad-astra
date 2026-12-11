@@ -20,7 +20,7 @@ jobs:
   gate:
     name: Gate (lint, types, unit, e2e)
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -43,7 +43,7 @@ jobs:
         run: pnpm --filter @pcaa/web build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm e2e
-        timeout-minutes: 15
+        timeout-minutes: 22
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:

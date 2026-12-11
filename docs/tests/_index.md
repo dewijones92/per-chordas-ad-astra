@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Tests
@@ -9,9 +9,11 @@ updated: 2026-12-09
 Playwright e2e for every flow, against the built server, with a bare repo standing in for GitHub and a
 generated 110 Hz tone as a fake microphone. CI runs all of it on every push and pull request
 (`pnpm gate` runs the same locally; before a push only `pnpm quick`, everything but e2e, plus a changed flow's own spec). The coverage gate is 75% lines, functions and statements, and 70%
-branches (currently about 93% of lines). On CI the e2e run stops itself after 13 minutes and the step after 15, so a
-hang fails the step and uploads the Playwright report; on 4 Dec 2026 a hang ran into the job's 25-minute limit
-instead, and GitHub kept neither the log nor the report.
+branches (currently about 93% of lines). On CI the e2e run stops itself after 20 minutes, the step after 22 and the
+job after 32, so a hang fails the step and uploads the Playwright report; on 4 Dec 2026 a hang ran into the job's
+25-minute limit instead, and GitHub kept neither the log nor the report. The run's own limit was 13 minutes until
+11 Dec 2026, when the suite (167 tests) took 12.1 minutes and one retry pushed two runs past it with 8 tests unrun;
+keep about 5 minutes above the slowest green run.
 
 **Exempt from the unit coverage gate, covered by e2e instead** (listed in `vitest.config.ts`): React
 components (`*.tsx`), the Web Audio metronome engine, the microphone hook and its shared pitch stream (`pitch-stream.ts`, whose pure helpers are unit tested), the `MediaRecorder` wrapper for Record myself (`mic-recording.ts`, covered by `record-myself.spec.ts`), the Play-along sample player, the annotation autosave hook,
