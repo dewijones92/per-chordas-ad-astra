@@ -161,3 +161,34 @@ test('a deleted piece leaves no place behind, and a tab that reopens it lands in
   await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible();
   await expect.poll(serverOpened, { timeout: 8000 }).not.toContain(id);
 });
+
+test('what the looper and the timer hold at the moment the page closes reaches the server', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Closing Time', { pdf: false });
+  await page.getByTestId('upload-track').setInputFiles(toneFile('Groove.wav'));
+  await expect(page.getByTestId('looper-audio')).toHaveCount(1);
+  await expect(page.getByTestId('looper-time')).not.toContainText('/ 0:00.0');
+  const held = async () => {
+    const state = (await (await page.request.get('/api/resume')).json()) as {
+      loopers: Record<string, { positionSec: number }>;
+      timers: Record<string, { accumulatedMs: number }>;
+    };
+    return {
+      positionSec: state.loopers[id]?.positionSec ?? 0,
+      accumulatedMs: state.timers[id]?.accumulatedMs ?? 0,
+    };
+  };
+
+  await page.getByTestId('looper-rate').selectOption('0.75');
+  await page.getByTestId('practice-start').click();
+  await page.getByTestId('looper-play').click();
+  await expect
+    .poll(() => page.getByTestId('looper-audio').evaluate((a: HTMLAudioElement) => a.currentTime))
+    .toBeGreaterThan(0.8);
+
+  await page.goto('about:blank');
+
+  await expect.poll(async () => (await held()).positionSec, { timeout: 8000 }).toBeGreaterThan(0.5);
+  expect((await held()).accumulatedMs).toBeGreaterThanOrEqual(1000);
+});
