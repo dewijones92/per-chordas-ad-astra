@@ -56,6 +56,7 @@ import {
   scoreKey,
   takeResumedTo,
 } from '../resume/resume.ts';
+import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
 import { NotesEditor, TagsField, TargetTempoField } from './DraftFields.tsx';
@@ -562,6 +563,7 @@ export function PiecePage({ id }: { id: string }) {
   const freshResume = useAsync(() => pullResume(800), `resume:${id}`);
   const sessions = useAsync(() => api.listSessions(id), `sessions:${id}`);
   const setlists = useAsync(() => api.getSetlists(), 'setlists');
+  const membership = useSetlistMembership(setlists);
   const [chosenScore, setChosenScore] = useState<string | null>(null);
   const [chosenView, setChosenView] = useState<{ mode: PieceView; file: string | null } | null>(
     null,
@@ -730,6 +732,7 @@ export function PiecePage({ id }: { id: string }) {
     ? preferredScore
     : (current.scores[0]?.file ?? null);
   const lists = setlists.data?.setlists ?? [];
+  const membershipText = membershipStatusText(membership.status);
   const pieceSessions = sessions.data ?? [];
   const totalSec = pieceSessions.reduce((sum, s) => sum + s.durationSec, 0);
   const settledView = chosenView ?? savedPieceView(id);
@@ -1054,25 +1057,21 @@ export function PiecePage({ id }: { id: string }) {
                   type="checkbox"
                   checked={s.pieceIds.includes(current.id)}
                   onChange={(e) => {
-                    const next = {
-                      setlists: lists.map((l) =>
-                        l.id !== s.id
-                          ? l
-                          : {
-                              ...l,
-                              pieceIds: e.target.checked
-                                ? [...l.pieceIds, current.id]
-                                : l.pieceIds.filter((p) => p !== current.id),
-                            },
-                      ),
-                    };
-                    setlists.setData(() => next);
-                    void api.putSetlists(next);
+                    membership.change(s.id, s.name, current.id, e.target.checked);
                   }}
                 />
                 {s.name}
               </label>
             ))}
+            {membershipText !== null && (
+              <p
+                role="status"
+                data-testid="setlist-status"
+                className={membership.status.kind === 'failed' ? 'error' : 'muted'}
+              >
+                {membershipText}
+              </p>
+            )}
           </Section>
 
           <Section title={strings.piece.sections.files} open={false}>

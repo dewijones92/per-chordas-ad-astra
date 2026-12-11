@@ -271,6 +271,13 @@ export const strings = {
     playAlongEmpty:
       '🎹 Add a MuseScore (.mscz, .mscx), MusicXML (.mxl, .musicxml) or MIDI (.mid, .midi) file to watch its notes fall onto a keyboard, transpose it and play along.',
     noSetlists: '🗂️ Create setlists from the library.',
+    setlistAdding: (name: string) => `⏳ Adding to “${name}”…`,
+    setlistAdded: (name: string) => `✅ Added to “${name}”`,
+    setlistAddFailed: (name: string, why: string) => `❌ Could not add to “${name}”: ${why}`,
+    setlistRemoving: (name: string) => `⏳ Removing from “${name}”…`,
+    setlistRemoved: (name: string) => `✅ Removed from “${name}”`,
+    setlistRemoveFailed: (name: string, why: string) =>
+      `❌ Could not remove from “${name}”: ${why}`,
     removeConfirm: (name: string, withDrawings: boolean, hardSpots = 0) =>
       `🗑️ Remove “${name}”${withDrawings ? ' and its drawings' : ''}${hardSpots > 0 ? ` and its ${String(hardSpots)} hard ${hardSpots === 1 ? 'spot, with its target tempo and everyone’s best' : 'spots, with their target tempos and everyone’s bests'}` : ''}? It stays in the GitHub history.`,
     removeMusicConfirm: (name: string, hardBits: number | null, fingering: boolean | null) => {

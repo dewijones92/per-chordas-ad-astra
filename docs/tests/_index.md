@@ -1165,6 +1165,16 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   default and, with `clampOn="blur"`, lets a wide-range number be typed digit by digit and settles it on blur; the
   trainer boxes clamp (5000 to 40, 100 bars to 64, 9999 to 400 on blur) and ignore an emptied box; a push the schema
   refuses is a `Could not save metronome` pill state that a later metronome save clears.
+- `apps/server/test/data-repo.test.ts` ('setlist membership one at a time'), `http.test.ts`, `apps/web/test/client.test.ts`,
+  `static-backend.test.ts`, `setlist-membership.test.tsx`, `e2e/piece-saves.spec.ts` (`docs/features/library.md`, ADR
+  0041): adding a piece to a setlist appends it and keeps what another device added, removing takes only that piece,
+  adding a piece already there or removing one already gone writes nothing, an unknown piece is 422 and an unknown
+  setlist 404 (a bad body 400); the client sends one membership to `/api/setlists/:setlist/pieces` (`POST`, `DELETE`)
+  and the browser-only backend does the same through `CoreRepo`; the shared helper both screens use shows the tick at
+  once with `⏳`, then `✅`, puts a refused add back (a refused removal at its old place) with `❌` and the reason, keeps
+  a second tick made meanwhile, and clears an old failure on the next success; end to end, a piece page opened before
+  another device ticked a setlist keeps that tick when it ticks the same setlist for its own piece (red before: the
+  page sent the whole document it had loaded), and a refused change unticks the box and says why.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

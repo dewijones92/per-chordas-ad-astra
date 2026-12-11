@@ -287,6 +287,12 @@ export function createApp(deps: AppDeps): Hono {
 
   api.get('/setlists', async (c) => c.json(await repo.getSetlists()));
   api.put('/setlists', async (c) => c.json(await repo.putSetlists(await c.req.json())));
+  api.post('/setlists/:setlist/pieces', async (c) =>
+    c.json(await repo.addToSetlist(c.req.param('setlist'), await c.req.json())),
+  );
+  api.delete('/setlists/:setlist/pieces/:id', async (c) =>
+    c.json(await repo.removeFromSetlist(c.req.param('setlist'), slug(c))),
+  );
 
   api.get('/settings', async (c) => c.json(await repo.getSettings()));
   api.put('/settings/metronome', async (c) => c.json(await repo.putMetronome(await c.req.json())));

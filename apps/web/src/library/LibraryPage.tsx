@@ -23,6 +23,7 @@ import {
   rememberLibrarySort,
   savedLibrarySort,
 } from '../resume/resume.ts';
+import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { FindScore } from './FindScore.tsx';
 import { allTags, buildPieceIndex, filterPieces } from './search.ts';
@@ -388,6 +389,7 @@ function ContinueRow({ items, now }: { items: { piece: Piece; at: number }[]; no
 export function LibraryPage() {
   const pieces = useAsync(() => api.listPieces(), 'pieces');
   const setlists = useAsync(() => api.getSetlists(), 'setlists');
+  const membership = useSetlistMembership(setlists);
   const sessions = useAsync(() => api.listSessions(), 'sessions');
   const [query, setQuery] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -423,6 +425,7 @@ export function LibraryPage() {
 
   const lists = setlists.data?.setlists ?? [];
   const active = lists.find((s) => s.id === setlistId) ?? null;
+  const membershipText = membershipStatusText(membership.status);
   const saveSetlists = (next: Setlists) => {
     setlists.setData(() => next);
     void api.putSetlists(next).catch(() => {
@@ -530,6 +533,15 @@ export function LibraryPage() {
         >
           {strings.library.newSetlist}
         </button>
+        {membershipText !== null && (
+          <p
+            role="status"
+            data-testid="setlist-status"
+            className={membership.status.kind === 'failed' ? 'error' : 'muted'}
+          >
+            {membershipText}
+          </p>
+        )}
         {active && (
           <div className="row">
             <button
@@ -695,10 +707,7 @@ export function LibraryPage() {
                   : null
               }
               onRemove={() => {
-                updateActive((s) => ({
-                  ...s,
-                  pieceIds: s.pieceIds.filter((id) => id !== piece.id),
-                }));
+                if (active) membership.change(active.id, active.name, piece.id, false);
               }}
             />
           ))}

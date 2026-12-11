@@ -267,6 +267,22 @@ const httpApi = {
   getSetlists: () => request('/api/setlists', Setlists),
   putSetlists: (setlists: Setlists) =>
     tracked('setlists', request('/api/setlists', Setlists, jsonInit('PUT', setlists))),
+  addToSetlist: (setlist: string, pieceId: string) =>
+    tracked(
+      'setlists',
+      request(
+        `/api/setlists/${enc(setlist)}/pieces`,
+        Setlists,
+        jsonInit('POST', { pieceId }),
+      ),
+    ),
+  removeFromSetlist: (setlist: string, pieceId: string) =>
+    tracked(
+      'setlists',
+      request(`/api/setlists/${enc(setlist)}/pieces/${enc(pieceId)}`, Setlists, {
+        method: 'DELETE',
+      }),
+    ),
   getToday: () => request('/api/today', TodayFacts),
   listSessions: (pieceId?: string) =>
     request(

@@ -37,6 +37,7 @@ import {
   PieceDraft,
   PiecePatch,
   PracticeSession,
+  SetlistPieceAdd,
   Setlists,
   Slug,
   type FileFingering,
@@ -1143,6 +1144,78 @@ export class CoreRepo {
       this.changes.markDirty('Update setlists');
       return next;
     });
+  }
+
+  async addToSetlist(setlistId: string, input: unknown): Promise<Setlists> {
+    const { pieceId } = SetlistPieceAdd.parse(input);
+    return this.locked('setlists', async () => {
+      const title = await this.titleOfPiece(pieceId);
+      if (title === null) throw new RejectedError(`Unknown piece: ${pieceId}`);
+      const lists = await this.getSetlists(FRESH);
+      const list = lists.setlists.find((s) => s.id === setlistId);
+      if (!list) {
+        this.log.info(
+          { setlist: setlistId, piece: pieceId, setlists: lists.setlists.length },
+          'dewidebug repo setlist piece not added: there is no such setlist',
+        );
+        throw new NotFoundError(`setlist ${setlistId}`);
+      }
+      if (list.pieceIds.includes(pieceId)) {
+        this.log.debug(
+          { setlist: setlistId, piece: pieceId, members: list.pieceIds.length },
+          'dewidebug repo setlist not written: the piece is already on it',
+        );
+        return lists;
+      }
+      const next: Setlists = {
+        setlists: lists.setlists.map((s) =>
+          s.id === setlistId ? { ...s, pieceIds: [...s.pieceIds, pieceId] } : s,
+        ),
+      };
+      await writeJsonToStore(this.store, ['setlists.json'], next);
+      this.log.info(
+        { setlist: setlistId, piece: pieceId, members: list.pieceIds.length + 1 },
+        'dewidebug repo setlist piece added; the other members and setlists are untouched',
+      );
+      this.changes.markDirty(`Add ${quote(title)} to setlist ${quote(list.name)}`);
+      return next;
+    });
+  }
+
+  async removeFromSetlist(setlistId: string, pieceId: Slug): Promise<Setlists> {
+    return this.locked('setlists', async () => {
+      const lists = await this.getSetlists(FRESH);
+      const list = lists.setlists.find((s) => s.id === setlistId);
+      if (!list?.pieceIds.includes(pieceId)) {
+        this.log.info(
+          { setlist: setlistId, piece: pieceId, setlistFound: list !== undefined },
+          'dewidebug repo setlist piece not removed: it is not on it',
+        );
+        return lists;
+      }
+      const title = (await this.titleOfPiece(pieceId)) ?? pieceId;
+      const next: Setlists = {
+        setlists: lists.setlists.map((s) =>
+          s.id === setlistId ? { ...s, pieceIds: s.pieceIds.filter((p) => p !== pieceId) } : s,
+        ),
+      };
+      await writeJsonToStore(this.store, ['setlists.json'], next);
+      this.log.info(
+        { setlist: setlistId, piece: pieceId, members: list.pieceIds.length - 1 },
+        'dewidebug repo setlist piece removed; the other members and setlists are untouched',
+      );
+      this.changes.markDirty(`Remove ${quote(title)} from setlist ${quote(list.name)}`);
+      return next;
+    });
+  }
+
+  private async titleOfPiece(id: Slug): Promise<string | null> {
+    try {
+      return (await this.getPiece(id, FRESH)).title;
+    } catch (error) {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    }
   }
 
   async getSettings(options?: ReadOptions): Promise<SettingsFile | null> {

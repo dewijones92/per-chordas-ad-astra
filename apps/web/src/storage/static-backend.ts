@@ -598,6 +598,10 @@ export function createStaticApi() {
     getSetlists: () => runRepo((r) => r.getSetlists()),
     putSetlists: (setlists: Setlists) =>
       tracked('setlists', () => runRepo((r) => r.putSetlists(setlists))),
+    addToSetlist: (setlist: string, pieceId: string) =>
+      tracked('setlists', () => runRepo((r) => r.addToSetlist(setlist, { pieceId }))),
+    removeFromSetlist: (setlist: string, pieceId: string) =>
+      tracked('setlists', () => runRepo((r) => r.removeFromSetlist(setlist, pieceId as Slug))),
     getToday: () => runRepo((r) => r.getTodayFacts()),
     listSessions: (pieceId?: string) =>
       runRepo((r) => r.listSessions(pieceId === undefined ? {} : { pieceId: pieceId as Slug })),

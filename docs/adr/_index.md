@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # ADRs
@@ -47,6 +47,7 @@ updated: 2026-12-09
 | [0038](0038-pdf-hard-spots.md)                              | PDF hard spots: a bookmark with a target tempo that feeds Practise today                  | accepted           |
 | [0039](0039-timed-practise-session.md)                      | Timed Practise today session: chimes when time is up, waits, never jumps mid-pass         | accepted           |
 | [0040](0040-cold-first-try.md)                              | Cold first try: the first whole pass of each day on a hard bit, kept beside the best      | accepted           |
+| [0041](0041-one-item-at-a-time-saves.md)                    | One item at a time: a setlist entry or a loop is saved as that change, not the whole list | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

@@ -395,6 +395,9 @@ export type Setlist = z.infer<typeof Setlist>;
 export const Setlists = z.object({ setlists: z.array(Setlist) });
 export type Setlists = z.infer<typeof Setlists>;
 
+export const SetlistPieceAdd = z.object({ pieceId: Slug }).strict();
+export type SetlistPieceAdd = z.infer<typeof SetlistPieceAdd>;
+
 export const PracticeSession = z.object({
   id: z.string().min(1).max(40),
   pieceId: Slug,
