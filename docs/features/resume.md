@@ -14,7 +14,9 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
   scrolling stops). Changing layout or zoom also keeps your place. Each score's **zoom**, the **page layout**
   (Page / Two / Width) and the **library sort** are kept too, and follow you between devices.
 - The looper: same track, playback position, speed, A-B loop and its 🔁 Loop switch (saved on pause, every 2 s while
-  playing, and when the page closes).
+  playing, and when the page closes). What the looper and the timer hold at that moment is written first and then
+  pushed, whatever order they were mounted in (`onResumeFlush`; 11 Dec 2026, ADR
+  [0010](../adr/0010-resume-state-on-the-server.md)); before, a closing page pushed the copy from before it.
 - The practice timer: an unfinished session comes back **paused** at its time so far, so a closed laptop
   never logs hours you did not practise.
 

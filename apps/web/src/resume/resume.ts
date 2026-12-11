@@ -139,7 +139,28 @@ async function push(keepalive: boolean): Promise<void> {
   }
 }
 
+const flushWriters = new Set<() => void>();
+
+export function onResumeFlush(write: () => void): () => void {
+  flushWriters.add(write);
+  return () => {
+    flushWriters.delete(write);
+  };
+}
+
 export function flushResume(): void {
+  console.info('dewidebug resume flush: asking the writers for what they hold now', {
+    writers: flushWriters.size,
+  });
+  for (const write of flushWriters) {
+    try {
+      write();
+    } catch (error) {
+      console.warn('dewidebug resume flush: a writer failed; pushing without it', {
+        error: String(error),
+      });
+    }
+  }
   window.clearTimeout(pushTimer);
   void push(true);
 }

@@ -1195,6 +1195,12 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   playhead about 60% in, keeping it opens the new track with the same loop shown, the playhead near where the take
   was, one saved loop on the track in the list and `loops.json` holding it as `Loop 1` at the take's speed (red before:
   the loop was cleared and the track opened at the start).
+- `apps/web/test/resume.test.ts` ('asks the writers…'), `e2e/resume.spec.ts` (`docs/features/resume.md`, ADR 0010):
+  `flushResume` runs each registered writer before it pushes (the push body holds what a writer wrote, with keepalive),
+  a writer that throws does not stop the push, and an unregistered writer is not asked again; end to end, with the
+  looper's speed just changed, the timer started and the track played past 0.8 s, loading `about:blank` leaves the
+  server holding the looper's playhead (above 0.5 s) and the timer's time (a second or more). The e2e was red before
+  the fix; the unit test was added with it.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

@@ -2,7 +2,7 @@ import type { PracticeSession } from '@pcaa/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api } from '../api/client.ts';
 import { useMetronome } from '../metronome/MetronomeProvider.tsx';
-import { rememberTimer, savedTimer } from '../resume/resume.ts';
+import { onResumeFlush, rememberTimer, savedTimer } from '../resume/resume.ts';
 import {
   elapsedMs,
   formatDuration,
@@ -61,12 +61,11 @@ export function PracticeTimer({ pieceId, onLogged }: Props) {
   }, [timer]);
 
   useEffect(() => {
-    const onHide = () => {
+    const unregister = onResumeFlush(() => {
       remember();
-    };
-    window.addEventListener('pagehide', onHide);
+    });
     return () => {
-      window.removeEventListener('pagehide', onHide);
+      unregister();
       remember();
     };
   }, []);

@@ -1,7 +1,7 @@
 import { newId, type Loop, type TrackRef } from '@pcaa/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api, useFileUrl } from '../api/client.ts';
-import { readResume, rememberLooper } from '../resume/resume.ts';
+import { onResumeFlush, readResume, rememberLooper } from '../resume/resume.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { useAsync } from '../ui/use-async.ts';
 import {
@@ -276,12 +276,11 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
   });
 
   useEffect(() => {
-    const onHide = () => {
+    const unregister = onResumeFlush(() => {
       rememberLater();
-    };
-    window.addEventListener('pagehide', onHide);
+    });
     return () => {
-      window.removeEventListener('pagehide', onHide);
+      unregister();
       rememberLater();
     };
   }, []);

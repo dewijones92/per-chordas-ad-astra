@@ -23,6 +23,16 @@ Writing positions into the data repo would mean a commit for every scroll.
 - The browser keeps a local copy for speed, pushes it 1 s after the last change (and with keepalive
   when the page hides), and on start pulls the server copy (waiting at most 1.5 s) before deciding where
   to open.
+- **What a component holds at the moment the page closes is written before the push (11 Dec 2026).** The looper's
+  playhead and the practice timer's time so far are computed at that moment. `App` registered `flushResume` on
+  `pagehide` before the looper and the timer registered theirs, and listeners run in the order they were registered,
+  so the keepalive push carried the local copy from before they wrote, and what they wrote then only scheduled a
+  debounced push that a closing page never runs. Now `flushResume` first runs every writer registered with
+  `onResumeFlush` (the looper and the timer register one in place of their own `pagehide` listeners), then pushes, so
+  the order of registration cannot matter and a new component that holds state of this kind registers a writer. It is
+  synchronous on purpose: a microtask queued from one `pagehide` listener runs before the next listener, and nothing
+  asynchronous survives the page. A writer that throws is logged and the push goes ahead without it. `visibilitychange`
+  to hidden is not used: it fires earlier than `pagehide` but is not needed for correctness and would send the push twice.
 - A cleared timer is a stamped tombstone, so clearing on one device clears it everywhere. Nothing is
   written until something actually changes, so merely opening a piece never overwrites a newer spot from
   another device.

@@ -24,6 +24,7 @@ import {
   savedZoom,
   savedTimer,
   markResumedTo,
+  onResumeFlush,
   scoreKey,
   shouldResumeTo,
   takeResumedTo,
@@ -87,6 +88,40 @@ describe('resume store', () => {
     });
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1];
     expect(new Headers(put?.headers).get('x-resume-person')).toBe('partner');
+  });
+
+  it('asks the writers for what they hold before it pushes, whatever order they registered in', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const fetchMock = vi.fn((_url: string, _init?: RequestInit) =>
+      Promise.resolve(new Response('{}')),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const stop = onResumeFlush(() => {
+      rememberTimer('p', { accumulatedMs: 7000, startedAt: 3 });
+    });
+    const failing = onResumeFlush(() => {
+      throw new Error('a writer broke');
+    });
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    flushResume();
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true);
+    });
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1];
+    const sent = JSON.parse(String(put?.body)) as { timers: Record<string, unknown> };
+    expect(sent.timers['p']).toMatchObject({ accumulatedMs: 7000 });
+    expect(put?.keepalive).toBe(true);
+
+    stop();
+    failing();
+    fetchMock.mockClear();
+    rememberTimer('p', { accumulatedMs: 1, startedAt: 3 });
+    flushResume();
+    await vi.waitFor(() => {
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true);
+    });
+    expect(savedTimer('p')).toEqual({ accumulatedMs: 1, startedAt: 3 });
   });
 
   it('survives missing, corrupt or wrongly shaped data', () => {
