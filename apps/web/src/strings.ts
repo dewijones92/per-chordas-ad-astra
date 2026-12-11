@@ -286,6 +286,7 @@ export const strings = {
       return `🗑️ Remove “${name}” and ${list}? It stays in the GitHub history.`;
     },
     removeChecking: '⏳',
+    removeFileFailed: (name: string, why: string) => `❌ Could not remove “${name}”: ${why}`,
     deleteSpotConfirm: (name: string) =>
       `🗑️ Delete the hard spot “${name}”? This removes its target tempo and everyone’s best tempos on it. It stays in the GitHub history.`,
     deleteConfirm: (title: string) =>

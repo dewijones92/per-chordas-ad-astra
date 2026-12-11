@@ -344,7 +344,9 @@ keyboard from above, like the bird's-eye piano videos.
   the piece's hard bits and fingering first (the button shows ⏳ meanwhile), then names the drawings, the number of
   hard bits (1 or many) and the fingering when there is any. If either read fails it says "any hard bits it has" or
   "any fingering it has" with "could not be counted" or "could not be checked", never zero, and removal is still
-  offered. The count is of the file's hard bits, which are shared by everyone.
+  offered. The count is of the file's hard bits, which are shared by everyone. If the server then refuses the
+  removal (or the question could not be put at all) the row shows `❌ Could not remove “<name>”: <reason>`, the file
+  stays and ✕ works again; before 11 Dec 2026 a refusal showed nothing (`runRemoval` in `file-removal.ts`).
   **A best speed per hand** (4 Dec 2026): a bit remembers three bests, the right hand's, the left hand's and both
   hands together. A pass counts for the hand you chose under 👐 I play when the pass began: Right is the right hand,
   Left the left, Both both hands; Nothing, Custom, or a piece with no hand lanes counts as both (the old behaviour).

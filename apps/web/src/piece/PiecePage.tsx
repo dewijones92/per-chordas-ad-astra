@@ -67,7 +67,7 @@ import {
   type BookmarkAction,
   type BookmarkStatus,
 } from './bookmark-status.ts';
-import { readRemovalFacts } from './file-removal.ts';
+import { readRemovalFacts, REMOVAL_IDLE, runRemoval, type RemovalStatus } from './file-removal.ts';
 import { holdsSpotData, spotLinkOf, spotsOnScore } from './hard-spots.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { fileIcons, names, strings, tips } from '../strings.ts';
@@ -314,48 +314,53 @@ function RemoveFileButton({
   name: string;
   onRemoved: (next: Piece) => void;
 }) {
-  const [checking, setChecking] = useState(false);
-  const remove = async () => {
-    const kind = kindOfFile(file);
-    let question: string;
-    if (kind === 'music') {
-      setChecking(true);
-      try {
-        const facts = await readRemovalFacts(
-          {
-            hardBits: () => api.getHardBits(current.id),
-            fingering: () => api.getFingering(current.id),
-          },
-          file,
-        );
-        question = strings.piece.removeMusicConfirm(name, facts.hardBits, facts.fingering);
-      } finally {
-        setChecking(false);
-      }
-    } else {
-      question = strings.piece.removeConfirm(
+  const [status, setStatus] = useState<RemovalStatus>(REMOVAL_IDLE);
+  const kind = kindOfFile(file);
+  const ask = async (): Promise<string> => {
+    if (kind !== 'music') {
+      return strings.piece.removeConfirm(
         name,
         kind !== 'tracks',
         spotsOnScore(current.bookmarks, file),
       );
     }
-    const accepted = window.confirm(question);
-    console.info('dewidebug remove file confirmed or cancelled', { file, kind, accepted });
-    if (!accepted) return;
-    onRemoved(await api.removeFile(current.id, file));
+    const facts = await readRemovalFacts(
+      {
+        hardBits: () => api.getHardBits(current.id),
+        fingering: () => api.getFingering(current.id),
+      },
+      file,
+    );
+    return strings.piece.removeMusicConfirm(name, facts.hardBits, facts.fingering);
   };
+  const busy = status.kind === 'checking' || status.kind === 'removing';
   return (
-    <button
-      type="button"
-      className="btn small ghost"
-      aria-label={tips.piece.remove(name)}
-      disabled={checking}
-      onClick={() => {
-        void remove();
-      }}
-    >
-      {checking ? strings.piece.removeChecking : '✕'}
-    </button>
+    <>
+      <button
+        type="button"
+        className="btn small ghost"
+        aria-label={tips.piece.remove(name)}
+        disabled={busy}
+        onClick={() => {
+          void runRemoval({
+            file,
+            ask,
+            confirm: (question) => window.confirm(question),
+            remove: () => api.removeFile(current.id, file),
+            report: setStatus,
+          }).then((next) => {
+            if (next) onRemoved(next);
+          });
+        }}
+      >
+        {busy ? strings.piece.removeChecking : '✕'}
+      </button>
+      {status.kind === 'failed' && (
+        <span className="error" role="status" data-testid="file-remove-error">
+          {strings.piece.removeFileFailed(name, status.why)}
+        </span>
+      )}
+    </>
   );
 }
 

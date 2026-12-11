@@ -421,7 +421,12 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
 - `apps/web/test/file-removal.test.ts`: the hard bits counted on one file only, fingering only when a finger is held,
   both read together and a failed read marking only itself unknown, and the confirmation's wording (drawings only, 1
   or many hard bits, fingering, the list in plain English, and "could not be counted" or "could not be checked"
-  instead of zero). Not covered by a unit test: the ✕ button's wiring and its ⏳ state on a piece page.
+  instead of zero). Also `runRemoval` (11 Dec 2026, red first): it reports checking, removing, then quiet and hands back
+  the server's answer; declining removes nothing; a refusal by the server or a failure to put the question reports the
+  reason and does not throw (it used to be an unhandled rejection and silence), and the failure wording
+  (`strings.piece.removeFileFailed`). `e2e/library.spec.ts`: with the delete refused by the server the row shows the
+  reason, the file stays and ✕ works again, then removing succeeds and the message goes. Not covered by a unit test:
+  the ✕ button's wiring in `PiecePage.tsx` beyond that e2e.
 
 **Background-tab timers (11 Dec 2026; ADR 0036, ADR 0039), written red first:**
 
