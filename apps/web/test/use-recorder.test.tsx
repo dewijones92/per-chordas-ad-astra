@@ -2,7 +2,11 @@ import { TrackRef } from '@pcaa/shared';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MicRecordingHandlers, StartMicRecording } from '../src/looper/mic-recording.ts';
-import { MAX_RECORDING_SECONDS, useRecorder } from '../src/looper/use-recorder.ts';
+import {
+  isOverRecordingLimit,
+  MAX_RECORDING_SECONDS,
+  useRecorder,
+} from '../src/looper/use-recorder.ts';
 import { strings } from '../src/strings.ts';
 
 const realCreate = URL.createObjectURL;
@@ -203,6 +207,77 @@ describe('recording yourself', () => {
     });
     expect(t.mic.stop).toHaveBeenCalledTimes(1);
     expect(t.result.current.notice).toBe(strings.recording.limit(13));
+  });
+
+  it('decides a recording is over the limit at the limit and not a moment before', () => {
+    expect(isOverRecordingLimit(MAX_RECORDING_SECONDS)).toBe(true);
+    expect(isOverRecordingLimit(MAX_RECORDING_SECONDS + 60)).toBe(true);
+    expect(isOverRecordingLimit(MAX_RECORDING_SECONDS - 0.01)).toBe(false);
+    expect(isOverRecordingLimit(0)).toBe(false);
+  });
+
+  describe('in a background tab, where the timer is throttled', () => {
+    let nowMs = 0;
+    const startRecording = () => {
+      const t = setup();
+      nowMs = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => nowMs);
+      act(() => {
+        t.result.current.start();
+      });
+      act(() => {
+        handlersOf(t.mic).onRecording();
+      });
+      return t;
+    };
+
+    it('stops at the size limit when a recorded chunk arrives, though no timer tick ran', () => {
+      const t = startRecording();
+      nowMs += (MAX_RECORDING_SECONDS + 5) * 1000;
+      act(() => {
+        handlersOf(t.mic).onChunk();
+      });
+      expect(t.mic.stop).toHaveBeenCalledTimes(1);
+      expect(t.result.current.notice).toBe(strings.recording.limit(13));
+    });
+
+    it('leaves a recording under the limit running when a chunk arrives', () => {
+      const t = startRecording();
+      nowMs += 60 * 1000;
+      act(() => {
+        handlersOf(t.mic).onChunk();
+      });
+      expect(t.mic.stop).not.toHaveBeenCalled();
+      expect(t.result.current.notice).toBeNull();
+    });
+
+    it('asks the recorder to stop once however many chunks arrive after the limit', () => {
+      const t = startRecording();
+      nowMs += (MAX_RECORDING_SECONDS + 5) * 1000;
+      act(() => {
+        handlersOf(t.mic).onChunk();
+        handlersOf(t.mic).onChunk();
+      });
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+      expect(t.mic.stop).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores a chunk that arrives after the recording has ended', async () => {
+      const t = startRecording();
+      await act(async () => {
+        handlersOf(t.mic).onFinished(new Blob([new Uint8Array(10)], { type: 'audio/webm' }));
+        await Promise.resolve();
+      });
+      expect(t.result.current.phase.kind).toBe('idle');
+      nowMs += (MAX_RECORDING_SECONDS + 5) * 1000;
+      act(() => {
+        handlersOf(t.mic).onChunk();
+      });
+      expect(t.mic.stop).not.toHaveBeenCalled();
+      expect(t.result.current.notice).toBeNull();
+    });
   });
 
   it('drops a stop pressed before the microphone opened, and ignores what arrives after', () => {

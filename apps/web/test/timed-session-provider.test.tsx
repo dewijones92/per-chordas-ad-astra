@@ -81,8 +81,51 @@ describe('the timed Practise today session', () => {
   });
 
   afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
     vi.useRealTimers();
     vi.restoreAllMocks();
+  });
+
+  const setTabVisibility = (state: 'visible' | 'hidden') => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+  };
+
+  describe('after the tab was in the background, where timers are throttled', () => {
+    const startThenLoseTime = () => {
+      mount();
+      act(() => {
+        api().start(items, 5);
+      });
+      setTabVisibility('hidden');
+      vi.setSystemTime(Date.now() + 6 * MINUTE_MS);
+      expect(chime).not.toHaveBeenCalled();
+      expect(phase()).toBe('running');
+    };
+
+    it('chimes and shows the choices at once when the tab becomes visible', () => {
+      startThenLoseTime();
+      setTabVisibility('visible');
+      expect(chime).toHaveBeenCalledTimes(1);
+      expect(phase()).toBe('timeUp');
+      elapse(2000);
+      expect(chime).toHaveBeenCalledTimes(1);
+    });
+
+    it('lets a looping pass finish, exactly as the ordinary check does', () => {
+      mount();
+      act(() => {
+        bridge().register({ playingLoop: () => true, pause: vi.fn() });
+        api().start(items, 5);
+      });
+      setTabVisibility('hidden');
+      vi.setSystemTime(Date.now() + 6 * MINUTE_MS);
+      setTabVisibility('visible');
+      expect(chime).toHaveBeenCalledTimes(1);
+      expect(phase()).toBe('finishing');
+    });
   });
 
   it('shows nothing until it starts, then opens the first item and counts down', () => {
