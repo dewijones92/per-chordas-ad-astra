@@ -130,6 +130,7 @@ export class PianoPlayer {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private manifest: SampleManifest | null = null;
+  private preparing: Promise<void> | null = null;
   private extraLayers: {
     ctx: BaseAudioContext;
     manifest: SampleManifest;
@@ -301,7 +302,19 @@ export class PianoPlayer {
     return this.ctx?.currentTime ?? 0;
   }
 
-  async prepare(): Promise<void> {
+  prepare(): Promise<void> {
+    if (this.preparing) {
+      console.info('dewidebug play-along piano already getting ready; sharing that');
+      return this.preparing;
+    }
+    const running = this.prepareOnce().finally(() => {
+      this.preparing = null;
+    });
+    this.preparing = running;
+    return running;
+  }
+
+  private async prepareOnce(): Promise<void> {
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'interactive' });
       this.master = this.ctx.createGain();

@@ -412,7 +412,9 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
 - `apps/web/test/sample-layers.test.ts`: through the real `PianoPlayer` on the fake audio clock (`fake-audio.ts` now
   serves a sample manifest and records the files fetched): playing loads only the middle layer and reports
   `waiting`; pausing starts the rest and reports the progress then the end; a key pressed while playing starts
-  nothing; a key pressed while stopped starts them at once; the end of the piece starts them.
+  nothing; a key pressed while stopped starts them at once; the end of the piece starts them; calls to `prepare()`
+  made while it is loading return the same promise and announce the samples once (11 Dec 2026, red first), and when
+  the samples cannot be fetched they say so once and the next call tries again.
 
 **Removing a music file says what it takes (11 Dec 2026; ADR 0019), written red first:**
 

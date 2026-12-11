@@ -73,6 +73,10 @@ MuseScore writes today.
   are in, `chooseSample` still picks the nearest loudness and `sound()` falls back to the first loaded layer
   of the same pitch, so a first play on the middle loudness alone already worked. The `samples` event carries
   `waiting` while they are held back, so the UI does not sit on a progress count nobody is advancing.
+  `prepare()` shares one in-flight promise (11 Dec 2026): a second call made while the first is still loading
+  (a key pressed as Play is getting ready, two keys at once) used to run the whole preparation again and
+  announce the samples and decide about the other layers once more; now it returns the first call's promise, and a
+  failed preparation is forgotten so the next call tries again.
 - **Drawing**: a 2D canvas, showing 1–20 s ahead (🔭 Look ahead, 3 s by default; labels a fixed 12 px whatever the zoom, 4 Nov 2026). WebGPU was considered; a few hundred rectangles a frame do not need it, and it
   is unreliable on Dewi's WSL.
 - **Scheduling**: the audio clock is the truth. A pure `Transport` maps audio time to song time through
