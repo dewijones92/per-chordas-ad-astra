@@ -248,7 +248,7 @@ export const strings = {
     spotTargetPrompt: (name: string) =>
       `🎯 Target tempo for “${name}” in bpm (leave empty to make it a plain bookmark again)`,
     spotBestPrompt: (name: string) => `📈 How fast did you play “${name}” today, in bpm?`,
-    spotInvalid: '⚠️ Enter a tempo between 20 and 400 bpm.',
+    tempoInvalid: '⚠️ Enter a tempo between 20 and 400 bpm.',
     spotTarget: '🎯 Make a hard spot',
     spotSaving: (name: string) => `⏳ Saving “${name}”…`,
     spotSaved: (name: string) => `✅ Saved “${name}”`,

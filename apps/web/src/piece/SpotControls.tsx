@@ -24,7 +24,7 @@ function statusText(status: Status, name: string): string | null {
     case 'saved':
       return strings.piece.spotSaved(name);
     case 'invalid':
-      return strings.piece.spotInvalid;
+      return strings.piece.tempoInvalid;
     case 'notFaster':
       return strings.piece.spotNotFaster(name, status.best);
     case 'failed':

@@ -26,7 +26,7 @@ test('a bookmark given a target tempo shows in Practise today, opens the PDF at 
   await page.goto(`/piece/${id}`);
   page.once('dialog', (d) => void d.accept('5000'));
   await page.getByTestId('spot-target').click();
-  await expect(page.getByTestId('spot-status')).toHaveText(strings.piece.spotInvalid);
+  await expect(page.getByTestId('spot-status')).toHaveText(strings.piece.tempoInvalid);
   await expect(page.getByTestId('plain-bookmark')).toHaveCount(1);
 
   page.once('dialog', (d) => void d.accept('100'));

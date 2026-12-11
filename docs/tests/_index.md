@@ -454,6 +454,9 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   stays pending and shows failed, is retried after twice the pause, then four times, a later edit goes back to the
   ordinary pause, leaving the field still flushes with keepalive, and failed clears when a save works; the notes, tags
   and target tempo fields each show `❌ Not saved yet. Trying again.` and drop it once a retry works.
+- `apps/web/test/target-tempo-field.test.tsx` (`docs/features/practice-log.md`, ADR 0038): the piece target tempo shows
+  `⚠️ Enter a tempo between 20 and 400 bpm.` and saves nothing for 500, 15, 19, 401, 0 and -5, saves 87.6 as 88 and
+  takes 20 and 400 as they are, clears the target when emptied, and removes the message on the next edit.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

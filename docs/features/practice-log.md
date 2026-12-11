@@ -1,7 +1,7 @@
 ---
 title: Practice timer and log
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-11
 ---
 
 # Practice timer and log
@@ -9,7 +9,10 @@ updated: 2026-12-09
 - On a piece: **Practise** / Pause / **Done**, then log the top clean tempo (pre-filled from the
   metronome) and a note. One JSON line per session in `log/YYYY/MM.jsonl`.
 - Per piece: session count, total time, a target tempo, and a **BPM-over-time chart** (best tempo per
-  day against the target line).
+  day against the target line). The target tempo box takes a whole tempo from 20 to 400 bpm and saves after a pause;
+  anything else (500, 15) says `⚠️ Enter a tempo between 20 and 400 bpm.` and saves nothing (11 Dec 2026: it used to
+  be dropped silently), with the same check and message as a PDF hard spot's target (ADR 0038); emptying the box
+  clears the target. A failed save says `❌ Not saved yet. Trying again.` and is retried ([sync](sync.md)).
 - **Play-along logs itself** (Dewi, 24 Oct 2026): after at least a minute of playing along, a session is
   logged when you leave the piece or stay paused for two minutes. Only time actually playing counts. Switching between
   Score, Both and Notes views on the same piece pauses timing without splitting the session (`PlayAlongPractice` lives

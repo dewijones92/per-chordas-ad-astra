@@ -51,7 +51,9 @@ last tried 3 days ago`, or `no best tempo yet, aiming for 100 bpm`. It links to
    a hard spot shows `🔥 name: best of target bpm` (a jump button), `🎯 Target tempo` (change it, or leave it empty
    to make it plain again) and `📈 I managed…` (a prompt prefilled with the metronome's bpm). Each save shows
    `⏳ Saving`, then `✅ Saved` or `❌ Could not save … : reason` beside the buttons; a tempo that is not 20 to 400
-   says so and saves nothing, and so does one that is not faster than the best
+   says so and saves nothing (11 Dec 2026: the piece's own 🎯 Target tempo box shares that check, `parseSpotTempo`, and
+   its message, `strings.piece.tempoInvalid`, which used to ignore such a tempo without a word), and so does one that is
+   not faster than the best
    (`⚠️ Not faster than your best of 90 bpm, so “…” is unchanged`): nothing is sent and the spot is not stamped as
    tried. **The jump bar's height never changes.** It was a wrapping row, so the status, or the two buttons a bookmark
    gains when it becomes a hard spot, could add a line, shrink the score frame and make Page layout refit every page
