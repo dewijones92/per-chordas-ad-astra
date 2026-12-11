@@ -42,6 +42,12 @@ that deleted it forgets it too. A device that never saw the deletion and opens t
 asks the server to, and if it got there by resuming, opens the library instead of the error page. The one function is
 `pruneResumeForPiece` in `packages/shared/src/resume.ts`.
 
+**A resume file the server cannot read** (half-written, the wrong shape, a read error; 11 Dec 2026, ADR
+[0010](../adr/0010-resume-state-on-the-server.md)) is renamed to `.state/resume.json.bad-<time>` (or
+`resume-<person>.json.bad-<time>`) with an error in the log, and that person starts fresh; it is never written over,
+and a missing file is simply empty. Deleting a piece prunes each person's file the same way, so one bad file does not
+stop the rest.
+
 **Per person** (ADR 0019): with `OWNER_PERSON` set, each person signed in through the gate has their own resume
 state, so their last piece, play-along settings and zoom are their own.
 

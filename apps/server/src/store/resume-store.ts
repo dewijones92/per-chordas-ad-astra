@@ -1,4 +1,5 @@
-import { readdir } from 'node:fs/promises';
+import { readdir, rename } from 'node:fs/promises';
+import { basename } from 'node:path';
 import { emptyResume, mergeResume, pruneResumeForPiece, ResumeState } from '@pcaa/shared';
 import type { Logger } from '../log.ts';
 import { SOLE_USER, type Person } from '../person.ts';
@@ -24,13 +25,32 @@ export class ResumeStore {
     return resolveInside(this.dataDir, STATE_DIR, name);
   }
 
-  async get(person: Person = SOLE_USER): Promise<ResumeState> {
+  private async read(path: string): Promise<ResumeState> {
     try {
-      return await readJson(this.pathFor(person), ResumeState, emptyResume);
+      return await readJson(path, ResumeState, emptyResume);
     } catch (error) {
-      this.log.warn({ err: error }, 'dewidebug resume state unreadable, starting fresh');
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const aside = `${path}.bad-${stamp}`;
+      try {
+        await rename(path, aside);
+      } catch (moveError) {
+        if ((moveError as NodeJS.ErrnoException).code === 'ENOENT') return emptyResume();
+        this.log.error(
+          { err: error, moveErr: moveError, file: basename(path) },
+          'dewidebug resume state unreadable and could not be moved aside; leaving it untouched',
+        );
+        throw moveError;
+      }
+      this.log.error(
+        { err: error, file: basename(path), movedTo: basename(aside) },
+        'dewidebug resume state unreadable; moved aside whole and starting fresh',
+      );
       return emptyResume();
     }
+  }
+
+  get(person: Person = SOLE_USER): Promise<ResumeState> {
+    return this.read(this.pathFor(person));
   }
 
   forgetPiece(pieceId: string): Promise<number> {
@@ -44,7 +64,7 @@ export class ResumeStore {
       let changed = 0;
       for (const name of names) {
         const path = resolveInside(this.dataDir, STATE_DIR, name);
-        const before = await readJson(path, ResumeState, emptyResume);
+        const before = await this.read(path);
         const after = pruneResumeForPiece(before, pieceId);
         const touched = JSON.stringify(after) !== JSON.stringify(before);
         if (touched) {

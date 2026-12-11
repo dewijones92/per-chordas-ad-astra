@@ -33,6 +33,16 @@ Writing positions into the data repo would mean a commit for every scroll.
   synchronous on purpose: a microtask queued from one `pagehide` listener runs before the next listener, and nothing
   asynchronous survives the page. A writer that throws is logged and the push goes ahead without it. `visibilitychange`
   to hidden is not used: it fires earlier than `pagehide` but is not needed for correctness and would send the push twice.
+- **A resume file the server cannot read is moved aside, never written over (11 Dec 2026).** `ResumeStore.get` used to
+  catch every read error, log a warning and return an empty state, and the next `merge` then wrote the merged result over
+  the unreadable file, so a half-written file, a file of the wrong shape or a momentary I/O error cost the person every
+  stored place. Now only a missing file (`ENOENT`) is "nothing saved yet". Any other failure renames the file to
+  `<name>.bad-<time>` beside it in `.state` (untouched, byte for byte; `.state` is not in git and the name does not match
+  the resume-file pattern, so nothing reads it back), logs an **error** and starts that person fresh. If the rename
+  itself fails the error is rethrown and nothing is written, so the original is never lost: the route answers 500 and
+  the browser keeps its own copy and tries again. `forgetPiece` reads each person's file the same way, so one bad file
+  no longer stops the pruning of everyone after it. The moved-aside files are not cleaned up; a person can restore one by
+  renaming it back.
 - A cleared timer is a stamped tombstone, so clearing on one device clears it everywhere. Nothing is
   written until something actually changes, so merely opening a piece never overwrites a newer spot from
   another device.

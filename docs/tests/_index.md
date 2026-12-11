@@ -1201,6 +1201,11 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   looper's speed just changed, the timer started and the track played past 0.8 s, loading `about:blank` leaves the
   server holding the looper's playhead (above 0.5 s) and the timer's time (a second or more). The e2e was red before
   the fix; the unit test was added with it.
+- `apps/server/test/resume-store.test.ts` (`docs/features/resume.md`, ADR 0010): a half-written resume file and one of
+  the wrong shape are moved aside whole as `resume.json.bad-<time>` before a merge saves over them, a person's own file
+  keeps its own name aside and the owner's is left alone, an unreadable file is read as empty once with an error log (not
+  a warning) and a missing file is empty with nothing moved, and `forgetPiece` still prunes everyone else's place when one
+  person's file is bad (red before: the file was overwritten and `forgetPiece` rejected).
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 
