@@ -2,7 +2,7 @@
 title: More than one person, told apart by the gate's email
 status: accepted
 date: 2026-10-30
-updated: 2026-12-04
+updated: 2026-12-11
 ---
 
 # 0019 · People: the gate says who you are; place, settings, log and bests are your own
@@ -42,7 +42,10 @@ settings** and **the practice log and best speeds**; drawings stay shared.
   bit's stored bests. (That did not stop a stale tab's whole-list save dropping a bit someone else added: the list
   replaced the stored one. Corrected 4 Dec 2026: `PUT …/hard-bits/<file>` now only adds or updates the bits it names
   and never removes one, and ✕ is `DELETE …/hard-bits/<file>/<bit>`.) Removing a music
-  file rewrites the other files' hard bits from the raw file, keeping everyone's bests. Every API reply carries
+  file rewrites the other files' hard bits from the raw file, keeping everyone's bests. It also deletes that file's
+  own hard bits, with every person's bests, and its fingering; that stays the intended behaviour, and since 11 Dec
+  2026 the confirmation says so (the count of the file's hard bits, and that its fingering goes), and says "could
+  not be counted" or "could not be checked" when a read failed instead of claiming none. Every API reply carries
   `X-Person`; the browser drops its cached resume state when the person changes, and says whose cache it pushes
   (`X-Resume-Person`), which the server refuses with 409 if it is someone else's. A request with no email while
   `OWNER_PERSON` is set logs a warning once (a missing nginx header would make everyone the owner).

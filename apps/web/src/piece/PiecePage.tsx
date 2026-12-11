@@ -57,6 +57,7 @@ import { useAsync } from '../ui/use-async.ts';
 import { useDraft } from '../ui/use-draft.ts';
 import './piece.css';
 import { SourceLine } from './SourceLine.tsx';
+import { readRemovalFacts } from './file-removal.ts';
 import { holdsSpotData, spotLinkOf, spotsOnScore } from './hard-spots.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { fileIcons, names, strings, tips } from '../strings.ts';
@@ -292,6 +293,62 @@ function PieceFileLink({ pieceId, file, name }: { pieceId: string; file: string;
     <a href={url} download={file} target="_blank" rel="noreferrer">
       {name}
     </a>
+  );
+}
+
+function RemoveFileButton({
+  current,
+  file,
+  name,
+  onRemoved,
+}: {
+  current: Piece;
+  file: string;
+  name: string;
+  onRemoved: (next: Piece) => void;
+}) {
+  const [checking, setChecking] = useState(false);
+  const remove = async () => {
+    const kind = kindOfFile(file);
+    let question: string;
+    if (kind === 'music') {
+      setChecking(true);
+      try {
+        const facts = await readRemovalFacts(
+          {
+            hardBits: () => api.getHardBits(current.id),
+            fingering: () => api.getFingering(current.id),
+          },
+          file,
+        );
+        question = strings.piece.removeMusicConfirm(name, facts.hardBits, facts.fingering);
+      } finally {
+        setChecking(false);
+      }
+    } else {
+      question = strings.piece.removeConfirm(
+        name,
+        kind !== 'tracks',
+        spotsOnScore(current.bookmarks, file),
+      );
+    }
+    const accepted = window.confirm(question);
+    console.info('dewidebug remove file confirmed or cancelled', { file, kind, accepted });
+    if (!accepted) return;
+    onRemoved(await api.removeFile(current.id, file));
+  };
+  return (
+    <button
+      type="button"
+      className="btn small ghost"
+      aria-label={tips.piece.remove(name)}
+      disabled={checking}
+      onClick={() => {
+        void remove();
+      }}
+    >
+      {checking ? strings.piece.removeChecking : '✕'}
+    </button>
   );
 }
 
@@ -1003,28 +1060,14 @@ export function PiecePage({ id }: { id: string }) {
                   <span>{fileIcons[kindOfFile(f.file) ?? 'tracks']}</span>
                   <PieceFileLink pieceId={current.id} file={f.file} name={f.name} />
                   <span className="spacer" />
-                  <button
-                    type="button"
-                    className="btn small ghost"
-                    aria-label={tips.piece.remove(f.name)}
-                    onClick={() => {
-                      if (
-                        !window.confirm(
-                          strings.piece.removeConfirm(
-                            f.name,
-                            kindOfFile(f.file) !== 'tracks',
-                            spotsOnScore(current.bookmarks, f.file),
-                          ),
-                        )
-                      )
-                        return;
-                      void api.removeFile(current.id, f.file).then((next) => {
-                        piece.setData(() => next);
-                      });
+                  <RemoveFileButton
+                    current={current}
+                    file={f.file}
+                    name={f.name}
+                    onRemoved={(next) => {
+                      piece.setData(() => next);
                     }}
-                  >
-                    ✕
-                  </button>
+                  />
                 </li>
               ))}
             </ul>

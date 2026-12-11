@@ -269,6 +269,20 @@ export const strings = {
     noSetlists: '🗂️ Create setlists from the library.',
     removeConfirm: (name: string, withDrawings: boolean, hardSpots = 0) =>
       `🗑️ Remove “${name}”${withDrawings ? ' and its drawings' : ''}${hardSpots > 0 ? ` and its ${String(hardSpots)} hard ${hardSpots === 1 ? 'spot, with its target tempo and everyone’s best' : 'spots, with their target tempos and everyone’s bests'}` : ''}? It stays in the GitHub history.`,
+    removeMusicConfirm: (name: string, hardBits: number | null, fingering: boolean | null) => {
+      const goes = ['its drawings'];
+      if (hardBits === null) goes.push('any hard bits it has (they could not be counted just now)');
+      else if (hardBits > 0)
+        goes.push(
+          `its ${String(hardBits)} hard ${hardBits === 1 ? 'bit (with everyone’s best speed)' : 'bits (with everyone’s best speeds)'}`,
+        );
+      if (fingering === null) goes.push('any fingering it has (it could not be checked just now)');
+      else if (fingering) goes.push('its fingering');
+      const last = goes.at(-1) ?? '';
+      const list = goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${last}` : last;
+      return `🗑️ Remove “${name}” and ${list}? It stays in the GitHub history.`;
+    },
+    removeChecking: '⏳',
     deleteSpotConfirm: (name: string) =>
       `🗑️ Delete the hard spot “${name}”? This removes its target tempo and everyone’s best tempos on it. It stays in the GitHub history.`,
     deleteConfirm: (title: string) =>

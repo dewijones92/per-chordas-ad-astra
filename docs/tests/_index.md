@@ -414,6 +414,13 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   `waiting`; pausing starts the rest and reports the progress then the end; a key pressed while playing starts
   nothing; a key pressed while stopped starts them at once; the end of the piece starts them.
 
+**Removing a music file says what it takes (11 Dec 2026; ADR 0019), written red first:**
+
+- `apps/web/test/file-removal.test.ts`: the hard bits counted on one file only, fingering only when a finger is held,
+  both read together and a failed read marking only itself unknown, and the confirmation's wording (drawings only, 1
+  or many hard bits, fingering, the list in plain English, and "could not be counted" or "could not be checked"
+  instead of zero). Not covered by a unit test: the ✕ button's wiring and its ⏳ state on a piece page.
+
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.
 
