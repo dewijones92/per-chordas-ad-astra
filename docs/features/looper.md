@@ -12,9 +12,12 @@ updated: 2026-12-11
   while playing. Loops wrap on the next animation frame. **🔁 Loop** (the same switch as Play-along's) turns
   looping off and on without losing the loop; it is remembered with the looper's place, and setting or
   choosing a loop switches it back on.
-- Save loops by name with their speed into `loops.json`, **one track at a time** (`PUT /api/pieces/:id/loops/:track`),
-  so a save can never wipe another track's loops; Save is disabled until the saved loops have loaded. Removing a
-  track removes its loops.
+- Save loops by name with their speed into `loops.json`, **one loop at a time**: `POST /api/pieces/:id/loops/:track`
+  (body one loop) adds it, or replaces the loop with the same id, and `DELETE /api/pieces/:id/loops/:track/:loop`
+  removes it, so a save can never wipe another track's loops or another device's loops on the same track (11 Dec
+  2026, ADR [0041](../adr/0041-one-item-at-a-time-saves.md); it was one whole track list before). A loop that does not
+  end after it starts, or is on a track the piece does not have, is refused (422). Save is disabled until the saved
+  loops have loaded. Removing a track removes its loops.
 - A loop that ends at the very end of the track keeps looping (the `ended` event wraps it).
 - The server serves byte ranges, so seeking works.
 

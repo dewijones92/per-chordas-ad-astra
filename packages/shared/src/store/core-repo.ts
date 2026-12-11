@@ -130,7 +130,6 @@ export function kindOf(file: FileName): FileKind {
   return kindOfFile(file) ?? 'tracks';
 }
 
-const LoopList = Loop.array();
 const HardBitList = HardBit.array().max(100);
 
 export function describeHardBits(before: readonly HardBit[], after: readonly HardBit[]): string {
@@ -723,9 +722,9 @@ export class CoreRepo {
     );
   }
 
-  async putTrackLoops(id: Slug, track: FileName, input: unknown): Promise<Loops> {
-    const loops = LoopList.parse(input);
-    if (loops.some((l) => l.endSec <= l.startSec)) {
+  async putLoop(id: Slug, track: FileName, input: unknown): Promise<Loops> {
+    const loop = Loop.parse(input);
+    if (loop.endSec <= loop.startSec) {
       throw new RejectedError('A loop must end after it starts');
     }
     return this.locked(`piece:${id}`, async () => {
@@ -734,11 +733,54 @@ export class CoreRepo {
         throw new RejectedError(`Unknown track: ${track}`);
       }
       const current = await this.getLoops(id, FRESH);
-      const { [track]: _previous, ...others } = current.tracks;
-      const next: Loops = { tracks: loops.length > 0 ? { ...others, [track]: loops } : others };
+      const own = current.tracks[track] ?? [];
+      const at = own.findIndex((l) => l.id === loop.id);
+      const before = at >= 0 ? own[at] : undefined;
+      if (before && JSON.stringify(before) === JSON.stringify(loop)) {
+        this.log.debug(
+          { piece: id, track, loop: loop.id, loops: own.length },
+          'dewidebug repo loop not written: it is already saved as it is',
+        );
+        return current;
+      }
+      const updated = at >= 0 ? own.map((l, i) => (i === at ? loop : l)) : [...own, loop];
+      const next: Loops = { tracks: { ...current.tracks, [track]: updated } };
       await writeJsonToStore(this.store, ['pieces', id, 'loops.json'], next);
       await this.touch(piece, 'loops');
-      this.changes.markDirty(`Save loops for ${quote(piece.title)} (${track})`);
+      this.log.info(
+        { piece: id, track, loop: loop.id, replaced: before !== undefined, loops: updated.length },
+        'dewidebug repo loop saved; the track’s other loops are untouched',
+      );
+      this.changes.markDirty(`Save loop ${quote(loop.name)} for ${quote(piece.title)} (${track})`);
+      return next;
+    });
+  }
+
+  async removeLoop(id: Slug, track: FileName, loopId: string): Promise<Loops> {
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id, FRESH);
+      const current = await this.getLoops(id, FRESH);
+      const own = current.tracks[track] ?? [];
+      const gone = own.find((l) => l.id === loopId);
+      if (!gone) {
+        this.log.info(
+          { piece: id, track, loop: loopId, loops: own.length },
+          'dewidebug repo loop not removed: it is not saved',
+        );
+        return current;
+      }
+      const { [track]: _previous, ...others } = current.tracks;
+      const left = own.filter((l) => l.id !== loopId);
+      const next: Loops = { tracks: left.length > 0 ? { ...others, [track]: left } : others };
+      await writeJsonToStore(this.store, ['pieces', id, 'loops.json'], next);
+      await this.touch(piece, 'loops');
+      this.log.info(
+        { piece: id, track, loop: loopId, loops: left.length },
+        'dewidebug repo loop removed; the track’s other loops are untouched',
+      );
+      this.changes.markDirty(
+        `Remove loop ${quote(gone.name)} from ${quote(piece.title)} (${track})`,
+      );
       return next;
     });
   }

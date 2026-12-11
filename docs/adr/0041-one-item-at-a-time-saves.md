@@ -34,8 +34,19 @@ track's whole loop list.
    reason, so a second tick made while the first was out is never undone. It does not replace the list with the
    server's answer, for the same reason.
 
+4. **A saved loop is added, replaced and removed by its id.** `POST /api/pieces/:id/loops/:track` (body one `Loop`)
+   adds it, or replaces the loop with the same id in place; `DELETE /api/pieces/:id/loops/:track/:loop` removes it.
+   Both answer with the whole `Loops` document, run under the piece lock on a fresh read, and bump `updatedAt` as
+   before. A loop already saved as it is, or one already gone, writes nothing. A loop that ends at or before its
+   start, or sits on a track the piece does not have, is refused with 422, as it was. The commit names the loop:
+   `Save loop 'Solo' for 'Etude' (backing.wav)`. The whole-track `PUT /api/pieces/:id/loops/:track` is **removed**: only
+   the looper used it, and every save it made was exactly the stale-device flaw above. The looper shows the change at
+   once, keeps what it has on success (a second save made meanwhile is not undone by the answer) and, on a refusal,
+   shows `❌` and reloads the saved loops.
+
 ## Consequences
 
 - A piece page left open for days can tick a setlist without wiping what other devices ticked meanwhile.
 - A refused tick is visible and reversed; before, the box stayed ticked and nothing said it had not been saved.
 - `PUT /api/setlists` still takes the whole document, for the library's own setlist edits.
+- Two devices saving the same loop id last-write-win on that one loop only; ids are made on the device that saves.

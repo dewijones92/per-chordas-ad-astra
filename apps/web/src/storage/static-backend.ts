@@ -564,8 +564,10 @@ export function createStaticApi() {
         runRepo((r) => r.importPdfMarks(id as Slug, file as FileName, marks)),
       ),
     getLoops: (id: string) => runRepo((r) => r.getLoops(id as Slug)),
-    putTrackLoops: (id: string, track: string, loops: readonly Loop[]) =>
-      tracked('loops', () => runRepo((r) => r.putTrackLoops(id as Slug, track as FileName, loops))),
+    putLoop: (id: string, track: string, loop: Loop) =>
+      tracked('loops', () => runRepo((r) => r.putLoop(id as Slug, track as FileName, loop))),
+    deleteLoop: (id: string, track: string, loopId: string) =>
+      tracked('loops', () => runRepo((r) => r.removeLoop(id as Slug, track as FileName, loopId))),
     getSettings: () => runRepo((r) => r.getSettings()),
     putMetronome: (save: MetronomeSave, _keepalive = false) =>
       tracked('metronome', () => runRepo((r) => r.putMetronome(save))),

@@ -206,10 +206,17 @@ const httpApi = {
       ),
     ),
   getLoops: (id: string) => request(`/api/pieces/${enc(id)}/loops`, Loops),
-  putTrackLoops: (id: string, track: string, loops: readonly Loop[]) =>
+  putLoop: (id: string, track: string, loop: Loop) =>
     tracked(
       'loops',
-      request(`/api/pieces/${enc(id)}/loops/${enc(track)}`, Loops, jsonInit('PUT', loops)),
+      request(`/api/pieces/${enc(id)}/loops/${enc(track)}`, Loops, jsonInit('POST', loop)),
+    ),
+  deleteLoop: (id: string, track: string, loopId: string) =>
+    tracked(
+      'loops',
+      request(`/api/pieces/${enc(id)}/loops/${enc(track)}/${enc(loopId)}`, Loops, {
+        method: 'DELETE',
+      }),
     ),
   getSettings: () => request('/api/settings', SettingsFile.nullable()),
   putMetronome: (save: MetronomeSave, keepalive = false) =>

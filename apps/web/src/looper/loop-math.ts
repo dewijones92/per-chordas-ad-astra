@@ -1,3 +1,5 @@
+import type { Loop, Loops } from '@pcaa/shared';
+
 export interface LoopWindow {
   startSec: number;
   endSec: number;
@@ -9,6 +11,20 @@ export function normaliseLoop(a: number, b: number, duration: number): LoopWindo
   const start = Math.max(0, Math.min(a, b));
   const end = Math.min(duration, Math.max(a, b));
   return end - start >= MIN_LOOP_SEC ? { startSec: start, endSec: end } : null;
+}
+
+export function withLoop(loops: Loops, track: string, loop: Loop): Loops {
+  const own = loops.tracks[track] ?? [];
+  const updated = own.some((l) => l.id === loop.id)
+    ? own.map((l) => (l.id === loop.id ? loop : l))
+    : [...own, loop];
+  return { tracks: { ...loops.tracks, [track]: updated } };
+}
+
+export function withoutLoop(loops: Loops, track: string, loopId: string): Loops {
+  const { [track]: own = [], ...others } = loops.tracks;
+  const left = own.filter((l) => l.id !== loopId);
+  return { tracks: left.length > 0 ? { ...others, [track]: left } : others };
 }
 
 export function shouldWrap(currentSec: number, loop: LoopWindow | null): boolean {

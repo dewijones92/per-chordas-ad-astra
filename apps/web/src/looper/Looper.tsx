@@ -9,6 +9,8 @@ import {
   formatTime,
   normaliseLoop,
   shouldWrap,
+  withLoop,
+  withoutLoop,
   type LoopWindow,
 } from './loop-math.ts';
 import { RecordingControls } from './RecordingControls.tsx';
@@ -264,20 +266,31 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
     } else a.pause();
   };
   const savedLoops = openRecording || !trackFile ? [] : (loops?.tracks[trackFile] ?? []);
-  const persist = (next: Loop[]) => {
-    if (!loops || !trackFile) return;
-    const track = trackFile;
-    loopsState.setData((d) => (d ? { tracks: { ...d.tracks, [track]: next } } : d));
-    api.putTrackLoops(pieceId, track, next).then(
-      (saved) => {
+  const settleLoopSave = (request: Promise<unknown>) => {
+    request.then(
+      () => {
         setLoopError(null);
-        loopsState.setData(() => saved);
       },
       (e: unknown) => {
+        console.info('dewidebug looper loop change refused; reloading the saved loops', {
+          why: String(e),
+        });
         setLoopError(strings.looper.notSaved(e instanceof Error ? e.message : String(e)));
         loopsState.reload();
       },
     );
+  };
+  const saveLoop = (next: Loop) => {
+    if (!loops || !trackFile) return;
+    const track = trackFile;
+    loopsState.setData((d) => (d ? withLoop(d, track, next) : d));
+    settleLoopSave(api.putLoop(pieceId, track, next));
+  };
+  const deleteLoop = (gone: Loop) => {
+    if (!loops || !trackFile) return;
+    const track = trackFile;
+    loopsState.setData((d) => (d ? withoutLoop(d, track, gone.id) : d));
+    settleLoopSave(api.deleteLoop(pieceId, track, gone.id));
   };
 
   return (
@@ -424,10 +437,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
                   `Loop ${String(savedLoops.length + 1)}`,
                 );
                 if (!name) return;
-                persist([
-                  ...savedLoops,
-                  { id: newId(), name, startSec: loop.startSec, endSec: loop.endSec, rate },
-                ]);
+                saveLoop({ id: newId(), name, startSec: loop.startSec, endSec: loop.endSec, rate });
               }}
               data-testid="looper-save"
             >
@@ -479,7 +489,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
                 className="btn small ghost"
                 aria-label={tips.looper.deleteLoop(l.name)}
                 onClick={() => {
-                  persist(savedLoops.filter((x) => x.id !== l.id));
+                  deleteLoop(l);
                 }}
               >
                 ✕

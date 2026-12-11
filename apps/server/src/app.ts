@@ -267,8 +267,11 @@ export function createApp(deps: AppDeps): Hono {
   api.delete('/pieces/:id/hard-bits/:file/:bit', async (c) =>
     c.json(await repo.removeHardBit(slug(c), file(c), c.req.param('bit'), person(c))),
   );
-  api.put('/pieces/:id/loops/:file', async (c) =>
-    c.json(await repo.putTrackLoops(slug(c), file(c), await c.req.json())),
+  api.post('/pieces/:id/loops/:file', async (c) =>
+    c.json(await repo.putLoop(slug(c), file(c), await c.req.json())),
+  );
+  api.delete('/pieces/:id/loops/:file/:loop', async (c) =>
+    c.json(await repo.removeLoop(slug(c), file(c), c.req.param('loop'))),
   );
 
   api.get('/find', async (c) => c.json(await deps.find.search(c.req.query('q') ?? '')));

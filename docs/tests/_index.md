@@ -1175,6 +1175,13 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   a second tick made meanwhile, and clears an old failure on the next success; end to end, a piece page opened before
   another device ticked a setlist keeps that tick when it ticks the same setlist for its own piece (red before: the
   page sent the whole document it had loaded), and a refused change unticks the box and says why.
+- `apps/server/test/data-repo.test.ts` (loops), `http.test.ts`, `apps/web/test/client.test.ts`, `static-backend.test.ts`,
+  `e2e/practice.spec.ts` (`docs/features/looper.md`, ADR 0041): a saved loop is added or replaced by its id and removed
+  by its id (`POST /api/pieces/:id/loops/:track`, `DELETE …/:loop`), a stale device keeps the loops another saved and does
+  not bring back a removed one, a loop saved as it is or already gone writes nothing, the commit names the loop, a
+  backwards loop or an unknown track is 422, a bad body 400, and the whole-track `PUT` is no longer a route; end to
+  end, a loop saved or deleted in the looper leaves the one another device saved meanwhile (red before: the looper
+  sent its whole list for the track).
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 
