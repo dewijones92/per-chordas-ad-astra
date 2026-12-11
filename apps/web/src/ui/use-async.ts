@@ -3,6 +3,7 @@ import { useCallback, useEffect, useEffectEvent, useState } from 'react';
 export interface AsyncState<T> {
   data: T | undefined;
   error: string | null;
+  loadError: string | null;
   loading: boolean;
   reload: () => void;
   setData: (update: (current: T | undefined) => T | undefined) => void;
@@ -51,9 +52,11 @@ export function useAsync<T>(load: () => Promise<T>, key: string): AsyncState<T> 
   }, []);
 
   const current = settled?.key === key ? settled : null;
+  const error = current?.error ?? null;
   return {
     data: current?.data,
-    error: current?.error ?? null,
+    error,
+    loadError: current?.data === undefined ? error : null,
     loading: settled?.request !== request,
     reload,
     setData,

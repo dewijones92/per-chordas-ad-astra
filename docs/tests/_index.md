@@ -446,6 +446,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   after a failed keep, cleared by keep, discard and leaving the piece). With a real recorder under the provider, Next
   asks first when a take is unkept and stays on the item on no, opens the next one on yes, and never asks with no take,
   a kept take, on the last item (nothing opens) or for End.
+- `apps/web/test/use-async.test.ts`, `e2e/piece-saves.spec.ts` (`docs/features/sync.md`): a reload that fails with data
+  kept is a refresh failure (`error` set, `loadError` null), a first load that fails is a load failure and clears when
+  a reload works; end to end, a failed `PATCH` plus a failed reload leaves the piece page, notes field and title in
+  place with the pill red, and a later successful save clears the pill.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

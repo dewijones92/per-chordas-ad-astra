@@ -46,6 +46,13 @@ succeeds; a different kind succeeding no longer hides it (4 Dec 2026: any succes
 practice-log entry that never saved vanished from the pill when the next drawing saved). With several failures
 outstanding the newest is shown, and each clears on its own success.
 
+**A failed save never replaces the piece page** (11 Dec 2026). A failed piece save (`PATCH`) reloads the piece to show
+what the server holds; when that reload fails too, the page used to be swapped for the error screen, which unmounted
+the score, Play-along and the looper and threw away any unkept take or half-played session. `useAsync` now tells a
+load failure (`loadError`: nothing to show) from a refresh failure (`error` with the data kept), and the piece page shows
+its error screen only for the first. A refresh that fails is logged (`dewidebug piece refresh failed`); the failed save
+itself is the pill's red `Not saved`, as for every other save.
+
 If a save lands while a push is being rebased over a newer GitHub copy of the same file, git cannot always put the save
 back; the pill shows `Not committed` with the conflicting files in its tooltip, nothing more is committed (so conflict
 markers never reach the data repo), and the edit waits in `git stash` on the Pi until someone resolves the files, runs

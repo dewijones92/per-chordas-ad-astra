@@ -725,7 +725,15 @@ export function PiecePage({ id }: { id: string }) {
     console.info('dewidebug piece opened; stamped for the library', { id });
   }, [id, loaded]);
 
-  const failed = piece.error !== null;
+  const failed = piece.loadError !== null;
+  const refreshError = piece.error;
+  useEffect(() => {
+    if (refreshError === null || !loaded) return;
+    console.info('dewidebug piece refresh failed; keeping the page and its work', {
+      id,
+      error: refreshError,
+    });
+  }, [refreshError, loaded, id]);
   const spotGone =
     current !== undefined &&
     linkedSpot !== null &&
@@ -749,7 +757,7 @@ export function PiecePage({ id }: { id: string }) {
   if (failed) {
     return (
       <div className="piece-missing">
-        <p className="error">{piece.error}</p>
+        <p className="error">{piece.loadError}</p>
         <Link href="/">{strings.nav.backToLibrary}</Link>
         <SessionCard variant="float" />
       </div>
