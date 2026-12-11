@@ -285,6 +285,24 @@ describe('the timed Practise today session', () => {
     expect(screen.queryByTestId('session-card')).toBeNull();
   });
 
+  it('counts the minutes the countdown ran, not the wait at Time’s up before Next', () => {
+    mount();
+    act(() => {
+      api().start(items, 5);
+    });
+    elapse(5 * MINUTE_MS + 500);
+    expect(phase()).toBe('timeUp');
+    elapse(10 * MINUTE_MS);
+    fireEvent.click(screen.getByTestId('session-next'));
+    elapse(MINUTE_MS);
+    fireEvent.click(screen.getByTestId('session-next'));
+
+    expect(phase()).toBe('summary');
+    expect(screen.getByTestId('session-summary')).toHaveTextContent(
+      strings.session.summary(2, 2, 6),
+    );
+  });
+
   it('ends early on request, counting only the time really spent', () => {
     mount();
     act(() => {
