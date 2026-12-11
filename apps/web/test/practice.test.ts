@@ -12,8 +12,10 @@ import {
   elapsedMs,
   formatDuration,
   formatMinutes,
+  heartbeat,
   idleTimer,
   pauseTimer,
+  SLEEP_GAP_MS,
   startTimer,
 } from '../src/practice/timer.ts';
 
@@ -34,6 +36,55 @@ describe('practice timer', () => {
     t = startTimer(t, 10_000);
     expect(t.startedAt).toBe(1000);
     expect(elapsedMs(t, 12_000)).toBe(5000);
+  });
+
+  describe('heartbeat', () => {
+    const running = startTimer(idleTimer(), 1000);
+
+    it('leaves a timer alone while the beats are close together, however slow a hidden tab ticks', () => {
+      expect(heartbeat(running, 1250, 1500)).toEqual({ state: running, asleepMs: 0 });
+      expect(heartbeat(running, 1250, 1250 + SLEEP_GAP_MS)).toEqual({
+        state: running,
+        asleepMs: 0,
+      });
+      expect(heartbeat(running, 1250, 1250 + 61_000).asleepMs).toBe(0);
+    });
+
+    it('pauses a running timer at the last beat when the gap is longer than the sleep gap', () => {
+      const result = heartbeat(running, 8000, 8000 + SLEEP_GAP_MS + 1);
+
+      expect(result.asleepMs).toBe(SLEEP_GAP_MS + 1);
+      expect(result.state.runningSince).toBeNull();
+      expect(result.state.startedAt).toBe(1000);
+      expect(elapsedMs(result.state, 99_999_999)).toBe(7000);
+    });
+
+    it('counts again from a restart after a sleep, not from before it', () => {
+      const asleep = heartbeat(running, 8000, 3_600_000).state;
+      const resumed = startTimer(asleep, 3_700_000);
+
+      expect(elapsedMs(resumed, 3_705_000)).toBe(7000 + 5000);
+    });
+
+    it('does nothing to a timer that is not running', () => {
+      const paused = pauseTimer(running, 4000);
+
+      expect(heartbeat(paused, 4000, 9_000_000)).toEqual({ state: paused, asleepMs: 0 });
+      expect(heartbeat(idleTimer(), 0, 9_000_000).asleepMs).toBe(0);
+    });
+
+    it('never counts time before the timer started, whatever the last beat was', () => {
+      const late = startTimer(idleTimer(), 500_000);
+
+      const result = heartbeat(late, 1000, 500_000 + SLEEP_GAP_MS + 1);
+
+      expect(result.asleepMs).toBe(SLEEP_GAP_MS + 1);
+      expect(elapsedMs(result.state, 9_999_999)).toBe(0);
+    });
+
+    it('ignores a clock that went backwards', () => {
+      expect(heartbeat(running, 9000, 2000)).toEqual({ state: running, asleepMs: 0 });
+    });
   });
 
   it('formats durations', () => {
