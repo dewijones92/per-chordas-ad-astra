@@ -36,6 +36,36 @@ describe('metronome settings store', () => {
     expect(loadSettings()).toEqual({ settings: defaultSettings(), at: 0 });
   });
 
+  it('heals a stored speed trainer the schema would refuse, so nothing is held back from syncing', () => {
+    const store = (trainer: unknown) => {
+      localStorage.setItem(
+        'pcaa.metronome.v2',
+        JSON.stringify({ settings: { ...defaultSettings(), trainer }, at: 7 }),
+      );
+    };
+    store({ enabled: true, stepBpm: 5000, everyBars: 0, maxBpm: 9999 });
+    expect(loadSettings().settings.trainer).toEqual({
+      enabled: true,
+      stepBpm: 40,
+      everyBars: 1,
+      maxBpm: 400,
+    });
+    store({ enabled: true, stepBpm: 'fast', everyBars: null, maxBpm: 3 });
+    expect(loadSettings().settings.trainer).toEqual({
+      enabled: true,
+      stepBpm: 5,
+      everyBars: 4,
+      maxBpm: 20,
+    });
+    store({ enabled: false, stepBpm: 12, everyBars: 8, maxBpm: 200 });
+    expect(loadSettings().settings.trainer).toEqual({
+      enabled: false,
+      stepBpm: 12,
+      everyBars: 8,
+      maxBpm: 200,
+    });
+  });
+
   it('gives settings saved before the gap click the default gap, off, two bars on and two off', () => {
     const { gap: _gap, ...before } = { ...defaultSettings(), bpm: 111 };
     localStorage.setItem('pcaa.metronome.v2', JSON.stringify({ settings: before, at: 9 }));
