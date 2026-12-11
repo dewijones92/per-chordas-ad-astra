@@ -462,6 +462,10 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   last beat for a longer gap and reports the gap, never counts time before the timer started, ignores a paused timer and
   a clock that went backwards, and counts only from a restart; the real timer with the system clock jumping 30 min stops
   at the last tick, shows `💤 …`, counts again only from Resume, and shows nothing for a one-minute gap or a paused timer.
+- `apps/web/test/practice-session.test.ts`, `play-along-practice.test.tsx` (`docs/features/practice-log.md`): a session
+  whose save failed is kept and handed out again once (ahead of newer minutes, never twice, with its own file's name even
+  when a file switch cut it off, and without making the idle rule fire); on the piece page the first `POST` on page hide
+  is failed, the next page hide sends the same session again, and a third and the unmount send nothing more.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

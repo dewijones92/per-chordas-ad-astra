@@ -95,6 +95,24 @@ export class PlayAlongPractice {
   private readonly log = new PlayAlongLog();
   private target: PracticeTarget | null = null;
   private speed = 1;
+  private readonly unsent: NewPracticeSession[] = [];
+
+  restore(session: NewPracticeSession): void {
+    this.unsent.push(session);
+    console.info('dewidebug play-along practice kept to send again', {
+      durationSec: session.durationSec,
+      startedAt: session.startedAt,
+      waiting: this.unsent.length,
+    });
+  }
+
+  hasUnsent(): boolean {
+    return this.unsent.length > 0;
+  }
+
+  drainUnsent(): NewPracticeSession[] {
+    return this.unsent.splice(0);
+  }
 
   attach(next: PracticeTarget, now: number): NewPracticeSession | null {
     const switched = this.target !== null && this.target.file !== next.file;

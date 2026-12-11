@@ -615,18 +615,29 @@ export function PiecePage({ id }: { id: string }) {
           if (!keepalive) setSessionsData((list) => [...(list ?? []), saved]);
         },
         (error: unknown) => {
-          console.warn('dewidebug play-along practice log failed', { error: String(error) });
+          console.warn('dewidebug play-along practice log failed; keeping it to send again', {
+            error: String(error),
+            durationSec: session.durationSec,
+          });
+          playAlongPractice.restore(session);
         },
       );
     },
-    [setSessionsData],
+    [setSessionsData, playAlongPractice],
   );
   useEffect(() => {
+    const sendUnsent = (keepalive: boolean) => {
+      if (!playAlongPractice.hasUnsent()) return;
+      for (const session of playAlongPractice.drainUnsent())
+        recordPlayAlongSession(session, keepalive);
+    };
     const flush = (keepalive: boolean) => {
+      sendUnsent(keepalive);
       const session = playAlongPractice.flush(Date.now());
       if (session) recordPlayAlongSession(session, keepalive);
     };
     const timer = window.setInterval(() => {
+      sendUnsent(false);
       if (playAlongPractice.due(Date.now())) flush(false);
     }, 15_000);
     const onHide = () => {
