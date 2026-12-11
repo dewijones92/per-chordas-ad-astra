@@ -23,6 +23,48 @@ describe('useAsync', () => {
     expect(result.current.data).toBe(12);
   });
 
+  it('keeps the data when a reload fails, and calls that a refresh failure, not a load failure', async () => {
+    let fail = false;
+    const { result } = renderHook(() =>
+      useAsync(() => (fail ? Promise.reject(new Error('nope')) : Promise.resolve('page')), 'k'),
+    );
+    await waitFor(() => {
+      expect(result.current.data).toBe('page');
+    });
+    expect(result.current.loadError).toBeNull();
+
+    fail = true;
+    act(() => {
+      result.current.reload();
+    });
+    await waitFor(() => {
+      expect(result.current.error).toBe('nope');
+    });
+    expect(result.current.data).toBe('page');
+    expect(result.current.loadError).toBeNull();
+  });
+
+  it('calls a failure with nothing to show a load failure, and clears it when a reload works', async () => {
+    let fail = true;
+    const { result } = renderHook(() =>
+      useAsync(() => (fail ? Promise.reject(new Error('nope')) : Promise.resolve('page')), 'k'),
+    );
+    await waitFor(() => {
+      expect(result.current.loadError).toBe('nope');
+    });
+    expect(result.current.data).toBeUndefined();
+
+    fail = false;
+    act(() => {
+      result.current.reload();
+    });
+    await waitFor(() => {
+      expect(result.current.data).toBe('page');
+    });
+    expect(result.current.loadError).toBeNull();
+    expect(result.current.error).toBeNull();
+  });
+
   it('reports errors and drops data that belongs to a different key', async () => {
     const { result, rerender } = renderHook(
       ({ key }) =>
