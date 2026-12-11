@@ -112,6 +112,26 @@
   padding: 4px 12px;
 }
 
+.drawing-status-slot {
+  position: relative;
+  height: 0;
+  flex: none;
+  z-index: 5;
+}
+
+.drawing-status-stack {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.drawing-status-stack:empty {
+  display: none;
+}
+
 .jump-bar.row {
   flex-wrap: nowrap;
   overflow-x: auto;

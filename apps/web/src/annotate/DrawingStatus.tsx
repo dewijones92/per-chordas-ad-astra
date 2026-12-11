@@ -1,5 +1,14 @@
+import type { ReactNode } from 'react';
 import type { LoadState } from './use-annotations.ts';
 import { strings } from '../strings.ts';
+
+export function DrawingStatusSlot({ children }: { children: ReactNode }) {
+  return (
+    <div className="drawing-status-slot" data-testid="drawing-status-slot">
+      <div className="drawing-status-stack">{children}</div>
+    </div>
+  );
+}
 
 export function DrawingStatus({
   load,

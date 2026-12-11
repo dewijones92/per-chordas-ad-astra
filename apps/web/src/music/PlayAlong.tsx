@@ -60,7 +60,7 @@ import {
 } from 'react';
 import { api } from '../api/client.ts';
 import { FingerSaves } from './finger-saves.ts';
-import { DrawingStatus } from '../annotate/DrawingStatus.tsx';
+import { DrawingStatus, DrawingStatusSlot } from '../annotate/DrawingStatus.tsx';
 import { Toolbar } from '../annotate/Toolbar.tsx';
 import { fingerKeyOf, shortcutOf } from '../ui/shortcuts.ts';
 import { useAnnotations } from '../annotate/use-annotations.ts';
@@ -3588,16 +3588,18 @@ export function PlayAlong({
               </button>
             }
           />
-          <DrawingStatus
-            load={notationMarks.load}
-            error={notationMarks.error}
-            reload={notationMarks.reload}
-          />
-          <DrawingStatus
-            load={fallingMarks.load}
-            error={fallingMarks.error}
-            reload={fallingMarks.reload}
-          />
+          <DrawingStatusSlot>
+            <DrawingStatus
+              load={notationMarks.load}
+              error={notationMarks.error}
+              reload={notationMarks.reload}
+            />
+            <DrawingStatus
+              load={fallingMarks.load}
+              error={fallingMarks.error}
+              reload={fallingMarks.reload}
+            />
+          </DrawingStatusSlot>
         </>
       )}
       {notationXml && loaded.data && (

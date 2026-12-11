@@ -18,7 +18,7 @@ import { Link, useLocation, useSearch } from 'wouter';
 import { SyncPill } from '../sync/SyncPill.tsx';
 import { api, ApiError, useFileUrl } from '../api/client.ts';
 import { Toolbar } from '../annotate/Toolbar.tsx';
-import { DrawingStatus } from '../annotate/DrawingStatus.tsx';
+import { DrawingStatus, DrawingStatusSlot } from '../annotate/DrawingStatus.tsx';
 import { shortcutOf } from '../ui/shortcuts.ts';
 import { claimDrawing, useDrawing } from '../annotate/use-drawing.ts';
 import { useRememberedZoom } from '../score/use-remembered-zoom.ts';
@@ -254,7 +254,9 @@ function ScoreArea({
           </span>
         }
       />
-      <DrawingStatus load={load} error={error} reload={reload} />
+      <DrawingStatusSlot>
+        <DrawingStatus load={load} error={error} reload={reload} />
+      </DrawingStatusSlot>
       <div className="score-frame" data-pdf-marks={pdfMarks.importing ? 'checking' : 'checked'}>
         {scoreUrl === null ? (
           <p className="muted">{strings.score.opening}</p>

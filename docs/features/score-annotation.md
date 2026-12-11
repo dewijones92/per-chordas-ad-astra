@@ -53,7 +53,10 @@ edited, and the ids removed; ADR 0030), and the server applies it to what it hol
 another tab or by the other person are kept. It describes which pages changed. Hiding the page or leaving the piece sends a keepalive save and a flush; when a save is already on its way the
 keepalive one carries everything not yet confirmed, so a save that then fails cannot lose its strokes. A failed save is retried
 (2 s, 5 s, 15 s, then every 30 s) with a visible "Drawings not saved yet" strip; if the existing drawings could not
-be loaded, drawing is paused (with Retry) so a save can never overwrite them.
+be loaded, drawing is paused (with Retry) so a save can never overwrite them. The "Drawings loading", "could not be
+loaded" and "not saved yet" strips are an overlay over the top of the score (`DrawingStatusSlot`, no height in the
+column), because in Page layout the pages are fitted to the score area's height and a strip in the flow resized every
+page and moved the reader's place when a save failed or recovered (11 Dec 2026; the same rule as the PDF-mark check).
 
 Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `hard-spots.ts` and `bookmark-status.ts`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest`.
 Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`.

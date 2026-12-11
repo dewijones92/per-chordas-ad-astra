@@ -1182,6 +1182,9 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   backwards loop or an unknown track is 422, a bad body 400, and the whole-track `PUT` is no longer a route; end to
   end, a loop saved or deleted in the looper leaves the one another device saved meanwhile (red before: the looper
   sent its whole list for the track).
+- `e2e/annotate.spec.ts` ('drawings survive failed saves…', `docs/features/score-annotation.md`): the first page's
+  bounding box is the same before any drawing, while the `Drawings not saved yet` strip shows and after the save works
+  and the strip is gone (red before: the strip was a paragraph in the column and the page shrank while it showed).
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 
