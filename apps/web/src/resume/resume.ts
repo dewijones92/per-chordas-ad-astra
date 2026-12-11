@@ -15,8 +15,9 @@ import {
   type TroubleBars,
   ViewMode,
 } from '@pcaa/shared';
-import { api, checkAuthResponse, IS_STATIC_MODE } from '../api/client.ts';
+import { api, AuthExpiredError, checkAuthResponse, IS_STATIC_MODE } from '../api/client.ts';
 import { staticStorage } from '../storage/static-backend.ts';
+import { saves } from '../sync/saves.ts';
 
 export type { ResumeState };
 export { emptyResume };
@@ -100,13 +101,23 @@ function adoptPerson(res: Response): void {
 
 let pushTimer: number | undefined;
 
+function placeNotSent(error: unknown): void {
+  if (error instanceof AuthExpiredError) {
+    console.info('dewidebug resume push not sent: sign-in expired; the pill says so instead');
+    return;
+  }
+  console.info('dewidebug resume push failed; kept locally', { error: String(error) });
+  saves.setPlaceError(error instanceof Error ? error.message : String(error));
+}
+
 async function push(keepalive: boolean): Promise<void> {
   if (IS_STATIC_MODE) {
     try {
       const merged = await staticStorage.mergeResumeState(readResume());
       writeLocal(mergeResume(readResume(), merged));
+      saves.setPlaceError(null);
     } catch (error) {
-      console.info('dewidebug resume push failed; kept locally', { error: String(error) });
+      placeNotSent(error);
     }
     return;
   }
@@ -132,10 +143,11 @@ async function push(keepalive: boolean): Promise<void> {
     }
     if (!res.ok) throw new Error(`${String(res.status)} ${res.statusText}`);
     adoptPerson(res);
+    saves.setPlaceError(null);
     const merged = ResumeState.safeParse(await res.json());
     if (merged.success) writeLocal(mergeResume(readResume(), merged.data));
   } catch (error) {
-    console.info('dewidebug resume push failed; kept locally', { error: String(error) });
+    placeNotSent(error);
   }
 }
 

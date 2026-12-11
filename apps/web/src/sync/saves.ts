@@ -5,6 +5,7 @@ export interface SavesSnapshot {
   lastError: string | null;
   lastSettledAt: number;
   authExpired: boolean;
+  placeError: string | null;
 }
 
 function createSaves() {
@@ -13,6 +14,7 @@ function createSaves() {
     lastError: null,
     lastSettledAt: 0,
     authExpired: false,
+    placeError: null,
   };
   const listeners = new Set<Listener>();
   const failed = new Map<string, string>();
@@ -32,6 +34,14 @@ function createSaves() {
     setAuthExpired: (authExpired: boolean): void => {
       if (snapshot.authExpired === authExpired) return;
       emit({ ...snapshot, authExpired });
+    },
+    setPlaceError: (placeError: string | null): void => {
+      if (snapshot.placeError === placeError) return;
+      console.info('dewidebug resume place sync state changed', {
+        from: snapshot.placeError,
+        to: placeError,
+      });
+      emit({ ...snapshot, placeError });
     },
     fail: (label: string, message: string): void => {
       console.info('dewidebug save failed', { label, message, authExpired: false });
@@ -56,6 +66,7 @@ function createSaves() {
           lastError: newestFailure(),
           lastSettledAt: Date.now(),
           authExpired: false,
+          placeError: snapshot.placeError,
         });
         return value;
       } catch (error) {
@@ -71,6 +82,7 @@ function createSaves() {
           lastError: newestFailure(),
           lastSettledAt: Date.now(),
           authExpired: authExpired || snapshot.authExpired,
+          placeError: snapshot.placeError,
         });
         throw error;
       }

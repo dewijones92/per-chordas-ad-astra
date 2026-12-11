@@ -528,6 +528,7 @@ export const strings = {
     notCommitted: '⚠️ Not committed',
     githubUnreachable: '📡 GitHub unreachable',
     savedOnPi: '🥧 Saved on Pi',
+    placeNotSynced: '📍 Place not synced',
   },
   noteValues: {
     auto: '✨ Auto',
@@ -998,6 +999,8 @@ export const tips = {
       `Saved on the Pi; ${String(waiting)} commit(s) waiting. Retrying ${retry}. ${error}`,
     savedOnPi: (pending: number) =>
       `Committing to GitHub shortly (${String(pending)} change(s) pending).`,
+    placeNotSynced: (why: string) =>
+      `Your place (where you were, your zoom and your looper) is kept in this browser but could not be sent to the server, so another device will not see it yet: ${why}. It is sent again with the next change.`,
   },
   stamps: {
     '1': 'Finger 1',

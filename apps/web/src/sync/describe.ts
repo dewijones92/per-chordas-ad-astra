@@ -38,6 +38,13 @@ export function describeSync(
   }
   if (local.inFlight > 0)
     return { tone: 'busy', text: strings.sync.saving, detail: tips.sync.saving };
+  if (local.placeError !== null) {
+    return {
+      tone: 'pi',
+      text: strings.sync.placeNotSynced,
+      detail: tips.sync.placeNotSynced(local.placeError),
+    };
+  }
   if (server === null) return { tone: 'busy', text: strings.sync.checking, detail: '' };
   switch (server.phase) {
     case 'clean':

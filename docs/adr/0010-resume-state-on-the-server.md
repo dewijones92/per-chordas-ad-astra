@@ -43,6 +43,13 @@ Writing positions into the data repo would mean a commit for every scroll.
   the browser keeps its own copy and tries again. `forgetPiece` reads each person's file the same way, so one bad file
   no longer stops the pruning of everyone after it. The moved-aside files are not cleaned up; a person can restore one by
   renaming it back.
+- **A failed push is shown, quietly (11 Dec 2026).** The push goes through `fetch` directly, not `saves.track`, so a
+  failure was a console line only and another device would silently not see the place. A failed push (a refusal, or the
+  server not reachable) now sets `placeError` in the saves tracker, and the next push that works clears it. The sync pill
+  shows the amber `📍 Place not synced` below every real problem, with the reason in the tooltip. It is deliberately not
+  the red `Not saved`: nothing the person made is unsaved, the browser still holds the place. It is not run through
+  `saves.track` because that would add a `Saving…` flash to every page turn and a red label for a background write. An
+  expired sign-in keeps its own handling (`checkAuthResponse` marks it; the push does not also mark the place).
 - A cleared timer is a stamped tombstone, so clearing on one device clears it everywhere. Nothing is
   written until something actually changes, so merely opening a piece never overwrites a newer spot from
   another device.

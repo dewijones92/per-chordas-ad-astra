@@ -1206,6 +1206,11 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   keeps its own name aside and the owner's is left alone, an unreadable file is read as empty once with an error log (not
   a warning) and a missing file is empty with nothing moved, and `forgetPiece` still prunes everyone else's place when one
   person's file is bad (red before: the file was overwritten and `forgetPiece` rejected).
+- `apps/web/test/resume.test.ts`, `sync.test.ts` (`docs/features/sync.md`, ADR 0010): a resume push the server refuses
+  (502) or cannot reach sets `placeError` without the red `lastError`, the next push that works clears it, and an expired
+  sign-in (401) is left to `authExpired`; `describeSync` shows `📍 Place not synced` as the amber `pi` tone with the
+  reason in the detail, below a red save error, an expired sign-in, an unreachable server and a save in flight, and not
+  at all when nothing failed.
 
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 

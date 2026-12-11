@@ -40,6 +40,15 @@ The pill in the header:
 | GitHub unreachable             | committed on the Pi, retry time in the tooltip                                                                                              |
 | Not committed                  | on the Pi's disk but git could not commit (a stale lock, or conflicting edits left by a rebase); retried with backoff, error in the tooltip |
 | Not saved / Server unreachable | the browser could not reach the server; the change is not safe                                                                              |
+| Place not synced               | your place is kept in this browser but could not be sent to the server (reason in the tooltip); sent again with the next change             |
+
+**A resume push that fails is no longer silent** (11 Dec 2026). The place the app remembers (where you were, zoom, the
+looper and the timer, ADR 0010) is pushed to the server in the background, and a failure there was only a console line.
+It now sets `placeError` in the saves tracker and the pill shows the quiet amber `📍 Place not synced`, with the reason
+in the tooltip, until the next push works. It ranks below every real problem (a red save error, an expired sign-in,
+the server unreachable, a save in flight) and is not red because nothing the person made is unsaved. An expired sign-in
+is left to its own `Sign-in expired` handling. Nothing retries it by itself: the next change, or leaving the page, sends
+the place again. In the browser-only build the pill is the storage pill, which does not show this state yet.
 
 A failed save keeps the pill red until that same kind of save (drawing, practice log, metronome, hard bits and so on)
 succeeds; a different kind succeeding no longer hides it (4 Dec 2026: any success used to clear every error, so a
