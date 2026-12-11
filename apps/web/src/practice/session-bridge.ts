@@ -10,6 +10,7 @@ export interface SessionBridge {
   passEnded: () => void;
   playbackStopped: () => void;
   itemGone: (path: string) => void;
+  unkeptTake: (unkept: boolean) => void;
 }
 
 export const NO_BRIDGE: SessionBridge = {
@@ -17,6 +18,7 @@ export const NO_BRIDGE: SessionBridge = {
   passEnded: () => undefined,
   playbackStopped: () => undefined,
   itemGone: () => undefined,
+  unkeptTake: () => undefined,
 };
 
 export const SessionBridgeContext = createContext<SessionBridge>(NO_BRIDGE);

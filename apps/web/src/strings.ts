@@ -591,6 +591,8 @@ export const strings = {
     timeUp: '⏰ Time’s up',
     itemGone: '⚠️ This item is gone, so there is nothing to practise here. Open the next item.',
     next: '➡️ Next item',
+    unkeptTakeConfirm:
+      '🎙️ Your recording has not been kept as a track, and opening the next item throws it away. Open the next item anyway?',
     finishList: '🏁 Finish the list',
     more: (minutes: number) => `➕ ${String(minutes)} more minutes`,
     end: '⏹️ End session',

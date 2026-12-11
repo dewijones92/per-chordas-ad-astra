@@ -1,6 +1,7 @@
 import { MAX_TRACK_BYTES, type TrackRef } from '@pcaa/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.ts';
+import { useSessionBridge } from '../practice/session-bridge.ts';
 import { strings } from '../strings.ts';
 import {
   recordingToWav,
@@ -79,6 +80,7 @@ export interface RecorderState {
 const TICK_MS = 250;
 
 export function useRecorder(options: RecorderOptions): RecorderState {
+  const sessionBridge = useSessionBridge();
   const [phase, setPhase] = useState<RecorderPhase>({ kind: 'idle' });
   const [elapsedSec, setElapsedSec] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -303,6 +305,17 @@ export function useRecorder(options: RecorderOptions): RecorderState {
       },
     );
   }, []);
+
+  const unkept =
+    phase.kind === 'recording' ||
+    phase.kind === 'preparing' ||
+    (recording !== null && keep.kind !== 'saved');
+  useEffect(() => {
+    sessionBridge.unkeptTake(unkept);
+    return () => {
+      sessionBridge.unkeptTake(false);
+    };
+  }, [sessionBridge, unkept]);
 
   useEffect(() => {
     if (phase.kind !== 'recording') return;

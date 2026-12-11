@@ -29,6 +29,9 @@ updated: 2026-12-11
 - It lives in memory only (a Blob behind an object URL). **Keep as a track** uploads it through the ordinary track
   upload as `My recording <date> <time>.wav`, after which it is a normal track. Leaving the piece, reloading, **Discard**
   or a new recording throws an unkept take away; the recording's tooltip says so. One recording at a time.
+- **A timed Practise today session's Next asks first** (11 Dec 2026, ADR 0036 decision 3, ADR 0039 decision 13) when a
+  take is recording or has not been kept, and stays on the item on no. Leaving the piece any other way still throws the
+  take away with no dialog.
 - Saved loops need a track, so **Save loop** is disabled for an unkept take until it is kept.
 - The take is converted to 16-bit mono 32 kHz WAV before playback (the browser's WebM has no duration or seek index),
   so a kept take is about 64 KB a second and recording stops by itself at 13 minutes (the 50 MB track limit). A

@@ -439,6 +439,14 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
   tick) chimes and shows the choices when the tab becomes visible, once; becoming hidden checks nothing; a looping pass
   is still let finish.
 
+**Unsaved work and failed saves (11 Dec 2026), written red first:**
+
+- `apps/web/test/use-recorder.test.tsx`, `timed-session-provider.test.tsx` (ADR 0036 decision 3, ADR 0039 decision 13):
+  the recorder tells the session bridge whether a take would be lost (recording, finished and not kept, still reported
+  after a failed keep, cleared by keep, discard and leaving the piece). With a real recorder under the provider, Next
+  asks first when a take is unkept and stays on the item on no, opens the next one on yes, and never asks with no take,
+  a kept take, on the last item (nothing opens) or for End.
+
 **Google Drive writes decide on what Drive holds now (11 Dec 2026; ADR 0031 decision 8), written red first:**
 
 - `apps/web/test/drive-stale-writes.test.ts`: two `GoogleDriveFileStore`s with their own `CoreRepo` on one Drive fake

@@ -60,6 +60,7 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
   const [openNonce, setOpenNonce] = useState(0);
   const stateRef = useRef<SessionState | null>(null);
   const handleRef = useRef<PlayAlongHandle | null>(null);
+  const unkeptTakeRef = useRef(false);
   const live = isLive(state);
 
   const commit = useCallback((next: SessionState | null, why: string) => {
@@ -106,6 +107,15 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
   const next = useCallback(() => {
     const s = stateRef.current;
     if (!s) return;
+    const navigates = s.phase !== 'summary' && !isLastItem(s);
+    if (navigates && unkeptTakeRef.current) {
+      const leave = window.confirm(strings.session.unkeptTakeConfirm);
+      console.info('dewidebug timed session Next with an unkept take', {
+        answer: leave ? 'open the next item' : 'stay',
+        index: s.index,
+      });
+      if (!leave) return;
+    }
     const moved = nextItem(s, Date.now());
     commit(moved, 'next item');
     const item = moved.phase === 'summary' ? null : currentItem(moved);
@@ -195,6 +205,10 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
         const s = stateRef.current;
         if (s?.phase !== 'finishing') return;
         commit(settle(s), 'play-along stopped while finishing a pass');
+      },
+      unkeptTake: (unkept) => {
+        unkeptTakeRef.current = unkept;
+        console.info('dewidebug timed session told about an unkept take', { unkept });
       },
       itemGone: (path) => {
         const s = stateRef.current;

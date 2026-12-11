@@ -72,6 +72,14 @@ real, timed practice is logged).
     with Next, or with End after the time was up, and the minutes the countdown ran. It is on screen only and is never
     written to the practice log, which would put invented minutes into the totals.
 
+13. **Next asks before it throws away an unkept recorded take** (11 Dec 2026, Dewi: "sensible decisions"; an exception
+    to ADR 0036 decision 3's "no confirmation on leaving"). Next opens another page and unmounts the piece, which
+    discards a Record myself take that is recording, being prepared or finished and not kept as a track. Next is
+    pressed on a card away from the recorder, so nothing tells the player a take is about to go, and a take is the one
+    thing Next loses for good. The recorder publishes "has an unkept take" through the session bridge (`unkeptTake`,
+    beside Play-along's handle), and `next` asks with `window.confirm`; no keeps the item and its countdown as they
+    were. It asks only when Next would navigate: on the last item, and for End, nothing opens and nothing is asked.
+
 ## Consequences
 
 - The chime shares the metronome's audio context; nothing new owns audio. If a browser keeps that context suspended

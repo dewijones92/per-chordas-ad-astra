@@ -26,7 +26,14 @@ key presses; this records sound.
 3. **In memory until kept.** An unkept recording is a Blob behind an object URL for the page session. "Keep as a track"
    uploads it through the ordinary track upload (`api.uploadTrack`), after which it is an ordinary track (loops can be
    saved on it, it lists everywhere tracks list). Leaving the piece or reloading discards an unkept recording; a tooltip
-   on the recording says so and there is no confirmation dialog.
+   on the recording says so and there is no confirmation dialog, **with one exception (11 Dec 2026, Dewi: "sensible
+   decisions"): a timed Practise today session's Next asks first** (`window.confirm`,
+   `strings.session.unkeptTakeConfirm`) when a take is recording, being prepared, or finished and not kept, and stays on
+   the item if the answer is no. The reason is where Next is pressed: on a card away from the recorder, where nothing
+   says a take is about to go, and a take is the one thing that Next loses for good (a piece's other work is saved).
+   The recorder tells the session through the session bridge (`unkeptTake`, the same app-level channel Play-along uses),
+   so nothing is drilled through the app. Next on the last item (it opens nothing), End, and leaving the piece any other
+   way (the back link, a typed address, a reload) keep the behaviour above, with no dialog.
 4. **One at a time.** Recording is refused while one is running; a new recording replaces an unkept one only once it has
    finished successfully, so a refused microphone loses nothing.
 5. **Saved as WAV, not as the browser's format.** `MediaRecorder` writes WebM or MP4 with no duration or seek index
