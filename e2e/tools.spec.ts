@@ -175,3 +175,52 @@ test('the tuner hears an A2 from the microphone', async ({ page }) => {
   console.info('dewidebug tuner e2e reading', { hz: await readout.getAttribute('data-hz') });
   await page.getByTestId('tuner-toggle').click();
 });
+
+test('the tuner holds a string’s pitch as a drone: a tap presses it, another switches it, a second tap releases it, starting one stops the tuner listening, and leaving the page lets go', async ({
+  page,
+}) => {
+  const voices = await watchVoices(page);
+  const logs: string[] = [];
+  page.on('console', (message) => {
+    logs.push(message.text());
+  });
+  await page.goto('/tools');
+  await page.waitForLoadState('networkidle');
+  const toggle = page.getByTestId('tuner-toggle');
+  const string = (note: string) =>
+    page.locator(`[data-testid="tuner-string"][data-note="${note}"]`);
+  const heard = async (hz: number) =>
+    (await voices()).filter((v) => v.kind === 'osc' && v.type === 'triangle' && v.hz === hz)
+      .length;
+  const released = () => logs.filter((line) => line.includes('dewidebug drone released')).length;
+
+  await toggle.click();
+  await expect(toggle).toHaveText(strings.tuner.stop);
+  await expect(string('E2')).toHaveAttribute('aria-pressed', 'false');
+
+  await string('E2').click();
+  await expect(string('E2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveText(strings.tuner.start);
+  await expect.poll(() => heard(82)).toBe(1);
+
+  await string('A2').click();
+  await expect(string('A2')).toHaveAttribute('aria-pressed', 'true');
+  await expect(string('E2')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => heard(110)).toBe(1);
+  await expect(toggle).toHaveText(strings.tuner.start);
+
+  await string('A2').click();
+  await expect(string('A2')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(released).toBeGreaterThanOrEqual(2);
+  expect(await heard(110)).toBe(1);
+
+  await page.getByTestId('tuner-a4').fill('432');
+  await string('A2').click();
+  await expect(string('A2')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => heard(108)).toBe(1);
+
+  const before = released();
+  await page.locator('.nav').getByRole('link', { name: strings.nav.library, exact: true }).click();
+  await expect(page.getByTestId('new-piece')).toBeVisible();
+  await expect.poll(released).toBeGreaterThan(before);
+});
