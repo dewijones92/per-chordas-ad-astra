@@ -566,6 +566,7 @@ export const strings = {
     gapOn: '🔊',
     gapOff: '🔇',
     gapNow: (bar: number, of: number) => `🤫 Silent bar ${String(bar)} of ${String(of)}`,
+    startFailed: (why: string) => `❌ Could not start the sound: ${why}`,
   },
   looper: {
     loadingWaveform: '⏳ Loading waveform…',

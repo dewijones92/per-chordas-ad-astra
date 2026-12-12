@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { useMetronome } from '../metronome/MetronomeProvider.tsx';
+import { StartError } from '../metronome/StartError.tsx';
 import { strings, tips } from '../strings.ts';
 import type { HardSpot } from './hard-spots.ts';
 import { ladderSettings } from './ladder.ts';
@@ -15,6 +17,7 @@ export function SpotLadder({
   onRecord: (bpm: number, done: () => void) => void;
 }) {
   const metronome = useMetronome();
+  const [asked, setAsked] = useState(false);
   const mine = metronome.ladder?.owner === owner ? metronome.ladder : null;
   const climbing = mine !== null && mine.stoppedAt === null && metronome.running;
   const best = spot.bestBpm ?? 0;
@@ -29,6 +32,7 @@ export function SpotLadder({
       stepBpm: settings.trainer.stepBpm,
       everyBars: settings.trainer.everyBars,
     });
+    setAsked(true);
     metronome.startLadder(owner, settings);
   };
 
@@ -53,6 +57,7 @@ export function SpotLadder({
       >
         {climbing ? strings.piece.ladderStop : strings.piece.ladder}
       </button>
+      <StartError why={asked ? metronome.startError : null} testId="spot-ladder-error" />
       {now !== null && (
         <span className="muted" data-testid="spot-ladder-now" data-bpm={now}>
           {now >= spot.targetBpm

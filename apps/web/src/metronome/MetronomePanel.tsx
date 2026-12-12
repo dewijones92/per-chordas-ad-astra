@@ -13,6 +13,7 @@ import {
 } from '@pcaa/shared';
 import { MAX_BPM, MIN_BPM, silentBarOf } from './scheduler.ts';
 import { useMetronome } from './MetronomeProvider.tsx';
+import { StartError } from './StartError.tsx';
 import './metronome.css';
 import { pickGroove } from '../drums/grooves.ts';
 import { strings, tips, units } from '../strings.ts';
@@ -79,6 +80,7 @@ export function MetronomePanel({ compact = false }: { compact?: boolean }) {
           {m.running ? strings.metronome.stop : strings.metronome.start}
         </button>
       </div>
+      <StartError why={m.startError} testId="metronome-start-error" />
 
       <input
         type="range"

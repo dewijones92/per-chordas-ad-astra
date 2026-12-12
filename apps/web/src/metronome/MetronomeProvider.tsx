@@ -39,6 +39,7 @@ export interface MetronomeApi {
   ladder: LadderState | null;
   startLadder: (owner: string, settings: MetronomeSettings) => void;
   dismissLadder: () => void;
+  startError: string | null;
 }
 
 export interface LadderState {
@@ -51,6 +52,9 @@ export interface LadderState {
 const MetronomeContext = createContext<MetronomeApi | null>(null);
 
 const PUSH_DEBOUNCE_MS = 1500;
+
+const reasonOf = (error: unknown): string =>
+  error instanceof Error && error.message !== '' ? error.message : String(error);
 
 type Origin = 'load' | 'user' | 'server';
 interface Held extends StampedSettings {
@@ -69,6 +73,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState<Tick | null>(null);
   const [played, setPlayed] = useState(0);
   const [ladder, setLadder] = useState<LadderState | null>(null);
+  const [startError, setStartError] = useState<string | null>(null);
   const ladderRef = useRef<LadderState | null>(null);
   const override = useRef<MetronomeSettings | null>(null);
 
@@ -221,12 +226,14 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
     }
     override.current = null;
     holdLadder(null);
+    setStartError(null);
     e.start(settings).then(
       () => {
         setRunning(true);
       },
       (error: unknown) => {
         console.error('dewidebug metronome could not start audio', error);
+        setStartError(reasonOf(error));
       },
     );
   }, [settings, holdLadder]);
@@ -243,6 +250,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
         stoppedAt: null,
       });
       setTick(null);
+      setStartError(null);
       console.info('dewidebug ladder starting', {
         owner,
         startBpm: ladderSettings.bpm,
@@ -258,6 +266,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
         },
         (error: unknown) => {
           console.error('dewidebug ladder could not start audio', error);
+          setStartError(reasonOf(error));
           override.current = null;
           holdLadder(null);
           setRunning(false);
@@ -329,6 +338,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
       ladder,
       startLadder,
       dismissLadder,
+      startError,
     }),
     [
       settings,
@@ -346,6 +356,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
       ladder,
       startLadder,
       dismissLadder,
+      startError,
     ],
   );
   return <MetronomeContext value={value}>{children}</MetronomeContext>;
