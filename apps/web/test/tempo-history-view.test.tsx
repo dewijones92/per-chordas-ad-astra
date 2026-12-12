@@ -151,11 +151,7 @@ describe('📈 History, the best for each day on a hard spot or a hard bit', () 
   });
 
   it('plots a hard bit as percent of speed, both hands together, with no target line', async () => {
-    listBests.mockResolvedValue([
-      bit(at(10), 0.65),
-      bit(at(11), 0.9, 'right'),
-      bit(at(12), 0.8),
-    ]);
+    listBests.mockResolvedValue([bit(at(10), 0.65), bit(at(11), 0.9, 'right'), bit(at(12), 0.8)]);
     render(
       <TempoHistory pieceId="etude" historyKey={BIT} kind="bit" name="The run" target={null} />,
     );
@@ -255,7 +251,10 @@ describe('the BPM chart the history reuses', () => {
   it('keeps its own wording for the practice log’s tempo chart', () => {
     render(<BpmChart points={[{ day: '2026-12-10', bpm: 90 }]} target={120} />);
 
-    expect(screen.getByRole('img')).toHaveAttribute('aria-label', tips.practiceChart.summary(90, 90));
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'aria-label',
+      tips.practiceChart.summary(90, 90),
+    );
     expect(screen.getByTestId('bpm-point')).toHaveAttribute('data-value', '90');
   });
 });

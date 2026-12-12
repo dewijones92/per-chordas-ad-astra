@@ -77,8 +77,7 @@ const piece = Piece.parse({
 const spotControls = (mark: Bookmark = spotMark, onPiece = vi.fn()) => (
   <SpotControls piece={piece} mark={mark} tempo={100} onJump={vi.fn()} onPiece={onPiece} />
 );
-const mount = (mark: Bookmark = spotMark, onPiece = vi.fn()) =>
-  render(spotControls(mark, onPiece));
+const mount = (mark: Bookmark = spotMark, onPiece = vi.fn()) => render(spotControls(mark, onPiece));
 
 const stoppedAt = (bpm: number, owner = 'etude/m1'): Held => ({
   owner,

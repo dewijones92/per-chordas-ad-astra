@@ -9,9 +9,7 @@ export interface PageEnd {
 }
 
 export type Countdown =
-  | { kind: 'idle' }
-  | { kind: 'bars'; page: number; bars: number }
-  | { kind: 'unset'; page: number };
+  { kind: 'idle' } | { kind: 'bars'; page: number; bars: number } | { kind: 'unset'; page: number };
 
 export interface RunDeps {
   pageBars: PageBarsMap;

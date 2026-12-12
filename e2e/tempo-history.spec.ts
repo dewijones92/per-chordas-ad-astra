@@ -110,9 +110,7 @@ test('a spot with no new best says so, and a second person sees only their own h
   await wife.goto(`/piece/${id}`);
   await wife.getByTestId('history-toggle').click();
   await expect(wife.getByTestId('history-empty')).toHaveText(strings.history.empty);
-  expect(
-    (await wife.request.put(`${route}/best`, { data: { bpm: 45 } })).status(),
-  ).toBe(200);
+  expect((await wife.request.put(`${route}/best`, { data: { bpm: 45 } })).status()).toBe(200);
   await wife.keyboard.press('Escape');
   await wife.getByTestId('history-toggle').click();
   await expect(wife.getByTestId('history-summary')).toHaveText(strings.history.summary(1, 1));
