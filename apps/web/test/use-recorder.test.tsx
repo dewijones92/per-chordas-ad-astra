@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MicRecordingHandlers, StartMicRecording } from '../src/looper/mic-recording.ts';
+import type { CountInPlan, CountInSource } from '../src/metronome/count-in.ts';
 import {
   NO_BRIDGE,
   SessionBridgeContext,
@@ -44,7 +45,18 @@ const handlersOf = (mic: { handlers: MicRecordingHandlers | null }): MicRecordin
   return mic.handlers;
 };
 
-function setup(deps = fakeRecorderDeps(), bridge: SessionBridge = NO_BRIDGE) {
+function fakeCountIn(plan: CountInPlan = { beats: 4, seconds: 0.5 }) {
+  const cancel = vi.fn();
+  const play = vi.fn((_plan: CountInPlan) => Promise.resolve({ leadSeconds: 0.06, cancel }));
+  const source: CountInSource = { plan, play };
+  return { source, play, cancel };
+}
+
+function setup(
+  deps = fakeRecorderDeps(),
+  bridge: SessionBridge = NO_BRIDGE,
+  countIn?: CountInSource,
+) {
   const onRecorded = vi.fn();
   const onKept = vi.fn();
   const hook = renderHook(
@@ -53,6 +65,7 @@ function setup(deps = fakeRecorderDeps(), bridge: SessionBridge = NO_BRIDGE) {
         pieceId: 'piece-1',
         onRecorded,
         onKept,
+        ...(countIn ? { countIn } : {}),
         deps: { start: deps.start, toWav: deps.toWav, upload: deps.upload, now: deps.now },
       }),
     {
@@ -447,6 +460,146 @@ describe('recording yourself', () => {
       expect(t.reported()).toBe(true);
       t.unmount();
       expect(t.reported()).toBe(false);
+    });
+  });
+
+  describe('the count-in before a take', () => {
+    const settle = async (ms: number) => {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ms);
+      });
+    };
+    const begin = async (t: ReturnType<typeof setup>) => {
+      await act(async () => {
+        t.result.current.start();
+        await Promise.resolve();
+      });
+    };
+
+    it('plays one bar of clicks first, shows the beat it is on, and opens the microphone only when the bar is over', async () => {
+      const countIn = fakeCountIn();
+      const t = setup(fakeRecorderDeps(), NO_BRIDGE, countIn.source);
+
+      await begin(t);
+      expect(t.result.current.phase).toEqual({ kind: 'counting', beat: 1, beats: 4 });
+      expect(countIn.play).toHaveBeenCalledTimes(1);
+      expect(countIn.play).toHaveBeenCalledWith({ beats: 4, seconds: 0.5 });
+      expect(t.start).not.toHaveBeenCalled();
+
+      await settle(565);
+      expect(t.result.current.phase).toEqual({ kind: 'counting', beat: 2, beats: 4 });
+      await settle(500);
+      expect(t.result.current.phase).toEqual({ kind: 'counting', beat: 3, beats: 4 });
+      await settle(500);
+      expect(t.result.current.phase).toEqual({ kind: 'counting', beat: 4, beats: 4 });
+      expect(t.start).not.toHaveBeenCalled();
+
+      await settle(500);
+      expect(t.start).toHaveBeenCalledTimes(1);
+      expect(t.result.current.phase.kind).toBe('starting');
+      act(() => {
+        handlersOf(t.mic).onRecording();
+      });
+      expect(t.result.current.phase.kind).toBe('recording');
+      expect(countIn.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('stop during the count-in cancels it, silences the clicks and records nothing', async () => {
+      const countIn = fakeCountIn();
+      const t = setup(fakeRecorderDeps(), NO_BRIDGE, countIn.source);
+      await begin(t);
+
+      act(() => {
+        t.result.current.stop();
+      });
+
+      expect(t.result.current.phase.kind).toBe('idle');
+      expect(countIn.cancel).toHaveBeenCalledTimes(1);
+      await settle(10_000);
+      expect(t.start).not.toHaveBeenCalled();
+      expect(t.result.current.recording).toBeNull();
+      expect(t.result.current.error).toBeNull();
+      expect(t.onRecorded).not.toHaveBeenCalled();
+      expect(t.upload).not.toHaveBeenCalled();
+    });
+
+    it('can count in again after a count-in was cancelled', async () => {
+      const countIn = fakeCountIn();
+      const t = setup(fakeRecorderDeps(), NO_BRIDGE, countIn.source);
+      await begin(t);
+      act(() => {
+        t.result.current.stop();
+      });
+      await begin(t);
+      expect(t.result.current.phase).toEqual({ kind: 'counting', beat: 1, beats: 4 });
+      expect(countIn.play).toHaveBeenCalledTimes(2);
+    });
+
+    it('ignores a second start while counting in', async () => {
+      const countIn = fakeCountIn();
+      const t = setup(fakeRecorderDeps(), NO_BRIDGE, countIn.source);
+      await begin(t);
+      await begin(t);
+      expect(countIn.play).toHaveBeenCalledTimes(1);
+    });
+
+    it('silences a count-in whose clicks were still being scheduled when stop was pressed', async () => {
+      const cancel = vi.fn();
+      let release: (playback: { leadSeconds: number; cancel: () => void }) => void = () => {
+        throw new Error('the count-in was never asked to play');
+      };
+      const source: CountInSource = {
+        plan: { beats: 4, seconds: 0.5 },
+        play: () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      };
+      const t = setup(fakeRecorderDeps(), NO_BRIDGE, source);
+      act(() => {
+        t.result.current.start();
+      });
+      act(() => {
+        t.result.current.stop();
+      });
+      await act(async () => {
+        release({ leadSeconds: 0.06, cancel });
+        await Promise.resolve();
+      });
+
+      expect(cancel).toHaveBeenCalledTimes(1);
+      await settle(10_000);
+      expect(t.start).not.toHaveBeenCalled();
+      expect(t.result.current.phase.kind).toBe('idle');
+    });
+
+    it('silences the clicks and never opens the microphone when the piece is left mid count-in', async () => {
+      const countIn = fakeCountIn();
+      const t = setup(fakeRecorderDeps(), NO_BRIDGE, countIn.source);
+      await begin(t);
+      t.unmount();
+      expect(countIn.cancel).toHaveBeenCalledTimes(1);
+      await settle(10_000);
+      expect(t.start).not.toHaveBeenCalled();
+    });
+
+    it('says why and records nothing when the count-in cannot play', async () => {
+      const countIn = fakeCountIn();
+      countIn.play.mockRejectedValueOnce(new Error('audio is blocked'));
+      const t = setup(fakeRecorderDeps(), NO_BRIDGE, countIn.source);
+      await begin(t);
+
+      expect(t.result.current.phase.kind).toBe('idle');
+      expect(t.start).not.toHaveBeenCalled();
+      expect(t.result.current.error).toBe(strings.recording.countInFailed('audio is blocked'));
+    });
+
+    it('is not a take that could be lost while it counts in', async () => {
+      const unkeptTake = vi.fn<(unkept: boolean) => void>();
+      const countIn = fakeCountIn();
+      const t = setup(fakeRecorderDeps(), { ...NO_BRIDGE, unkeptTake }, countIn.source);
+      await begin(t);
+      expect(unkeptTake.mock.lastCall?.[0]).toBe(false);
     });
   });
 

@@ -1,6 +1,24 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createPiece, eventuallyInRemote, toneFile } from './support/helpers.ts';
+import {
+  CLICK_PITCHES,
+  clickTimes,
+  createPiece,
+  eventuallyInRemote,
+  gaps,
+  toneFile,
+  watchVoices,
+} from './support/helpers.ts';
 import { strings, tips } from '../apps/web/src/strings.ts';
+
+const COUNT_IN_WAIT = 20_000;
+
+async function metronomeOf(page: Page): Promise<{ bpm: number; beatsPerBar: number }> {
+  const response = await page.request.get('/api/settings');
+  const file = (await response.json()) as {
+    metronome?: { bpm: number; beatsPerBar: number };
+  } | null;
+  return { bpm: file?.metronome?.bpm ?? 80, beatsPerBar: file?.metronome?.beatsPerBar ?? 4 };
+}
 
 function watchTrackUploads(page: Page): string[] {
   const uploads: string[] = [];
@@ -24,8 +42,10 @@ const duration = (page: Page) =>
     .evaluate((a: HTMLAudioElement) => (Number.isFinite(a.duration) ? a.duration : 0));
 
 async function recordBriefly(page: Page): Promise<void> {
+  const group = page.getByTestId('recording-controls');
   await page.getByTestId('recording-start').click();
-  await expect(page.getByTestId('recording-controls')).toHaveAttribute('data-phase', 'recording');
+  await expect(group).toHaveAttribute('data-phase', 'counting');
+  await expect(group).toHaveAttribute('data-phase', 'recording', { timeout: COUNT_IN_WAIT });
   await expect(page.getByTestId('recording-elapsed')).toContainText(/Recording 0:0[2-9]/);
   await page.getByTestId('recording-stop').click();
   await expect(page.getByTestId('recording-controls')).toHaveAttribute('data-phase', 'idle');
@@ -157,6 +177,62 @@ test('Record myself: next to a backing track the recording is another source, an
 
   await page.getByTestId('looper-source').selectOption({ index: 1 });
   await expect.poll(() => source(page)).toMatch(/^blob:/);
+});
+
+test('Record myself: one bar of clicks at the metronome’s tempo comes first, the button shows the count, the take then records, and nothing clicks during it', async ({
+  page,
+}) => {
+  const voices = await watchVoices(page);
+  const metronome = await metronomeOf(page);
+  const beats = Math.max(2, metronome.beatsPerBar);
+  await createPiece(page, 'Record Count In', { pdf: false });
+  const group = page.getByTestId('recording-controls');
+  const start = page.getByTestId('recording-start');
+
+  await start.click();
+  await expect(group).toHaveAttribute('data-phase', 'counting');
+  await expect(start).toHaveText(/^🥁 \d+…$/);
+  await expect(start).toHaveAttribute('title', tips.recording.cancelCount);
+  await expect(page.getByTestId('recording-elapsed')).toHaveCount(0);
+
+  await expect(group).toHaveAttribute('data-phase', 'recording', { timeout: COUNT_IN_WAIT });
+  const heard = (await voices())
+    .filter((v) => v.type === 'triangle' && CLICK_PITCHES.includes(v.hz))
+    .sort((a, b) => a.at - b.at);
+  expect(heard.map((v) => v.hz)).toEqual([1760, ...Array<number>(beats - 1).fill(1175)]);
+  for (const gap of gaps(clickTimes(heard))) expect(gap).toBeCloseTo(60 / metronome.bpm, 1);
+
+  await expect(page.getByTestId('recording-elapsed')).toContainText(/Recording 0:0[1-9]/);
+  expect(clickTimes(await voices())).toHaveLength(beats);
+  await page.getByTestId('recording-stop').click();
+  await expect(group).toHaveAttribute('data-phase', 'idle');
+  await expect(page.getByTestId('recording-yours')).toContainText(/Your recording · 0:0[1-9]/);
+  await expect.poll(() => duration(page)).toBeGreaterThan(0.5);
+  expect(clickTimes(await voices())).toHaveLength(beats);
+});
+
+test('Record myself: Stop during the count-in cancels it, and nothing is recorded or uploaded', async ({
+  page,
+}) => {
+  const uploads = watchTrackUploads(page);
+  const metronome = await metronomeOf(page);
+  await createPiece(page, 'Record Cancelled', { pdf: false });
+  const group = page.getByTestId('recording-controls');
+  const start = page.getByTestId('recording-start');
+
+  await start.click();
+  await expect(group).toHaveAttribute('data-phase', 'counting');
+  await start.click();
+  await expect(group).toHaveAttribute('data-phase', 'idle');
+  await expect(start).toHaveText(strings.recording.record);
+
+  const countInMs = Math.max(2, metronome.beatsPerBar) * (60_000 / metronome.bpm);
+  await page.waitForTimeout(countInMs + 1_500);
+  await expect(group).toHaveAttribute('data-phase', 'idle');
+  await expect(page.getByTestId('recording-ready')).toHaveCount(0);
+  await expect(page.getByTestId('recording-error')).toHaveCount(0);
+  await expect(page.getByTestId('looper-audio')).toHaveCount(0);
+  expect(uploads).toHaveLength(0);
 });
 
 test('Record myself: a refused microphone says why with a ❌ and nothing is recorded', async ({

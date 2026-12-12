@@ -7,10 +7,34 @@ export interface StartedOscillator {
   at: number;
 }
 
+export interface FakeOscillator {
+  type: string;
+  frequency: { value: number };
+  connect: (node: unknown) => unknown;
+  addEventListener: () => void;
+  start: (at: number) => void;
+  stop: (at?: number) => void;
+}
+
+export interface FakeGain {
+  connect: () => void;
+  disconnect: () => void;
+  gain: {
+    value: number;
+    cancelScheduledValues: (at: number) => void;
+    setValueAtTime: (value: number, at: number) => void;
+    linearRampToValueAtTime: (value: number, at: number) => void;
+    exponentialRampToValueAtTime: (value: number, at: number) => void;
+    setTargetAtTime: (value: number, at: number, constant: number) => void;
+  };
+}
+
 export interface FakeAudio {
   clock: { now: number };
   handle: { pump: (() => void) | null };
   starts: StartedOscillator[];
+  oscillators: FakeOscillator[];
+  gains: FakeGain[];
   fetched: string[];
 }
 
@@ -18,6 +42,8 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
   const clock = { now: startAt };
   const handle: FakeAudio['handle'] = { pump: null };
   const starts: StartedOscillator[] = [];
+  const oscillators: FakeOscillator[] = [];
+  const gains: FakeGain[] = [];
   const fetched: string[] = [];
   vi.stubGlobal(
     'AudioContext',
@@ -28,7 +54,7 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
       }
       createOscillator = () => {
         const frequency = { value: 0 };
-        return {
+        const oscillator: FakeOscillator = {
           type: 'sine',
           connect: vi.fn((node: unknown) => node),
           addEventListener: vi.fn(),
@@ -38,19 +64,25 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
           }),
           stop: vi.fn(),
         };
+        oscillators.push(oscillator);
+        return oscillator;
       };
-      createGain = () => ({
-        connect: vi.fn(),
-        disconnect: vi.fn(),
-        gain: {
-          value: 0,
-          cancelScheduledValues: vi.fn(),
-          setValueAtTime: vi.fn(),
-          linearRampToValueAtTime: vi.fn(),
-          exponentialRampToValueAtTime: vi.fn(),
-          setTargetAtTime: vi.fn(),
-        },
-      });
+      createGain = () => {
+        const gain: FakeGain = {
+          connect: vi.fn(),
+          disconnect: vi.fn(),
+          gain: {
+            value: 0,
+            cancelScheduledValues: vi.fn(),
+            setValueAtTime: vi.fn(),
+            linearRampToValueAtTime: vi.fn(),
+            exponentialRampToValueAtTime: vi.fn(),
+            setTargetAtTime: vi.fn(),
+          },
+        };
+        gains.push(gain);
+        return gain;
+      };
       createBufferSource = () => ({
         buffer: null,
         playbackRate: { value: 1 },
@@ -82,5 +114,5 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
     handle.pump = fn;
     return 1;
   }) as typeof window.setInterval);
-  return { clock, handle, starts, fetched };
+  return { clock, handle, starts, oscillators, gains, fetched };
 }
