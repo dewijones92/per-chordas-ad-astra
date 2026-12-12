@@ -79,6 +79,11 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   counting) but not a reload. Time is checked every 250 ms and at once when a hidden tab becomes visible again, so a
   chime due while the tab was in the background sounds as it comes back. It logs nothing itself: real practice time is logged as ever by the timer and Play-along, and the summary
   minutes are display only. No keyboard shortcut. ADR [0039](../adr/0039-timed-practise-session.md).
+  **🔁 2 rounds** (12 Dec 2026), a tick box beside the minutes, off to begin with and remembered per person: each item's
+  minutes are halved (rounded half up to a whole minute, at least one, so 5 becomes 3) and the list is walked twice in
+  the same order. The card's title says `🔁 Round 1 of 2`, then `🔁 Round 2 of 2`; the item line and the summary count the
+  whole walk (`4 of 4 items` for two items). The switch is read when Start is pressed. ADR
+  [0046](../adr/0046-interleaved-rounds.md).
 - **Continue** row: the four most recently opened pieces, shown on All pieces with no search or tag.
 - **Card badges**: when it was last practised and the total time (or "Not practised yet"), plus the
   added/edited/opened time when that is the sort.
@@ -96,7 +101,8 @@ Files: `apps/web/src/library/*` (`sort.ts` is the pure sort/stats/pick module, `
 `lastOpenedAt` in `apps/web/src/resume/resume.ts`, `DataRepo.createPiece/updatePiece/deletePiece/putSetlists/addToSetlist/removeFromSetlist`, `apps/web/src/setlists/membership.ts`.
 The timed session: `apps/web/src/practice/timed-session.ts` (the pure machine), `TimedSession.tsx` (provider and cards),
 `session-bridge.ts` (what Play-along tells it), `playChime` in `apps/web/src/metronome/click.ts`, `sessionMinutes` in
-`packages/shared/src/resume.ts`.
+`packages/shared/src/resume.ts`, `sessionRounds` beside it (`roundOf`, `halfMinutes` and the `rounds` argument of
+`startSession` are in the machine).
 `apps/server/src/find/*` (the sites, the polite client, the service), `apps/web/src/library/FindScore.tsx`.
 `apps/web/src/piece/SourceLine.tsx`, `packages/shared/src/source.ts` (site names, link and number parsing, `applySourceEdit`).
 Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts`, `e2e/source.spec.ts`,

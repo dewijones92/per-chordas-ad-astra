@@ -126,6 +126,12 @@
   font-size: 15px;
 }
 
+.timed-round {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .timed-line {
   margin: 0;
   font-weight: 700;

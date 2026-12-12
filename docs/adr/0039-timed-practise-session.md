@@ -2,7 +2,7 @@
 title: A timed Practise today session that chimes and waits, never jumping mid-pass
 status: accepted
 date: 2026-12-09
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 0039 · A timed Practise today session
@@ -84,6 +84,12 @@ real, timed practice is logged).
     thing Next loses for good. The recorder publishes "has an unkept take" through the session bridge (`unkeptTake`,
     beside Play-along's handle), and `next` asks with `window.confirm`; no keeps the item and its countdown as they
     were. It asks only when Next would navigate: on the last item, and for End, nothing opens and nothing is asked.
+
+## Update, 12 Dec 2026: two rounds
+
+A `🔁 2 rounds` switch beside the minutes walks the snapshot twice, each item for half the minutes (decision 2's list is
+repeated, nothing else in the machine changes). See [ADR 0046](0046-interleaved-rounds.md). Decision 12's summary then
+counts steps, so a two-item list walked twice reads `4 of 4 items`.
 
 ## Consequences
 

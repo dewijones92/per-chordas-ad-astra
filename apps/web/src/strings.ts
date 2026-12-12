@@ -608,6 +608,8 @@ export const strings = {
   session: {
     start: '⏱️ Start a timed session',
     minutesLabel: '⏲️ Minutes per item',
+    twoRounds: '🔁 2 rounds',
+    round: (round: number, rounds: number) => `🔁 Round ${String(round)} of ${String(rounds)}`,
     title: '⏱️ Timed session',
     item: (n: number, total: number, name: string) =>
       `📌 ${String(n)} of ${String(total)}: ${name}`,
@@ -1095,6 +1097,8 @@ export const tips = {
     start:
       'Walk through the suggestions above, a few minutes each. It chimes when time is up, lets a looping pass finish, then waits for you. It carries on while you move between pages; a reload ends it.',
     minutes: 'Minutes to spend on each item. Remembered for next time.',
+    rounds:
+      'Walk the list twice in the same order, each item for half the minutes (rounded up to a whole minute, at least one), so every item is come back to. Remembered for next time.',
     panel: 'Timed practice session',
     countdown: 'Time left on this item',
     next: 'Open the next item; nothing moves on by itself',

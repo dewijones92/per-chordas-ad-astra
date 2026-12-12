@@ -25,11 +25,13 @@ import {
   markGone,
   nextItem,
   remainingMs,
+  roundOf,
   settle,
   startSession,
   summaryOf,
   tick,
   type SessionItem,
+  type SessionRounds,
   type SessionState,
 } from './timed-session.ts';
 import { formatDuration } from './timer.ts';
@@ -40,7 +42,7 @@ const DISPLAY_TICK_MS = 250;
 
 export interface TimedSessionApi {
   state: SessionState | null;
-  start: (items: readonly SessionItem[], minutes: number) => void;
+  start: (items: readonly SessionItem[], minutes: number, rounds?: SessionRounds) => void;
   next: () => void;
   more: () => void;
   end: () => void;
@@ -86,12 +88,18 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
   );
 
   const start = useCallback(
-    (items: readonly SessionItem[], minutes: number) => {
+    (items: readonly SessionItem[], minutes: number, rounds: SessionRounds = 1) => {
       if (isLive(stateRef.current)) {
         console.info('dewidebug timed session not started: one is already running');
         return;
       }
-      const first = startSession(items, minutes, Date.now());
+      const first = startSession(items, minutes, Date.now(), rounds);
+      console.info('dewidebug timed session start', {
+        items: items.length,
+        minutes,
+        rounds,
+        minutesPerItem: first?.minutes ?? null,
+      });
       if (!first) {
         console.info('dewidebug timed session not started: nothing to practise');
         return;
@@ -310,7 +318,14 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
       data-phase={state.phase}
       aria-label={tips.session.panel}
     >
-      <h3 className="timed-title">{strings.session.title}</h3>
+      <h3 className="timed-title">
+        {strings.session.title}
+        {state.rounds > 1 && (
+          <span className="timed-round" data-testid="session-round">
+            {strings.session.round(roundOf(state), state.rounds)}
+          </span>
+        )}
+      </h3>
       <p className="timed-line" data-testid="session-item">
         {strings.session.item(state.index + 1, state.items.length, item?.name ?? '')}
       </p>

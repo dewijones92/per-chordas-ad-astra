@@ -1119,6 +1119,20 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   once the pass ends, then a reload ends the session. **Not checked automatically:** that the chime is audible, and the
   look of the card (it needs a screenshot at 1440 x 900 and on a narrow window).
 
+- Two rounds in the timed session (`apps/web/test/timed-session.test.ts` 'two rounds', `timed-session-provider.test.tsx`,
+  `today-section.test.tsx`, `apps/web/test/resume.test.ts`, `packages/shared/test/resume.test.ts` 'timed session
+  rounds', `e2e/timed-session.spec.ts`; ADR 0046, red first): the machine defaults to one round with the full minutes;
+  two rounds repeat the list in order, halve the minutes rounding half up and never under one (1, 2, 3, 4, 5, 6, 7, 10,
+  59, 60 give 1, 1, 2, 2, 3, 3, 4, 5, 30, 30, in integers), clamp the setting first, say the round of each step, end after
+  the sixth Next of a three-item list with `6 of 6` and the minutes really spent, chime at the halved time in round two,
+  keep `➕ 2 more minutes` at two and play a single item twice; the card says no round at all with one round, and
+  `Round 1 of 2` then `Round 2 of 2` with two while the first item opens again; Practise today's tick box is off to begin
+  with, passes 1 or 2 rounds to Start and is still ticked after a remount; the setting merges newest-wins, defaults to
+  none, refuses a non-boolean and is sent by the changes-only push only when it changed. The e2e ticks 2 rounds with two
+  minutes and sees time up after 65 s (it would not be, unhalved), walks Alpha, Beta, Alpha, Beta with the round line, ends
+  on `4 of 4 items`, and resets the switch and waits for the server to hold it. **Not checked automatically:** the look of
+  the round beside the card's title (it needs a screenshot).
+
 **Batch review findings (9 Dec 2026; ADRs 0034, 0038, 0039, 0040), unit level, each written red first:**
 
 - `packages/shared/test/resume.test.ts` ('a ribbon that was moved or dropped on one device') and

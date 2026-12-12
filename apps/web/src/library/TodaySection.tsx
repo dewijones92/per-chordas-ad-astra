@@ -3,12 +3,14 @@ import { Link } from 'wouter';
 import { api } from '../api/client.ts';
 import { SESSION_MINUTES_MAX, SESSION_MINUTES_MIN } from '@pcaa/shared';
 import { useTimedSession } from '../practice/TimedSession.tsx';
-import type { SessionItem } from '../practice/timed-session.ts';
+import { roundsFor, type SessionItem } from '../practice/timed-session.ts';
 import {
   readResume,
   rememberSessionMinutes,
+  rememberSessionRounds,
   rememberTodayDone,
   savedSessionMinutes,
+  savedSessionRounds,
   stampTimes,
 } from '../resume/resume.ts';
 import { CountInput } from '../ui/CountInput.tsx';
@@ -31,6 +33,7 @@ export function TodaySection() {
     };
   }, []);
   const [minutes, setMinutes] = useState(savedSessionMinutes);
+  const [twice, setTwice] = useState(savedSessionRounds);
   const [done, setDone] = useState(() => stampTimes(readResume().todayDone));
   const tried = useMemo(() => stampTimes(readResume().bitsTried), []);
   const items = useMemo(
@@ -73,8 +76,9 @@ export function TodaySection() {
             console.info('dewidebug practise today session start pressed', {
               items: sessionItems.length,
               minutes,
+              twoRounds: twice,
             });
-            session.start(sessionItems, minutes);
+            session.start(sessionItems, minutes, roundsFor(twice));
           }}
         >
           {strings.session.start}
@@ -92,6 +96,21 @@ export function TodaySection() {
               rememberSessionMinutes(value);
             }}
           />
+        </label>
+        <label className="row small-field" title={tips.session.rounds}>
+          <input
+            type="checkbox"
+            checked={twice}
+            data-testid="session-rounds"
+            onChange={(e) => {
+              console.info('dewidebug practise today two rounds switched', {
+                on: e.target.checked,
+              });
+              setTwice(e.target.checked);
+              rememberSessionRounds(e.target.checked);
+            }}
+          />
+          {strings.session.twoRounds}
         </label>
       </div>
       <ul className="today-list">

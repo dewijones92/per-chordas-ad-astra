@@ -12,9 +12,17 @@ export interface SessionItem {
 
 export type SessionPhase = 'running' | 'finishing' | 'timeUp' | 'summary';
 
+export type SessionRounds = 1 | 2;
+
+export const roundsFor = (twice: boolean): SessionRounds => (twice ? 2 : 1);
+
+export const halfMinutes = (minutes: number): number => Math.max(1, Math.floor((minutes + 1) / 2));
+
 export interface SessionState {
   items: readonly SessionItem[];
   index: number;
+  rounds: SessionRounds;
+  perRound: number;
   minutes: number;
   phase: SessionPhase;
   itemStartedAt: number;
@@ -40,12 +48,16 @@ export function startSession(
   items: readonly SessionItem[],
   minutes: number,
   now: number,
+  rounds: SessionRounds = 1,
 ): SessionState | null {
   if (items.length === 0) return null;
-  const each = clampSessionMinutes(minutes);
+  const whole = clampSessionMinutes(minutes);
+  const each = rounds === 1 ? whole : halfMinutes(whole);
   return {
-    items,
+    items: Array.from({ length: rounds }, () => items).flat(),
     index: 0,
+    rounds,
+    perRound: items.length,
     minutes: each,
     phase: 'running',
     itemStartedAt: now,
@@ -63,6 +75,10 @@ export function markGone(state: SessionState): SessionState {
 
 export function currentItem(state: SessionState): SessionItem | null {
   return state.items[state.index] ?? null;
+}
+
+export function roundOf(state: SessionState): number {
+  return Math.floor(state.index / state.perRound) + 1;
 }
 
 export function isLastItem(state: SessionState): boolean {

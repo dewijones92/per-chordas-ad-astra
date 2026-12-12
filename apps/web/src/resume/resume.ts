@@ -415,6 +415,14 @@ export function rememberSessionMinutes(minutes: number): void {
   updateResume((s) => ({ ...s, sessionMinutes: { minutes, at: now() } }));
 }
 
+export function savedSessionRounds(): boolean {
+  return readResume().sessionRounds?.on ?? false;
+}
+
+export function rememberSessionRounds(on: boolean): void {
+  updateResume((s) => ({ ...s, sessionRounds: { on, at: now() } }));
+}
+
 export function stampTimes(stamps: Record<string, { at: number }>): Map<string, number> {
   return new Map(Object.entries(stamps).map(([key, { at }]) => [key, at]));
 }

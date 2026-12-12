@@ -19,6 +19,8 @@ export type BarHeat = z.output<typeof BarHeat>;
 export const TroubleBars = z.record(z.string().regex(/^\d{1,6}$/), BarHeat);
 export type TroubleBars = z.output<typeof TroubleBars>;
 
+const switchSetting = z.object({ on: z.boolean(), at }).nullable().default(null);
+
 export const ResumeState = z.object({
   lastPath: z
     .object({ path: z.string().max(200), at })
@@ -46,8 +48,8 @@ export const ResumeState = z.object({
   zoom: z.record(key, z.object({ value: z.number().positive().max(100), at })).default({}),
   viewMode: z.object({ mode: ViewMode, at }).nullable().default(null),
   librarySort: SortChoice.extend({ at }).nullable().default(null),
-  learnKey: z.object({ on: z.boolean(), at }).nullable().default(null),
-  scoreFocus: z.object({ on: z.boolean(), at }).nullable().default(null),
+  learnKey: switchSetting,
+  scoreFocus: switchSetting,
   playAlong: z.record(key, PlayAlongPrefs.extend({ at })).default({}),
   pieceView: z
     .record(key, z.object({ mode: PieceView, file: z.string().max(100).nullable(), at }))
@@ -58,6 +60,7 @@ export const ResumeState = z.object({
     .object({ minutes: z.int().min(SESSION_MINUTES_MIN).max(SESSION_MINUTES_MAX), at })
     .nullable()
     .default(null),
+  sessionRounds: switchSetting,
   trouble: z.record(key, z.object({ at, bars: TroubleBars })).default({}),
   looped: z.record(key, LoopedSpans).default({}),
   loopedGone: z.record(key, LoopedGone).default({}),
@@ -81,6 +84,7 @@ export const emptyResume = (): ResumeState => ({
   bitsTried: {},
   todayDone: {},
   sessionMinutes: null,
+  sessionRounds: null,
   trouble: {},
   looped: {},
   loopedGone: {},
@@ -167,6 +171,7 @@ export function resumeChangesSince(before: ResumeState, after: ResumeState): Res
     bitsTried: changedEntries(before.bitsTried, after.bitsTried),
     todayDone: changedEntries(before.todayDone, after.todayDone),
     sessionMinutes: changedValue(before.sessionMinutes, after.sessionMinutes),
+    sessionRounds: changedValue(before.sessionRounds, after.sessionRounds),
     trouble: changedEntries(before.trouble, after.trouble),
     looped: changedEntries(before.looped, after.looped),
     loopedGone: changedEntries(before.loopedGone, after.loopedGone),
@@ -192,6 +197,7 @@ export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
     bitsTried: newest(a.bitsTried, b.bitsTried),
     todayDone: newest(a.todayDone, b.todayDone),
     sessionMinutes: newerOf(a.sessionMinutes, b.sessionMinutes),
+    sessionRounds: newerOf(a.sessionRounds, b.sessionRounds),
     trouble: newest(a.trouble, b.trouble),
     looped: mergeLoopedFiles(a.looped, b.looped, loopedGone),
     loopedGone,
