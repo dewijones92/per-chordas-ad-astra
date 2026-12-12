@@ -183,6 +183,10 @@
   align-items: flex-start;
 }
 
+.timed-summary-note .timed-note {
+  align-self: stretch;
+}
+
 .timed-buttons {
   display: flex;
   flex-wrap: wrap;

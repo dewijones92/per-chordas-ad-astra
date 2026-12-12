@@ -27,11 +27,11 @@ test('a next-time note written at Time’s up shows in Practise today and on the
 
   await openLibrary(page);
   await keepOnlyThese(page, /Note Etude/);
-  await page.getByTestId('session-minutes').fill('1');
+  await expect(page.getByTestId('session-minutes')).toHaveValue('5');
   await page.getByTestId('session-start').click();
   await expect(page).toHaveURL(new RegExp(`/piece/${id}$`));
   await expect(page.getByTestId('session-note')).toHaveCount(0);
-  await page.clock.fastForward('01:05');
+  await page.clock.fastForward('05:05');
   await expect(page.getByTestId('session-card')).toHaveAttribute('data-phase', 'timeUp');
   await page.getByTestId('session-note').fill(note);
   await page.getByTestId('session-next').click();
