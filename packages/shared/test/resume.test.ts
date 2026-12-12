@@ -331,9 +331,9 @@ describe('next-time notes', () => {
       ResumeState.safeParse({ nextTime: { 'piece/p': note(text, 1) } }).success;
     expect(parsed('x'.repeat(200))).toBe(true);
     expect(parsed('x'.repeat(201))).toBe(false);
-    expect(
-      ResumeState.safeParse({ nextTime: { 'piece/p': { text: 'a', at: 1 } } }).success,
-    ).toBe(false);
+    expect(ResumeState.safeParse({ nextTime: { 'piece/p': { text: 'a', at: 1 } } }).success).toBe(
+      false,
+    );
   });
 
   it('are sent by a changes-only push for the entries that changed, and for none that did not', () => {

@@ -321,15 +321,7 @@ describe('rankToday: warm-up first', () => {
   });
 
   it('does not count warm-ups against the limit', () => {
-    const f = facts(
-      warm('w1'),
-      warm('w2'),
-      warm('w3'),
-      many('a'),
-      many('b'),
-      many('c'),
-      many('d'),
-    );
+    const f = facts(warm('w1'), warm('w2'), warm('w3'), many('a'), many('b'), many('c'), many('d'));
     const out = rankToday(f, stamps(), stamps(), NOW);
     expect(out.filter((s) => s.warmUp)).toHaveLength(3);
     expect(out.filter((s) => !s.warmUp)).toHaveLength(TODAY_LIMIT);

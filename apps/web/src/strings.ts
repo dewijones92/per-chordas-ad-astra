@@ -1112,8 +1112,7 @@ export const tips = {
     next: 'Open the next item; nothing moves on by itself',
     more: 'Keep going on this item for a little longer',
     end: 'Stop the session and see how it went',
-    note:
-      'One short line for the next time you practise this item. It shows in Practise today and on the piece until you finish the item in a later session. Empty saves nothing.',
+    note: 'One short line for the next time you practise this item. It shows in Practise today and on the piece until you finish the item in a later session. Empty saves nothing.',
     notePlaceholder: 'What to remember next time',
     noteSave: 'Save this line, or clear the note by saving it empty',
     pieceNotes:
