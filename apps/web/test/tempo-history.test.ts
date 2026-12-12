@@ -8,12 +8,15 @@ const BIT = 'etude/a.mscz/b1';
 const at = (day: number, hour = 9, minute = 0): string =>
   new Date(2026, 11, day, hour, minute).toISOString();
 
+let serial = 0;
+const nextId = (): string => `best-${String((serial += 1))}`;
+
 const spot = (iso: string, bpm: number, key = KEY): BestMark =>
-  BestMark.parse({ kind: 'best', id: `${key}${iso}`, pieceId: 'etude', startedAt: iso, key, bpm });
+  BestMark.parse({ kind: 'best', id: nextId(), pieceId: 'etude', startedAt: iso, key, bpm });
 const bit = (iso: string, speed: number, hand?: 'both' | 'right' | 'left', key = BIT): BestMark =>
   BestMark.parse({
     kind: 'best',
-    id: `${key}${iso}`,
+    id: nextId(),
     pieceId: 'etude',
     startedAt: iso,
     key,

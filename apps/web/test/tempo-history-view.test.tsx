@@ -18,12 +18,14 @@ import { strings, tips } from '../src/strings.ts';
 const KEY = 'etude/etude.pdf/m1';
 const BIT = 'etude/a.mscz/b1';
 const at = (day: number, hour = 9): string => new Date(2026, 11, day, hour).toISOString();
+let serial = 0;
+const nextId = (): string => `best-${String((serial += 1))}`;
 const spot = (iso: string, bpm: number, key = KEY): BestMark =>
-  BestMark.parse({ kind: 'best', id: `${iso}${key}`, pieceId: 'etude', startedAt: iso, key, bpm });
+  BestMark.parse({ kind: 'best', id: nextId(), pieceId: 'etude', startedAt: iso, key, bpm });
 const bit = (iso: string, speed: number, hand?: 'right'): BestMark =>
   BestMark.parse({
     kind: 'best',
-    id: `${iso}${BIT}`,
+    id: nextId(),
     pieceId: 'etude',
     startedAt: iso,
     key: BIT,
