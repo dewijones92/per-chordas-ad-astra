@@ -262,6 +262,38 @@ describe('static backend', () => {
     expect(next.files[music.file]?.[0]?.cold).toEqual(day('2026-12-10', 0.7));
   });
 
+  it('logs a line for each new best of a hard spot and a hard bit, and lists them without any session', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'History' });
+    const pdf = new File([new TextEncoder().encode('%PDF-1.4\nbody')], 'history.pdf', {
+      type: 'application/pdf',
+    });
+    const score = await api.uploadScore(created.id, pdf);
+    await api.addBookmark(
+      created.id,
+      BookmarkMark.parse({ id: 'm1', name: 'Bars 1-4', score: score.file, page: 1, y: 5 }),
+    );
+    await api.putBookmarkTarget(created.id, 'm1', 100);
+    await api.putBookmarkBest(created.id, 'm1', 60);
+    await api.putBookmarkBest(created.id, 'm1', 50);
+    await api.putBookmarkBest(created.id, 'm1', 80);
+    const xml = new File([SIMPLE_XML], 'history.musicxml', { type: 'application/xml' });
+    const music = await api.uploadMusic(created.id, xml);
+    await api.putHardBits(created.id, music.file, [
+      { id: 'hb1', name: 'Trill', from: 0, to: 1, fromBar: 1, toBar: 1, bestSpeed: 0 },
+    ]);
+    await api.putHardBitBest(created.id, music.file, 'hb1', 0.7);
+
+    const marks = await api.listBests(created.id);
+
+    expect(marks.map((m) => [m.key.split('/').slice(1).join('/'), m.bpm, m.speed])).toEqual([
+      [`${score.file}/m1`, 60, undefined],
+      [`${score.file}/m1`, 80, undefined],
+      [`${music.file}/hb1`, undefined, 0.7],
+    ]);
+    expect(await api.listSessions(created.id)).toEqual([]);
+  });
+
   it('flushing on a page hide leaves the storage version alone, so the app is not remounted', async () => {
     const api = createStaticApi();
     const listener = vi.fn();

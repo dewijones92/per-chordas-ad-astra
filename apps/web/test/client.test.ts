@@ -105,6 +105,25 @@ describe('api client', () => {
     expect(call?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify(cold) });
   });
 
+  it('asks for a piece’s new bests by its id, and parses each line as a best', async () => {
+    const mark = {
+      kind: 'best',
+      id: 'x1',
+      pieceId: 'romanza',
+      startedAt: '2026-12-12T09:30:00.000Z',
+      key: 'romanza/a-b.pdf/m1',
+      bpm: 80,
+    };
+    respond(200, [mark]);
+    const marks = await api.listBests('ro manza');
+    const call = vi.mocked(fetch).mock.calls[0];
+    expect(call?.[0]).toBe('/api/bests?pieceId=ro%20manza');
+    expect(marks).toEqual([mark]);
+
+    respond(200, [{ ...mark, bpm: 80, speed: 0.8 }]);
+    await expect(api.listBests('romanza')).rejects.toThrow();
+  });
+
   it('adds and removes a bookmark by its own id, never sending the whole list', async () => {
     respond(200, piece);
     const mark = BookmarkMark.parse({

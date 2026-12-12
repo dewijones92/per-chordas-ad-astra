@@ -4,11 +4,13 @@ import { Bookmark, Piece } from '@pcaa/shared';
 import type * as Client from '../src/api/client.ts';
 
 const putBookmarkBest = vi.fn();
+const listBests = vi.fn();
 
 vi.mock('../src/api/client.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof Client>()),
   api: {
     putBookmarkBest: (...args: unknown[]) => putBookmarkBest(...args) as Promise<Piece>,
+    listBests: (...args: unknown[]) => listBests(...args) as Promise<unknown>,
   },
 }));
 
@@ -89,5 +91,39 @@ describe('📈 I managed…', () => {
     expect(await screen.findByText(strings.piece.spotSaved(mark.name))).toBeInTheDocument();
     expect(putBookmarkBest).toHaveBeenCalledWith('etude', 'm1', 100);
     expect(Object.keys(readResume().bitsTried)).toHaveLength(1);
+  });
+});
+
+describe('📈 History on a hard spot', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    listBests.mockReset();
+    listBests.mockResolvedValue([]);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is offered on a hard spot, beside the chip, and opens that spot’s own history', async () => {
+    mount();
+
+    const toggle = screen.getByTestId('history-toggle');
+    expect(toggle).toHaveTextContent(strings.history.button);
+    fireEvent.click(toggle);
+
+    expect(listBests).toHaveBeenCalledWith('etude');
+    expect(await screen.findByTestId('history-popover')).toHaveTextContent(
+      strings.history.title(mark.name),
+    );
+    expect(await screen.findByTestId('history-empty')).toBeInTheDocument();
+  });
+
+  it('is not offered on a plain bookmark', () => {
+    const plain = Bookmark.parse({ id: 'm2', name: 'Coda', score: 'etude.pdf', page: 3, y: 10 });
+    render(
+      <SpotControls piece={piece} mark={plain} tempo={100} onJump={vi.fn()} onPiece={vi.fn()} />,
+    );
+
+    expect(screen.queryByTestId('history-toggle')).not.toBeInTheDocument();
   });
 });
