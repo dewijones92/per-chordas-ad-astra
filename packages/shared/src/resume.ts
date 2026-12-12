@@ -136,10 +136,7 @@ function newerOf<T extends { at: number }>(a: T | null, b: T | null): T | null {
   return b.at >= a.at ? b : a;
 }
 
-function changedEntries<T>(
-  before: Record<string, T>,
-  after: Record<string, T>,
-): Record<string, T> {
+function changedEntries<T>(before: Record<string, T>, after: Record<string, T>): Record<string, T> {
   return Object.fromEntries(
     Object.entries(after).filter(([key, value]) => {
       const prior = before[key];
