@@ -2,7 +2,7 @@
 title: PDF hard spots, a bookmark with a target tempo that feeds Practise today
 status: accepted
 date: 2026-12-09
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 0038 · PDF hard spots: a bookmark with a target tempo, in Practise today
@@ -91,3 +91,8 @@ last tried 3 days ago`, or `no best tempo yet, aiming for 100 bpm`. It links to
 - Another person's tries are not seen: stamps are per person with the resume state (ADR 0010), as are the bests.
 - Where a bookmark is on the PDF is not a bar: a spot can be on a page, not a loopable range. Play-along hard bits
   remain the tool for a MuseScore file.
+
+## Update, 12 Dec 2026: a tempo ladder
+
+A hard spot gained a **🪜 Ladder** that climbs the metronome from under the best to the target and offers to record the
+tempo reached through decision 2's raise-only route. See [ADR 0044](0044-tempo-ladder-for-hard-spots.md).

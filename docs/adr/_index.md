@@ -50,6 +50,7 @@ updated: 2026-12-12
 | [0041](0041-one-item-at-a-time-saves.md)                    | One item at a time: a setlist entry or a loop is saved as that change, not the whole list | accepted           |
 | [0042](0042-count-in-before-record-myself.md)               | Count-in before Record myself: one bar of clicks at the metronome's tempo, then the take  | accepted           |
 | [0043](0043-tuner-drone.md)                                 | Tuner drone: a string's pitch held as a soft tone, from the string buttons                | accepted           |
+| [0044](0044-tempo-ladder-for-hard-spots.md)                 | Tempo ladder: a hard spot's metronome climbs from under the best to the target            | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

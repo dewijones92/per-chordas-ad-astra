@@ -64,6 +64,8 @@ pushing → clean | push-failed`.
 - `api/client.ts`: fetch wrapper that parses every response with the shared schemas, and tracks saves
   for the status pill.
 - `library/FindScore.tsx`: the 🔍 Find a score panel in the New piece dialog; `find-view.ts` holds its pure text.
+- `piece/ladder.ts` (pure) builds a hard spot's tempo-ladder settings on the speed trainer; `piece/SpotLadder.tsx`
+  is its control and `MetronomeProvider` runs it as an unsaved override (ADR 0044).
 - `piece/SourceLine.tsx`: the 🔗 source link, rating and its edit form in the piece header (ADR 0028).
 - `score/`: `pdf.ts` (lazy legacy pdf.js), `ScoreViewer` (layouts, page turning, text editor),
   `PageView` (lazy canvas render per page plus the annotation layer), `turn.ts` (pure),

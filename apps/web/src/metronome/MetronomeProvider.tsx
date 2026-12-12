@@ -36,6 +36,16 @@ export interface MetronomeApi {
   chime: () => void;
   playCountIn: (plan: CountInPlan) => Promise<CountInPlayback>;
   setDrone: (hz: number | null) => void;
+  ladder: LadderState | null;
+  startLadder: (owner: string, settings: MetronomeSettings) => void;
+  dismissLadder: () => void;
+}
+
+export interface LadderState {
+  owner: string;
+  startBpm: number;
+  targetBpm: number;
+  stoppedAt: number | null;
 }
 
 const MetronomeContext = createContext<MetronomeApi | null>(null);
@@ -58,6 +68,9 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
   const [running, setRunning] = useState(false);
   const [tick, setTick] = useState<Tick | null>(null);
   const [played, setPlayed] = useState(0);
+  const [ladder, setLadder] = useState<LadderState | null>(null);
+  const ladderRef = useRef<LadderState | null>(null);
+  const override = useRef<MetronomeSettings | null>(null);
 
   const getEngine = () => (engine.current ??= new MetronomeEngine());
 
@@ -95,7 +108,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     latest.current = held;
     saveSettings({ settings: held.settings, at: held.at });
-    if (engine.current?.running) engine.current.retune(held.settings);
+    if (engine.current?.running) engine.current.retune(override.current ?? held.settings);
     if (held.origin !== 'user') return;
     unsent.current = { settings: held.settings, at: held.at };
     window.clearTimeout(pushTimer.current);
@@ -181,14 +194,33 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
     [update],
   );
 
+  const holdLadder = useCallback((next: LadderState | null) => {
+    ladderRef.current = next;
+    setLadder(next);
+  }, []);
+
   const toggle = useCallback(() => {
     const e = getEngine();
     if (e.running) {
+      const active = ladderRef.current;
+      if (override.current && active && active.stoppedAt === null) {
+        const reached = e.currentTick()?.bpm ?? active.startBpm;
+        console.info('dewidebug ladder stopped', {
+          owner: active.owner,
+          startBpm: active.startBpm,
+          targetBpm: active.targetBpm,
+          reached,
+        });
+        holdLadder({ ...active, stoppedAt: reached });
+      }
+      override.current = null;
       e.stop();
       setRunning(false);
       setTick(null);
       return;
     }
+    override.current = null;
+    holdLadder(null);
     e.start(settings).then(
       () => {
         setRunning(true);
@@ -197,7 +229,48 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
         console.error('dewidebug metronome could not start audio', error);
       },
     );
-  }, [settings]);
+  }, [settings, holdLadder]);
+
+  const startLadder = useCallback(
+    (owner: string, ladderSettings: MetronomeSettings) => {
+      const e = getEngine();
+      if (e.running) e.stop();
+      override.current = ladderSettings;
+      holdLadder({
+        owner,
+        startBpm: ladderSettings.bpm,
+        targetBpm: ladderSettings.trainer.maxBpm,
+        stoppedAt: null,
+      });
+      setTick(null);
+      console.info('dewidebug ladder starting', {
+        owner,
+        startBpm: ladderSettings.bpm,
+        targetBpm: ladderSettings.trainer.maxBpm,
+        stepBpm: ladderSettings.trainer.stepBpm,
+        everyBars: ladderSettings.trainer.everyBars,
+        beatsPerBar: ladderSettings.beatsPerBar,
+        savedBpm: latest.current.settings.bpm,
+      });
+      e.start(ladderSettings).then(
+        () => {
+          setRunning(true);
+        },
+        (error: unknown) => {
+          console.error('dewidebug ladder could not start audio', error);
+          override.current = null;
+          holdLadder(null);
+          setRunning(false);
+        },
+      );
+    },
+    [holdLadder],
+  );
+
+  const dismissLadder = useCallback(() => {
+    console.info('dewidebug ladder dismissed', { was: ladderRef.current });
+    holdLadder(null);
+  }, [holdLadder]);
 
   const tap = useCallback(() => {
     const result = tapTempo(taps.current, performance.now());
@@ -259,6 +332,9 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
       chime,
       playCountIn,
       setDrone,
+      ladder,
+      startLadder,
+      dismissLadder,
     }),
     [
       settings,
@@ -273,6 +349,9 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
       chime,
       playCountIn,
       setDrone,
+      ladder,
+      startLadder,
+      dismissLadder,
     ],
   );
   return <MetronomeContext value={value}>{children}</MetronomeContext>;

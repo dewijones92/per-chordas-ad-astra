@@ -14,6 +14,11 @@ updated: 2026-12-12
   shuffled at triplets) and 🌴 Bossa nova. Picking a groove sets the beats per bar to its own meter; changing the
   beats afterwards is fine and the groove cycles by its own length. Accent 1 lifts the bar's first beat, and the
   speed trainer works as before. The choice and groove are saved in `settings.json` like the rest.
+- **Tempo ladder** (12 Dec 2026, [ADR 0044](../adr/0044-tempo-ladder-for-hard-spots.md)): a hard spot's 🪜 Ladder runs
+  the metronome on the speed trainer's step and bars, from under the spot's best up to its target (`piece/ladder.ts`
+  builds the settings, `bpmForBar` does the stepping). `MetronomeProvider` runs those settings as an override that is
+  never saved or pushed (`startLadder`, `ladder`, `dismissLadder`), keeps them when the saved ones are retuned meanwhile,
+  and on stop remembers the tempo reached; a plain start clears it. See [score-annotation](score-annotation.md).
 - **Speed trainer**: +N bpm every M bars up to a ceiling, applied from the bar it changes on. Its three numbers have
   limits in one place, `packages/shared/src/prefs.ts`: +1 to 40 bpm, every 1 to 64 bars, a ceiling of 20 to 400 bpm
   (11 Dec 2026). The step and bars boxes are the shared `CountInput` (a typed number is pulled into the range, an emptied

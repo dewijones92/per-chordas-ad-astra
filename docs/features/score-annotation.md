@@ -1,7 +1,7 @@
 ---
 title: Score viewer and annotation
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Score viewer and annotation
@@ -48,6 +48,15 @@ holds only timed practice. Each save shows ⏳, then ✅ or ❌ beside the butto
 `PUT /api/pieces/:id/bookmarks/:bookmark/target` and `/best`; adding a bookmark again by its id changes only its name and place and keeps them.
 Hard spots feed Practise today ([library](library.md)); plain bookmarks do not.
 
+**🪜 Ladder** (12 Dec 2026, ADR [0044](../adr/0044-tempo-ladder-for-hard-spots.md)). A hard spot also has a **🪜 Ladder**
+button. It starts the metronome at your best minus 10 bpm (70% of the target when you have no best; never under 20 bpm
+or over the target) and steps it up every few bars until the target, then holds there, using the **speed trainer's**
+step and bars (set on the Metronome page) through the metronome's own `bpmForBar`. While it runs the spot shows the tempo
+(`🪜 85 bpm, climbing to 100`, then `🪜 Holding at 100 bpm`) and the button reads `⏹️ Stop ladder`. Stopping offers
+**🏆 Record N bpm as best** (N is the tempo of the bar being played) when N beats your best, saved through the same
+raise-only route as 📈 I managed… with ⏳ then ✅ or ❌; nothing is recorded unless you tap it. A ladder never changes
+your saved metronome settings, and starting the metronome normally afterwards runs those.
+
 **Saving.** 800 ms after the last change what changed since the last save is sent (`PATCH`: the marks added or
 edited, and the ids removed; ADR 0030), and the server applies it to what it holds, so marks made meanwhile in
 another tab or by the other person are kept. It describes which pages changed. Hiding the page or leaving the piece sends a keepalive save and a flush; when a save is already on its way the
@@ -58,5 +67,5 @@ loaded" and "not saved yet" strips are an overlay over the top of the score (`Dr
 column), because in Page layout the pages are fitted to the score area's height and a strip in the flow resized every
 page and moved the reader's place when a save failed or recovered (11 Dec 2026; the same rule as the PDF-mark check).
 
-Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `hard-spots.ts` and `bookmark-status.ts`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest`.
-Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`.
+Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `SpotLadder.tsx`, `ladder.ts`, `hard-spots.ts` and `bookmark-status.ts`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest`.
+Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots`, `ladder`, `spot-ladder` and `metronome-provider-ladder` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`.

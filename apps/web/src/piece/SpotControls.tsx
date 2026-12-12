@@ -4,6 +4,8 @@ import { api } from '../api/client.ts';
 import { rememberBitTried } from '../resume/resume.ts';
 import { strings, tips } from '../strings.ts';
 import { isHardSpot, parseSpotTempo } from './hard-spots.ts';
+import { ladderOwner } from './ladder.ts';
+import { SpotLadder } from './SpotLadder.tsx';
 
 type Status =
   | { kind: 'idle' }
@@ -101,6 +103,28 @@ export function SpotControls({
     );
   };
 
+  const submitBest = (target: Bookmark, bpm: number, done: () => void) => {
+    const best = target.bestBpm ?? 0;
+    if (bpm <= best) {
+      console.info('dewidebug hard spot best not saved: not faster than the best', {
+        piece: piece.id,
+        bookmark: mark.id,
+        bpm,
+        best,
+      });
+      setStatus({ kind: 'notFaster', best });
+      return;
+    }
+    save(
+      'best',
+      () => api.putBookmarkBest(piece.id, mark.id, bpm),
+      () => {
+        rememberBitTried(piece.id, target.score, target.id);
+        done();
+      },
+    );
+  };
+
   const recordBest = (target: Bookmark) => {
     const text = window.prompt(strings.piece.spotBestPrompt(mark.name), String(tempo));
     if (text === null) return;
@@ -110,24 +134,7 @@ export function SpotControls({
       if (parsed.kind === 'invalid') setStatus({ kind: 'invalid' });
       return;
     }
-    const best = target.bestBpm ?? 0;
-    if (parsed.bpm <= best) {
-      console.info('dewidebug hard spot best not saved: not faster than the best', {
-        piece: piece.id,
-        bookmark: mark.id,
-        bpm: parsed.bpm,
-        best,
-      });
-      setStatus({ kind: 'notFaster', best });
-      return;
-    }
-    save(
-      'best',
-      () => api.putBookmarkBest(piece.id, mark.id, parsed.bpm),
-      () => {
-        rememberBitTried(piece.id, target.score, target.id);
-      },
-    );
+    submitBest(target, parsed.bpm, () => undefined);
   };
 
   const text = statusText(status, mark.name);
@@ -165,6 +172,21 @@ export function SpotControls({
         >
           {strings.piece.spotRecord}
         </button>
+      )}
+      {spot && (
+        <SpotLadder
+          spot={spot}
+          owner={ladderOwner(piece.id, mark.id)}
+          saving={status.kind === 'saving'}
+          onRecord={(bpm, done) => {
+            console.info('dewidebug hard spot ladder best asked for', {
+              piece: piece.id,
+              bookmark: mark.id,
+              bpm,
+            });
+            submitBest(spot, bpm, done);
+          }}
+        />
       )}
       {text !== null && (
         <span

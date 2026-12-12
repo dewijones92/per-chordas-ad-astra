@@ -259,6 +259,14 @@ export const strings = {
     spotNotFaster: (name: string, best: number) =>
       `⚠️ Not faster than your best of ${String(best)} bpm, so “${name}” is unchanged`,
     spotRecord: '📈 I managed…',
+    ladder: '🪜 Ladder',
+    ladderStop: '⏹️ Stop ladder',
+    ladderNow: (bpm: number, target: number) =>
+      `🪜 ${String(bpm)} bpm, climbing to ${String(target)}`,
+    ladderHolding: (bpm: number) => `🪜 Holding at ${String(bpm)} bpm`,
+    ladderRecord: (bpm: number) => `🏆 Record ${String(bpm)} bpm as best`,
+    ladderStopped: (bpm: number, best: number) =>
+      `⏹️ Stopped at ${String(bpm)} bpm, not faster than your best of ${String(best)}`,
     spotChip: (name: string, best: number, target: number) =>
       `🔥 ${name}: ${best > 0 ? String(best) : '–'} of ${String(target)} bpm`,
     sessionsTotal: (count: number, total: string) =>
@@ -787,6 +795,11 @@ export const tips = {
       `Give ${name} a target tempo so it shows up in Practise today, or change or clear its target`,
     spotRecord: (name: string) =>
       `Record the tempo you managed ${name} at today; only a faster tempo than your best is kept`,
+    ladder: (name: string) =>
+      `Play ${name} with the metronome starting below your target and stepping up every few bars until the target, then holding there`,
+    ladderStop: (name: string) => `Stop the tempo ladder on ${name}`,
+    ladderRecord: (name: string, bpm: number) =>
+      `Record ${String(bpm)} bpm, the tempo the ladder reached, as your best on ${name}; nothing is saved until you press this`,
     spotChip: (name: string, best: number, target: number) =>
       `Hard spot ${name}: your best is ${best > 0 ? String(best) : 'not set'} of a ${String(target)} bpm target. Click to jump there`,
     notesPlaceholder: 'Practice notes, chord shapes, what to focus on…',

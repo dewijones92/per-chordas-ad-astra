@@ -290,6 +290,18 @@ Each heading is a suite; each bullet is something it covers.
 - the `?spot=&file=` link and the bookmark it finds on that file only
 - which bookmarks are hard spots
 
+### `apps/web/test/ladder.test.ts`
+
+- the tempo ladder's pure part (12 Dec 2026, ADR 0044, red first: the module did not exist): the start is ten under the best, 70% of the target when there is none, never under 20 bpm and never over the target; the settings are the person's own with the trainer on and the target as its ceiling, the step and bars taken from the trainer even while it is off and held to its limits, the person's settings untouched; the rungs through `bpmForBar` (a step every N bars, ending exactly on the target, holding from the first bar when there is nothing to climb); the owner key per piece and spot
+
+### `apps/web/test/spot-ladder.test.tsx`
+
+- the Ladder control on a hard spot with the metronome mocked (12 Dec 2026, ADR 0044, red first: there was no button): offered on a hard spot only, asks the metronome for the start tempo, target and trainer step and bars, shows the tempo reached and a holding line at the target, stops with the same button, is not shown on a spot that is not the one climbing, offers to record only a tempo faster than the best and never by itself, records through the best route with ⏳ then ✅ and marks the spot tried, keeps the offer after a failed save, and says where a slower stop ended
+
+### `apps/web/test/metronome-provider-ladder.test.tsx`
+
+- the real provider on the fake audio clock (12 Dec 2026, ADR 0044, red first: no `startLadder`): a ladder runs at its own start tempo with the saved settings, the browser's copy and the pushes untouched; it keeps its own settings when the saved ones are retuned; stopping remembers the tempo reached (mid-climb, at the target, before any tick); dismiss; a plain start afterwards clears it; a second ladder replaces the first
+
 ### `packages/shared/test/hard-spots.test.ts`
 
 - bookmarks written before hard spots still parse and gain no fields
@@ -499,6 +511,7 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - giving it a target tempo (an invalid tempo is refused with a message and nothing saved) puts it there as `📌 ‘Bars 17-32’ in …: no best tempo yet, aiming for 100 BPM`
 - the link opens the PDF at the bookmark's page and clears the address
 - `📈 I managed…` raises the chip and the remote's `bestBpm`, adds no practice-log session and rests the spot for a day, a slower tempo keeps the best, and clearing the target makes it a plain bookmark
+- the tempo ladder (12 Dec 2026, ADR 0044, red first: no ladder button): with the metronome seeded to one beat a bar, a spot with best 80 and target 100 starts the ladder at 70, the shown tempo rises to at least 80, stopping offers `🏆 Record N bpm as best` for the tempo reached with the chip unchanged and no status until the tap, the tap raises the chip and the remote's `bestBpm`, and the saved metronome settings (bpm, trainer off) never change; a spot with best 95 stopped at 85 says it is not faster and offers nothing. Each restores the metronome settings it seeded. Not covered: that the clicks themselves follow the rising tempo (the shown tempo is the scheduler's, not measured from the audio)
 - a second person has their own best and never sees the first person's
 
 ### `cold-try.spec.ts`

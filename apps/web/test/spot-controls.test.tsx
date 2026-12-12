@@ -12,6 +12,18 @@ vi.mock('../src/api/client.ts', async (importOriginal) => ({
   },
 }));
 
+vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
+  useMetronome: () => ({
+    settings: { bpm: 100, beatsPerBar: 4, trainer: { enabled: false } },
+    running: false,
+    tick: null,
+    ladder: null,
+    startLadder: vi.fn(),
+    dismissLadder: vi.fn(),
+    toggle: vi.fn(),
+  }),
+}));
+
 import { SpotControls } from '../src/piece/SpotControls.tsx';
 import { readResume } from '../src/resume/resume.ts';
 import { strings } from '../src/strings.ts';
