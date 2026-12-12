@@ -200,6 +200,8 @@ export const strings = {
       done: '✅ Done for today',
       bit: (bit: string, piece: string, detail: string) => `📌 ‘${bit}’ in ${piece}: ${detail}`,
       piece: (piece: string, detail: string) => `⭐ ${piece}: ${detail}`,
+      warmUp: (piece: string, detail: string) => `🎼 ${piece}: ${detail}`,
+      warmUpMarker: '🔥 Warm-up',
     },
     continue: '▶️ Continue',
     setlists: '🗂️ Setlists',
@@ -771,6 +773,8 @@ export const tips = {
     today: {
       list: 'Suggestions for what to practise today',
       doneFor: (what: string) => `Hide ${what} until tomorrow`,
+      warmUp:
+        'Tagged warm-up, so it comes first in Practise today and in a timed session until you mark it done for the day',
     },
   },
   piece: {

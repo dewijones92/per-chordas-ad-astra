@@ -1,7 +1,7 @@
 ---
 title: Library, search, tags and setlists
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Library
@@ -61,6 +61,12 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   A **PDF hard spot** (9 Dec 2026: a score bookmark given a target tempo) is ranked by the same rule, by its best tempo
   over its target: "📌 ‘Bars 17-32’ in Etude: best 60 of 100 bpm, last tried 3 days ago". Its line opens the piece on
   the Score view at that bookmark. Plain bookmarks never appear. ADR [0038](../adr/0038-pdf-hard-spots.md).
+  **🔥 Warm-up first** (12 Dec 2026): a piece tagged `warm-up` (or `warmup`, any case) is always listed first, before the
+  ranked suggestions, with a `🔥 Warm-up` marker and a line like `🎼 Scales: last practised 2 days ago`. Warm-ups do not
+  count against the five-suggestion limit, are ordered by their own title, and need no pin or hard bit. "✅ Done for
+  today" hides one until tomorrow. A warm-up piece's own slow hard bits still rank with the rest. The timed session
+  walks the same list, so the warm-ups are its first items. No new data: the tag is the switch. ADR
+  [0045](../adr/0045-warm-up-first.md).
   **⏱️ Start a timed session** (9 Dec 2026) walks the list a few minutes per item (**⏲️ Minutes per item**, 1 to 60,
   default 5, remembered per person). It opens the first item the way a click on its line does and counts down. When
   time is up it chimes (three rising clicks from the metronome's click sound) and waits; if Play-along is looping it
@@ -97,4 +103,5 @@ Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts
 `apps/web/test/search.test.ts`, `apps/web/test/library-sort.test.ts`, `apps/web/test/practise-today.test.ts`,
 `apps/server/test/data-repo.test.ts`, `e2e/library.spec.ts`, `e2e/hard-spots.spec.ts`, `apps/server/test/find-*.test.ts`,
 `apps/web/test/find-view.test.ts`, `e2e/find.spec.ts`, `apps/web/test/timed-session.test.ts`,
-`apps/web/test/timed-session-provider.test.tsx`, `apps/web/test/chime.test.ts`, `e2e/timed-session.spec.ts`.
+`apps/web/test/timed-session-provider.test.tsx`, `apps/web/test/chime.test.ts`, `e2e/timed-session.spec.ts`,
+`packages/shared/test/warm-up.test.ts`, `e2e/warm-up.spec.ts`.

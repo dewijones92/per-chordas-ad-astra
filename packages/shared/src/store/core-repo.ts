@@ -51,7 +51,7 @@ import {
 } from '../schemas.ts';
 import { safeFileName, uniqueSlug } from '../slug.ts';
 import { applySourceEdit, formatStars } from '../source.ts';
-import type { TodayFacts, TodayPiece, TodaySpot } from '../today.ts';
+import { isWarmUp, type TodayFacts, type TodayPiece, type TodaySpot } from '../today.ts';
 import {
   FRESH,
   NOOP_CHANGES,
@@ -1397,7 +1397,8 @@ export class CoreRepo {
               },
             ],
       );
-      if (!piece.pinned && bits.length === 0 && spots.length === 0) continue;
+      const warmUp = isWarmUp(piece.tags);
+      if (!piece.pinned && !warmUp && bits.length === 0 && spots.length === 0) continue;
       const mine = sessions.filter((s) => s.pieceId === piece.id);
       const bpms = mine.flatMap((s) => (s.bpm === null ? [] : [s.bpm]));
       pieces.push({
@@ -1410,12 +1411,14 @@ export class CoreRepo {
         bestBpm: bpms.length === 0 ? null : Math.max(...bpms),
         bits,
         spots,
+        tags: piece.tags,
       });
     }
     this.log.debug(
       {
         person: person.key,
         pieces: pieces.length,
+        warmUps: pieces.filter((p) => isWarmUp(p.tags)).length,
         bits: pieces.flatMap((p) => p.bits).length,
         spots: pieces.flatMap((p) => p.spots).length,
       },

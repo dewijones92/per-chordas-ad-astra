@@ -2,7 +2,7 @@
 title: Practise today, a short list worked out from what the app already records
 status: accepted
 date: 2026-11-04
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 
 # 0025 · Practise today: a ranked list on the Library, from recorded facts
@@ -56,6 +56,9 @@ repetition needs.
 - **PDF hard spots use the same rule** (9 Dec 2026, ADR [0038](0038-pdf-hard-spots.md)): a score bookmark with a target
   tempo is a candidate in the same `rate` function, with `best BPM ÷ target BPM` standing in for the best speed, and the
   same key shape, rest, comeback, cap and "never beside its piece" rules. The facts carry them as `TodayPiece.spots`.
+
+- **Warm-ups lead the list** (12 Dec 2026, ADR [0045](0045-warm-up-first.md)): a piece tagged `warm-up` is listed first,
+  outside the five, ordered by title, and does not need a pin or a bit. The ranking above is unchanged for the rest.
 
 ## Consequences
 

@@ -1,5 +1,6 @@
 import {
   bitKey,
+  isWarmUp,
   pieceKey,
   speedPercent,
   spotSpeed,
@@ -32,6 +33,7 @@ export interface TodaySuggestion {
   title: string;
   bit: TodayBit | null;
   spot: TodaySpot | null;
+  warmUp: boolean;
   score: number;
   triedAt: number | null;
   lastPractisedAt: number | null;
@@ -67,6 +69,7 @@ function rate(
     key: bitKey(piece.id, what.file, what.id),
     pieceId: piece.id,
     title: piece.title,
+    warmUp: false,
     score: gap * 100 + Math.min(days ?? BIT_STALE_DAYS, BIT_STALE_CAP_DAYS) * BIT_STALE_WEIGHT,
     triedAt,
     lastPractisedAt: piece.lastPractisedAt,
@@ -95,24 +98,32 @@ function spotCandidate(
   return rated && { ...rated, bit: null, spot };
 }
 
-function pieceCandidate(piece: TodayPiece, now: number): TodaySuggestion | null {
-  if (!piece.pinned) return null;
-  const days = piece.lastPractisedAt === null ? null : (now - piece.lastPractisedAt) / DAY_MS;
-  if (days !== null && days < PIECE_STALE_DAYS) return null;
+function wholePiece(piece: TodayPiece, score: number, warmUp: boolean): TodaySuggestion {
   return {
     key: pieceKey(piece.id),
     pieceId: piece.id,
     title: piece.title,
     bit: null,
     spot: null,
-    score:
-      PIECE_BASE_SCORE +
-      Math.min(days ?? PIECE_STALE_CAP_DAYS, PIECE_STALE_CAP_DAYS) * PIECE_STALE_WEIGHT,
+    warmUp,
+    score,
     triedAt: null,
     lastPractisedAt: piece.lastPractisedAt,
     bestBpm: piece.bestBpm,
     targetBpm: piece.targetBpm,
   };
+}
+
+function pieceCandidate(piece: TodayPiece, now: number): TodaySuggestion | null {
+  if (!piece.pinned) return null;
+  const days = piece.lastPractisedAt === null ? null : (now - piece.lastPractisedAt) / DAY_MS;
+  if (days !== null && days < PIECE_STALE_DAYS) return null;
+  return wholePiece(
+    piece,
+    PIECE_BASE_SCORE +
+      Math.min(days ?? PIECE_STALE_CAP_DAYS, PIECE_STALE_CAP_DAYS) * PIECE_STALE_WEIGHT,
+    false,
+  );
 }
 
 export const itemName = (s: TodaySuggestion): string => s.bit?.name ?? s.spot?.name ?? s.title;
@@ -127,7 +138,10 @@ export function rankToday(
   limit = TODAY_LIMIT,
 ): TodaySuggestion[] {
   const candidates: TodaySuggestion[] = [];
+  const warmUps: TodaySuggestion[] = [];
   for (const piece of facts.pieces) {
+    const warm = isWarmUp(piece.tags);
+    if (warm) warmUps.push(wholePiece(piece, 0, true));
     const items = [
       ...piece.bits.flatMap((b) => {
         const c = bitCandidate(piece, b, tried.get(bitKey(piece.id, b.file, b.id)) ?? null, now);
@@ -138,13 +152,17 @@ export function rankToday(
         return c ? [c] : [];
       }),
     ];
-    const asPiece = items.length === 0 ? pieceCandidate(piece, now) : null;
+    const asPiece = items.length === 0 && !warm ? pieceCandidate(piece, now) : null;
     candidates.push(...items, ...(asPiece ? [asPiece] : []));
   }
-  const open = candidates.filter((c) => {
+  const notDoneToday = (c: TodaySuggestion): boolean => {
     const at = done.get(c.key);
     return at === undefined || !sameLocalDay(at, now);
-  });
+  };
+  const leading = warmUps
+    .filter(notDoneToday)
+    .sort((a, b) => a.title.localeCompare(b.title) || a.pieceId.localeCompare(b.pieceId));
+  const open = candidates.filter(notDoneToday);
   open.sort(
     (a, b) =>
       b.score - a.score ||
@@ -160,7 +178,7 @@ export function rankToday(
     perPiece.set(c.pieceId, used + 1);
     chosen.push(c);
   }
-  return chosen;
+  return [...leading, ...chosen];
 }
 
 export function describeSuggestion(s: TodaySuggestion, now: number): string {
@@ -187,7 +205,9 @@ export function describeSuggestion(s: TodaySuggestion, now: number): string {
     s.lastPractisedAt === null ? u.notPractised : u.lastPractised(ago(s.lastPractisedAt, now));
   const detail =
     s.bestBpm !== null && s.targetBpm !== null ? `${last}, ${u.bpm(s.bestBpm, s.targetBpm)}` : last;
-  return strings.library.today.piece(s.title, detail);
+  return s.warmUp
+    ? strings.library.today.warmUp(s.title, detail)
+    : strings.library.today.piece(s.title, detail);
 }
 
 export function sessionLabel(s: TodaySuggestion): string {

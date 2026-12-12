@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { Bpm, FileName, HandBests, Slug } from './schemas.ts';
+import { Bpm, FileName, HandBests, Piece, Slug } from './schemas.ts';
+
+const WARM_UP_TAGS: ReadonlySet<string> = new Set(['warm-up', 'warmup']);
+
+export const isWarmUp = (tags: readonly string[]): boolean =>
+  tags.some((tag) => WARM_UP_TAGS.has(tag.trim().toLowerCase()));
 
 export const TodayBit = z.object({
   file: FileName,
@@ -34,6 +39,7 @@ export const TodayPiece = z.object({
   bestBpm: Bpm.nullable(),
   bits: z.array(TodayBit),
   spots: z.array(TodaySpot).default([]),
+  tags: Piece.shape.tags,
 });
 export type TodayPiece = z.infer<typeof TodayPiece>;
 

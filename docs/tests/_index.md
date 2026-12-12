@@ -48,6 +48,7 @@ Each heading is a suite; each bullet is something it covers.
 - a finger on a grace note before the first beat keeps its negative-tick key
 - a file's own source is set and removed through `fileSource` with its own commit message, the piece's source is untouched, a rename of the file lists keeps it and a `source` smuggled into a file list is dropped, an unknown file refused (red first)
 - the practise-today facts (only pinned or hard-bit pieces, each person's own best speeds, last practised and best BPM, empty library)
+- the practise-today facts also list a piece tagged warm-up (`Warm-Up`, `warmup`) that is neither pinned nor has a bit, carry every listed piece's tags, and leave out a `warm-ups` lookalike (ADR 0045, red first)
 
 ### `apps/server/test/http.test.ts`
 
@@ -285,6 +286,12 @@ Each heading is a suite; each bullet is something it covers.
 
 - the Practise-today ranking with fixed dates: slow vs stale bits, a bit tried within a day rests, no try on record, best above 100%, tie order, two bits per piece and five in all, pinned pieces by days since practised, never beside their own bit, done today hides until tomorrow, empty library, the reason text, the link to a bit
 - a hand's own best reads like the play-along chip (red first)
+- warm-up first (ADR 0045, red first): a piece tagged warm-up leads a ranked item that scores far higher; one that is neither pinned nor has a bit is still listed, as a whole-piece item opening the piece; `warmup` and any case count and `warm-ups` does not; warm-ups do not count against the limit of five; they are ordered by their own title; done today hides one and tomorrow brings it back; a pinned warm-up is listed once; its own slow bit still ranks after it; its line reads `🎼 Scales: not practised yet`; with nothing tagged the ranking is as it was
+
+### `packages/shared/test/warm-up.test.ts`
+
+- `isWarmUp` takes `warm-up` and `warmup` in any case with stray spaces, finds the tag among others, and refuses `warm-ups`, `warm up`, `warm`, `cool-down`, `pre-warm-up` and an empty list (red first)
+- the practise-today facts default to no tags so an older server's answer parses, and keep a piece's tags (red first)
 
 ### `apps/web/test/hard-spots.test.ts`
 
@@ -493,6 +500,10 @@ Each heading is a suite; each bullet is something it covers.
 ## End to end (Playwright)
 
 Each heading is a spec; each bullet is a flow it covers. A few unit suites also sit here, filed where they were first listed.
+
+### `warm-up.spec.ts`
+
+- a piece tagged `Warm-Up` with no pin and no bit leads Practise today above a pinned piece that sorts before it by title, carries the `🔥 Warm-up` marker the pinned piece lacks, and is the first item of a timed session; the session is ended and the two pieces removed (ADR 0045, red first: the tagged piece was not listed at all)
 
 ### `library.spec.ts`
 

@@ -44,7 +44,12 @@ export function TodaySection() {
       pieces: facts.data.pieces.length,
       tried: tried.size,
       doneMarks: done.size,
-      suggested: items.map((s) => ({ key: s.key, score: Math.round(s.score * 10) / 10 })),
+      warmUps: items.filter((s) => s.warmUp).length,
+      suggested: items.map((s) => ({
+        key: s.key,
+        warmUp: s.warmUp,
+        score: Math.round(s.score * 10) / 10,
+      })),
     });
   }, [facts.data, tried, done, items]);
 
@@ -92,6 +97,15 @@ export function TodaySection() {
       <ul className="today-list">
         {items.map((s) => (
           <li key={s.key} className="today-item" data-testid="today-item">
+            {s.warmUp && (
+              <span
+                className="today-warmup"
+                data-testid="today-warmup"
+                title={tips.library.today.warmUp}
+              >
+                {strings.library.today.warmUpMarker}
+              </span>
+            )}
             <Link href={suggestionHref(s)} className="today-link">
               {describeSuggestion(s, now)}
             </Link>
