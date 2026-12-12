@@ -165,6 +165,11 @@ test('a deleted piece leaves no place behind, and a tab that reopens it lands in
 test('what the looper and the timer hold at the moment the page closes reaches the server', async ({
   page,
 }) => {
+  const opened: Record<string, { at: number }> = {};
+  for (let i = 0; i < 2500; i += 1)
+    opened[`old-piece-${String(i)}`] = { at: 1_700_000_000_000 + i };
+  const seeded = await page.request.put('/api/resume', { data: { opened } });
+  expect(seeded.ok()).toBe(true);
   const id = await createPiece(page, 'Closing Time', { pdf: false });
   await page.getByTestId('upload-track').setInputFiles(toneFile('Groove.wav'));
   await expect(page.getByTestId('looper-audio')).toHaveCount(1);
