@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { midiToHz, TUNINGS } from '../src/tuner/notes.ts';
-import { tips } from '../src/strings.ts';
+import { strings, tips } from '../src/strings.ts';
 
 const tuner = vi.hoisted(() => ({
   listening: false,
@@ -42,6 +42,7 @@ describe('the tuner’s string buttons hold a pitch', () => {
     tuner.start.mockReset();
     tuner.stop.mockReset();
     setDrone.mockReset();
+    setDrone.mockResolvedValue(undefined);
   });
 
   it('shows each string of the tuning as a button that starts out released', () => {
@@ -115,6 +116,37 @@ describe('the tuner’s string buttons hold a pitch', () => {
     fireEvent.click(button('E2'));
     expect(tuner.stop).toHaveBeenCalledTimes(1);
     expect(tuner.start).not.toHaveBeenCalled();
+  });
+
+  it('lets go of the drone when the tuner starts listening, so the needle does not follow it', () => {
+    render(<TunerPanel />);
+    fireEvent.click(button('E2'));
+    expect(lastHeld()).toBeCloseTo(midiToHz(40, 440), 9);
+
+    fireEvent.click(screen.getByTestId('tuner-toggle'));
+
+    expect(tuner.start).toHaveBeenCalledTimes(1);
+    expect(lastHeld()).toBeNull();
+    expect(button('E2')).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('says the note could not play and lets the button go when the sound cannot start', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    setDrone.mockImplementation((hz: number | null) =>
+      hz === null ? Promise.resolve() : Promise.reject(new Error('audio blocked')),
+    );
+    render(<TunerPanel />);
+
+    fireEvent.click(button('A2'));
+
+    expect(await screen.findByTestId('tuner-drone-error')).toHaveTextContent(
+      strings.tuner.droneFailed('audio blocked'),
+    );
+    expect(button('A2')).toHaveAttribute('aria-pressed', 'false');
+
+    setDrone.mockResolvedValue(undefined);
+    fireEvent.click(button('A2'));
+    expect(screen.queryByTestId('tuner-drone-error')).toBeNull();
   });
 
   it('leaves a tuner that is not listening alone', () => {
