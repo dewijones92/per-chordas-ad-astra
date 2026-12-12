@@ -37,14 +37,14 @@ is Claude's, not Dewi's.
    sounding on a page with no button for it.
 6. **Starting a drone stops the tuner listening.** The drone would be heard by the microphone and read as a note. Only
    the start does this: the tuner is not restarted by letting go, because starting to listen asks for the microphone
-   and is the person's to do. Starting to listen while a drone sounds is not stopped (see below).
-7. **A failure to sound is logged, not shown.** If the audio context cannot start, `dewidebug drone could not change` is
-   logged and the button still shows pressed; there is no ✅ or ❌ line for a button that has no work to wait for.
+   and is the person's to do. The other way round too: Start tuner lets go of a sounding drone first, so the needle
+   never follows it. (The first build left the drone on there; corrected before it shipped.)
+7. **A failure to sound is shown.** If the audio cannot start, a red line under the tuner says the note could not
+   play and the button is let go; the next tap clears the line. (The first build only logged it and left the button
+   pressed, against the rule that every async action ends in a visible result; corrected before it shipped.)
 
 ## Consequences
 
-- With a drone sounding and the tuner listening again the microphone hears the drone and the needle follows it. That
-  is the person's choice to make; stopping the drone is one tap, and the tuner's guard is left alone.
 - The strings are tap targets now: the hit highlight (`hit`, `ok`) from a played string still shows on the same
   buttons, and a pressed string takes a sun-yellow fill with the sticker shadow.
 - The metronome engine now imports `tuner/drone.ts`, the way it imports the drums' voices.

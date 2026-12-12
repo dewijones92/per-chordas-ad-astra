@@ -35,7 +35,7 @@ export interface MetronomeApi {
   unlockAudio: () => void;
   chime: () => void;
   playCountIn: (plan: CountInPlan) => Promise<CountInPlayback>;
-  setDrone: (hz: number | null) => void;
+  setDrone: (hz: number | null) => Promise<void>;
   ladder: LadderState | null;
   startLadder: (owner: string, settings: MetronomeSettings) => void;
   dismissLadder: () => void;
@@ -310,13 +310,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
 
   const playCountIn = useCallback((plan: CountInPlan) => getEngine().countIn(plan), []);
 
-  const setDrone = useCallback((hz: number | null) => {
-    getEngine()
-      .setDrone(hz)
-      .catch((error: unknown) => {
-        console.error('dewidebug drone could not change', { hz, error: String(error) });
-      });
-  }, []);
+  const setDrone = useCallback((hz: number | null) => getEngine().setDrone(hz), []);
 
   const value = useMemo<MetronomeApi>(
     () => ({

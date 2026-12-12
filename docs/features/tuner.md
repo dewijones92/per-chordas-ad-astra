@@ -27,8 +27,8 @@ updated: 2026-12-12
   another to switch. The pitch is the string in the chosen tuning at the A4 box's reference (400 to 480; outside that
   there is no pitch), it fades in and out over 80 ms so it never clicks, it comes from the app-wide audio context
   (`MetronomeEngine.setDrone`, `tuner/drone.ts`), changing the tuning lets go, and leaving the page stops it. Starting a
-  drone stops the tuner listening (the drone would be read as a note) and does not start it again. Not done: starting
-  to listen while a drone sounds does not stop the drone.
+  drone stops the tuner listening (the drone would be read as a note) and does not start it again; Start tuner lets
+  go of a sounding drone. If the sound cannot start, a red line says so and the button is let go.
 
 Files: `apps/web/src/tuner/*` (`microphone.ts` is the shared microphone access, `pitch-stream.ts` the shared pitch
 pipeline, `use-tuner.ts` the tuner hook, `drone.ts` the drone's voice, `notes.ts` the note maths and `droneHz`),

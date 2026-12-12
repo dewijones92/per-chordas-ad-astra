@@ -156,6 +156,8 @@ Each heading is a suite; each bullet is something it covers.
 ### `apps/web/test/tuner-drone.test.tsx`
 
 - the tuner's string buttons with the tuner hook and the metronome provider mocked (12 Dec 2026, ADR 0043, red first: the strings were spans): six buttons released to start with and a tooltip each, a tap holds the pitch and shows pressed and a second tap releases, another string switches, the A4 box is respected and followed, a tuning change lets go, starting a drone stops a listening tuner once and never starts it again, a tuner that is not listening is left alone, and leaving the page lets go
+- Start tuner lets go of a sounding drone, and a sound that cannot start shows a red line and lets the button go
+  (red first: the drone stayed on, and the failure was only logged)
 
 ### `apps/web/test/looper.test.ts`
 

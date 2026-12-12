@@ -668,6 +668,7 @@ export const strings = {
     notListening: '🔇 Not listening',
     tuning: '🎼 Tuning',
     micUnavailable: (error: string) => `❌ Microphone unavailable: ${error}`,
+    droneFailed: (error: string) => `❌ Could not play the note: ${error}`,
     tunings: {
       standard: '🎸 Standard (E A D G B E)',
       'drop-d': '🎸 Drop D (D A D G B E)',

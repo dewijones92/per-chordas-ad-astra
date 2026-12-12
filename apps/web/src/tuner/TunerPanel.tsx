@@ -64,19 +64,38 @@ export function TunerPanel() {
   const inTune = reading !== null && Math.abs(reading.cents) <= IN_TUNE_CENTS;
   const { setDrone } = useMetronome();
   const [droneIndex, setDroneIndex] = useState<number | null>(null);
+  const [droneError, setDroneError] = useState<string | null>(null);
   const hz = tuning && droneIndex !== null ? droneHz(tuning, droneIndex, a4) : null;
 
   useEffect(() => {
     if (hz === null) return;
     console.info('dewidebug tuner drone holding', { hz });
-    setDrone(hz);
+    setDrone(hz).catch((error: unknown) => {
+      const why = error instanceof Error ? error.message : String(error);
+      console.error('dewidebug tuner drone could not start; button let go', { hz, why });
+      setDroneError(why);
+      setDroneIndex(null);
+    });
     return () => {
       console.info('dewidebug tuner drone letting go', { hz });
-      setDrone(null);
+      setDrone(null).catch((error: unknown) => {
+        console.error('dewidebug tuner drone could not stop', { hz, error: String(error) });
+      });
     };
   }, [hz, setDrone]);
 
+  const startListening = () => {
+    if (droneIndex !== null) {
+      console.info('dewidebug tuner starts listening, so the drone is let go first', {
+        droneIndex,
+      });
+      setDroneIndex(null);
+    }
+    tuner.start();
+  };
+
   const holdString = (index: number, pressed: boolean) => {
+    setDroneError(null);
     if (pressed) {
       console.info('dewidebug tuner drone tapped off', { index });
       setDroneIndex(null);
@@ -106,7 +125,7 @@ export function TunerPanel() {
         <button
           type="button"
           className={`btn ${tuner.listening ? 'coral' : 'teal'}`}
-          onClick={tuner.listening ? tuner.stop : tuner.start}
+          onClick={tuner.listening ? tuner.stop : startListening}
           data-testid="tuner-toggle"
         >
           {tuner.listening ? strings.tuner.stop : strings.tuner.start}
@@ -128,6 +147,11 @@ export function TunerPanel() {
         </label>
       </div>
       {tuner.error && <p className="error">{tuner.error}</p>}
+      {droneError && (
+        <p className="error" role="alert" data-testid="tuner-drone-error">
+          {strings.tuner.droneFailed(droneError)}
+        </p>
+      )}
       <div
         className={`tuner-readout${inTune ? ' in-tune' : ''}`}
         data-testid="tuner-readout"
