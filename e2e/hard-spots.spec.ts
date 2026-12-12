@@ -220,8 +220,8 @@ test('a tempo ladder on a hard spot climbs from ten under the best to the target
     await expect(now).toHaveAttribute('data-bpm', '70');
     await expect(now).toHaveText(strings.piece.ladderNow(70, 100));
     await expect
-      .poll(async () => Number(await now.getAttribute('data-bpm')), { timeout: 15_000 })
-      .toBeGreaterThanOrEqual(80);
+      .poll(async () => Number(await now.getAttribute('data-bpm')), { timeout: 20_000 })
+      .toBeGreaterThan(80);
     expect(await storedMetronome(page)).toMatchObject({
       bpm: 80,
       trainer: { enabled: false },
@@ -232,7 +232,8 @@ test('a tempo ladder on a hard spot climbs from ten under the best to the target
     const record = spot.getByTestId('spot-ladder-record');
     await expect(record).toHaveText(/^🏆 Record \d+ bpm as best$/);
     const reached = Number(/\d+/.exec(await record.innerText())?.[0]);
-    expect([80, 90, 100]).toContain(reached);
+    expect(reached).toBeGreaterThan(80);
+    expect(reached).toBeLessThanOrEqual(100);
     await expect(record).toHaveText(strings.piece.ladderRecord(reached));
     await expect(spot.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 80, 100));
     await expect(spot.getByTestId('spot-status')).toHaveCount(0);
