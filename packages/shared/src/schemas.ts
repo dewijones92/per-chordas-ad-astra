@@ -119,6 +119,14 @@ export type BookmarkTarget = z.infer<typeof BookmarkTarget>;
 export const BookmarkBest = z.object({ bpm: Bpm }).strict();
 export type BookmarkBest = z.infer<typeof BookmarkBest>;
 
+export const PAGE_BARS_MAX = 64;
+export const PageBarsCount = z.int().min(1).max(PAGE_BARS_MAX);
+export const PageBarsPut = z.object({ bars: PageBarsCount.nullable() }).strict();
+export type PageBarsPut = z.infer<typeof PageBarsPut>;
+export const PageNumber = z.int().min(1).max(9999);
+export const PageBars = z.record(z.string().regex(/^[1-9]\d{0,3}$/), PageBarsCount);
+export type PageBars = z.infer<typeof PageBars>;
+
 export const Piece = z.object({
   id: Slug,
   title: z.string().trim().min(1).max(200),
@@ -130,6 +138,7 @@ export const Piece = z.object({
   tracks: z.array(TrackRef).default([]),
   music: z.array(MusicRef).default([]),
   bookmarks: z.array(Bookmark).default([]),
+  pageBars: z.record(z.string().min(1).max(100), PageBars).optional(),
   pinned: z.boolean().default(false),
   source: PieceSource.optional(),
   createdAt: isoTimestamp,

@@ -22,6 +22,20 @@ between devices, and 🔽 More controls brings the bars back. In Notes and Both 
 does this instead. Zoom −/+, or on the piece page `Ctrl` `+`/`−`/`0` and `Ctrl`+scroll or a trackpad pinch, which zoom the score instead of the whole browser (40–250%); each score keeps its own zoom, on every device (ADR 0013). `→`/`PageDown` and `←`/`PageUp` turn pages; inside a page taller
 than the screen they scroll by 85% of the screen first.
 
+**📖 Turn by bars** (12 Dec 2026, ADR [0049](../adr/0049-turn-by-bars.md)). With the metronome running, the page can turn
+by itself so the hands stay on the guitar. In the dock's Metronome section a **📖 Turn by bars** button (off by default,
+remembered per piece and per person) shows a small bars box in the top-left corner of every page: type how many bars
+the metronome plays on that page (1 to 64) and leave the box or press Enter; it shows ⏳ then ✅ or ❌, an empty box clears
+the page, and `⚠️ 1 to 64` says a number is not allowed. The bars are saved on the piece one page at a time
+(`PUT /api/pieces/:id/page-bars/:file/:page`, `Piece.pageBars`) and are shared by everyone who opens the score. When the
+metronome starts, the bar being played is bar 1 of the page on screen; the page turns, as `→` does (`ScoreViewerHandle.turn`,
+`turn.ts`), on the last beat of its last bar, counted from the metronome's own ticks (`tick.bar`), and counting goes on
+to the next page, stopping at a page with no bars set. The dock shows `📖 Turn in 2 bars` falling to `1 bar`, or
+`📖 Set the bars on page 2 to turn it`, and nothing on the last page; nothing appears above the score. Meant for Page
+layout; in Width a turn is a screenful and in Two a row, as the key is. A page turned by hand during a run does not
+restart the count, and stopping the metronome or switching the button off does. The count and the maths are in
+`score/turn-by-bars.ts`, fed by `score/use-turn-by-bars.ts`.
+
 **Drawing.** Tools, with keys: select `V`, pen `P`, highlighter `H`, eraser `E`, text `T`, line `L`,
 arrow `A`, box `R`, circle `O`, stamp `S`. Six ink colours and four highlighter colours, three sizes.
 Stamps: fingers 1–4 and T, strum ↑↓, P/H/S, repeat signs, ✓ and !. Select to move; `Delete` removes;
@@ -74,5 +88,5 @@ loaded" and "not saved yet" strips are an overlay over the top of the score (`Dr
 column), because in Page layout the pages are fitted to the score area's height and a strip in the flow resized every
 page and moved the reader's place when a save failed or recovered (11 Dec 2026; the same rule as the PDF-mark check).
 
-Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `SpotLadder.tsx`, `ladder.ts`, `hard-spots.ts` and `bookmark-status.ts`, `apps/web/src/practice/TempoHistory.tsx`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest/listBests`.
-Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots`, `ladder`, `spot-ladder`, `metronome-provider-ladder`, `tempo-history` and `tempo-history-view` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`, `e2e/tempo-history.spec.ts`.
+Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `SpotLadder.tsx`, `ladder.ts`, `hard-spots.ts` and `bookmark-status.ts`, `apps/web/src/practice/TempoHistory.tsx`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest/listBests/putPageBars`, `apps/web/src/score/turn-by-bars.ts`, `use-turn-by-bars.ts` and `PageBarsField.tsx`, `apps/web/src/piece/TurnByBarsControl.tsx`.
+Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots`, `ladder`, `spot-ladder`, `metronome-provider-ladder`, `tempo-history`, `tempo-history-view`, `turn-by-bars` and `turn-by-bars-view` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`, `e2e/tempo-history.spec.ts`, `e2e/turn-by-bars.spec.ts`.

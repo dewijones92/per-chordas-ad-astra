@@ -136,6 +136,15 @@ const httpApi = {
       'bookmark',
       request(`/api/pieces/${enc(id)}/bookmarks/${enc(bookmark)}`, Piece, { method: 'DELETE' }),
     ),
+  putPageBars: (id: string, file: string, page: number, bars: number | null) =>
+    tracked(
+      'page bars',
+      request(
+        `/api/pieces/${enc(id)}/page-bars/${enc(file)}/${String(page)}`,
+        Piece,
+        jsonInit('PUT', { bars }),
+      ),
+    ),
   putBookmarkTarget: (id: string, bookmark: string, targetBpm: number | null) =>
     tracked(
       'hard spot',

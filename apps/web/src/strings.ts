@@ -707,6 +707,15 @@ export const strings = {
     empty: '📈 Log a session with a tempo to see your progress here.',
     target: (bpm: number) => `🎯 ${String(bpm)}`,
   },
+  turnBars: {
+    toggle: '📖 Turn by bars',
+    countdown: (bars: number) => `📖 Turn in ${String(bars)} bar${bars === 1 ? '' : 's'}`,
+    unset: (page: number) => `📖 Set the bars on page ${String(page)} to turn it`,
+    saving: '⏳ Saving…',
+    saved: '✅ Saved',
+    failed: (why: string) => `❌ Not saved: ${why}`,
+    invalid: '⚠️ 1 to 64',
+  },
   history: {
     button: '📈 History',
     title: (name: string) => `📈 History: ${name}`,
@@ -1182,6 +1191,11 @@ export const tips = {
       `Best speed rose from ${String(first)}% to ${String(last)}%`,
     pointPercent: (day: string, percent: number) => `${day}: ${String(percent)}%`,
   },
+  turnBars: {
+    toggle:
+      'Turn the page by itself while the metronome runs, on the last beat of the last bar of each page. Set the bars on each page first',
+    pageBars: (page: number) => `Bars on page ${String(page)} before the page turns`,
+  },
   history: {
     button: (name: string) => `Show how the best of ${name} rose, day by day`,
     panel: (name: string) => `History of ${name}`,
@@ -1213,6 +1227,9 @@ export const names = {
 } as const;
 
 export const units = {
+  turnBars: {
+    bars: 'bars',
+  },
   session: {
     nameIn: (name: string, piece: string) => `‘${name}’ in ${piece}`,
   },

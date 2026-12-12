@@ -38,6 +38,8 @@ import { bestBpmByDay } from '../practice/stats.ts';
 import { formatMinutes } from '../practice/timer.ts';
 import type { PDFPageProxy } from '../score/pdf.ts';
 import { ScoreViewer, type ScoreViewerHandle, type ViewMode } from '../score/ScoreViewer.tsx';
+import { TurnByBarsRun, type PageBarsMap } from '../score/turn-by-bars.ts';
+import { useTurnByBars } from '../score/use-turn-by-bars.ts';
 import { stepZoom, zoomKeyOf } from '../score/zoom.ts';
 import {
   forgetDeadPiece,
@@ -50,8 +52,10 @@ import {
   savedPieceView,
   rememberScore,
   rememberScoreFocus,
+  rememberTurnByBars,
   rememberViewMode,
   savedScoreFocus,
+  savedTurnByBars,
   savedViewMode,
   scoreKey,
   takeResumedTo,
@@ -71,6 +75,7 @@ import {
 import { readRemovalFacts, REMOVAL_IDLE, runRemoval, type RemovalStatus } from './file-removal.ts';
 import { holdsSpotData, spotLinkOf, spotsOnScore } from './hard-spots.ts';
 import { SpotControls } from './SpotControls.tsx';
+import { TurnByBarsControl } from './TurnByBarsControl.tsx';
 import { fileIcons, names, strings, tips } from '../strings.ts';
 
 function Section({
@@ -117,6 +122,8 @@ function FocusBody({ on }: { on: boolean }) {
   return null;
 }
 
+const NO_BARS: PageBarsMap = {};
+
 function ScoreArea({
   piece,
   file,
@@ -125,6 +132,8 @@ function ScoreArea({
   onSpotOpened,
   focus,
   onFocus,
+  turnRun,
+  turnOn,
 }: {
   piece: Piece;
   file: string;
@@ -133,6 +142,8 @@ function ScoreArea({
   onSpotOpened: () => void;
   focus: boolean | null;
   onFocus: (on: boolean) => void;
+  turnRun: TurnByBarsRun;
+  turnOn: boolean;
 }) {
   const { history, dispatch, load, error, reload, adopt, turns, turnPage } = useAnnotations(
     piece.id,
@@ -167,6 +178,16 @@ function ScoreArea({
   const viewer = useRef<ScoreViewerHandle>(null);
   const metronome = useMetronome();
   useSpaceForMetronome();
+  const pageBars = piece.pageBars?.[file] ?? NO_BARS;
+  useTurnByBars(turnRun, {
+    enabled: turnOn,
+    pageBars,
+    pageCount: opened !== null && opened.url === scoreUrl ? opened.pages.length : 0,
+    viewer,
+  });
+  const savePageBars = async (page: number, bars: number | null): Promise<void> => {
+    onPiece(await api.putPageBars(piece.id, file, page, bars));
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -267,6 +288,7 @@ function ScoreArea({
             hidePdfAnnotations={pdfMarks.hidePdfAnnotations}
             turns={turns}
             {...(load === 'ready' ? { onTurn: turnPage } : {})}
+            {...(turnOn ? { pageBars: { bars: pageBars, onSave: savePageBars } } : {})}
             onPages={setOpened}
             url={scoreUrl}
             history={history}
@@ -587,6 +609,17 @@ export function PiecePage({ id }: { id: string }) {
     setScoreFocus(on);
     rememberScoreFocus(on);
   }, []);
+  const [turnRun] = useState(() => new TurnByBarsRun());
+  const [turnChoice, setTurnChoice] = useState<boolean | null>(null);
+  const turnOn = turnChoice ?? (freshResume.loading ? false : savedTurnByBars(id));
+  const chooseTurn = useCallback(
+    (on: boolean) => {
+      console.info('dewidebug piece turn by bars', { id, on });
+      setTurnChoice(on);
+      rememberTurnByBars(id, on);
+    },
+    [id],
+  );
   const [linkedBit, setLinkedBit] = useState(() => {
     const params = new URLSearchParams(search);
     const bit = params.get('bit');
@@ -877,6 +910,8 @@ export function PiecePage({ id }: { id: string }) {
                 onSpotOpened={spotOpened}
                 focus={viewMode === 'score' ? scoreFocus : null}
                 onFocus={chooseScoreFocus}
+                turnRun={turnRun}
+                turnOn={turnOn}
               />
             ) : (
               <div className="no-score">
@@ -939,6 +974,9 @@ export function PiecePage({ id }: { id: string }) {
           <NextTimeNotes pieceId={current.id} />
           <Section title={strings.common.metronome} testId="dock-metronome">
             <MetronomePanel compact />
+            {scoreFile && viewMode !== 'notes' && (
+              <TurnByBarsControl on={turnOn} onChange={chooseTurn} run={turnRun} />
+            )}
             {current.targetBpm !== null && (
               <button
                 type="button"

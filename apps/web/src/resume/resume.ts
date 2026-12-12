@@ -460,6 +460,14 @@ export function savedViewMode(): ViewMode {
   return legacy(LEGACY_VIEW_KEY, (raw) => ViewMode.safeParse(raw).data ?? null) ?? 'page';
 }
 
+export function rememberTurnByBars(pieceId: string, on: boolean): void {
+  updateResume((s) => ({ ...s, turnByBars: { ...s.turnByBars, [pieceId]: { on, at: now() } } }));
+}
+
+export function savedTurnByBars(pieceId: string): boolean {
+  return readResume().turnByBars[pieceId]?.on ?? false;
+}
+
 export function rememberLearnKey(on: boolean): void {
   updateResume((s) => ({ ...s, learnKey: { on, at: now() } }));
 }
