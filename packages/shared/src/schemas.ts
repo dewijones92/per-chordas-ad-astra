@@ -379,12 +379,15 @@ export const FingerText = z.enum(FINGERS);
 export type FingerText = z.infer<typeof FingerText>;
 export const NoteKey = z.string().regex(/^s\d{1,3}m\d{1,5}t-?\d{1,9}p\d{1,3}$/);
 
-export const FileFingering = z.object({ notes: z.record(NoteKey, FingerText) });
+export const noteOverlay = <V extends z.ZodType>(value: V) =>
+  z.object({ files: z.record(z.string(), z.record(NoteKey, value)) });
+export const fileNoteOverlay = <V extends z.ZodType>(value: V) =>
+  z.object({ notes: z.record(NoteKey, value) });
+
+export const FileFingering = fileNoteOverlay(FingerText);
 export type FileFingering = z.infer<typeof FileFingering>;
 
-export const Fingering = z.object({
-  files: z.record(z.string(), z.record(NoteKey, FingerText)),
-});
+export const Fingering = noteOverlay(FingerText);
 export type Fingering = z.infer<typeof Fingering>;
 
 export const FingerChange = z.object({
@@ -393,6 +396,27 @@ export const FingerChange = z.object({
   label: z.string().min(1).max(60),
 });
 export type FingerChange = z.infer<typeof FingerChange>;
+
+export const HANDS = ['right', 'left'] as const;
+export const NoteHand = z.enum(HANDS);
+export type NoteHand = z.infer<typeof NoteHand>;
+
+export const FileHandMoves = fileNoteOverlay(NoteHand);
+export type FileHandMoves = z.infer<typeof FileHandMoves>;
+
+export const HandMoves = noteOverlay(NoteHand);
+export type HandMoves = z.infer<typeof HandMoves>;
+
+export const MAX_NOTE_EDITS = 40;
+
+export const HandMoveChange = z.object({
+  notes: z
+    .array(z.object({ note: NoteKey, hand: NoteHand.nullable() }))
+    .min(1)
+    .max(MAX_NOTE_EDITS),
+  label: z.string().min(1).max(60),
+});
+export type HandMoveChange = z.infer<typeof HandMoveChange>;
 
 export const Setlist = z.object({
   id: z.string().min(1).max(40),

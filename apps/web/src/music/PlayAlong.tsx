@@ -1,4 +1,5 @@
 import {
+  applyNoteEdits,
   bestFor,
   bitKey as bestKeyOf,
   coldFor,
@@ -60,7 +61,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { api } from '../api/client.ts';
-import { FingerSaves } from './finger-saves.ts';
+import { NoteOverlaySaves } from './finger-saves.ts';
 import { DrawingStatus, DrawingStatusSlot } from '../annotate/DrawingStatus.tsx';
 import { Toolbar } from '../annotate/Toolbar.tsx';
 import { fingerKeyOf, shortcutOf } from '../ui/shortcuts.ts';
@@ -149,8 +150,19 @@ import {
   partLanes,
   sideOfNote,
   thinOctaves,
+  type Hand,
   type Lanes,
 } from './hands.ts';
+import {
+  handEdits,
+  noteEdits,
+  pickedHands,
+  pinsFor,
+  type HandAction,
+  type HandOverrides,
+  type HandScope,
+} from './hand-moves.ts';
+import { HandMoveBar, type HandSaveStatus } from './HandMoveBar.tsx';
 import { grandStaff, scoreHands } from './grand-staff.ts';
 import { DRAW_MIN_ZOOM, Notation } from './Notation.tsx';
 import { NO_FINGERS, staveSourceXml, withUserFingers } from './stave-fingers.ts';
@@ -185,6 +197,7 @@ import {
 import './music.css';
 
 const CLICK_SLOP = 4;
+const NO_HAND_OVERRIDES: HandOverrides = {};
 
 function clock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -253,6 +266,7 @@ function FallingCanvas({
   selectedNote,
   onPick,
   pickedLabel,
+  pickedControls,
   expected,
   played,
   noteHits,
@@ -291,6 +305,7 @@ function FallingCanvas({
   selectedNote: string | null;
   onPick: (note: PerfNote | null) => void;
   pickedLabel: string | null;
+  pickedControls: ReactNode;
   expected: ReadonlySet<number>;
   played: ReadonlySet<number>;
   noteHits: ReadonlyMap<PerfNote, NoteGrade>;
@@ -555,6 +570,7 @@ function FallingCanvas({
           {strings.playAlong.fingerFor(pickedLabel)}
         </span>
       )}
+      {pickedControls}
       <canvas
         ref={canvasRef}
         className="playalong-canvas"
@@ -982,9 +998,16 @@ export function PlayAlong({
   const fingering = useAsync(() => api.getFingering(pieceId), `fingering:${pieceId}`);
   const { setData: setFingeringData, reload: reloadFingering } = fingering;
   const fingeringLoaded = fingering.data !== undefined;
-  const fingerSaves = useRef(new FingerSaves());
+  const fingerSaves = useRef(new NoteOverlaySaves<FingerText>());
   const fileFingers = fingering.data?.files[music.file];
   const userFingers = useMemo(() => new Map(Object.entries(fileFingers ?? {})), [fileFingers]);
+  const handMoves = useAsync(() => api.getHands(pieceId), `hands:${pieceId}`);
+  const { setData: setHandMovesData, reload: reloadHandMoves } = handMoves;
+  const handMovesLoaded = handMoves.data !== undefined;
+  const handSaves = useRef(new NoteOverlaySaves<Hand>());
+  const latestHandSave = useRef(0);
+  const handOverrides = handMoves.data?.files[music.file];
+  const pins = useMemo(() => pinsFor(perf?.notes ?? [], handOverrides), [perf, handOverrides]);
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const checkedScore = loaded.data?.score;
   const fileCheck = useMemo(() => (checkedScore ? checkFile(checkedScore) : null), [checkedScore]);
@@ -1007,18 +1030,19 @@ export function PlayAlong({
         ? assignHands(
             leftOut ? perf.notes.filter((n) => !leftOut.has(n)) : perf.notes,
             tails ? (n) => keyUpAt(n, true) : undefined,
+            pins,
           )
         : null,
-    [perf, byHand, tails, leftOut],
+    [perf, byHand, tails, leftOut, pins],
   );
   const lanes = useMemo(
     () =>
       hands
         ? handLanes(hands, strings.playAlong.handNames, tips.playAlong.handNames)
         : perf
-          ? partLanes(perf)
+          ? partLanes(perf, pins)
           : null,
-    [hands, perf],
+    [hands, perf, pins],
   );
   const colours = useMemo(() => (lanes ? staffColours(lanes.lanes) : []), [lanes]);
   const suggestOn = prefs.suggest;
@@ -2091,6 +2115,85 @@ export function PlayAlong({
       pickWritten(n?.source ?? null);
     },
     [pickWritten],
+  );
+  const pickedHand = useMemo(
+    () =>
+      picked && perf && lanes
+        ? pickedHands({
+            notes: playable ?? perf.notes,
+            lanes,
+            overrides: handOverrides ?? NO_HAND_OVERRIDES,
+            key: picked.key,
+          })
+        : null,
+    [picked, perf, lanes, playable, handOverrides],
+  );
+  const [handStatus, setHandStatus] = useState<{ key: string; status: HandSaveStatus } | null>(
+    null,
+  );
+  const moveHands = useCallback(
+    (action: HandAction, scope: HandScope) => {
+      if (!picked || !pickedHand) return;
+      if (!handMovesLoaded) {
+        console.warn('dewidebug hand not saved: the saved hands have not loaded', picked);
+        return;
+      }
+      const changes = handEdits(pickedHand, action, scope);
+      if (changes.length === 0) {
+        console.info('dewidebug hand move skipped: no note to change', {
+          picked: picked.label,
+          action,
+          scope,
+        });
+        return;
+      }
+      const label = scope === 'chord' ? units.chordWith(picked.label) : picked.label;
+      console.info('dewidebug hand move', {
+        picked: picked.label,
+        file: music.file,
+        action,
+        scope,
+        side: pickedHand.side,
+        notes: changes.map((c) => `${c.note}=${c.hand ?? 'auto'}`),
+      });
+      const edits = noteEdits(changes);
+      const ticket = handSaves.current.begin(handMoves.data);
+      latestHandSave.current = ticket;
+      setHandMovesData((data) => applyNoteEdits(data ?? { files: {} }, music.file, edits).doc);
+      setHandStatus({ key: picked.key, status: { kind: 'saving' } });
+      api.putHands(pieceId, music.file, { notes: changes, label }).then(
+        (saved) => {
+          const settled = handSaves.current.succeeded(ticket, music.file, saved.notes);
+          console.info('dewidebug hand move saved', { ticket, shownAgain: settled !== null });
+          if (settled) setHandMovesData(() => settled);
+          if (latestHandSave.current === ticket)
+            setHandStatus({ key: picked.key, status: { kind: 'saved' } });
+        },
+        (error: unknown) => {
+          const settled = handSaves.current.failed();
+          console.warn('dewidebug hand move failed; showing the last confirmed hands', {
+            ticket,
+            error: String(error),
+            shownAgain: settled !== null,
+          });
+          if (settled) setHandMovesData(() => settled);
+          const why = error instanceof Error ? error.message : String(error);
+          if (latestHandSave.current === ticket)
+            setHandStatus({ key: picked.key, status: { kind: 'failed', why } });
+          reloadHandMoves();
+        },
+      );
+    },
+    [
+      picked,
+      pickedHand,
+      handMovesLoaded,
+      handMoves.data,
+      music.file,
+      pieceId,
+      setHandMovesData,
+      reloadHandMoves,
+    ],
   );
   const setFinger = useCallback(
     (finger: FingerText | null) => {
@@ -3708,6 +3811,16 @@ export function PlayAlong({
         selectedNote={picked?.key ?? null}
         onPick={pickNote}
         pickedLabel={picked?.label ?? null}
+        pickedControls={
+          pickedHand && (
+            <HandMoveBar
+              picked={pickedHand}
+              status={handStatus && handStatus.key === picked?.key ? handStatus.status : null}
+              ready={handMovesLoaded}
+              onMove={moveHands}
+            />
+          )
+        }
         expected={wait.expected}
         played={wait.played}
         noteHits={wait.noteHits}

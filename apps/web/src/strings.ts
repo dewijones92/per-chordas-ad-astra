@@ -392,6 +392,13 @@ export const strings = {
     fewerControls: '🔼 Fewer controls',
     moreControls: '🔽 More controls',
     handNames: { right: '🫱 Right hand', left: '🫲 Left hand' },
+    otherHand: '🔁 Other hand',
+    otherHandChord: '🔁 Chord to other hand',
+    autoHand: '↩️ Auto hand',
+    autoHandChord: '↩️ Auto chord',
+    handSaving: '⏳ Saving the hand…',
+    handSaved: '✅ Hand saved',
+    handSaveFailed: (why: string) => `❌ Could not save the hand: ${why}`,
     iPlay: '👐 I play',
     iPlayModes: {
       none: '🎧 Nothing',
@@ -983,6 +990,15 @@ export const tips = {
       guitar: 'You play this on guitar; shows capo hints',
     },
     handNames: { right: 'right hand', left: 'left hand' },
+    handBar: 'Which hand the picked note is in',
+    otherHand:
+      'Move the picked note to the other hand; its neighbours are split again around it, and it is kept for this piece',
+    otherHandChord:
+      'Move every note struck with the picked note in the same hand to the other hand, in one go',
+    autoHand: 'Give the picked note back to the hands the app works out',
+    autoHandChord:
+      'Give the notes of this chord that you moved back to the hands the app works out',
+    handsNotLoaded: 'The saved hands have not loaded yet',
     iPlay:
       'Which hand you play yourself; the app plays the other, and yours stays on screen but silent',
     iPlayModes: {
@@ -1251,6 +1267,7 @@ export const units = {
   dragMs: (ms: number) => `drag ${String(ms)} ms`,
   onBeat: 'on the beat',
   noteInBar: (note: string, bar: number) => `${note} in bar ${String(bar)}`,
+  chordWith: (note: string) => `the chord with ${note}`,
   loopBars: (from: number, to: number) => `bars ${String(from)}–${String(to)}`,
   loopBeats: (fromBar: number, fromBeat: number, toBar: number, toBeat: number) =>
     `bar ${String(fromBar)} beat ${String(fromBeat)} – bar ${String(toBar)} beat ${String(toBeat)}`,

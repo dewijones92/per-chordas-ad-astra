@@ -1,8 +1,13 @@
+import type { NoteHand } from '@pcaa/shared';
 import type { ScoreStaff } from './model.ts';
 import type { PerfNote, Performance } from './performance.ts';
 import { sideFor, type HandSide } from './suggest-fingering.ts';
 
-export type Hand = 'right' | 'left';
+export type Hand = NoteHand;
+
+export type Pins = ReadonlyMap<PerfNote, Hand>;
+
+const NO_PINS: Pins = new Map();
 
 const ONSET_SECONDS = 0.03;
 const RELEASE_SECONDS = 0.01;
@@ -28,7 +33,7 @@ interface State {
   cost: number;
   held: Held[];
   centre: { right: number | null; left: number | null };
-  split: number;
+  lefts: readonly boolean[];
   parent: State | null;
 }
 
@@ -91,16 +96,32 @@ function mean(pitches: readonly number[]): number | null {
   return pitches.length === 0 ? null : pitches.reduce((a, b) => a + b, 0) / pitches.length;
 }
 
+function cuts(group: readonly PerfNote[], pins: Pins): boolean[][] {
+  const seen = new Set<string>();
+  const found: boolean[][] = [];
+  for (let split = 0; split <= group.length; split++) {
+    const lefts = group.map((n, i) => {
+      const pinned = pins.get(n);
+      return pinned === undefined ? i < split : pinned === 'left';
+    });
+    const shape = lefts.map((l) => (l ? 'L' : 'R')).join('');
+    if (seen.has(shape)) continue;
+    seen.add(shape);
+    found.push(lefts);
+  }
+  return found;
+}
+
 function step(
   state: State,
   group: readonly PerfNote[],
-  split: number,
+  lefts: readonly boolean[],
   keyUp: (n: PerfNote) => number,
 ): State {
   const at = group[0]?.start ?? 0;
   const held = state.held.filter((h) => h.end > at + RELEASE_SECONDS);
-  const left = group.slice(0, split).map((n) => n.pitch);
-  const right = group.slice(split).map((n) => n.pitch);
+  const left = group.filter((_, i) => lefts[i]).map((n) => n.pitch);
+  const right = group.filter((_, i) => !lefts[i]).map((n) => n.pitch);
   const allLeft = [...held.filter((h) => h.hand === 'left').map((h) => h.pitch), ...left];
   const allRight = [...held.filter((h) => h.hand === 'right').map((h) => h.pitch), ...right];
   let cost = handCost(allLeft) + handCost(allRight);
@@ -127,11 +148,11 @@ function step(
       ...group.map((n, i): Held => ({
         pitch: n.pitch,
         end: keyUp(n),
-        hand: i < split ? 'left' : 'right',
+        hand: lefts[i] ? 'left' : 'right',
       })),
     ],
     centre: { left: newLeft ?? state.centre.left, right: newRight ?? state.centre.right },
-    split,
+    lefts,
     parent: state,
   };
 }
@@ -139,17 +160,18 @@ function step(
 export function assignHands(
   notes: readonly PerfNote[],
   keyUp: (n: PerfNote) => number = (n) => n.end,
+  pins: Pins = NO_PINS,
 ): Map<PerfNote, Hand> {
   const started = performance.now();
   const groups = onsetGroups(notes);
   let beam: State[] = [
-    { cost: 0, held: [], centre: { left: null, right: null }, split: 0, parent: null },
+    { cost: 0, held: [], centre: { left: null, right: null }, lefts: [], parent: null },
   ];
   for (const group of groups) {
     const next: State[] = [];
+    const options = cuts(group, pins);
     for (const state of beam)
-      for (let split = 0; split <= group.length; split++)
-        next.push(step(state, group, split, keyUp));
+      for (const lefts of options) next.push(step(state, group, lefts, keyUp));
     next.sort((a, b) => a.cost - b.cost);
     const seen = new Set<string>();
     beam = [];
@@ -165,11 +187,13 @@ export function assignHands(
   let state: State | null = beam[0] ?? null;
   for (let g = groups.length - 1; g >= 0 && state; g--) {
     const group = groups[g] ?? [];
-    group.forEach((n, i) => hands.set(n, i < (state?.split ?? 0) ? 'left' : 'right'));
+    const lefts = state.lefts;
+    group.forEach((n, i) => hands.set(n, lefts[i] ? 'left' : 'right'));
     state = state.parent;
   }
   console.info('dewidebug hands assigned', {
     notes: notes.length,
+    pinned: groups.reduce((count, g) => count + g.filter((n) => pins.has(n)).length, 0),
     moments: groups.length,
     left: [...hands.values()].filter((h) => h === 'left').length,
     cost: Math.round(beam[0]?.cost ?? 0),
@@ -186,13 +210,22 @@ export interface Lanes {
   byHand: boolean;
   lanes: Lane[];
   laneOf: (n: PerfNote) => number;
+  pinned?: Pins;
 }
 
-export function partLanes(perf: Performance): Lanes {
+export function partLanes(perf: Performance, pins: Pins = NO_PINS): Lanes {
+  const laneOfHand = {
+    right: perf.staves.find((s) => s.role === 'right')?.index,
+    left: perf.staves.find((s) => s.role === 'left')?.index,
+  };
   return {
     byHand: false,
     lanes: perf.staves.map((s) => ({ ...s, label: s.name })),
-    laneOf: (n) => n.staff,
+    laneOf: (n) => {
+      const hand = pins.get(n);
+      return (hand === undefined ? undefined : laneOfHand[hand]) ?? n.staff;
+    },
+    ...(pins.size > 0 ? { pinned: pins } : {}),
   };
 }
 
@@ -215,5 +248,5 @@ export function handLanes(
 }
 
 export function sideOfNote(lanes: Lanes, n: PerfNote): HandSide {
-  return sideFor(lanes.lanes[lanes.laneOf(n)]?.role, n.pitch, MIDDLE_C);
+  return lanes.pinned?.get(n) ?? sideFor(lanes.lanes[lanes.laneOf(n)]?.role, n.pitch, MIDDLE_C);
 }

@@ -249,6 +249,10 @@ export function createApp(deps: AppDeps): Hono {
   api.put('/pieces/:id/fingering/:file', async (c) =>
     c.json(await repo.putFinger(slug(c), file(c), await c.req.json())),
   );
+  api.get('/pieces/:id/hands', async (c) => c.json(await repo.getHands(slug(c))));
+  api.put('/pieces/:id/hands/:file', async (c) =>
+    c.json(await repo.putHands(slug(c), file(c), await c.req.json())),
+  );
   api.get('/pieces/:id/hard-bits', async (c) => c.json(await repo.getHardBits(slug(c), person(c))));
   api.put('/pieces/:id/hard-bits/:file/:bit/best', async (c) =>
     c.json(

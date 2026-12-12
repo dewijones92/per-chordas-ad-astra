@@ -551,6 +551,32 @@ Each heading is a suite; each bullet is something it covers.
 - the last confirmed fingering is what shows when a save fails
 - replies applied by request order so a late older reply never drops a newer finger
 - the screen untouched while a newer save is still out (red first)
+- the same tracker, `NoteOverlaySaves`, keeps hand moves: the last confirmed hands after a failed save and request order (12 Dec 2026, ADR 0050)
+
+### `packages/shared/test/note-overlay.test.ts`
+
+- `applyNoteEdits` (12 Dec 2026, ADR 0050, red first: no `note-overlay.ts`): several notes set in one call, `null` clears one and drops a file left empty, an edit that changes nothing counts 0, and the input document is not mutated
+- the schemas: `Fingering` and `FileFingering` keep their shape, `HandMoves` and `FileHandMoves` take `right` or `left` per note key, `HandMoveChange` takes 1 to `MAX_NOTE_EDITS` notes with a hand or null and a label
+
+### `apps/server/test/data-repo.test.ts` (hand moves)
+
+- hand moves are empty by default, kept per written note per music file with a commit naming the note ("Left hand for B♭4 in bar 5 of 'Nocturne' (a.mscz)"), a chord is one request and one commit ("Hands for ..."), clearing is "Auto hand for ..." and drops the file, a write that changes nothing commits nothing (12 Dec 2026, ADR 0050, red first: no `putHands`)
+- refuses an unknown music file, a made-up key, a bad hand and an empty list; fingering and hands are independent; removing a music file drops only that file's moves; no `hands.json` appears for a piece that never had one
+
+### `apps/server/test/http.test.ts` (hand moves)
+
+- `GET /api/pieces/:id/hands` and `PUT /api/pieces/:id/hands/:file` for a chord, 400 for a bad hand, 422 for an unknown file, and what one person saves is what the other reads
+
+### `apps/web/test/hand-moves.test.ts`
+
+- `assignHands` with pins (12 Dec 2026, ADR 0050, red first: no pins argument): no pins, or an empty map, gives exactly the old split; a pin that crosses the hands is kept; a chord's neighbours are split again around a pinned note; a pin touches only its own moment; a pin on a thinned note is ignored and the note stays out of both hands
+- As written: a pinned note on a piano score moves to the other hand's lane; on a guitar score the lane stays and `sideOfNote` changes
+- the grand staff redraws a pinned note in the other hand's staff
+- `pickedHands` (the picked note's side, the other side, whether it is overridden, its chord, nothing for a thinned or unknown note), `handEdits` for a note and a chord, other and auto, and `pinsFor`
+
+### `apps/web/test/hand-move-bar.test.tsx`
+
+- the bar names the hand; `🔁 Other hand` always, `🔁 Chord to other hand` only where the chord has more than one note, `↩️ Auto hand` only on an overridden note, `↩️ Auto chord` only where a chord note is overridden; each button reports its action and scope; all disabled until the saved hands have loaded; the ⏳ and ✅ and ❌ status line
 
 ## End to end (Playwright)
 
@@ -731,6 +757,13 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - on a MuseScore file your 5 replaces the printed 2 and clicking the staff line of bar 2 seeks to it and lets go of the note
 - in the Gran Vals-shaped file the bass note redrawn in the left hand takes its finger on the grand staff
 - the middle of a hollow note head picks the note (red first: the locator was refused, the head draws nothing there)
+
+### `hand-moves.spec.ts`
+
+- a note picked on the falling notes moves with 🔁 Other hand: its key changes colour, `hands.json` gets one line and one commit ("Left hand for ..."), it is still there after a reload, and ↩️ Auto hand clears it (12 Dec 2026, ADR 0050; the helpers `settledBox`, `clickNote` and `pressedKeys` live in `e2e/support/helpers.ts`, `settledBox` and `clickNote` moved there from `fingering.spec.ts`)
+- 🔁 Chord to other hand sends one `PUT` and makes one commit for the chord, then ↩️ Auto chord clears it
+- a failed save shows `❌ Could not save the hand: <reason>` and the note goes back to its saved hand
+- a note picked on the stave is redrawn on the grand staff in the other hand
 
 ### `learn-key.spec.ts`
 

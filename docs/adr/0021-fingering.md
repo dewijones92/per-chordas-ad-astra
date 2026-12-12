@@ -2,7 +2,7 @@
 title: Fingering, read from the file and shown in red
 status: accepted
 date: 2026-11-04
-updated: 2026-11-29
+updated: 2026-12-12
 ---
 
 # 0021 · Fingering, read from the file and shown in red; a file check says what the file is for
@@ -41,7 +41,10 @@ red numbers on the notes. The readers dropped fingering entirely.
   the falling notes so nothing above them moves. The number shows at once, and `FingerSaves` keeps the last
   **confirmed** fingering: a save that fails (even when the reload fails too) puts the screen back to it, and replies
   are applied by request order, so two quick saves answered the wrong way round never drop the second (red first,
-  4 Nov 2026).
+  4 Nov 2026). Since 12 Dec 2026 the write behind it is shared with the hand moves of
+  [ADR 0050](0050-other-hand.md): `fingering.json` keeps its shape and its route, but `CoreRepo.putFinger` is a thin
+  call on the per-note overlay that both use, `FingerSaves` became `NoteOverlaySaves`, and a save that changes nothing
+  (the same finger again) writes and commits nothing.
 
 - **Your fingering on the stave** (4 Nov 2026, built by Claude as the follow-up to the above): your numbers are drawn
   red on the stave, exactly where a printed fingering goes, and a note picked on either view is marked on both.

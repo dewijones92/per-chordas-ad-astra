@@ -2,7 +2,7 @@
 title: Piano hands for guitar scores, worked out by the app
 status: accepted
 date: 2026-10-30
-updated: 2026-11-04
+updated: 2026-12-12
 ---
 
 # 0018 · Piano hands for guitar scores: an automatic split, switchable
@@ -78,8 +78,9 @@ in this batch.
 
 - Any guitar piece opened for piano gets playable hands without editing the file; hands can be practised
   separately by muting or hiding one.
-- The split is a heuristic: it can choose a fingering a pianist would not, and nothing yet lets you move one
-  note to the other hand (offered to Dewi as a later option).
+- The split is a heuristic: it can choose a fingering a pianist would not. Until 12 Dec 2026 nothing let you move one
+  note to the other hand; [ADR 0050](0050-other-hand.md) does, as pins the beam search keeps fixed while it splits the
+  notes around them.
 - Drawings on the notation stay on their bars in either view, but a mark's height is measured from the top staff
   line, so a mark drawn in one view can sit at a different height relative to the notes in the other.
 - The grand staff needs a MuseScore file (we hold its engraving); a MusicXML file keeps its own staves.

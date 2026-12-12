@@ -126,6 +126,19 @@ keyboard from above, like the bird's-eye piano videos.
   you; Both silences both, Nothing lets the app play everything. It is a shortcut for each hand's 👁 and 🔊 and reads
   ⚙️ Custom when you change those yourself; remembered per file with them, separately for By part and By hand
   ([ADR 0018](../adr/0018-piano-hands-for-guitar-scores.md)). Hover text on each button and ❓ explain.
+- **🔁 Other hand** (12 Dec 2026, [ADR 0050](../adr/0050-other-hand.md)): pick a note by clicking it on the falling notes
+  or on the stave, as for fingering, and a bar of buttons appears under the ✋ hint, naming the hand it is in now.
+  **🔁 Other hand** moves that note to the other hand; **🔁 Chord to other hand** (only where other notes start with it
+  in the same hand) moves all of them. **↩️ Auto hand** (on a note you moved) and **↩️ Auto chord** (on a chord where
+  you moved some) give them back to the app. In Split for piano the moved note is pinned inside the split, so its
+  neighbours are split again around it, and the grand staff, colours, 🔊 and 👁, 👐 I play, Wait for me, the finger
+  guess and chord names all follow; in As written it moves to the lane of the other hand where the file has hand staves
+  (a piano score's RH and LH), and on guitar parts changes only the side the finger guess and chord names read. A
+  ✂️ thinned octave note is not played, cannot be picked and is never part of a chord. It is saved to GitHub in
+  `hands.json` for everyone who opens the piece, one request and one commit for a chord (`Left hand for the chord with
+  B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving the hand…` and `✅ Hand saved` or
+  `❌ Could not save the hand: <why>`, and a failed save puts the hands back to the last saved ones. The buttons wait,
+  with a hover text, until the saved hands have loaded. There is no keyboard shortcut for it.
 - **🎸 Chord names** (off to start with, remembered per file): each new harmony of the left hand is named (G, Am, D7,
   C/E, Bdim, Gsus4) on a sticker at the left edge of the falling notes where it starts, one chord a bar (a waltz bass
   and two chords read as one), spelled for the key it now sounds in. Bars that are not a chord show nothing
@@ -351,7 +364,8 @@ keyboard from above, like the bird's-eye piano videos.
   "any fingering it has" with "could not be counted" or "could not be checked", never zero, and removal is still
   offered. The count is of the file's hard bits, which are shared by everyone. If the server then refuses the
   removal (or the question could not be put at all) the row shows `❌ Could not remove “<name>”: <reason>`, the file
-  stays and ✕ works again; before 11 Dec 2026 a refusal showed nothing (`runRemoval` in `file-removal.ts`).
+  stays and ✕ works again; before 11 Dec 2026 a refusal showed nothing (`runRemoval` in `file-removal.ts`). The file's
+  🔁 hand moves (ADR 0050) go with it too, without the confirmation naming them yet.
   **A best speed per hand** (4 Dec 2026): a bit remembers three bests, the right hand's, the left hand's and both
   hands together. A pass counts for the hand you chose under 👐 I play when the pass began: Right is the right hand,
   Left the left, Both both hands; Nothing, Custom, or a piece with no hand lanes counts as both (the old behaviour).

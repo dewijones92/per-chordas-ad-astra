@@ -10,10 +10,13 @@ import {
   Health,
   Loops,
   FileFingering,
+  FileHandMoves,
   Fingering,
+  HandMoves,
   HardBits,
   type ColdTry,
   type FingerChange,
+  type HandMoveChange,
   type HardBit,
   type HardBitHand,
   MusicRef,
@@ -280,6 +283,12 @@ const httpApi = {
         FileFingering,
         jsonInit('PUT', change),
       ),
+    ),
+  getHands: (id: string) => request(`/api/pieces/${enc(id)}/hands`, HandMoves),
+  putHands: (id: string, file: string, change: HandMoveChange) =>
+    tracked(
+      'hand moves',
+      request(`/api/pieces/${enc(id)}/hands/${enc(file)}`, FileHandMoves, jsonInit('PUT', change)),
     ),
   getSetlists: () => request('/api/setlists', Setlists),
   putSetlists: (setlists: Setlists) =>
