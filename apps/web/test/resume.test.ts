@@ -1,3 +1,4 @@
+import { mergeResume, ResumeState } from '@pcaa/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { saves } from '../src/sync/saves.ts';
 import {
@@ -9,6 +10,7 @@ import {
   parseResume,
   pullResume,
   readResume,
+  rememberLooper,
   rememberOpened,
   rememberPath,
   rememberPieceScore,
@@ -28,6 +30,7 @@ import {
   scoreKey,
   shouldResumeTo,
   takeResumedTo,
+  updateResume,
 } from '../src/resume/resume.ts';
 
 describe('resume store', () => {
@@ -412,5 +415,127 @@ describe('resume store', () => {
     await pullResume();
 
     expect(Object.keys(savedLooped(key))).toEqual([NEW]);
+  });
+
+  describe('when the page closes with a state too big for a keepalive request', () => {
+    const KEEPALIVE_CAP_BYTES = 65_536;
+    const stamps = (count: number, from: number) =>
+      Object.fromEntries(
+        Array.from({ length: count }, (_, i) => [`old-piece-${String(i)}`, { at: from + i }]),
+      );
+
+    const bigServer = (): ResumeState => ({
+      ...emptyResume(),
+      opened: stamps(2500, 1_700_000_000_000),
+    });
+
+    const serverHolding = (server: ResumeState) =>
+      vi.fn((_url: string, init?: RequestInit) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              init?.method === 'PUT'
+                ? mergeResume(server, ResumeState.parse(JSON.parse(init.body as string)))
+                : server,
+            ),
+          ),
+        ),
+      );
+
+    const putsOf = (fetchMock: ReturnType<typeof serverHolding>): RequestInit[] =>
+      fetchMock.mock.calls.flatMap(([, init]) => (init?.method === 'PUT' ? [init] : []));
+
+    const settle = () =>
+      new Promise<void>((resolve) => {
+        setTimeout(resolve, 0);
+      });
+
+    it('sends only what changed since the server last answered, so it fits and still carries the change', async () => {
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      const fetchMock = serverHolding(bigServer());
+      vi.stubGlobal('fetch', fetchMock);
+      await pullResume();
+      expect(JSON.stringify(readResume()).length).toBeGreaterThan(KEEPALIVE_CAP_BYTES);
+      const stop = onResumeFlush(() => {
+        rememberTimer('p', { accumulatedMs: 7000, startedAt: 3 });
+      });
+
+      flushResume();
+      await vi.waitFor(() => {
+        expect(putsOf(fetchMock)).toHaveLength(1);
+      });
+      stop();
+
+      const put = putsOf(fetchMock)[0];
+      const body = put?.body as string;
+      expect(body.length).toBeLessThan(2000);
+      expect(put?.keepalive).toBe(true);
+      const sent = JSON.parse(body) as { timers: Record<string, unknown>; opened: object };
+      expect(sent.timers['p']).toMatchObject({ accumulatedMs: 7000 });
+      expect(sent.opened).toEqual({});
+    });
+
+    it('measures the change from what the server last confirmed, not from the first pull', async () => {
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      const fetchMock = serverHolding(bigServer());
+      vi.stubGlobal('fetch', fetchMock);
+      await pullResume();
+      const stop = onResumeFlush(() => {
+        rememberTimer('p', { accumulatedMs: 7000, startedAt: 3 });
+      });
+      flushResume();
+      await vi.waitFor(() => {
+        expect(putsOf(fetchMock)).toHaveLength(1);
+      });
+      await settle();
+      stop();
+
+      rememberLooper('p', { track: 't.wav', positionSec: 2, rate: 1, loop: null, looping: true });
+      flushResume();
+      await vi.waitFor(() => {
+        expect(putsOf(fetchMock)).toHaveLength(2);
+      });
+
+      const second = JSON.parse(putsOf(fetchMock)[1]?.body as string) as {
+        timers: Record<string, unknown>;
+        loopers: Record<string, unknown>;
+      };
+      expect(second.timers).toEqual({});
+      expect(Object.keys(second.loopers)).toEqual(['p']);
+    });
+
+    it('sends a body that is still over the limit without keepalive, rather than have the browser refuse it', async () => {
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      const fetchMock = serverHolding(emptyResume());
+      vi.stubGlobal('fetch', fetchMock);
+      await pullResume();
+      updateResume((state) => ({ ...state, opened: stamps(3000, 1_800_000_000_000) }));
+
+      flushResume();
+      await vi.waitFor(() => {
+        expect(putsOf(fetchMock)).toHaveLength(1);
+      });
+
+      const put = putsOf(fetchMock)[0];
+      expect((put?.body as string).length).toBeGreaterThan(KEEPALIVE_CAP_BYTES);
+      expect(put?.keepalive).toBe(false);
+    });
+
+    it('still sends the whole state when the push is not the page closing', async () => {
+      vi.useFakeTimers();
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      const fetchMock = serverHolding(bigServer());
+      vi.stubGlobal('fetch', fetchMock);
+      await pullResume();
+      rememberTimer('p', { accumulatedMs: 7000, startedAt: 3 });
+
+      await vi.advanceTimersByTimeAsync(1100);
+
+      const put = putsOf(fetchMock)[0];
+      const sent = JSON.parse(put?.body as string) as { opened: object; timers: object };
+      expect(put?.keepalive).toBe(false);
+      expect(Object.keys(sent.opened)).toHaveLength(2500);
+      expect(Object.keys(sent.timers)).toEqual(['p']);
+    });
   });
 });

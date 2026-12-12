@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { LOOPED_MERGE_CEILING } from '../src/looped.ts';
-import { emptyResume, mergeResume, pruneResumeForPiece, ResumeState } from '../src/resume.ts';
+import {
+  emptyResume,
+  mergeResume,
+  pruneResumeForPiece,
+  resumeChangesSince,
+  ResumeState,
+} from '../src/resume.ts';
 
 describe('mergeResume', () => {
   const laptop = ResumeState.parse({
@@ -359,5 +365,203 @@ describe('pruneResumeForPiece', () => {
     const stale = ResumeState.parse({ opened: { gone: { at: 9 } } });
     expect(mergeResume(pruneResumeForPiece(stale, 'gone'), emptyResume()).opened).toEqual({});
     expect(mergeResume(pruneResumeForPiece(stale, 'gone'), stale).opened).toHaveProperty('gone');
+  });
+});
+
+describe('resumeChangesSince', () => {
+  const RIBBON = '4.0-6.0x3';
+  const MOVED = '5.0-7.0x3';
+  const span = (passes: number, last: number) => ({
+    range: { from: 4, to: 6, bars: 3 },
+    passes,
+    top: 0.7,
+    last,
+    day: '2026-12-03',
+    dayPasses: passes,
+  });
+  const prefs = { speed: 1, loop: null, hidden: [], muted: [], full: false, position: 0 };
+
+  const everything = (at: number): ResumeState =>
+    ResumeState.parse({
+      lastPath: { path: '/piece/a', at },
+      scores: { 'a/a.pdf': { page: 2, y: 10, at } },
+      pieceScore: { a: { file: 'a.pdf', at } },
+      loopers: { a: { track: 't.wav', positionSec: 3, rate: 1, loop: null, looping: true, at } },
+      timers: { a: { accumulatedMs: 1000, startedAt: 1, at } },
+      opened: { a: { at } },
+      zoom: { 'a/a.pdf': { value: 1.2, at } },
+      viewMode: { mode: 'page', at },
+      librarySort: { sort: 'title', reversed: false, at },
+      learnKey: { on: true, at },
+      scoreFocus: { on: true, at },
+      playAlong: { a: { ...prefs, at } },
+      pieceView: { a: { mode: 'score', file: null, at } },
+      bitsTried: { 'a/a.pdf/b1': { at } },
+      todayDone: { 'piece/a': { at } },
+      sessionMinutes: { minutes: 5, at },
+      trouble: { 'a/a.mscz': { at, bars: { '1': { heat: 0.5, plays: 2 } } } },
+      looped: { 'a/a.mscz': { [RIBBON]: span(3, at) } },
+      loopedGone: { 'a/a.mscz': { '9.0-9.0x1': at } },
+    });
+
+  it('holds nothing when nothing changed, and everything when the other side is empty', () => {
+    const filled = everything(100);
+    for (const [name, value] of Object.entries(filled)) {
+      expect(value === null || Object.keys(value).length === 0, `${name} is filled`).toBe(false);
+    }
+    expect(resumeChangesSince(filled, filled)).toEqual(emptyResume());
+    expect(resumeChangesSince(emptyResume(), filled)).toEqual(filled);
+  });
+
+  it('carries only the entries whose value differs, and none that were only dropped', () => {
+    const before = ResumeState.parse({
+      opened: { a: { at: 1 }, b: { at: 2 }, c: { at: 3 } },
+      scores: { 'a/a.pdf': { page: 2, y: 0, at: 5 } },
+    });
+    const after = ResumeState.parse({
+      opened: { a: { at: 1 }, b: { at: 9 }, d: { at: 4 } },
+      scores: { 'a/a.pdf': { page: 2, y: 0, at: 5 } },
+    });
+    const changes = resumeChangesSince(before, after);
+    expect(changes.opened).toEqual({ b: { at: 9 }, d: { at: 4 } });
+    expect(changes.scores).toEqual({});
+  });
+
+  it('carries a single value only when it differs', () => {
+    const before = ResumeState.parse({
+      lastPath: { path: '/log', at: 1 },
+      viewMode: { mode: 'page', at: 1 },
+    });
+    const after = ResumeState.parse({
+      lastPath: { path: '/log', at: 1 },
+      viewMode: { mode: 'width', at: 2 },
+      librarySort: { sort: 'added', reversed: true, at: 2 },
+    });
+    const changes = resumeChangesSince(before, after);
+    expect(changes.lastPath).toBeNull();
+    expect(changes.viewMode).toEqual({ mode: 'width', at: 2 });
+    expect(changes.librarySort).toEqual({ sort: 'added', reversed: true, at: 2 });
+    expect(changes.learnKey).toBeNull();
+  });
+
+  it('carries a looped file or a retirement note only when that file differs', () => {
+    const before = ResumeState.parse({
+      looped: { f: { [RIBBON]: span(3, 100) }, g: { [RIBBON]: span(2, 50) } },
+      loopedGone: { f: { [MOVED]: 5 } },
+    });
+    const after = ResumeState.parse({
+      looped: {
+        f: { [RIBBON]: span(3, 100) },
+        g: { [RIBBON]: span(4, 200) },
+        h: { [RIBBON]: span(1, 10) },
+      },
+      loopedGone: { f: { [MOVED]: 5 }, g: { [RIBBON]: 7 } },
+    });
+    const changes = resumeChangesSince(before, after);
+    expect(Object.keys(changes.looped).sort()).toEqual(['g', 'h']);
+    expect(changes.looped['g']?.[RIBBON]).toEqual(span(4, 200));
+    expect(changes.loopedGone).toEqual({ g: { [RIBBON]: 7 } });
+  });
+
+  describe('merged into the copy it was taken from, it gives what merging the whole newer copy gives', () => {
+    const moved = { ...span(9, 2000), range: { from: 5, to: 7, bars: 3 } };
+    const scenarios: [string, ResumeState, ResumeState][] = [
+      ['nothing changed', everything(100), everything(100)],
+      ['every entry newer', everything(100), everything(200)],
+      [
+        'one entry newer, one added, one dropped',
+        ResumeState.parse({ opened: { a: { at: 1 }, b: { at: 2 } } }),
+        ResumeState.parse({ opened: { a: { at: 5 }, c: { at: 3 } } }),
+      ],
+      [
+        'a changed entry that is older than the one held',
+        ResumeState.parse({ timers: { p: { accumulatedMs: 9000, startedAt: 1, at: 500 } } }),
+        ResumeState.parse({ timers: { p: { accumulatedMs: 1000, startedAt: 1, at: 100 } } }),
+      ],
+      [
+        'a changed entry with the same stamp',
+        ResumeState.parse({ zoom: { z: { value: 1, at: 7 } } }),
+        ResumeState.parse({ zoom: { z: { value: 2, at: 7 } } }),
+      ],
+      [
+        'single values newer, older and cleared',
+        ResumeState.parse({
+          lastPath: { path: '/a', at: 5 },
+          viewMode: { mode: 'page', at: 5 },
+          sessionMinutes: { minutes: 5, at: 5 },
+        }),
+        ResumeState.parse({
+          lastPath: { path: '/b', at: 9 },
+          viewMode: { mode: 'width', at: 1 },
+          sessionMinutes: null,
+        }),
+      ],
+      [
+        'a ribbon moved and its old key retired',
+        ResumeState.parse({ looped: { f: { [RIBBON]: span(8, 1000) } } }),
+        ResumeState.parse({
+          looped: { f: { [MOVED]: moved } },
+          loopedGone: { f: { [RIBBON]: 2000 } },
+        }),
+      ],
+      [
+        'a ribbon retired with its file otherwise unchanged',
+        ResumeState.parse({ looped: { f: { [RIBBON]: span(8, 1000) } } }),
+        ResumeState.parse({
+          looped: { f: { [RIBBON]: span(8, 1000) } },
+          loopedGone: { f: { [RIBBON]: 2000 } },
+        }),
+      ],
+      [
+        'a ribbon looped again, a new file and an empty file',
+        ResumeState.parse({ looped: { f: { [RIBBON]: span(3, 100) } } }),
+        ResumeState.parse({
+          looped: {
+            f: { [RIBBON]: span(5, 300), [MOVED]: moved },
+            g: { [RIBBON]: span(1, 1) },
+            e: {},
+          },
+        }),
+      ],
+    ];
+
+    it.each(scenarios)('%s', (_name, before, after) => {
+      expect(mergeResume(before, resumeChangesSince(before, after))).toEqual(
+        mergeResume(before, after),
+      );
+    });
+  });
+
+  it('stays small beside a state of thousands of entries, and does not change what it is given', () => {
+    const opened = Object.fromEntries(
+      Array.from({ length: 2500 }, (_, i) => [
+        `old-piece-${String(i)}`,
+        { at: 1_700_000_000_000 + i },
+      ]),
+    );
+    const before = ResumeState.parse({ opened });
+    const after = ResumeState.parse({
+      opened,
+      timers: { p: { accumulatedMs: 7000, startedAt: 3, at: 1_800_000_000_000 } },
+      loopers: {
+        p: {
+          track: 't.wav',
+          positionSec: 2,
+          rate: 1,
+          loop: null,
+          looping: true,
+          at: 1_800_000_000_000,
+        },
+      },
+    });
+    const beforeJson = JSON.stringify(before);
+    const afterJson = JSON.stringify(after);
+    const changes = resumeChangesSince(before, after);
+    expect(JSON.stringify(after).length).toBeGreaterThan(65_536);
+    expect(JSON.stringify(changes).length).toBeLessThan(1000);
+    expect(changes.timers['p']).toMatchObject({ accumulatedMs: 7000 });
+    expect(changes.loopers['p']).toMatchObject({ positionSec: 2 });
+    expect(JSON.stringify(before)).toBe(beforeJson);
+    expect(JSON.stringify(after)).toBe(afterJson);
   });
 });
