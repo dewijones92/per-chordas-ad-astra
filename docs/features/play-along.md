@@ -372,6 +372,12 @@ keyboard from above, like the bird's-eye piano videos.
   migration. Written by `PUT …/hard-bits/<file>/<bit>/cold` with `{ day, at, speed, hand, clean? }` (the server
   keeps it only if the day is later than the one on record; a list save never writes it); the commit reads "Hard bit
   'The run' cold try 65%".
+  **📈 History** (12 Dec 2026, ADR [0048](../adr/0048-tempo-history.md)): each hard bit's chip row has a **📈 History**
+  button, always present so the row keeps its size, opening a popover over the page (not part of the row) with the best
+  speed of each day as the BPM chart in percent, both hands together; a one-hand best is logged with its hand but not
+  charted. It is drawn from the log line each raise of the best writes ([practice log](practice-log.md)), asked for again
+  at each opening, with ⏳, `❌` and Retry, and a line saying nothing has been beaten yet. Two raises the same day are one
+  point. Bests from before this feature are not in it.
 - **🔥 Trouble spots** (4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md)): in Rhythm, Wait for me and
   Self-check the bar strip shows which bars keep going wrong. A pass counts against a bar when it has a missed or wrong note (Rhythm;
   a wrong press belongs to the bar it was pressed in), a wrong key or a wait of 2 s or more (Wait for me), or a mark

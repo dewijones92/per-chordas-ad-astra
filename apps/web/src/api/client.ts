@@ -2,6 +2,7 @@ import {
   Annotations,
   FindImportResponse,
   FindSearchResponse,
+  BestMark,
   type BookmarkMark,
   type FoundScore,
   type PdfImportRequest,
@@ -297,6 +298,8 @@ const httpApi = {
       'practice log',
       request('/api/sessions', PracticeSession, jsonInit('POST', session, keepalive)),
     ),
+  listBests: (pieceId: string) =>
+    request(`/api/bests?pieceId=${enc(pieceId)}`, z.array(BestMark)),
   syncStatus: () => request('/api/sync', SyncStatus),
   flush: (reason: string, keepalive = false) =>
     request(`/api/sync/flush?reason=${enc(reason)}`, SyncStatus, { method: 'POST', keepalive }),

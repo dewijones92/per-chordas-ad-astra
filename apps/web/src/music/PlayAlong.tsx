@@ -1,5 +1,6 @@
 import {
   bestFor,
+  bitKey as bestKeyOf,
   coldFor,
   CLEAN_ACCURACY_STEP,
   CLEAN_MAX_ACCURACY,
@@ -133,6 +134,7 @@ import { suggestBySide, type HandSide } from './suggest-fingering.ts';
 import { chordLabels, type ChordLabel } from './chords.ts';
 import { applyHandChoice, HAND_CHOICES, handChoiceOf, hasHands } from './hand-choice.ts';
 import { handColourOf, handLayers } from './hand-timelines.ts';
+import { TempoHistory } from '../practice/TempoHistory.tsx';
 import { bestChip, bestHandOf, coldChip, coldTip } from './hard-bit-best.ts';
 import { coldTryOf, coldVerdict, passCleanFor } from './cold-try.ts';
 import { checkFile } from './file-check.ts';
@@ -3058,6 +3060,13 @@ export function PlayAlong({
               >
                 {bestChip(b)}
               </span>
+              <TempoHistory
+                pieceId={pieceId}
+                historyKey={bestKeyOf(pieceId, music.file, b.id)}
+                kind="bit"
+                name={b.name}
+                target={null}
+              />
               <span className="hard-bit-extras">
                 {b.cold && (
                   <span

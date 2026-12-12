@@ -54,6 +54,7 @@ updated: 2026-12-17
 | [0045](0045-warm-up-first.md)                               | Warm-up first: pieces tagged warm-up lead Practise today and the timed session            | accepted           |
 | [0046](0046-interleaved-rounds.md)                          | Interleaved rounds: a timed session walks its list twice at half the time                 | accepted           |
 | [0047](0047-next-time-notes.md)                             | Next-time notes: one short line per item, kept until it is next finished in a session     | accepted           |
+| [0048](0048-tempo-history.md)                               | Tempo history: a log line for each new best, charted per day from the chip                | accepted           |
 | [0051](0051-changes-reach-main-through-pull-requests.md)    | Changes reach main through pull requests; a ruleset, the gate and pr-quality guard it     | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating

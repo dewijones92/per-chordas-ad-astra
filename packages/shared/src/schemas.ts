@@ -414,3 +414,21 @@ export type PracticeSession = z.infer<typeof PracticeSession>;
 
 export const NewPracticeSession = PracticeSession.omit({ id: true, who: true });
 export type NewPracticeSession = z.infer<typeof NewPracticeSession>;
+
+export const BestMark = z
+  .object({
+    kind: z.literal('best'),
+    id: z.string().min(1).max(40),
+    pieceId: Slug,
+    startedAt: isoTimestamp,
+    key: z.string().min(1).max(260),
+    bpm: Bpm.optional(),
+    speed: BestSpeed.optional(),
+    hand: HardBitHand.optional(),
+    who: PersonKey.optional(),
+  })
+  .refine(
+    (mark) => (mark.bpm === undefined) !== (mark.speed === undefined),
+    'A best line carries a tempo or a speed, never both',
+  );
+export type BestMark = z.infer<typeof BestMark>;

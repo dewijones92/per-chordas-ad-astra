@@ -1,6 +1,7 @@
-import type { Bookmark, Piece } from '@pcaa/shared';
+import { bitKey, type Bookmark, type Piece } from '@pcaa/shared';
 import { useState } from 'react';
 import { api } from '../api/client.ts';
+import { TempoHistory } from '../practice/TempoHistory.tsx';
 import { rememberBitTried } from '../resume/resume.ts';
 import { strings, tips } from '../strings.ts';
 import { isHardSpot, parseSpotTempo } from './hard-spots.ts';
@@ -172,6 +173,15 @@ export function SpotControls({
         >
           {strings.piece.spotRecord}
         </button>
+      )}
+      {spot && (
+        <TempoHistory
+          pieceId={piece.id}
+          historyKey={bitKey(piece.id, spot.score, spot.id)}
+          kind="spot"
+          name={spot.name}
+          target={spot.targetBpm}
+        />
       )}
       {spot && (
         <SpotLadder

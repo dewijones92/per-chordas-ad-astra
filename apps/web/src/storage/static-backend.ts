@@ -609,6 +609,7 @@ export function createStaticApi() {
       runRepo((r) => r.listSessions(pieceId === undefined ? {} : { pieceId: pieceId as Slug })),
     addSession: (session: NewPracticeSession, _keepalive = false) =>
       tracked('practice log', () => runRepo((r) => r.addSession(session))),
+    listBests: (pieceId: string) => runRepo((r) => r.listBests({ pieceId: pieceId as Slug })),
     syncStatus: (): Promise<SyncStatus> =>
       Promise.resolve({
         phase: 'clean',

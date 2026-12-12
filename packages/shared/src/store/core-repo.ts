@@ -16,6 +16,7 @@ import { MetronomeSave, SettingsFile, speedPercent, type MetronomeSettings } fro
 import {
   AnnotationChanges,
   Annotations,
+  BestMark,
   BookmarkBest,
   BookmarkMark,
   BookmarkTarget,
@@ -43,6 +44,7 @@ import {
   type FileFingering,
   type FileName,
   type FileSourceEdit,
+  type HardBitHand,
   type MusicRef,
   type NewPracticeSession,
   type PieceSource,
@@ -51,7 +53,13 @@ import {
 } from '../schemas.ts';
 import { safeFileName, uniqueSlug } from '../slug.ts';
 import { applySourceEdit, formatStars } from '../source.ts';
-import { isWarmUp, type TodayFacts, type TodayPiece, type TodaySpot } from '../today.ts';
+import {
+  bitKey,
+  isWarmUp,
+  type TodayFacts,
+  type TodayPiece,
+  type TodaySpot,
+} from '../today.ts';
 import {
   FRESH,
   NOOP_CHANGES,
@@ -269,6 +277,11 @@ export function describeTransposition(
   return changed
     .map((m) => `Transpose ${m.file} to ${m.transpose ? signed(m.transpose) : 'the written key'}`)
     .join('; ');
+}
+
+interface LogLine {
+  where: { file: string; line: number };
+  json: unknown;
 }
 
 export class CoreRepo {
@@ -983,6 +996,7 @@ export class CoreRepo {
           { person: person.key, owner: person.owner, bit: bitId, hand, before, after: bestSpeed },
           'dewidebug repo hard bit best raised',
         );
+        await this.logBest(id, bitKey(id, file, bitId), { speed: bestSpeed, hand }, person);
         this.changes.markDirty(
           `Hard bit '${bit.name}'${hand === 'both' ? '' : ` ${hand} hand`} up to ${String(speedPercent(bestSpeed))}%${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)} (${file})`,
         );
@@ -1184,6 +1198,7 @@ export class CoreRepo {
         { person: person.key, owner: person.owner, bookmark: bookmarkId, before, after: bpm },
         'dewidebug repo hard spot best raised',
       );
+      await this.logBest(id, bitKey(id, mark.score, bookmarkId), { bpm }, person);
       this.changes.markDirty(
         `Hard spot '${mark.name}' up to ${String(bpm)} bpm${person.owner ? '' : ` for ${person.key ?? ''}`} in ${quote(piece.title)}`,
       );
@@ -1327,12 +1342,9 @@ export class CoreRepo {
     });
   }
 
-  async listSessions(
-    filter: { pieceId?: Slug } = {},
-    person: Person = SOLE_USER,
-  ): Promise<PracticeSession[]> {
+  private async readLog(): Promise<LogLine[]> {
+    const lines: LogLine[] = [];
     const years = await this.store.list(['log']);
-    const sessions: PracticeSession[] = [];
     for (const year of years.filter((y) => /^\d{4}$/.test(y))) {
       for (const month of (await this.store.list(['log', year])).filter((m) =>
         /^\d{2}\.jsonl$/.test(m),
@@ -1347,24 +1359,93 @@ export class CoreRepo {
           } catch {
             json = undefined;
           }
-          const parsed = PracticeSession.safeParse(json);
-          if (!parsed.success) {
-            this.log.error(
-              { file: `log/${year}/${month}`, line: index + 1 },
-              'dewidebug repo listSessions: invalid line skipped',
-            );
-            return;
-          }
-          if (
-            (filter.pieceId === undefined || parsed.data.pieceId === filter.pieceId) &&
-            person.owns(parsed.data.who)
-          ) {
-            sessions.push(parsed.data);
-          }
+          lines.push({ where: { file: `log/${year}/${month}`, line: index + 1 }, json });
         });
       }
     }
+    return lines;
+  }
+
+  async listSessions(
+    filter: { pieceId?: Slug } = {},
+    person: Person = SOLE_USER,
+  ): Promise<PracticeSession[]> {
+    const sessions: PracticeSession[] = [];
+    let bests = 0;
+    for (const { where, json } of await this.readLog()) {
+      if (BestMark.safeParse(json).success) {
+        bests += 1;
+        continue;
+      }
+      const parsed = PracticeSession.safeParse(json);
+      if (!parsed.success) {
+        this.log.error(where, 'dewidebug repo listSessions: invalid line skipped');
+        continue;
+      }
+      if (
+        (filter.pieceId === undefined || parsed.data.pieceId === filter.pieceId) &&
+        person.owns(parsed.data.who)
+      ) {
+        sessions.push(parsed.data);
+      }
+    }
+    this.log.debug(
+      { person: person.key, sessions: sessions.length, bestLinesLeftOut: bests },
+      'dewidebug repo sessions listed; a best line is never a session',
+    );
     return sessions.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  }
+
+  async listBests(
+    filter: { pieceId?: Slug } = {},
+    person: Person = SOLE_USER,
+  ): Promise<BestMark[]> {
+    const marks: BestMark[] = [];
+    for (const { json } of await this.readLog()) {
+      const parsed = BestMark.safeParse(json);
+      if (!parsed.success) continue;
+      if (
+        (filter.pieceId === undefined || parsed.data.pieceId === filter.pieceId) &&
+        person.owns(parsed.data.who)
+      ) {
+        marks.push(parsed.data);
+      }
+    }
+    this.log.debug(
+      { person: person.key, piece: filter.pieceId ?? null, bests: marks.length },
+      'dewidebug repo new-best lines listed',
+    );
+    return marks.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  }
+
+  private logPartsAt(at: Date): string[] {
+    return [
+      'log',
+      String(at.getUTCFullYear()),
+      `${String(at.getUTCMonth() + 1).padStart(2, '0')}.jsonl`,
+    ];
+  }
+
+  private async logBest(
+    pieceId: Slug,
+    key: string,
+    value: { bpm: number } | { speed: number; hand: HardBitHand },
+    person: Person,
+  ): Promise<void> {
+    const mark = BestMark.parse({
+      kind: 'best',
+      id: newId(),
+      pieceId,
+      startedAt: this.now().toISOString(),
+      key,
+      ...value,
+      ...(person.stamp ? { who: person.stamp } : {}),
+    });
+    await this.store.appendLine(this.logPartsAt(new Date(mark.startedAt)), JSON.stringify(mark));
+    this.log.info(
+      { person: person.key, owner: person.owner, piece: pieceId, key, value },
+      'dewidebug repo new best logged; it adds no practised minutes',
+    );
   }
 
   async getTodayFacts(person: Person = SOLE_USER): Promise<TodayFacts> {
@@ -1438,13 +1519,10 @@ export class CoreRepo {
         id: newId(),
         ...(person.stamp ? { who: person.stamp } : {}),
       });
-      const at = new Date(session.startedAt);
-      const parts = [
-        'log',
-        String(at.getUTCFullYear()),
-        `${String(at.getUTCMonth() + 1).padStart(2, '0')}.jsonl`,
-      ];
-      await this.store.appendLine(parts, JSON.stringify(session));
+      await this.store.appendLine(
+        this.logPartsAt(new Date(session.startedAt)),
+        JSON.stringify(session),
+      );
       const minutes = Math.max(1, Math.round(session.durationSec / 60));
       this.changes.markDirty(
         `Practise ${quote(piece.title)} for ${String(minutes)} min${session.bpm ? ` at ${String(session.bpm)} bpm` : ''}`,

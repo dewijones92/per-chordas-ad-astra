@@ -707,6 +707,15 @@ export const strings = {
     empty: '📈 Log a session with a tempo to see your progress here.',
     target: (bpm: number) => `🎯 ${String(bpm)}`,
   },
+  history: {
+    button: '📈 History',
+    title: (name: string) => `📈 History: ${name}`,
+    loading: '⏳ Loading the history…',
+    failed: (why: string) => `❌ Could not load the history: ${why}`,
+    empty: '📈 No new best yet. Beat the best and it shows here.',
+    summary: (bests: number, days: number) =>
+      `📈 ${String(bests)} new best${bests === 1 ? '' : 's'} on ${String(days)} day${days === 1 ? '' : 's'}`,
+  },
   loop: {
     switch: '🔁 Loop',
   },
@@ -1169,6 +1178,13 @@ export const tips = {
     summary: (first: number, last: number) =>
       `Best tempo rose from ${String(first)} to ${String(last)} bpm`,
     point: (day: string, bpm: number) => `${day}: ${String(bpm)} bpm`,
+    summaryPercent: (first: number, last: number) =>
+      `Best speed rose from ${String(first)}% to ${String(last)}%`,
+    pointPercent: (day: string, percent: number) => `${day}: ${String(percent)}%`,
+  },
+  history: {
+    button: (name: string) => `Show how the best of ${name} rose, day by day`,
+    panel: (name: string) => `History of ${name}`,
   },
   loop: {
     switch: 'Loop on or off (B); switching it off keeps the loop for later',
