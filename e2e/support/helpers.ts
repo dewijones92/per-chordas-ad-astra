@@ -100,6 +100,17 @@ export async function openLibrary(page: Page): Promise<void> {
   }).toPass({ timeout: 20_000 });
 }
 
+export async function keepOnlyThese(page: Page, mine: RegExp): Promise<void> {
+  const today = page.getByTestId('today-item');
+  await expect(today.first()).toBeVisible();
+  const others = today.filter({ hasNotText: mine });
+  for (let i = 0; i < 60 && (await others.count()) > 0; i++) {
+    await others.first().getByTestId('today-done').click();
+  }
+  await expect(others).toHaveCount(0);
+  await expect(today.filter({ hasText: mine }).first()).toBeVisible();
+}
+
 export async function createPiece(
   page: Page,
   title: string,

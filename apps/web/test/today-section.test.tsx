@@ -1,7 +1,8 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TodayFacts } from '@pcaa/shared';
 import type * as Client from '../src/api/client.ts';
+import { strings } from '../src/strings.ts';
 
 const facts: TodayFacts = {
   pieces: [
@@ -78,6 +79,47 @@ describe('the 2 rounds switch beside the session minutes', () => {
     render(<TodaySection />);
     await screen.findAllByTestId('today-item');
     expect(screen.getByTestId('session-rounds')).toBeChecked();
+  });
+});
+
+describe('a next-time note under its item', () => {
+  const KEY = 'etude/a.mscz/run';
+  const keep = (text: string) => {
+    localStorage.setItem(
+      'pcaa.resume.v2',
+      JSON.stringify({ nextTime: { [KEY]: { text, label: '‘Run’ in Etude', at: 5 } } }),
+    );
+  };
+
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    localStorage.clear();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('shows the note the player left, inside the item it belongs to', async () => {
+    keep('relax the thumb');
+    render(<TodaySection />);
+    const items = await screen.findAllByTestId('today-item');
+    expect(within(items[0]!).getByTestId('today-note')).toHaveTextContent(
+      strings.library.today.note('relax the thumb'),
+    );
+  });
+
+  it('shows nothing for an item whose note was cleared, or never written', async () => {
+    keep('');
+    render(<TodaySection />);
+    await screen.findAllByTestId('today-item');
+    expect(screen.queryByTestId('today-note')).toBeNull();
   });
 });
 

@@ -10,7 +10,8 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
   useMetronome: () => ({ chime, unlockAudio }),
 }));
 
-import { TrackRef } from '@pcaa/shared';
+import { NEXT_TIME_MAX, TrackRef } from '@pcaa/shared';
+import { readResume } from '../src/resume/resume.ts';
 import type { MicRecordingHandlers } from '../src/looper/mic-recording.ts';
 import { useRecorder, type RecorderDeps, type RecorderState } from '../src/looper/use-recorder.ts';
 import { useSessionBridge, type SessionBridge } from '../src/practice/session-bridge.ts';
@@ -591,5 +592,164 @@ describe('the timed Practise today session', () => {
       bridge().itemGone('/piece/somewhere-else');
     });
     expect(screen.queryByTestId('session-gone')).toBeNull();
+  });
+
+  describe('the next-time note (ADR 0047)', () => {
+    const OPENING = '‘Opening’ in Waltz';
+    const earlier = Date.parse('2026-12-08T10:00:00.000Z');
+    const stored = () => readResume().nextTime;
+    const timeUp = (ms = 5 * MINUTE_MS + 500) => {
+      elapse(ms);
+      expect(phase()).toBe('timeUp');
+    };
+    const typeNote = (text: string) => {
+      fireEvent.change(screen.getByTestId('session-note'), { target: { value: text } });
+    };
+    const startSession = (rounds?: 1 | 2) => {
+      mount();
+      act(() => {
+        api().start(items, rounds === 2 ? 4 : 5, rounds);
+      });
+    };
+
+    beforeEach(() => {
+      localStorage.clear();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response('{}'))),
+      );
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      localStorage.clear();
+    });
+
+    it('offers no line while the item is running, and one short line at Time’s up', () => {
+      startSession();
+      expect(screen.queryByTestId('session-note')).toBeNull();
+      timeUp();
+      const input = screen.getByLabelText(strings.session.noteLabel);
+      expect(input).toBe(screen.getByTestId('session-note'));
+      expect(input).toHaveAttribute('maxlength', String(NEXT_TIME_MAX));
+      expect(input).toHaveValue('');
+    });
+
+    it('saves the line under the item’s key and name when Next is pressed, and says so', () => {
+      startSession();
+      timeUp();
+      typeNote('  slow down   in bar 3 ');
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(stored()['a']).toMatchObject({ text: 'slow down in bar 3', label: OPENING });
+      expect(screen.getByTestId('session-note-status')).toHaveTextContent(
+        strings.session.noteSaved(OPENING),
+      );
+      expect(here()).toBe('/piece/etude');
+      expect(screen.queryByTestId('session-note')).toBeNull();
+      timeUp();
+      expect(screen.getByTestId('session-note')).toHaveValue('');
+    });
+
+    it('saves nothing, and says nothing, for an empty line', () => {
+      startSession();
+      timeUp();
+      typeNote('   ');
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(stored()).toEqual({});
+      expect(screen.queryByTestId('session-note-status')).toBeNull();
+    });
+
+    it('keeps what was typed through ➕ 2 more minutes', () => {
+      startSession();
+      timeUp();
+      typeNote('keep me');
+      fireEvent.click(screen.getByTestId('session-more'));
+      expect(phase()).toBe('running');
+      timeUp(2 * MINUTE_MS + 500);
+
+      expect(screen.getByTestId('session-note')).toHaveValue('keep me');
+    });
+
+    it('saves the line when the session is ended after Time’s up', () => {
+      startSession();
+      timeUp();
+      typeNote('for later');
+      fireEvent.click(screen.getByTestId('session-end'));
+
+      expect(phase()).toBe('summary');
+      expect(stored()['a']).toMatchObject({ text: 'for later', label: OPENING });
+    });
+
+    it('offers no line for an item whose time was not up when the session is ended', () => {
+      startSession();
+      fireEvent.click(screen.getByTestId('session-end'));
+
+      expect(phase()).toBe('summary');
+      expect(stored()).toEqual({});
+      expect(screen.queryAllByTestId('session-summary-note')).toHaveLength(0);
+    });
+
+    it('clears a note left in an earlier session when the item is finished with no new line', () => {
+      localStorage.setItem(
+        'pcaa.resume.v2',
+        JSON.stringify({ nextTime: { a: { text: 'old', label: OPENING, at: earlier } } }),
+      );
+      startSession();
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(stored()['a']).toMatchObject({ text: '' });
+    });
+
+    it('replaces a note left in an earlier session with the new line', () => {
+      localStorage.setItem(
+        'pcaa.resume.v2',
+        JSON.stringify({ nextTime: { a: { text: 'old', label: OPENING, at: earlier } } }),
+      );
+      startSession();
+      timeUp();
+      typeNote('new');
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(stored()['a']).toMatchObject({ text: 'new', label: OPENING });
+    });
+
+    it('keeps a note written earlier in the same session when round two finishes that item', () => {
+      startSession(2);
+      timeUp(2 * MINUTE_MS + 500);
+      typeNote('keep me');
+      fireEvent.click(screen.getByTestId('session-next'));
+      fireEvent.click(screen.getByTestId('session-next'));
+      expect(screen.getByTestId('session-round')).toHaveTextContent(strings.session.round(2, 2));
+      fireEvent.click(screen.getByTestId('session-next'));
+
+      expect(stored()['a']).toMatchObject({ text: 'keep me' });
+    });
+
+    it('offers each finished item a line on the summary, filled in, and saves an edit or a clear', () => {
+      startSession();
+      fireEvent.click(screen.getByTestId('session-next'));
+      timeUp();
+      typeNote('b note');
+      fireEvent.click(screen.getByTestId('session-next'));
+      expect(phase()).toBe('summary');
+
+      const inputs = screen.getAllByTestId('session-summary-note');
+      expect(inputs).toHaveLength(2);
+      expect(inputs[0]).toHaveValue('');
+      expect(inputs[1]).toHaveValue('b note');
+
+      fireEvent.change(inputs[0]!, { target: { value: 'a note' } });
+      fireEvent.click(screen.getAllByTestId('session-summary-save')[0]!);
+      expect(stored()['a']).toMatchObject({ text: 'a note', label: OPENING });
+      expect(screen.getAllByTestId('session-summary-status')[0]).toHaveTextContent(
+        strings.session.noteSaved(OPENING),
+      );
+
+      fireEvent.change(inputs[1]!, { target: { value: '' } });
+      fireEvent.click(screen.getAllByTestId('session-summary-save')[1]!);
+      expect(stored()['b']).toMatchObject({ text: '' });
+    });
   });
 });

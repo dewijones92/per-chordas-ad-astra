@@ -6,6 +6,7 @@ import {
   pruneResumeForPiece,
   resumeChangesSince,
   ResumeState,
+  todayKeyIsPiece,
 } from '../src/resume.ts';
 
 describe('mergeResume', () => {
@@ -297,6 +298,91 @@ describe('timed session rounds', () => {
   });
 });
 
+describe('next-time notes', () => {
+  const note = (text: string, at: number, label = 'Etude') => ({ text, label, at });
+
+  it('default to none, merge newest-wins per item, and a cleared note beats an older one', () => {
+    expect(ResumeState.parse({}).nextTime).toEqual({});
+    expect(emptyResume().nextTime).toEqual({});
+    const a = ResumeState.parse({
+      nextTime: { 'piece/p': note('softer', 10), 'p/a.mscz/b1': note('slower', 50) },
+    });
+    const b = ResumeState.parse({
+      nextTime: { 'piece/p': note('', 30), 'p/a.mscz/b2': note('relax', 5) },
+    });
+    const merged = mergeResume(a, b);
+    expect(merged.nextTime).toEqual({
+      'piece/p': note('', 30),
+      'p/a.mscz/b1': note('slower', 50),
+      'p/a.mscz/b2': note('relax', 5),
+    });
+    expect(mergeResume(b, a)).toEqual(merged);
+  });
+
+  it('lose to a later note written after the clearing', () => {
+    const cleared = ResumeState.parse({ nextTime: { 'piece/p': note('', 30) } });
+    const later = ResumeState.parse({ nextTime: { 'piece/p': note('again', 40) } });
+    expect(mergeResume(cleared, later).nextTime['piece/p']?.text).toBe('again');
+    expect(mergeResume(later, cleared).nextTime['piece/p']?.text).toBe('again');
+  });
+
+  it('hold at most 200 characters, and need the name they were written under', () => {
+    const parsed = (text: string) =>
+      ResumeState.safeParse({ nextTime: { 'piece/p': note(text, 1) } }).success;
+    expect(parsed('x'.repeat(200))).toBe(true);
+    expect(parsed('x'.repeat(201))).toBe(false);
+    expect(
+      ResumeState.safeParse({ nextTime: { 'piece/p': { text: 'a', at: 1 } } }).success,
+    ).toBe(false);
+  });
+
+  it('are sent by a changes-only push for the entries that changed, and for none that did not', () => {
+    const before = ResumeState.parse({
+      nextTime: { 'piece/p': note('softer', 10), 'p/a.mscz/b1': note('slower', 50) },
+    });
+    const after = ResumeState.parse({
+      nextTime: { 'piece/p': note('', 30), 'p/a.mscz/b1': note('slower', 50) },
+    });
+    expect(resumeChangesSince(before, after).nextTime).toEqual({ 'piece/p': note('', 30) });
+    expect(resumeChangesSince(after, after).nextTime).toEqual({});
+  });
+
+  it('are forgotten with their piece, by the same key rule as the done-today marks', () => {
+    const state = ResumeState.parse({
+      nextTime: {
+        'piece/gone': note('a', 1),
+        'piece/kept': note('b', 1),
+        'gone/a.mscz/b1': note('c', 1),
+        'kept/a.mscz/b1': note('d', 1),
+        'piece/a.mscz/b1': note('e', 1),
+      },
+    });
+    expect(Object.keys(pruneResumeForPiece(state, 'gone').nextTime).sort()).toEqual([
+      'kept/a.mscz/b1',
+      'piece/a.mscz/b1',
+      'piece/kept',
+    ]);
+    expect(Object.keys(pruneResumeForPiece(state, 'piece').nextTime).sort()).toEqual([
+      'gone/a.mscz/b1',
+      'kept/a.mscz/b1',
+      'piece/gone',
+      'piece/kept',
+    ]);
+  });
+});
+
+describe('todayKeyIsPiece', () => {
+  it('says whether a practise-today key is a piece’s own, whole piece or one of its items', () => {
+    expect(todayKeyIsPiece('piece/etude', 'etude')).toBe(true);
+    expect(todayKeyIsPiece('etude/a.mscz/b1', 'etude')).toBe(true);
+    expect(todayKeyIsPiece('etude/a.pdf/bm1', 'etude')).toBe(true);
+    expect(todayKeyIsPiece('piece/etude-two', 'etude')).toBe(false);
+    expect(todayKeyIsPiece('etude-two/a.mscz/b1', 'etude')).toBe(false);
+    expect(todayKeyIsPiece('piece/a.mscz/b1', 'piece')).toBe(true);
+    expect(todayKeyIsPiece('piece/etude', 'piece')).toBe(false);
+  });
+});
+
 describe('pruneResumeForPiece', () => {
   const stamp = { at: 1 };
   const recordFields = (): string[] =>
@@ -420,6 +506,7 @@ describe('resumeChangesSince', () => {
       todayDone: { 'piece/a': { at } },
       sessionMinutes: { minutes: 5, at },
       sessionRounds: { on: true, at },
+      nextTime: { 'a/a.pdf/b1': { text: 'left hand softer', label: '‘b1’ in a', at } },
       trouble: { 'a/a.mscz': { at, bars: { '1': { heat: 0.5, plays: 2 } } } },
       looped: { 'a/a.mscz': { [RIBBON]: span(3, at) } },
       loopedGone: { 'a/a.mscz': { '9.0-9.0x1': at } },

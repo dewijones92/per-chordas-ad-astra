@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   CLICK_PITCHES,
   createPiece,
+  keepOnlyThese,
   openLibrary,
   switchSaved,
   watchVoices,
@@ -22,17 +23,6 @@ async function waltzWithBit(page: Page, title: string, bestSpeed: number): Promi
   });
   expect(saved.status()).toBe(200);
   return id;
-}
-
-async function keepOnlyThese(page: Page, mine: RegExp): Promise<void> {
-  const today = page.getByTestId('today-item');
-  await expect(today.first()).toBeVisible();
-  const others = today.filter({ hasNotText: mine });
-  for (let i = 0; i < 60 && (await others.count()) > 0; i++) {
-    await others.first().getByTestId('today-done').click();
-  }
-  await expect(others).toHaveCount(0);
-  await expect(today.filter({ hasText: mine }).first()).toBeVisible();
 }
 
 const opening = (piece: string) => units.session.nameIn('Opening', piece);

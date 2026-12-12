@@ -5,6 +5,7 @@ import {
   endSession,
   EXTRA_MINUTES,
   extend,
+  finishedItems,
   FINISH_PASS_CAP_MS,
   halfMinutes,
   isLastItem,
@@ -309,6 +310,44 @@ describe('two rounds (ADR 0046)', () => {
 
   it('never starts on an empty list', () => {
     expect(startSession([], 4, T0, 2)).toBeNull();
+  });
+});
+
+describe('which items were finished, for the notes on the summary (ADR 0047)', () => {
+  const keys = (list: readonly SessionItem[]) => list.map((i) => i.key);
+
+  it('remembers when the session started, for deciding which notes are from an earlier one', () => {
+    expect(started(5).startedAt).toBe(T0);
+    expect(nextItem(started(5), T0 + 3 * MINUTE_MS).startedAt).toBe(T0);
+  });
+
+  it('lists nothing at the start', () => {
+    expect(finishedItems(started(5))).toEqual([]);
+  });
+
+  it('counts an item finished by Next, early or at Time’s up, in the order it was finished', () => {
+    let s = nextItem(started(5), T0 + MINUTE_MS);
+    s = tick(s, T0 + 6 * MINUTE_MS, false).state;
+    s = nextItem(s, T0 + 7 * MINUTE_MS);
+    expect(keys(finishedItems(s))).toEqual(['a', 'b']);
+    expect(s.done).toBe(2);
+  });
+
+  it('counts End as finishing the item only when its time was up', () => {
+    expect(finishedItems(endSession(started(5), T0 + MINUTE_MS))).toEqual([]);
+    const up = tick(started(5), T0 + 5 * MINUTE_MS, false).state;
+    expect(keys(finishedItems(endSession(up, T0 + 6 * MINUTE_MS)))).toEqual(['a']);
+    const finishing = tick(started(5), T0 + 5 * MINUTE_MS, true).state;
+    expect(keys(finishedItems(endSession(finishing, T0 + 6 * MINUTE_MS)))).toEqual(['a']);
+  });
+
+  it('lists an item once when two rounds finished it twice', () => {
+    let s = startSession([item('a'), item('b')], 4, T0, 2);
+    if (!s) throw new Error('no session');
+    for (let i = 0; i < 4; i++) s = nextItem(s, T0 + (i + 1) * MINUTE_MS);
+    expect(s.phase).toBe('summary');
+    expect(s.done).toBe(4);
+    expect(keys(finishedItems(s))).toEqual(['a', 'b']);
   });
 });
 
