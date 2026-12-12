@@ -35,6 +35,27 @@ describe('static backend', () => {
     expect((await api.getPiece(created.id)).bookmarks.map((b) => b.id)).toEqual(['b']);
   });
 
+  it('saves the bars of one page at a time, clears them, and forgets them with the score', async () => {
+    const api = createStaticApi();
+    const created = await api.createPiece({ title: 'Bars' });
+    const pdf = (name: string) =>
+      new File([new TextEncoder().encode('%PDF-1.4\nbody')], name, { type: 'application/pdf' });
+    const one = await api.uploadScore(created.id, pdf('one.pdf'));
+    const two = await api.uploadScore(created.id, pdf('two.pdf'));
+
+    await api.putPageBars(created.id, one.file, 1, 4);
+    const both = await api.putPageBars(created.id, two.file, 2, 8);
+    expect(both.pageBars).toEqual({ [one.file]: { '1': 4 }, [two.file]: { '2': 8 } });
+
+    const cleared = await api.putPageBars(created.id, one.file, 1, null);
+    expect(cleared.pageBars).toEqual({ [two.file]: { '2': 8 } });
+    await expect(api.putPageBars(created.id, 'missing.pdf', 1, 8)).rejects.toThrow();
+
+    const left = await api.removeFile(created.id, two.file);
+    expect('pageBars' in left).toBe(false);
+    expect('pageBars' in (await api.getPiece(created.id))).toBe(false);
+  });
+
   it('refuses a track that is not audio and keeps nothing of it', async () => {
     const api = createStaticApi();
     const created = await api.createPiece({ title: 'Jam' });

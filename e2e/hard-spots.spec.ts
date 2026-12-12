@@ -1,5 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createPiece, eventuallyInRemote, openLibrary } from './support/helpers.ts';
+import {
+  createPiece,
+  eventuallyInRemote,
+  openLibrary,
+  putMetronome,
+  storedMetronome,
+  type StoredMetronome,
+} from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 const NAME = 'Bars 17-32';
@@ -154,17 +161,6 @@ test('giving a bookmark a target tempo and recording a best never resizes the pa
   expect(await measure()).toEqual(before);
 });
 
-interface StoredMetronome {
-  bpm: number;
-  beatsPerBar: number;
-  subdivision: number;
-  accentFirstBeat: boolean;
-  trainer: { enabled: boolean; stepBpm: number; everyBars: number; maxBpm: number };
-  sound: string;
-  groove: string;
-  gap: { enabled: boolean; play: number; mute: number };
-}
-
 const SHORT_BARS: StoredMetronome = {
   bpm: 80,
   beatsPerBar: 1,
@@ -175,19 +171,6 @@ const SHORT_BARS: StoredMetronome = {
   groove: 'rock',
   gap: { enabled: false, play: 2, mute: 2 },
 };
-
-async function storedMetronome(page: Page): Promise<StoredMetronome | null> {
-  const response = await page.request.get('/api/settings');
-  const file = (await response.json()) as { metronome?: StoredMetronome } | null;
-  return file?.metronome ?? null;
-}
-
-async function putMetronome(page: Page, settings: StoredMetronome): Promise<void> {
-  const saved = await page.request.put('/api/settings/metronome', {
-    data: { settings, at: Date.now() },
-  });
-  expect(saved.status()).toBe(200);
-}
 
 test('a tempo ladder on a hard spot climbs from ten under the best to the target, and stopping it offers to record the tempo it reached', async ({
   page,
