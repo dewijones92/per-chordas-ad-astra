@@ -53,6 +53,7 @@ updated: 2026-12-12
 | [0044](0044-tempo-ladder-for-hard-spots.md)                 | Tempo ladder: a hard spot's metronome climbs from under the best to the target            | accepted           |
 | [0045](0045-warm-up-first.md)                               | Warm-up first: pieces tagged warm-up lead Practise today and the timed session            | accepted           |
 | [0046](0046-interleaved-rounds.md)                          | Interleaved rounds: a timed session walks its list twice at half the time                 | accepted           |
+| [0047](0047-next-time-notes.md)                             | Next-time notes: one short line per item, kept until it is next finished in a session     | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

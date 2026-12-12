@@ -91,6 +91,13 @@ A `🔁 2 rounds` switch beside the minutes walks the snapshot twice, each item 
 repeated, nothing else in the machine changes). See [ADR 0046](0046-interleaved-rounds.md). Decision 12's summary then
 counts steps, so a two-item list walked twice reads `4 of 4 items`.
 
+## Update, 12 Dec 2026: next-time notes
+
+At Time's up the card offers one short line for the item, and the summary lists every finished item with a field for
+its note; the machine now records its start time and which items were finished (`finishedItems`) for that. The note is
+kept per person in the resume state and shown in Practise today and on the piece page. See
+[ADR 0047](0047-next-time-notes.md). The session still stores nothing of itself.
+
 ## Consequences
 
 - The chime shares the metronome's audio context; nothing new owns audio. If a browser keeps that context suspended

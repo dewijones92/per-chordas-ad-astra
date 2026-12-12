@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'wouter';
 import { api } from '../api/client.ts';
 import { SESSION_MINUTES_MAX, SESSION_MINUTES_MIN } from '@pcaa/shared';
+import { liveNotes } from '../practice/next-time.ts';
 import { useTimedSession } from '../practice/TimedSession.tsx';
 import { roundsFor, type SessionItem } from '../practice/timed-session.ts';
 import {
@@ -9,6 +10,7 @@ import {
   rememberSessionMinutes,
   rememberSessionRounds,
   rememberTodayDone,
+  savedNextTime,
   savedSessionMinutes,
   savedSessionRounds,
   stampTimes,
@@ -36,6 +38,7 @@ export function TodaySection() {
   const [twice, setTwice] = useState(savedSessionRounds);
   const [done, setDone] = useState(() => stampTimes(readResume().todayDone));
   const tried = useMemo(() => stampTimes(readResume().bitsTried), []);
+  const notes = useMemo(() => liveNotes(savedNextTime()), []);
   const items = useMemo(
     () => (facts.data ? rankToday(facts.data, tried, done, now) : []),
     [facts.data, tried, done, now],
@@ -48,13 +51,15 @@ export function TodaySection() {
       tried: tried.size,
       doneMarks: done.size,
       warmUps: items.filter((s) => s.warmUp).length,
+      notes: notes.size,
       suggested: items.map((s) => ({
         key: s.key,
         warmUp: s.warmUp,
+        note: notes.has(s.key),
         score: Math.round(s.score * 10) / 10,
       })),
     });
-  }, [facts.data, tried, done, items]);
+  }, [facts.data, tried, done, items, notes]);
 
   const sessionItems = useMemo<SessionItem[]>(
     () => items.map((s) => ({ key: s.key, name: sessionLabel(s), href: suggestionHref(s) })),
@@ -143,6 +148,11 @@ export function TodaySection() {
             >
               {strings.library.today.done}
             </button>
+            {notes.has(s.key) && (
+              <p className="today-note" data-testid="today-note">
+                {strings.library.today.note(notes.get(s.key)?.text ?? '')}
+              </p>
+            )}
           </li>
         ))}
       </ul>

@@ -39,6 +39,7 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Count-in beat maths (Play-along and Record myself)           | `apps/web/src/metronome/count-in.ts` (ADR 0042)                                 |
 | Loop ribbons: span key, count shape, per-span merge          | `packages/shared/src/looped.ts` (ADR 0034)                                      |
 | Practise-today warm-up tag rule (ADR 0045)                   | `packages/shared/src/today.ts` (`isWarmUp`)                                     |
+| Which piece a Practise-today item key belongs to             | `packages/shared/src/resume.ts` (`todayKeyIsPiece`, ADR 0047)                   |
 | Where a piece came from: site names, link and number parsing | `packages/shared/src/source.ts` (ADR 0028)                                      |
 | Piano samples and their licence                              | `apps/web/public/piano/manifest.json` (built by `tools/build-piano-samples.sh`) |
 | Annotation tool sizes, colours, keys                         | `apps/web/src/annotate/tools.ts`                                                |

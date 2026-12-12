@@ -9,6 +9,15 @@ const bitKeyText = z.string().min(1).max(260);
 export const SESSION_MINUTES_MIN = 1;
 export const SESSION_MINUTES_MAX = 60;
 export const SESSION_MINUTES_DEFAULT = 5;
+export const NEXT_TIME_MAX = 200;
+export const NEXT_TIME_LABEL_MAX = 200;
+
+export const NextTimeNote = z.object({
+  text: z.string().max(NEXT_TIME_MAX),
+  label: z.string().max(NEXT_TIME_LABEL_MAX),
+  at,
+});
+export type NextTimeNote = z.output<typeof NextTimeNote>;
 
 export const HEAT_MAX_PLAYS = 9999;
 export const BarHeat = z.object({
@@ -61,6 +70,7 @@ export const ResumeState = z.object({
     .nullable()
     .default(null),
   sessionRounds: switchSetting,
+  nextTime: z.record(bitKeyText, NextTimeNote).default({}),
   trouble: z.record(key, z.object({ at, bars: TroubleBars })).default({}),
   looped: z.record(key, LoopedSpans).default({}),
   loopedGone: z.record(key, LoopedGone).default({}),
@@ -85,6 +95,7 @@ export const emptyResume = (): ResumeState => ({
   todayDone: {},
   sessionMinutes: null,
   sessionRounds: null,
+  nextTime: {},
   trouble: {},
   looped: {},
   loopedGone: {},
@@ -96,12 +107,14 @@ function without<T>(map: Record<string, T>, isDead: (key: string) => boolean): R
   return Object.fromEntries(Object.entries(map).filter(([key]) => !isDead(key)));
 }
 
+export function todayKeyIsPiece(key: string, pieceId: string): boolean {
+  const parts = key.split('/');
+  return parts.length === 2 && parts[0] === 'piece' ? parts[1] === pieceId : parts[0] === pieceId;
+}
+
 export function pruneResumeForPiece(state: ResumeState, pieceId: string): ResumeState {
   const ownKey = (key: string): boolean => key.split('/')[0] === pieceId;
-  const todayKey = (key: string): boolean => {
-    const parts = key.split('/');
-    return parts.length === 2 && parts[0] === 'piece' ? parts[1] === pieceId : ownKey(key);
-  };
+  const todayKey = (key: string): boolean => todayKeyIsPiece(key, pieceId);
   const lastPiece = state.lastPath === null ? null : PIECE_PATH.exec(state.lastPath.path)?.[1];
   return {
     ...state,
@@ -116,6 +129,7 @@ export function pruneResumeForPiece(state: ResumeState, pieceId: string): Resume
     pieceView: without(state.pieceView, ownKey),
     bitsTried: without(state.bitsTried, ownKey),
     todayDone: without(state.todayDone, todayKey),
+    nextTime: without(state.nextTime, todayKey),
     trouble: without(state.trouble, ownKey),
     looped: without(state.looped, ownKey),
     loopedGone: without(state.loopedGone, ownKey),
@@ -172,6 +186,7 @@ export function resumeChangesSince(before: ResumeState, after: ResumeState): Res
     todayDone: changedEntries(before.todayDone, after.todayDone),
     sessionMinutes: changedValue(before.sessionMinutes, after.sessionMinutes),
     sessionRounds: changedValue(before.sessionRounds, after.sessionRounds),
+    nextTime: changedEntries(before.nextTime, after.nextTime),
     trouble: changedEntries(before.trouble, after.trouble),
     looped: changedEntries(before.looped, after.looped),
     loopedGone: changedEntries(before.loopedGone, after.loopedGone),
@@ -198,6 +213,7 @@ export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
     todayDone: newest(a.todayDone, b.todayDone),
     sessionMinutes: newerOf(a.sessionMinutes, b.sessionMinutes),
     sessionRounds: newerOf(a.sessionRounds, b.sessionRounds),
+    nextTime: newest(a.nextTime, b.nextTime),
     trouble: newest(a.trouble, b.trouble),
     looped: mergeLoopedFiles(a.looped, b.looped, loopedGone),
     loopedGone,

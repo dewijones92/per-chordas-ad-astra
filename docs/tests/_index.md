@@ -505,6 +505,11 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 
 - a piece tagged `Warm-Up` with no pin and no bit leads Practise today above a pinned piece that sorts before it by title, carries the `🔥 Warm-up` marker the pinned piece lacks, and is the first item of a timed session; the session is ended and the two pieces removed (ADR 0045, red first: the tagged piece was not listed at all)
 
+### `next-time.spec.ts`
+
+- a pinned piece's session runs to Time's up on a faked clock; no note field shows while it runs, one does at Time's up; the line typed there is kept on Next, filled in on the summary, shown under the item in Practise today, held by the server, and listed on the piece page; a second session that finishes the item with no new line clears it from all three (ADR 0047, red first: no field, no note, no key in the resume state)
+- a line written on the summary shows `✅ Saved for next time: …` and reaches the server; saving the field empty shows `✅ Note cleared: …`, the server holds the empty tombstone and Practise today shows nothing under the item
+
 ### `library.spec.ts`
 
 - Practise today suggests a slow hard bit with its reason, the link opens Play-along with that loop set, Done for today hides it across a reload, and playing the loop stamps the try so it rests
@@ -1132,6 +1137,22 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   minutes and sees time up after 65 s (it would not be, unhalved), walks Alpha, Beta, Alpha, Beta with the round line, ends
   on `4 of 4 items`, and resets the switch and waits for the server to hold it. **Not checked automatically:** the look of
   the round beside the card's title (it needs a screenshot).
+
+- Next-time notes (`apps/web/test/next-time.test.ts`, `apps/web/test/timed-session.test.ts` 'which items were finished',
+  `timed-session-provider.test.tsx` 'the next-time note', `today-section.test.tsx` 'a next-time note under its item',
+  `packages/shared/test/resume.test.ts` 'next-time notes' and 'todayKeyIsPiece', `e2e/next-time.spec.ts`; ADR 0047, red
+  first): the line is cleaned (folded white space, 200 cap, no trailing space); finishing with no new line clears a note
+  from an earlier session, keeps one written in this session (so round two does not wipe round one's) and does nothing for
+  an empty or already cleared note; the summary edit saves a change, ignores an unchanged line and clears an emptied one;
+  a piece gets its own notes, whole piece first then by name, and never a piece whose id only starts alike or one named
+  `piece`; the machine remembers its start and lists each finished item once across two rounds, counting End only when time
+  was up; the card offers no field while running and one at Time's up, keeps the draft through 2 more minutes, saves under
+  the item's key and name on Next or End and says so, saves nothing for an empty line, and gives every finished item a
+  filled field on the summary; Practise today shows a live note inside its item and none for a cleared one; the resume state
+  defaults to none, merges newest-wins in both orders so a clearing beats an older note and a later note beats the
+  clearing, refuses over 200 characters or a missing label, sends only changed entries and is pruned with its piece by
+  `todayKeyIsPiece`. **Not checked automatically:** the look of the field, the dock block and the note under an item (they
+  need a screenshot).
 
 **Batch review findings (9 Dec 2026; ADRs 0034, 0038, 0039, 0040), unit level, each written red first:**
 

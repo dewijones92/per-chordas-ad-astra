@@ -37,6 +37,10 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
   newest stamp wins). The running session itself is not stored: a reload ends it.
 - **Timed session rounds** (ADR [0046](../adr/0046-interleaved-rounds.md), 12 Dec 2026) keep whether the `🔁 2 rounds`
   switch is on (`sessionRounds`: `{ on, at }`, empty means off; the newest stamp wins), the way the minutes are kept.
+- **Next-time notes** (ADR [0047](../adr/0047-next-time-notes.md), 12 Dec 2026) keep, per Practise-today item key, the one
+  line you left yourself in a timed session (`nextTime`: `{ text, label, at }`, at most 200 characters, `label` the item's
+  name when it was written). The newest stamp wins per key; clearing is a stamped empty `text`, never shown; only the
+  entries that changed are sent; the notes go with their piece (`todayKeyIsPiece`).
 - **Trouble spots** (ADR [0013](../adr/0013-where-preferences-live.md), 4 Dec 2026) keep, per music file, how hot each
   written bar is and how often it was played (`trouble`: `{ at, bars: { <measure>: { heat, plays } } }`), so the bar strip
   colours the same bars on every device. The newest stamp wins per file; clearing is a stamped empty entry.

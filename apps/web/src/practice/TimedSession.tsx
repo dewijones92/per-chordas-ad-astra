@@ -10,17 +10,27 @@ import {
 } from 'react';
 import { useLocation, useRoute } from 'wouter';
 import { useMetronome } from '../metronome/MetronomeProvider.tsx';
+import { rememberNextTime, savedNextTime } from '../resume/resume.ts';
 import { strings, tips } from '../strings.ts';
+import {
+  describeNoteStatus,
+  editNote,
+  finishNote,
+  type NoteAction,
+  type NoteStatus,
+} from './next-time.ts';
 import {
   SessionBridgeContext,
   type PlayAlongHandle,
   type SessionBridge,
 } from './session-bridge.ts';
+import { NoteField, SummaryNote } from './SessionNotes.tsx';
 import {
   currentItem,
   endSession,
   EXTRA_MINUTES,
   extend,
+  finishedItems,
   isLastItem,
   markGone,
   nextItem,
@@ -47,6 +57,11 @@ export interface TimedSessionApi {
   more: () => void;
   end: () => void;
   dismiss: () => void;
+  draft: string;
+  setDraft: (text: string) => void;
+  noteStatus: NoteStatus | null;
+  notesVersion: number;
+  saveNote: (item: SessionItem, typed: string) => NoteStatus | null;
 }
 
 const SessionContext = createContext<TimedSessionApi | null>(null);
@@ -60,6 +75,10 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
   const [, navigate] = useLocation();
   const [state, setState] = useState<SessionState | null>(null);
   const [openNonce, setOpenNonce] = useState(0);
+  const [draft, setDraftText] = useState('');
+  const [noteStatus, setNoteStatus] = useState<NoteStatus | null>(null);
+  const [notesVersion, setNotesVersion] = useState(0);
+  const draftRef = useRef('');
   const stateRef = useRef<SessionState | null>(null);
   const handleRef = useRef<PlayAlongHandle | null>(null);
   const unkeptTakeRef = useRef(false);
@@ -77,6 +96,45 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
       done: next?.done ?? null,
     });
   }, []);
+
+  const setDraft = useCallback((text: string) => {
+    draftRef.current = text;
+    setDraftText(text);
+  }, []);
+
+  const applyNote = useCallback(
+    (item: SessionItem, action: NoteAction, why: string): NoteStatus | null => {
+      console.info('dewidebug timed session next-time note', {
+        why,
+        key: item.key,
+        action: action.kind,
+        length: action.kind === 'save' ? action.text.length : 0,
+      });
+      if (action.kind === 'none') return null;
+      rememberNextTime(item.key, item.name, action.kind === 'save' ? action.text : '');
+      setNotesVersion((n) => n + 1);
+      return { name: item.name, cleared: action.kind === 'clear' };
+    },
+    [],
+  );
+
+  const saveNote = useCallback(
+    (item: SessionItem, typed: string): NoteStatus | null =>
+      applyNote(item, editNote(savedNextTime()[item.key], typed), 'summary save'),
+    [applyNote],
+  );
+
+  const finishItem = useCallback(
+    (s: SessionState, why: string) => {
+      const item = currentItem(s);
+      const typed = draftRef.current;
+      setDraft('');
+      if (!item) return;
+      const action = finishNote(savedNextTime()[item.key], typed, s.startedAt);
+      setNoteStatus(applyNote(item, action, why));
+    },
+    [applyNote, setDraft],
+  );
 
   const open = useCallback(
     (item: SessionItem) => {
@@ -105,11 +163,13 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
         return;
       }
       unlockAudio();
+      setDraft('');
+      setNoteStatus(null);
       commit(first, 'start');
       const item = currentItem(first);
       if (item) open(item);
     },
-    [commit, open, unlockAudio],
+    [commit, open, unlockAudio, setDraft],
   );
 
   const next = useCallback(() => {
@@ -124,11 +184,12 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
       });
       if (!leave) return;
     }
+    if (s.phase !== 'summary') finishItem(s, 'next item');
     const moved = nextItem(s, Date.now());
     commit(moved, 'next item');
     const item = moved.phase === 'summary' ? null : currentItem(moved);
     if (item) open(item);
-  }, [commit, open]);
+  }, [commit, open, finishItem]);
 
   const more = useCallback(() => {
     const s = stateRef.current;
@@ -139,12 +200,23 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
   const end = useCallback(() => {
     const s = stateRef.current;
     if (!s || s.phase === 'summary') return;
+    if (s.phase === 'running') {
+      console.info('dewidebug timed session next-time note: item not finished, line not kept', {
+        key: currentItem(s)?.key ?? null,
+        typed: draftRef.current.length,
+      });
+      setDraft('');
+    } else {
+      finishItem(s, 'ended');
+    }
     commit(endSession(s, Date.now()), 'ended');
-  }, [commit]);
+  }, [commit, finishItem, setDraft]);
 
   const dismiss = useCallback(() => {
+    setDraft('');
+    setNoteStatus(null);
     commit(null, 'closed');
-  }, [commit]);
+  }, [commit, setDraft]);
 
   const checkExpiry = useCallback(
     (via: 'interval' | 'visible') => {
@@ -237,8 +309,20 @@ export function TimedSessionProvider({ children }: { children: ReactNode }) {
   );
 
   const api = useMemo<TimedSessionApi>(
-    () => ({ state, start, next, more, end, dismiss }),
-    [state, start, next, more, end, dismiss],
+    () => ({
+      state,
+      start,
+      next,
+      more,
+      end,
+      dismiss,
+      draft,
+      setDraft,
+      noteStatus,
+      notesVersion,
+      saveNote,
+    }),
+    [state, start, next, more, end, dismiss, draft, setDraft, noteStatus, notesVersion, saveNote],
   );
 
   return (
@@ -279,11 +363,18 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
   const state = session?.state ?? null;
   const now = useNow(isLive(state));
   if (!session || !state) return null;
-  const { next, more, end, dismiss } = session;
+  const { next, more, end, dismiss, draft, setDraft, noteStatus, saveNote } = session;
   const className = `timed-card timed-${variant}`;
+  const noteLine = noteStatus && (
+    <p className="timed-line" data-testid="session-note-status" role="status">
+      {describeNoteStatus(noteStatus)}
+    </p>
+  );
 
   if (state.phase === 'summary') {
     const summary = summaryOf(state);
+    const noted = finishedItems(state);
+    const stored = savedNextTime();
     return (
       <section
         className={className}
@@ -295,6 +386,22 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
         <p className="timed-line" data-testid="session-summary" role="status">
           {strings.session.summary(summary.done, summary.total, summary.minutes)}
         </p>
+        {noteLine}
+        {noted.length > 0 && (
+          <>
+            <h4 className="timed-notes-title">{strings.session.notesTitle}</h4>
+            <ul className="timed-summary-notes">
+              {noted.map((item) => (
+                <SummaryNote
+                  key={item.key}
+                  item={item}
+                  stored={stored[item.key]?.text ?? ''}
+                  onSave={saveNote}
+                />
+              ))}
+            </ul>
+          </>
+        )}
         <div className="timed-buttons">
           <button type="button" className="btn small" data-testid="session-close" onClick={dismiss}>
             {strings.session.close}
@@ -348,6 +455,8 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
           {strings.session.itemGone}
         </p>
       )}
+      {state.phase === 'timeUp' && <NoteField draft={draft} onChange={setDraft} />}
+      {noteLine}
       <div className="timed-buttons">
         <button
           type="button"

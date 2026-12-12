@@ -149,6 +149,40 @@
   color: var(--danger);
 }
 
+.timed-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.timed-note-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.timed-notes-title {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+
+.timed-summary-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timed-summary-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
 .timed-buttons {
   display: flex;
   flex-wrap: wrap;

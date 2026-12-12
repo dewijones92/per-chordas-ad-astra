@@ -348,6 +348,7 @@
 
 .today-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   padding: 8px 14px;
@@ -364,6 +365,13 @@
   border: 2px solid var(--ink);
   border-radius: var(--radius-sm);
   background: var(--coral-wash);
+}
+
+.today-note {
+  flex: 1 0 100%;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .today-link {

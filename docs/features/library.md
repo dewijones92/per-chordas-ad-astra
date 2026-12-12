@@ -84,6 +84,13 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   the same order. The card's title says `🔁 Round 1 of 2`, then `🔁 Round 2 of 2`; the item line and the summary count the
   whole walk (`4 of 4 items` for two items). The switch is read when Start is pressed. ADR
   [0046](../adr/0046-interleaved-rounds.md).
+  **📝 Next time** (12 Dec 2026): at Time's up the card offers one short line (200 characters, white space folded, empty
+  saves nothing). Next, or ending the session once time was up, saves it for that item; the summary lists every finished
+  item with a field to write, change or empty its note. The note is shown under its item in Practise today and in the
+  piece page's dock, per person (in the resume state, keyed like the done-today stamps), until that item is next finished
+  in a session with no new line: then it clears. A line written in the same session is kept, and "done for today" does not
+  clear one. In Practise today it shows only while the item is listed; the piece page shows it always. ADR
+  [0047](../adr/0047-next-time-notes.md).
 - **Continue** row: the four most recently opened pieces, shown on All pieces with no search or tag.
 - **Card badges**: when it was last practised and the total time (or "Not practised yet"), plus the
   added/edited/opened time when that is the sort.
@@ -102,7 +109,9 @@ Files: `apps/web/src/library/*` (`sort.ts` is the pure sort/stats/pick module, `
 The timed session: `apps/web/src/practice/timed-session.ts` (the pure machine), `TimedSession.tsx` (provider and cards),
 `session-bridge.ts` (what Play-along tells it), `playChime` in `apps/web/src/metronome/click.ts`, `sessionMinutes` in
 `packages/shared/src/resume.ts`, `sessionRounds` beside it (`roundOf`, `halfMinutes` and the `rounds` argument of
-`startSession` are in the machine).
+`startSession` are in the machine). Next-time notes: `apps/web/src/practice/next-time.ts` (the pure rules),
+`SessionNotes.tsx` (the fields), `apps/web/src/piece/NextTimeNotes.tsx` (the dock block), `nextTime` in
+`packages/shared/src/resume.ts` with `todayKeyIsPiece`, `rememberNextTime` in `apps/web/src/resume/resume.ts`.
 `apps/server/src/find/*` (the sites, the polite client, the service), `apps/web/src/library/FindScore.tsx`.
 `apps/web/src/piece/SourceLine.tsx`, `packages/shared/src/source.ts` (site names, link and number parsing, `applySourceEdit`).
 Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts`, `e2e/source.spec.ts`,
@@ -110,4 +119,4 @@ Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts
 `apps/server/test/data-repo.test.ts`, `e2e/library.spec.ts`, `e2e/hard-spots.spec.ts`, `apps/server/test/find-*.test.ts`,
 `apps/web/test/find-view.test.ts`, `e2e/find.spec.ts`, `apps/web/test/timed-session.test.ts`,
 `apps/web/test/timed-session-provider.test.tsx`, `apps/web/test/chime.test.ts`, `e2e/timed-session.spec.ts`,
-`packages/shared/test/warm-up.test.ts`, `e2e/warm-up.spec.ts`.
+`packages/shared/test/warm-up.test.ts`, `e2e/warm-up.spec.ts`, `apps/web/test/next-time.test.ts`, `e2e/next-time.spec.ts`.

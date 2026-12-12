@@ -7,6 +7,7 @@ import {
   emptyResume,
   type LoopedSpans,
   mergeResume,
+  NEXT_TIME_LABEL_MAX,
   pruneResumeForPiece,
   ResumeState,
   resumeChangesSince,
@@ -405,6 +406,16 @@ export function savedLooped(key: string): LoopedSpans {
 
 export function rememberTodayDone(key: string): void {
   updateResume((s) => ({ ...s, todayDone: { ...s.todayDone, [key]: { at: now() } } }));
+}
+
+export function rememberNextTime(key: string, label: string, text: string): void {
+  console.info('dewidebug resume next-time note', { key, label, cleared: text === '' });
+  const note = { text, label: label.slice(0, NEXT_TIME_LABEL_MAX), at: now() };
+  updateResume((s) => ({ ...s, nextTime: { ...s.nextTime, [key]: note } }));
+}
+
+export function savedNextTime(): ResumeState['nextTime'] {
+  return readResume().nextTime;
 }
 
 export function savedSessionMinutes(): number {

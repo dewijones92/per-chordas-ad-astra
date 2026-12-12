@@ -316,6 +316,34 @@ body.notes-focus .piece-head {
   display: none;
 }
 
+.next-time-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 16px 12px;
+  border-bottom: 2px solid var(--ink);
+  background: var(--sun-wash);
+}
+
+.next-time-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.next-time-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.next-time-note {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 .dock-head {
   flex-wrap: wrap;
   gap: 6px;

@@ -202,6 +202,7 @@ export const strings = {
       piece: (piece: string, detail: string) => `⭐ ${piece}: ${detail}`,
       warmUp: (piece: string, detail: string) => `🎼 ${piece}: ${detail}`,
       warmUpMarker: '🔥 Warm-up',
+      note: (text: string) => `📝 Next time: ${text}`,
     },
     continue: '▶️ Continue',
     setlists: '🗂️ Setlists',
@@ -627,6 +628,13 @@ export const strings = {
     summary: (done: number, total: number, minutes: number) =>
       `✅ ${String(done)} of ${String(total)} items · ⏱️ ${String(minutes)} min`,
     close: '👍 Close',
+    noteLabel: '📝 Next time…',
+    noteSave: '💾 Save note',
+    noteSaved: (name: string) => `✅ Saved for next time: ${name}`,
+    noteCleared: (name: string) => `✅ Note cleared: ${name}`,
+    notesTitle: '📝 Notes for next time',
+    pieceNotes: '📝 Next time on this piece',
+    pieceNote: (label: string, text: string) => `📝 ${label}: ${text}`,
   },
   timer: {
     practise: '▶️ Practise',
@@ -1104,6 +1112,12 @@ export const tips = {
     next: 'Open the next item; nothing moves on by itself',
     more: 'Keep going on this item for a little longer',
     end: 'Stop the session and see how it went',
+    note:
+      'One short line for the next time you practise this item. It shows in Practise today and on the piece until you finish the item in a later session. Empty saves nothing.',
+    notePlaceholder: 'What to remember next time',
+    noteSave: 'Save this line, or clear the note by saving it empty',
+    pieceNotes:
+      'Lines you left yourself for this piece’s items. Each goes when you next finish that item in a timed session.',
   },
   timer: {
     panel: 'Practice timer',

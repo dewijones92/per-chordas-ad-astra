@@ -60,6 +60,7 @@ import { membershipStatusText, useSetlistMembership } from '../setlists/membersh
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
 import { NotesEditor, TagsField, TargetTempoField } from './DraftFields.tsx';
+import { NextTimeNotes } from './NextTimeNotes.tsx';
 import { SourceLine } from './SourceLine.tsx';
 import {
   BOOKMARK_IDLE,
@@ -935,6 +936,7 @@ export function PiecePage({ id }: { id: string }) {
           )}
           <div ref={setPlayBarSlot} className="dock-playbar" data-testid="dock-playbar" />
           <SessionCard variant="dock" />
+          <NextTimeNotes pieceId={current.id} />
           <Section title={strings.common.metronome} testId="dock-metronome">
             <MetronomePanel compact />
             {current.targetBpm !== null && (

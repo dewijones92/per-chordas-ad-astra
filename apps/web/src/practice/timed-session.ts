@@ -23,6 +23,8 @@ export interface SessionState {
   index: number;
   rounds: SessionRounds;
   perRound: number;
+  startedAt: number;
+  finished: readonly number[];
   minutes: number;
   phase: SessionPhase;
   itemStartedAt: number;
@@ -58,6 +60,8 @@ export function startSession(
     index: 0,
     rounds,
     perRound: items.length,
+    startedAt: now,
+    finished: [],
     minutes: each,
     phase: 'running',
     itemStartedAt: now,
@@ -79,6 +83,19 @@ export function currentItem(state: SessionState): SessionItem | null {
 
 export function roundOf(state: SessionState): number {
   return Math.floor(state.index / state.perRound) + 1;
+}
+
+export function finishedItems(state: SessionState): SessionItem[] {
+  const seen = new Set<string>();
+  const items: SessionItem[] = [];
+  for (const index of state.finished) {
+    const item = state.items[index];
+    if (item && !seen.has(item.key)) {
+      seen.add(item.key);
+      items.push(item);
+    }
+  }
+  return items;
 }
 
 export function isLastItem(state: SessionState): boolean {
@@ -139,10 +156,13 @@ export function nextItem(state: SessionState, now: number): SessionState {
   if (state.phase === 'summary') return state;
   const done = state.done + 1;
   const spentMs = spentOn(state, now);
-  if (isLastItem(state)) return { ...state, phase: 'summary', done, spentMs, expiredAt: null };
+  const finished = [...state.finished, state.index];
+  if (isLastItem(state))
+    return { ...state, phase: 'summary', done, finished, spentMs, expiredAt: null };
   return {
     ...state,
     index: state.index + 1,
+    finished,
     phase: 'running',
     itemStartedAt: now,
     allowedMs: state.minutes * MINUTE_MS,
@@ -155,10 +175,12 @@ export function nextItem(state: SessionState, now: number): SessionState {
 
 export function endSession(state: SessionState, now: number): SessionState {
   if (state.phase === 'summary') return state;
+  const counts = state.phase !== 'running';
   return {
     ...state,
     phase: 'summary',
-    done: state.done + (state.phase === 'running' ? 0 : 1),
+    done: state.done + (counts ? 1 : 0),
+    finished: counts ? [...state.finished, state.index] : state.finished,
     spentMs: spentOn(state, now),
     expiredAt: null,
   };
