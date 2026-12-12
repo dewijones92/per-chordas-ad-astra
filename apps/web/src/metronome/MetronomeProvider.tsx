@@ -203,7 +203,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
     const e = getEngine();
     if (e.running) {
       const active = ladderRef.current;
-      if (override.current && active && active.stoppedAt === null) {
+      if (override.current && active?.stoppedAt === null) {
         const reached = e.currentTick()?.bpm ?? active.startBpm;
         console.info('dewidebug ladder stopped', {
           owner: active.owner,

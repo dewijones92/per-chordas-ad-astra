@@ -97,7 +97,7 @@ describe('the tuner’s string buttons hold a pitch', () => {
     const dropD = TUNINGS.find((t) => t.id === 'drop-d');
 
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'drop-d' } });
-    fireEvent.click(buttons()[0] as HTMLElement);
+    fireEvent.click(button('D2'));
     expect(lastHeld()).toBeCloseTo(midiToHz(dropD?.strings[0] ?? 0, 440), 9);
 
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'standard' } });
