@@ -38,6 +38,7 @@ vi.mock('../src/api/client.ts', () => ({
     getSetlists: vi.fn(() => Promise.resolve({ setlists: [] })),
     getHardBits: vi.fn(() => Promise.resolve({ files: {} })),
     getFingering: vi.fn(() => Promise.resolve({ files: {} })),
+    getHands: vi.fn(() => Promise.resolve({ files: {} })),
     getLoops: vi.fn(() => Promise.resolve({ tracks: {} })),
     getAnnotations: vi.fn(() =>
       Promise.resolve({ version: 1, pages: {}, turns: {}, importedPdf: false }),

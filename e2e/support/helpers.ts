@@ -83,6 +83,47 @@ export async function switchSaved(
     .toBe(on);
 }
 
+export async function settledBox(page: Page) {
+  const canvas = page.getByTestId('playalong-canvas');
+  if ((await page.getByTestId('notation-frame').count()) > 0)
+    await expect(page.locator('[data-testid="notation-frame"] svg').first()).toBeVisible();
+  let last = JSON.stringify(await canvas.boundingBox());
+  await expect
+    .poll(async () => {
+      await page.waitForTimeout(300);
+      const now = JSON.stringify(await canvas.boundingBox());
+      const same = now === last;
+      last = now;
+      return same;
+    })
+    .toBe(true);
+  return canvas.boundingBox();
+}
+
+export async function clickNote(page: Page, pitch: number): Promise<void> {
+  await settledBox(page);
+  const canvas = page.getByTestId('playalong-canvas');
+  const blocks = (await canvas.getAttribute('data-blocks')) ?? '';
+  const hit = blocks
+    .split(' ')
+    .map((b) => b.split(':').map(Number))
+    .find(([p]) => p === pitch);
+  if (!hit) throw new Error(`no block for ${String(pitch)} in "${blocks}"`);
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error('no canvas');
+  await page.mouse.click(box.x + (hit[1] ?? 0), box.y + (hit[2] ?? 0));
+}
+
+export async function pressedKeys(page: Page): Promise<Record<string, string>> {
+  const attribute = (await page.getByTestId('playalong-canvas').getAttribute('data-pressed')) ?? '';
+  return Object.fromEntries(
+    attribute
+      .split(' ')
+      .filter(Boolean)
+      .map((pair) => pair.split(':')),
+  ) as Record<string, string>;
+}
+
 export interface StoredMetronome {
   bpm: number;
   beatsPerBar: number;

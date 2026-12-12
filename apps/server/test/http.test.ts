@@ -1077,6 +1077,42 @@ describe('HTTP API with two people', () => {
     expect(await theirs.json()).toEqual({ files: { 'a.mscz': { s0m0t0p60: '3' } } });
   });
 
+  it('shares one set of hand moves between people, moves a chord in one request, and refuses a hand that is not right or left', async () => {
+    const id = await pieceWithTwoFiles();
+    const empty = await app.request(`/api/pieces/${id}/hands`, as(DEWI));
+    expect(empty.status).toBe(200);
+    expect(await empty.json()).toEqual({ files: {} });
+    const chord = await app.request(
+      `/api/pieces/${id}/hands/a.mscz`,
+      as(
+        DEWI,
+        send('PUT', {
+          notes: [
+            { note: 's0m0t0p60', hand: 'left' },
+            { note: 's0m0t0p64', hand: 'left' },
+          ],
+          label: 'C4 in bar 1 and 1 more',
+        }),
+      ),
+    );
+    expect(chord.status).toBe(200);
+    expect(await chord.json()).toEqual({ notes: { s0m0t0p60: 'left', s0m0t0p64: 'left' } });
+    const bad = await app.request(
+      `/api/pieces/${id}/hands/a.mscz`,
+      as(DEWI, send('PUT', { notes: [{ note: 's0m0t0p60', hand: 'both' }], label: 'C4' })),
+    );
+    expect(bad.status).toBe(400);
+    const unknown = await app.request(
+      `/api/pieces/${id}/hands/ghost.mscz`,
+      as(DEWI, send('PUT', { notes: [{ note: 's0m0t0p60', hand: 'left' }], label: 'C4' })),
+    );
+    expect(unknown.status).toBe(422);
+    const theirs = await app.request(`/api/pieces/${id}/hands`, as(WIFE));
+    expect(await theirs.json()).toEqual({
+      files: { 'a.mscz': { s0m0t0p60: 'left', s0m0t0p64: 'left' } },
+    });
+  });
+
   it("labels replies with the person and refuses a resume push from someone else's browser cache", async () => {
     const mine = await app.request('/api/resume', as(WIFE));
     expect(mine.headers.get('x-person')).toBe('wife.name');
