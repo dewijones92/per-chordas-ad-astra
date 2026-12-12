@@ -83,6 +83,30 @@ export async function switchSaved(
     .toBe(on);
 }
 
+export interface StoredMetronome {
+  bpm: number;
+  beatsPerBar: number;
+  subdivision: number;
+  accentFirstBeat: boolean;
+  trainer: { enabled: boolean; stepBpm: number; everyBars: number; maxBpm: number };
+  sound: string;
+  groove: string;
+  gap: { enabled: boolean; play: number; mute: number };
+}
+
+export async function storedMetronome(page: Page): Promise<StoredMetronome | null> {
+  const response = await page.request.get('/api/settings');
+  const file = (await response.json()) as { metronome?: StoredMetronome } | null;
+  return file?.metronome ?? null;
+}
+
+export async function putMetronome(page: Page, settings: StoredMetronome): Promise<void> {
+  const saved = await page.request.put('/api/settings/metronome', {
+    data: { settings, at: Date.now() },
+  });
+  expect(saved.status()).toBe(200);
+}
+
 export async function learnKeySaved(page: Page, on: boolean): Promise<void> {
   await switchSaved(page, 'learnKey', on);
 }

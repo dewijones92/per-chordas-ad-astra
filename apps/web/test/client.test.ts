@@ -124,6 +124,19 @@ describe('api client', () => {
     await expect(api.listBests('romanza')).rejects.toThrow();
   });
 
+  it('sends the bars of one page to that page’s own URL, and null to clear it, never the whole piece', async () => {
+    respond(200, { ...piece, pageBars: { 'a-b.pdf': { '2': 8 } } });
+
+    const saved = await api.putPageBars('ro manza', 'a-b.pdf', 2, 8);
+    await api.putPageBars('ro manza', 'a-b.pdf', 2, null);
+
+    const [first, second] = vi.mocked(fetch).mock.calls;
+    expect(first?.[0]).toBe('/api/pieces/ro%20manza/page-bars/a-b.pdf/2');
+    expect(first?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ bars: 8 }) });
+    expect(second?.[1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ bars: null }) });
+    expect(saved.pageBars).toEqual({ 'a-b.pdf': { '2': 8 } });
+  });
+
   it('adds and removes a bookmark by its own id, never sending the whole list', async () => {
     respond(200, piece);
     const mark = BookmarkMark.parse({
