@@ -23,7 +23,7 @@ Claude's, not Dewi's.
    first click is the bar's accent (1760 Hz), the rest are beat clicks (1175 Hz), the same `playClick` sounds as the
    metronome and Play-along, at the metronome's volume. Drums are not used even when the metronome's sound is drums.
 2. **The maths is shared, not copied.** The part of Play-along's count-in that only depends on a bar, `Math.max(2,
-   round(beats))` beats of `barSeconds / barBeats / speed` each, and the place and accent of each click, moved from
+round(beats))` beats of `barSeconds / barBeats / speed` each, and the place and accent of each click, moved from
    `music/performance.ts` (`countInFor`) and `music/player.ts` (`countInAt`) into `metronome/count-in.ts`
    (`countInBeats`, `countInBeatSeconds`, `countInClicks`). `countInFor` still finds the bar in a performance and
    returns the same `{ beats, seconds }` for the same inputs; the player still plays the same clicks or drum hits at the

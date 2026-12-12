@@ -190,8 +190,7 @@ test('the tuner holds a string’s pitch as a drone: a tap presses it, another s
   const string = (note: string) =>
     page.locator(`[data-testid="tuner-string"][data-note="${note}"]`);
   const heard = async (hz: number) =>
-    (await voices()).filter((v) => v.kind === 'osc' && v.type === 'triangle' && v.hz === hz)
-      .length;
+    (await voices()).filter((v) => v.kind === 'osc' && v.type === 'triangle' && v.hz === hz).length;
   const released = () => logs.filter((line) => line.includes('dewidebug drone released')).length;
 
   await toggle.click();
