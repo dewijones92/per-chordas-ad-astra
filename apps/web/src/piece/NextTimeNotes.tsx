@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import { notesOfPiece } from '../practice/next-time.ts';
-import { useTimedSession } from '../practice/TimedSession.tsx';
+import { useNotesVersion } from '../practice/TimedSession.tsx';
 import { savedNextTime } from '../resume/resume.ts';
 import { strings, tips } from '../strings.ts';
 
 export function NextTimeNotes({ pieceId }: { pieceId: string }) {
-  const { notesVersion } = useTimedSession();
+  const notesVersion = useNotesVersion();
   const notes = useMemo(() => {
     const own = notesOfPiece(savedNextTime(), pieceId);
     console.info('dewidebug piece page next-time notes', {

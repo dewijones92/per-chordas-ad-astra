@@ -340,6 +340,10 @@ export function useTimedSession(): TimedSessionApi {
   return api;
 }
 
+export function useNotesVersion(): number {
+  return useContext(SessionContext)?.notesVersion ?? 0;
+}
+
 export function useSessionOpenNonce(): number {
   return useContext(OpenNonceContext);
 }
