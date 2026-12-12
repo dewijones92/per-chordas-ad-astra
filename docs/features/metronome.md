@@ -36,6 +36,8 @@ updated: 2026-12-12
   Play-along's count-in and for Record myself's, and `MetronomeEngine.countIn` plays one on the same audio context
   without starting the metronome. Record myself counts in one bar at this page's tempo and beats per bar
   ([looper](looper.md)); the speed trainer, the gap click and the drum sound do not apply to it.
+- The engine's audio context also plays the tuner's drone (`MetronomeEngine.setDrone`, 12 Dec 2026,
+  [ADR 0043](../adr/0043-tuner-drone.md)); a drone and a running metronome do not affect each other.
 - Scheduling: a pure `TickScheduler` computes each tick as `anchor + n × interval` (no accumulated
   drift; an hour at 97 bpm triplets is checked to 9 decimal places). The engine schedules 120 ms ahead
   every 25 ms on the Web Audio clock.

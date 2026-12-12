@@ -1100,6 +1100,7 @@ export const tips = {
   tuner: {
     panel: 'Tuner',
     strings: 'Strings',
+    drone: (note: string) => `Hold ${note} as a steady tone to tune by ear; tap again to stop it`,
   },
   tools: {
     select: 'Select & move',

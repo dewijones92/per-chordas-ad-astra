@@ -147,6 +147,15 @@ Each heading is a suite; each bullet is something it covers.
 ### `apps/web/test/tuner.test.ts`
 
 - note maths, cents, nearest string, median
+- the drone's pitch (12 Dec 2026, ADR 0043, red first: `droneHz` and the A4 limits did not exist): each open string of standard tuning at 440, A2 at 432 and 442, every tuning's strings at 438, drop D's low string, nothing for a string the tuning lacks, and nothing while A4 is outside 400 to 480
+
+### `apps/web/test/drone.test.ts`
+
+- the engine's drone on the fake audio clock (12 Dec 2026, ADR 0043, red first: the module and `setDrone` did not exist): one triangle oscillator at the pitch, a fade in from silence to a soft level, a fade out with the oscillator stopped after the fade and never at once, a switch that fades one out as the other starts, the same pitch held again starting nothing, releasing with nothing held doing nothing, a start overtaken by a release never sounding, and a running metronome untouched
+
+### `apps/web/test/tuner-drone.test.tsx`
+
+- the tuner's string buttons with the tuner hook and the metronome provider mocked (12 Dec 2026, ADR 0043, red first: the strings were spans): six buttons released to start with and a tooltip each, a tap holds the pitch and shows pressed and a second tap releases, another string switches, the A4 box is respected and followed, a tuning change lets go, starting a drone stops a listening tuner once and never starts it again, a tuner that is not listening is left alone, and leaving the page lets go
 
 ### `apps/web/test/looper.test.ts`
 
@@ -563,6 +572,7 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 
 - metronome ticks and stops
 - tuner hears A2 within 2 cents
+- the tuner drone (12 Dec 2026, ADR 0043, red first: the strings were not buttons): with the tuner listening a tap on E2 presses it, stops the listening and starts one triangle voice at 82 Hz; A2 switches (pressed moves, a 110 Hz triangle voice, E2 released); a second tap releases it; with A4 at 432 A2 sounds at 108 Hz; leaving for the library lets go (the engine logs the release). Not covered: that the fade is inaudible as a click (the unit test checks the ramps, not the sound)
 - Drums: choosing 🥁 Drums and the 💃 Waltz groove makes the beats 3, starting plays kicks, snares and noise and no click pitches, `settings.json` in the remote holds sound, groove and beats (and the commit message says so), and a reload keeps them
 - 🤫 Gap click: at 240 bpm with one bar on and two off the status reads `Silent bar 1 of 2` then `2 of 2`, the click voices' own audio start times show the bar's beats evenly spaced and then a gap of two silent bars while the beats counter keeps rising, `settings.json` in the remote holds the gap (and the commit message says `gap.`), a reload keeps it, and the test puts the gap and tempo back and waits for the remote to hold them.
 

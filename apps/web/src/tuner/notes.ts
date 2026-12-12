@@ -59,6 +59,15 @@ export const TUNINGS: readonly Tuning[] = [
   { id: 'open-d', name: strings.tuner.tunings['open-d'], strings: [38, 45, 50, 54, 57, 62] },
 ];
 
+export const A4_MIN = 400;
+export const A4_MAX = 480;
+
+export function droneHz(tuning: Tuning, index: number, a4 = 440): number | null {
+  const midi = Number.isInteger(index) ? tuning.strings[index] : undefined;
+  if (midi === undefined || !Number.isFinite(a4) || a4 < A4_MIN || a4 > A4_MAX) return null;
+  return midiToHz(midi, a4);
+}
+
 export function noteLabel(midi: number): string {
   return `${NOTE_NAMES[((midi % 12) + 12) % 12] ?? '?'}${String(Math.floor(midi / 12) - 1)}`;
 }

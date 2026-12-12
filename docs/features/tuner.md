@@ -1,7 +1,7 @@
 ---
 title: Tuner
 status: shipped
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 
 # Tuner
@@ -22,7 +22,16 @@ updated: 2026-12-09
 - Since 9 Dec 2026 ([ADR 0036](../adr/0036-record-myself.md)) the microphone request itself (the raw constraints and
   the release-if-closed guard) is `tuner/microphone.ts`, which `pitch-stream.ts` and the looper's Record myself both use.
 
+- **Drone** (12 Dec 2026, [ADR 0043](../adr/0043-tuner-drone.md)): the string buttons under the tuner hold their pitch
+  as a soft triangle tone. Tap a string to hold it (`aria-pressed`, a sun-yellow fill), tap it again to let go, tap
+  another to switch. The pitch is the string in the chosen tuning at the A4 box's reference (400 to 480; outside that
+  there is no pitch), it fades in and out over 80 ms so it never clicks, it comes from the app-wide audio context
+  (`MetronomeEngine.setDrone`, `tuner/drone.ts`), changing the tuning lets go, and leaving the page stops it. Starting a
+  drone stops the tuner listening (the drone would be read as a note) and does not start it again. Not done: starting
+  to listen while a drone sounds does not stop the drone.
+
 Files: `apps/web/src/tuner/*` (`microphone.ts` is the shared microphone access, `pitch-stream.ts` the shared pitch
-pipeline, `use-tuner.ts` the tuner hook).
-Tests: `test/tuner.test.ts`, `test/use-tuner.test.ts`, `test/pitch-stream.test.ts`, `test/microphone.test.ts`,
-`e2e/tools.spec.ts` (fake mic playing 110 Hz).
+pipeline, `use-tuner.ts` the tuner hook, `drone.ts` the drone's voice, `notes.ts` the note maths and `droneHz`),
+`apps/web/src/metronome/engine.ts` (`setDrone`).
+Tests: `test/tuner.test.ts`, `test/drone.test.ts`, `test/tuner-drone.test.tsx`, `test/use-tuner.test.ts`,
+`test/pitch-stream.test.ts`, `test/microphone.test.ts`, `e2e/tools.spec.ts` (fake mic playing 110 Hz).

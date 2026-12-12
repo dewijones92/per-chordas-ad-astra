@@ -1,7 +1,8 @@
-import { useState } from 'react';
-import { hzToNote, nearestString, noteLabel, TUNINGS } from './notes.ts';
+import { useEffect, useState } from 'react';
+import { A4_MAX, A4_MIN, droneHz, hzToNote, nearestString, noteLabel, TUNINGS } from './notes.ts';
 import { useTuner } from './use-tuner.ts';
 import './tuner.css';
+import { useMetronome } from '../metronome/MetronomeProvider.tsx';
 import { strings, tips } from '../strings.ts';
 
 const IN_TUNE_CENTS = 5;
@@ -61,6 +62,43 @@ export function TunerPanel() {
   const reading = tuner.hz === null ? null : hzToNote(tuner.hz, a4);
   const string = tuner.hz === null || !tuning ? null : nearestString(tuner.hz, tuning, a4);
   const inTune = reading !== null && Math.abs(reading.cents) <= IN_TUNE_CENTS;
+  const { setDrone } = useMetronome();
+  const [droneIndex, setDroneIndex] = useState<number | null>(null);
+  const hz = tuning && droneIndex !== null ? droneHz(tuning, droneIndex, a4) : null;
+
+  useEffect(() => {
+    if (hz === null) return;
+    console.info('dewidebug tuner drone holding', { hz });
+    setDrone(hz);
+    return () => {
+      console.info('dewidebug tuner drone letting go', { hz });
+      setDrone(null);
+    };
+  }, [hz, setDrone]);
+
+  const holdString = (index: number, pressed: boolean) => {
+    if (pressed) {
+      console.info('dewidebug tuner drone tapped off', { index });
+      setDroneIndex(null);
+      return;
+    }
+    const wanted = tuning ? droneHz(tuning, index, a4) : null;
+    if (wanted === null) {
+      console.info('dewidebug tuner drone not started: no pitch for this string', {
+        index,
+        a4,
+        tuning: tuningId,
+      });
+      return;
+    }
+    if (tuner.listening) {
+      console.info('dewidebug tuner stops listening so the drone is not heard as a note', {
+        index,
+      });
+      tuner.stop();
+    }
+    setDroneIndex(index);
+  };
 
   return (
     <section className="tuner" aria-label={tips.tuner.panel}>
@@ -79,8 +117,9 @@ export function TunerPanel() {
           <input
             className="input mini"
             type="number"
-            min={400}
-            max={480}
+            min={A4_MIN}
+            max={A4_MAX}
+            data-testid="tuner-a4"
             value={a4}
             onChange={(e) => {
               setA4(Number(e.target.value) || 440);
@@ -121,7 +160,9 @@ export function TunerPanel() {
           className="input"
           value={tuningId}
           onChange={(e) => {
+            console.info('dewidebug tuner tuning changed, drone let go', { to: e.target.value });
             setTuningId(e.target.value);
+            setDroneIndex(null);
           }}
         >
           {TUNINGS.map((t) => (
@@ -132,14 +173,25 @@ export function TunerPanel() {
         </select>
       </label>
       <div className="strings" aria-label={tips.tuner.strings}>
-        {tuning?.strings.map((midi, i) => (
-          <span
-            key={midi * 10 + i}
-            className={`string${string?.index === i ? (Math.abs(string.cents) <= IN_TUNE_CENTS ? ' hit ok' : ' hit') : ''}`}
-          >
-            {noteLabel(midi)}
-          </span>
-        ))}
+        {tuning?.strings.map((midi, i) => {
+          const pressed = hz !== null && droneIndex === i;
+          return (
+            <button
+              type="button"
+              key={midi * 10 + i}
+              className={`string${string?.index === i ? (Math.abs(string.cents) <= IN_TUNE_CENTS ? ' hit ok' : ' hit') : ''}`}
+              aria-pressed={pressed}
+              title={tips.tuner.drone(noteLabel(midi))}
+              data-testid="tuner-string"
+              data-note={noteLabel(midi)}
+              onClick={() => {
+                holdString(i, pressed);
+              }}
+            >
+              {noteLabel(midi)}
+            </button>
+          );
+        })}
       </div>
     </section>
   );

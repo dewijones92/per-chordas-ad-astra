@@ -35,6 +35,7 @@ export interface MetronomeApi {
   unlockAudio: () => void;
   chime: () => void;
   playCountIn: (plan: CountInPlan) => Promise<CountInPlayback>;
+  setDrone: (hz: number | null) => void;
 }
 
 const MetronomeContext = createContext<MetronomeApi | null>(null);
@@ -236,6 +237,14 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
 
   const playCountIn = useCallback((plan: CountInPlan) => getEngine().countIn(plan), []);
 
+  const setDrone = useCallback((hz: number | null) => {
+    getEngine()
+      .setDrone(hz)
+      .catch((error: unknown) => {
+        console.error('dewidebug drone could not change', { hz, error: String(error) });
+      });
+  }, []);
+
   const value = useMemo<MetronomeApi>(
     () => ({
       settings,
@@ -249,8 +258,22 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
       unlockAudio,
       chime,
       playCountIn,
+      setDrone,
     }),
-    [settings, update, setBpm, running, toggle, tap, tick, played, unlockAudio, chime, playCountIn],
+    [
+      settings,
+      update,
+      setBpm,
+      running,
+      toggle,
+      tap,
+      tick,
+      played,
+      unlockAudio,
+      chime,
+      playCountIn,
+      setDrone,
+    ],
   );
   return <MetronomeContext value={value}>{children}</MetronomeContext>;
 }

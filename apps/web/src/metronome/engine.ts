@@ -2,6 +2,7 @@ import { playChime, playClick } from './click.ts';
 import { countInClicks, type CountInPlan, type CountInPlayback } from './count-in.ts';
 import { drumHits, hitSeconds } from '../drums/grooves.ts';
 import { playDrum } from '../drums/voices.ts';
+import { DRONE_RAMP_SECONDS, startDrone, type DroneVoice } from '../tuner/drone.ts';
 import { tickSounds, TickScheduler, type MetronomeSettings, type Tick } from './scheduler.ts';
 
 const LOOKAHEAD_SEC = 0.12;
@@ -18,6 +19,8 @@ export class MetronomeEngine {
   private voices = new Set<AudioScheduledSourceNode>();
   private drumStats = { hits: 0, silentTicks: 0 };
   private gapWasSilent = false;
+  private drone: DroneVoice | null = null;
+  private droneRequest = 0;
   volume = 0.8;
 
   get running(): boolean {
@@ -97,6 +100,53 @@ export class MetronomeEngine {
         console.info('dewidebug count-in cancelled', { clicks: nodes.length, cut });
       },
     };
+  }
+
+  async setDrone(hz: number | null): Promise<void> {
+    const request = ++this.droneRequest;
+    if (hz === null) {
+      this.releaseDrone('asked to stop');
+      return;
+    }
+    if (this.drone?.hz === hz) {
+      console.info('dewidebug drone already holding this pitch', { hz });
+      return;
+    }
+    await this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) throw new Error('the audio context is not available');
+    if (request !== this.droneRequest) {
+      console.info('dewidebug drone start overtaken, not sounding', {
+        hz,
+        request,
+        latest: this.droneRequest,
+      });
+      return;
+    }
+    this.releaseDrone('another pitch asked for');
+    const at = ctx.currentTime + START_DELAY_SEC;
+    this.drone = startDrone(ctx, ctx.destination, hz, at, this.volume);
+    console.info('dewidebug drone started', {
+      hz,
+      at: at.toFixed(3),
+      rampSeconds: DRONE_RAMP_SECONDS,
+      state: ctx.state,
+    });
+  }
+
+  private releaseDrone(why: string): void {
+    const ctx = this.ctx;
+    if (!this.drone || !ctx) {
+      console.info('dewidebug drone release: nothing was sounding', { why });
+      return;
+    }
+    const silentAt = this.drone.release(ctx.currentTime);
+    console.info('dewidebug drone released', {
+      hz: this.drone.hz,
+      why,
+      silentAt: silentAt.toFixed(3),
+    });
+    this.drone = null;
   }
 
   retune(settings: MetronomeSettings): void {

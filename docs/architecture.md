@@ -91,6 +91,7 @@ pushing → clean | push-failed`.
   Drawing on the falling notes (ADR 0027): `falling-marks.ts` (pure) turns a mark's written pitch and bar fraction into
   screen places and back, `FallingMarks.tsx` hosts the shared `AnnotationLayer` over the canvas; saved apart from the
   stave's drawings as `annotations/<file>.falling.json`.
-- `tuner/`, `looper/`, `practice/`, `library/`, `sync/`. `tuner/microphone.ts` is the one place a microphone is
+- `tuner/`, `looper/`, `practice/`, `library/`, `sync/`. `tuner/drone.ts` is the tuner drone's voice (ADR 0043),
+  played by `MetronomeEngine.setDrone` on the app-wide audio context; `tuner/microphone.ts` is the one place a microphone is
   opened (tuner, Wait for me and the looper's Record myself, ADR 0036); `looper/recording-audio.ts` (pure) turns a
   recording into a WAV, `looper/mic-recording.ts` wraps `MediaRecorder`, `looper/use-recorder.ts` is the state machine.

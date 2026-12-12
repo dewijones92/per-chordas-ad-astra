@@ -61,7 +61,16 @@
   padding: 4px 8px;
   border: 2px solid var(--ink);
   border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
   font-weight: 800;
+  cursor: pointer;
+}
+
+.string[aria-pressed='true'] {
+  background: var(--sun);
+  box-shadow: var(--pop);
 }
 
 .string.hit {
