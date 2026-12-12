@@ -1,4 +1,12 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RefObject } from 'react';
 import type { Tick } from '../src/metronome/scheduler.ts';
@@ -116,6 +124,7 @@ describe('the bars field on a page', () => {
     type(input, '');
     fireEvent.blur(input);
     expect(onSave).toHaveBeenCalledWith(null);
+    cleanup();
 
     const none = mount(null);
     type(none.input, '');
@@ -353,10 +362,11 @@ describe('useTurnByBars, the run fed from the metronome and the score', () => {
     metronome.tick = tickAt(0, 3);
     off.rerender({ enabled: false, pageBars: { '1': 1 }, pageCount: 3 });
     expect(turn).not.toHaveBeenCalled();
+    off.unmount();
 
-    const stopped = setup();
     metronome.running = false;
     metronome.tick = tickAt(0, 3);
+    const stopped = setup();
     stopped.rerender({ enabled: true, pageBars: { '1': 1 }, pageCount: 3 });
     expect(turn).not.toHaveBeenCalled();
   });

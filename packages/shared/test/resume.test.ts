@@ -506,6 +506,7 @@ describe('resumeChangesSince', () => {
       todayDone: { 'piece/a': { at } },
       sessionMinutes: { minutes: 5, at },
       sessionRounds: { on: true, at },
+      turnByBars: { a: { on: true, at } },
       nextTime: { 'a/a.pdf/b1': { text: 'left hand softer', label: '‘b1’ in a', at } },
       trouble: { 'a/a.mscz': { at, bars: { '1': { heat: 0.5, plays: 2 } } } },
       looped: { 'a/a.mscz': { [RIBBON]: span(3, at) } },
