@@ -9,6 +9,7 @@ import {
   mergeResume,
   pruneResumeForPiece,
   ResumeState,
+  resumeChangesSince,
   retireLooped,
   SESSION_MINUTES_DEFAULT,
   SortChoice,
@@ -25,6 +26,7 @@ export { emptyResume };
 const KEY = 'pcaa.resume.v2';
 const PERSON_KEY = 'pcaa.resume.person';
 const PUSH_DEBOUNCE_MS = 1000;
+const KEEPALIVE_BODY_LIMIT_BYTES = 60_000;
 const NO_TROUBLE: TroubleBars = {};
 const NO_LOOPED: LoopedSpans = {};
 
@@ -72,6 +74,8 @@ function writeLocal(state: ResumeState): void {
   }
 }
 
+let lastConfirmed: ResumeState | null = null;
+
 function cachedPerson(): string | null {
   try {
     return localStorage.getItem(PERSON_KEY);
@@ -90,6 +94,7 @@ function adoptPerson(res: Response): void {
       from: cached,
       to: person,
     });
+    lastConfirmed = null;
     writeLocal(emptyResume());
   }
   try {
@@ -110,7 +115,36 @@ function placeNotSent(error: unknown): void {
   saves.setPlaceError(error instanceof Error ? error.message : String(error));
 }
 
-async function push(keepalive: boolean): Promise<void> {
+const byteLength = (text: string): number => new TextEncoder().encode(text).length;
+
+function pushRequest(closing: boolean): { body: string; keepalive: boolean } {
+  const state = readResume();
+  const full = JSON.stringify(state);
+  if (!closing) return { body: full, keepalive: false };
+  const sparse =
+    lastConfirmed === null ? null : JSON.stringify(resumeChangesSince(lastConfirmed, state));
+  const body = sparse ?? full;
+  const fullBytes = byteLength(full);
+  const sentBytes = sparse === null ? fullBytes : byteLength(sparse);
+  const keepalive = sentBytes <= KEEPALIVE_BODY_LIMIT_BYTES;
+  const sends =
+    sparse === null
+      ? 'the whole state, the server has not answered yet'
+      : 'only what changed since the server last answered';
+  const decision = keepalive
+    ? 'with keepalive'
+    : 'without keepalive, still over the limit (best effort)';
+  console.info('dewidebug resume keepalive push', {
+    sends,
+    decision,
+    fullBytes,
+    sentBytes,
+    limitBytes: KEEPALIVE_BODY_LIMIT_BYTES,
+  });
+  return { body, keepalive };
+}
+
+async function push(closing: boolean): Promise<void> {
   if (IS_STATIC_MODE) {
     try {
       const merged = await staticStorage.mergeResumeState(readResume());
@@ -123,6 +157,7 @@ async function push(keepalive: boolean): Promise<void> {
   }
   try {
     const person = cachedPerson();
+    const request = pushRequest(closing);
     const res = await fetch('/api/resume', {
       method: 'PUT',
       credentials: 'same-origin',
@@ -131,8 +166,8 @@ async function push(keepalive: boolean): Promise<void> {
         'content-type': 'application/json',
         ...(person === null ? {} : { 'x-resume-person': person }),
       },
-      body: JSON.stringify(readResume()),
-      keepalive,
+      body: request.body,
+      keepalive: request.keepalive,
     });
     checkAuthResponse('/api/resume', res);
     if (res.status === 409) {
@@ -145,7 +180,10 @@ async function push(keepalive: boolean): Promise<void> {
     adoptPerson(res);
     saves.setPlaceError(null);
     const merged = ResumeState.safeParse(await res.json());
-    if (merged.success) writeLocal(mergeResume(readResume(), merged.data));
+    if (merged.success) {
+      writeLocal(mergeResume(readResume(), merged.data));
+      lastConfirmed = merged.data;
+    }
   } catch (error) {
     placeNotSent(error);
   }
@@ -209,7 +247,10 @@ export async function pullResume(timeoutMs = 1500): Promise<void> {
     if (!res.ok) throw new Error(`${String(res.status)} ${res.statusText}`);
     adoptPerson(res);
     const remote = ResumeState.safeParse(await res.json());
-    if (remote.success) writeLocal(mergeResume(readResume(), remote.data));
+    if (remote.success) {
+      writeLocal(mergeResume(readResume(), remote.data));
+      lastConfirmed = remote.data;
+    }
     console.info('dewidebug resume pulled from server', {
       lastPath: readResume().lastPath?.path ?? null,
     });

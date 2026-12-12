@@ -136,6 +136,46 @@ function newerOf<T extends { at: number }>(a: T | null, b: T | null): T | null {
   return b.at >= a.at ? b : a;
 }
 
+function changedEntries<T>(
+  before: Record<string, T>,
+  after: Record<string, T>,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(after).filter(([key, value]) => {
+      const prior = before[key];
+      return prior === undefined || JSON.stringify(prior) !== JSON.stringify(value);
+    }),
+  );
+}
+
+function changedValue<T>(before: T | null, after: T | null): T | null {
+  return JSON.stringify(before) === JSON.stringify(after) ? null : after;
+}
+
+export function resumeChangesSince(before: ResumeState, after: ResumeState): ResumeState {
+  return {
+    lastPath: changedValue(before.lastPath, after.lastPath),
+    scores: changedEntries(before.scores, after.scores),
+    pieceScore: changedEntries(before.pieceScore, after.pieceScore),
+    loopers: changedEntries(before.loopers, after.loopers),
+    timers: changedEntries(before.timers, after.timers),
+    opened: changedEntries(before.opened, after.opened),
+    zoom: changedEntries(before.zoom, after.zoom),
+    viewMode: changedValue(before.viewMode, after.viewMode),
+    librarySort: changedValue(before.librarySort, after.librarySort),
+    learnKey: changedValue(before.learnKey, after.learnKey),
+    scoreFocus: changedValue(before.scoreFocus, after.scoreFocus),
+    playAlong: changedEntries(before.playAlong, after.playAlong),
+    pieceView: changedEntries(before.pieceView, after.pieceView),
+    bitsTried: changedEntries(before.bitsTried, after.bitsTried),
+    todayDone: changedEntries(before.todayDone, after.todayDone),
+    sessionMinutes: changedValue(before.sessionMinutes, after.sessionMinutes),
+    trouble: changedEntries(before.trouble, after.trouble),
+    looped: changedEntries(before.looped, after.looped),
+    loopedGone: changedEntries(before.loopedGone, after.loopedGone),
+  };
+}
+
 export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
   const loopedGone = mergeLoopedGoneFiles(a.loopedGone, b.loopedGone);
   return {

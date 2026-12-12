@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Tests
@@ -1201,6 +1201,22 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   looper's speed just changed, the timer started and the track played past 0.8 s, loading `about:blank` leaves the
   server holding the looper's playhead (above 0.5 s) and the timer's time (a second or more). The e2e was red before
   the fix; the unit test was added with it.
+- Page close with a large resume state (12 Dec 2026; ADR 0010), written red first. `e2e/resume.spec.ts` (the same
+  page-close test) first seeds the server with 2,500 `opened` entries (about 100 KB, over Chrome's 64 KiB keepalive cap)
+  and then checks the looper's place and the timer still arrive; it was green alone and red in the full suite, where
+  every earlier test's pieces share one state, and red 2 of 2 with the seed before the fix. `apps/web/test/resume.test.ts`
+  ('when the page closes with a state too big for a keepalive request'): after pulling 2,500 entries the keepalive body
+  holds the writer's change and stays under 2,000 bytes, with keepalive (red at the body size: it was the whole state); a
+  second close-time push measures from what the server last answered, not from the first pull (red at the repeated
+  timer); a body still over the limit is sent without keepalive (red at the flag); a push that is not the page closing
+  still sends the whole state (passes before and after, guards the fix). `packages/shared/test/resume.test.ts`
+  ('resumeChangesSince'): nothing changed gives an empty state and an empty before gives the whole one (this also fails
+  when a field is added to the schema and not handled), only differing entries and single values are carried, looped and
+  retirement files go per file, nine scenarios (newer, older and same-stamp entries, dropped keys, cleared single values,
+  a moved and retired ribbon, a retirement on an unchanged file, a new and an empty file) merge to what the whole newer
+  state merges to, and 2,500 entries plus a timer and a looper give a body under 1,000 bytes without changing the inputs.
+  Not covered: Chrome's real refusal of an oversize keepalive body (jsdom has none; the e2e is what shows it), and a
+  push in flight when the page closes.
 - `apps/server/test/resume-store.test.ts` (`docs/features/resume.md`, ADR 0010): a half-written resume file and one of
   the wrong shape are moved aside whole as `resume.json.bad-<time>` before a merge saves over them, a person's own file
   keeps its own name aside and the owner's is left alone, an unreadable file is read as empty once with an error log (not

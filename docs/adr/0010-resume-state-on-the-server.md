@@ -2,7 +2,7 @@
 title: Keep "where you left off" on the Pi, git-ignored, merged newest-wins across devices
 status: accepted
 date: 2026-10-07
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 0010 · Resume state lives on the server, outside git
@@ -50,6 +50,25 @@ Writing positions into the data repo would mean a commit for every scroll.
   the red `Not saved`: nothing the person made is unsaved, the browser still holds the place. It is not run through
   `saves.track` because that would add a `Saving…` flash to every page turn and a red label for a background write. An
   expired sign-in keeps its own handling (`checkAuthResponse` marks it; the push does not also mark the place).
+- **The push at page close sends only what changed (12 Dec 2026).** The close-time push is `fetch` with `keepalive`, and
+  Chrome refuses a keepalive request whose body is over 64 KiB (a failed fetch, so nothing is sent and nothing is
+  logged by the page that is closing). It sent the whole state, so once a person's state had grown past that (opened,
+  scores, loopers, tried bits, loop ribbons for every piece ever), nothing written at page close reached the server, and
+  the looper's place and the timer above were lost again. The client now keeps `lastConfirmed`, the state the server last
+  answered with (the PUT's merged reply, or a pull), and a keepalive push sends `resumeChangesSince(lastConfirmed, local)`
+  from `packages/shared`: only the entries whose value differs, a single value (last path, view mode, library sort…) only
+  if it differs, and a whole looped or retired-ribbon file only if that file differs. This is safe because the server
+  merges: `PUT /api/resume` is `mergeResume(stored, incoming)`, which keeps every stored entry the body lacks, and a unit
+  test shows that merging the changes into the state they were taken from gives what merging the whole newer state gives
+  (for the looped files and their retirement notes too, so a moved ribbon stays moved). Nothing is lost if the server's
+  copy has moved on since `lastConfirmed`: the body carries everything local that differs from the older copy, and the
+  merge sorts it out by stamp. If the body is still over `KEEPALIVE_BODY_LIMIT_BYTES` (60,000, under the 64 KiB cap), it
+  is sent without keepalive, which is best effort (a closing page may drop it) but never refused outright. With nothing
+  confirmed yet (the start-up pull failed or timed out and no push has been answered) the whole state is sent, with the
+  same fallback. A debounced push, which a live page can finish, still sends the whole state. Every keepalive push logs
+  which it chose and the full and sent sizes. Rejected: raising the cap (it is the browser's), `navigator.sendBeacon`
+  (the same 64 KiB quota, and it cannot carry the `x-resume-person` header), and a diff held on the server (the server
+  already merges, so the client only has to send less).
 - A cleared timer is a stamped tombstone, so clearing on one device clears it everywhere. Nothing is
   written until something actually changes, so merely opening a piece never overwrites a newer spot from
   another device.

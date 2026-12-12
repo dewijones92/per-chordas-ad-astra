@@ -1,7 +1,7 @@
 ---
 title: Resume where you left off
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Resume where you left off
@@ -17,6 +17,14 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
   playing, and when the page closes). What the looper and the timer hold at that moment is written first and then
   pushed, whatever order they were mounted in (`onResumeFlush`; 11 Dec 2026, ADR
   [0010](../adr/0010-resume-state-on-the-server.md)); before, a closing page pushed the copy from before it.
+- **A big state still gets through at page close** (12 Dec 2026, ADR 0010). Chrome refuses a keepalive request over
+  64 KiB, and the close-time push used to send the whole state, so a person with years of pieces lost everything written
+  at close. It now sends only what changed since the server last answered (`resumeChangesSince` in
+  `packages/shared/src/resume.ts`; the server's merge keeps the rest). If even that is over 60,000 bytes it goes without
+  keepalive, which a closing page may drop. A push from a page that stays open sends the whole state as before. The
+  console line `dewidebug resume keepalive push` says which was sent, with both sizes. Known gap: with nothing confirmed
+  by the server yet (the start-up pull failed) the whole state is sent, so a very big state loses the close-time push
+  until one push or pull has been answered.
 - The practice timer: an unfinished session comes back **paused** at its time so far, so a closed laptop
   never logs hours you did not practise.
 
