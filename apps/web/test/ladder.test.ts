@@ -1,3 +1,4 @@
+import type { MetronomeSettings } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
 import { bpmForBar, defaultSettings } from '../src/metronome/scheduler.ts';
 import { ladderOwner, ladderSettings, ladderStart } from '../src/piece/ladder.ts';
@@ -9,7 +10,7 @@ const base = () => ({
   trainer: { enabled: false, stepBpm: 5, everyBars: 2, maxBpm: 160 },
 });
 
-const rungs = (settings: ReturnType<typeof base>, bars: number) =>
+const rungs = (settings: MetronomeSettings, bars: number) =>
   Array.from({ length: bars }, (_, bar) => bpmForBar(settings, bar));
 
 describe('where a tempo ladder starts', () => {
