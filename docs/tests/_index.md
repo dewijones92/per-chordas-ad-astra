@@ -307,10 +307,17 @@ Each heading is a suite; each bullet is something it covers.
 ### `apps/web/test/spot-ladder.test.tsx`
 
 - the Ladder control on a hard spot with the metronome mocked (12 Dec 2026, ADR 0044, red first: there was no button): offered on a hard spot only, asks the metronome for the start tempo, target and trainer step and bars, shows the tempo reached and a holding line at the target, stops with the same button, is not shown on a spot that is not the one climbing, offers to record only a tempo faster than the best and never by itself, records through the best route with ⏳ then ✅ and marks the spot tried, keeps the offer after a failed save, and says where a slower stop ended
+- the spot's own start that cannot get the sound going (12 Dec 2026, red first): one red alert line after that spot asked for the sound, none on a spot that did not ask, and none once the provider clears the error
 
 ### `apps/web/test/metronome-provider-ladder.test.tsx`
 
 - the real provider on the fake audio clock (12 Dec 2026, ADR 0044, red first: no `startLadder`): a ladder runs at its own start tempo with the saved settings, the browser's copy and the pushes untouched; it keeps its own settings when the saved ones are retuned; stopping remembers the tempo reached (mid-climb, at the target, before any tick); dismiss; a plain start afterwards clears it; a second ladder replaces the first
+
+### `apps/web/test/metronome-start-error.test.tsx`
+
+- a sound that cannot start says so (12 Dec 2026, ADR 0044, red first: the provider had no `startError` and the failure was only a `console.error`), with the real provider and the engine's `start` rejecting: no error before a start; the engine's reason is kept (an Error's message, or the text of anything else) and the metronome stays stopped; the next attempt clears it, and so does a start that works; a ladder that cannot start sets it and leaves no ladder behind
+- the metronome panel and its compact form (the piece page's dock) show one red alert line, `❌ Could not start the sound: <why>`, until the next attempt; two panels at once show it twice, from the one error the provider holds
+- the Ladder control's own line is in `spot-ladder.test.tsx` below
 
 ### `packages/shared/test/hard-spots.test.ts`
 

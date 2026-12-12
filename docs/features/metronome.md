@@ -19,6 +19,13 @@ updated: 2026-12-12
   builds the settings, `bpmForBar` does the stepping). `MetronomeProvider` runs those settings as an override that is
   never saved or pushed (`startLadder`, `ladder`, `dismissLadder`), keeps them when the saved ones are retuned meanwhile,
   and on stop remembers the tempo reached; a plain start clears it. See [score-annotation](score-annotation.md).
+- **A sound that cannot start says so** (12 Dec 2026, [ADR 0044](../adr/0044-tempo-ladder-for-hard-spots.md)). When the
+  browser refuses the audio (a blocked or busy device), Start used to do nothing and only the console knew. The provider
+  now holds one `startError` (the engine's reason) from a failed start of the metronome or of a ladder until the next
+  start attempt, and every Start shows it as one red line, `❌ Could not start the sound: <why>`: the Metronome page's
+  panel, its compact form in the piece page's dock, and the hard spot's 🪜 Ladder (only on the spot that asked, so
+  four spots do not repeat it). The tuner drone's `❌ Could not play the note` is the precedent. A start by the `M` key
+  with none of those on screen shows nothing.
 - **Speed trainer**: +N bpm every M bars up to a ceiling, applied from the bar it changes on. Its three numbers have
   limits in one place, `packages/shared/src/prefs.ts`: +1 to 40 bpm, every 1 to 64 bars, a ceiling of 20 to 400 bpm
   (11 Dec 2026). The step and bars boxes are the shared `CountInput` (a typed number is pulled into the range, an emptied

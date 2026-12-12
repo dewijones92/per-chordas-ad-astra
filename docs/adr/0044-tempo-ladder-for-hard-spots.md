@@ -50,6 +50,18 @@ below is Claude's, not Dewi's.
    gentler or longer ladder changes the speed trainer's step and bars on the Metronome page; the ladder has no
    settings of its own.
 
+## Update, 12 Dec 2026: a start that fails is shown
+
+A start the browser refuses (the audio context cannot resume, a device is busy) used to be a `console.error` and a
+fall back to stopped, so Start simply did nothing, for the metronome and for a ladder alike. `MetronomeProvider` now holds
+one `startError` (the reason, an Error's message or the text of whatever was thrown), set when `engine.start` rejects in
+`toggle` or `startLadder` and cleared by the next attempt of either; it is not cleared by a stop. Each place Start
+lives reads it and shows `strings.metronome.startFailed` as one red alert line through the shared `StartError`: the
+metronome panel (the Metronome page and its compact form in the piece page's dock) and the hard spot's Ladder. The
+Ladder shows it only on the spot whose button asked, so several spots do not repeat one line in the single-line jump
+bar. This was decided by Claude under Dewi's standing instruction (12 Dec 2026) to use sensible defaults. Not covered: a
+start by the `M` key or Space with no panel or ladder on screen shows nothing.
+
 ## Consequences
 
 - The ladder shares the app-wide metronome: starting it stops a metronome that was running, as a start on the
