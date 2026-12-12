@@ -31,6 +31,7 @@ const piece = (id: string, over: Partial<TodayPiece> = {}): TodayPiece =>
     bestBpm: null,
     bits: [],
     spots: [],
+    tags: [],
     ...over,
   }) as TodayPiece;
 
@@ -288,6 +289,100 @@ describe('rankToday: done for today and nothing to say', () => {
 
   it('returns nothing for an empty library', () => {
     expect(rankToday(facts(), stamps(), stamps(), NOW)).toEqual([]);
+  });
+});
+
+describe('rankToday: warm-up first', () => {
+  const warm = (id: string, over: Partial<TodayPiece> = {}) =>
+    piece(id, { title: id, tags: ['Warm-up'], ...over });
+  const many = (id: string) => piece(id, { bits: [bit('1', 0.1), bit('2', 0.2)] });
+
+  it('puts a piece tagged warm-up before a ranked item that scores far higher', () => {
+    const f = facts(many('urgent'), warm('Scales'));
+    const out = rankToday(f, stamps(), stamps(), NOW);
+    expect(ids(out)).toEqual(['Scales', '1', '2']);
+    expect(out.map((s) => s.warmUp)).toEqual([true, false, false]);
+  });
+
+  it('lists a warm-up piece that is neither pinned nor has a bit, as a whole-piece item', () => {
+    const out = rankToday(facts(warm('Scales')), stamps(), stamps(), NOW);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ key: pieceKey('Scales'), pieceId: 'Scales', bit: null });
+    expect(suggestionHref(out[0]!)).toBe('/piece/Scales');
+  });
+
+  it('accepts the warmup spelling and any case, and ignores a lookalike tag', () => {
+    const f = facts(
+      piece('a', { tags: ['WARMUP'], title: 'Alpha' }),
+      piece('b', { tags: ['warm-ups'], title: 'Beta' }),
+      piece('c', { tags: ['wArM-uP'], title: 'Gamma' }),
+    );
+    expect(ids(rankToday(f, stamps(), stamps(), NOW))).toEqual(['a', 'c']);
+  });
+
+  it('does not count warm-ups against the limit', () => {
+    const f = facts(
+      warm('w1'),
+      warm('w2'),
+      warm('w3'),
+      many('a'),
+      many('b'),
+      many('c'),
+      many('d'),
+    );
+    const out = rankToday(f, stamps(), stamps(), NOW);
+    expect(out.filter((s) => s.warmUp)).toHaveLength(3);
+    expect(out.filter((s) => !s.warmUp)).toHaveLength(TODAY_LIMIT);
+    expect(out).toHaveLength(3 + TODAY_LIMIT);
+    expect(out.slice(0, 3).every((s) => s.warmUp)).toBe(true);
+  });
+
+  it('orders warm-ups by their own title, whatever their order in the facts', () => {
+    const f = facts(
+      warm('z', { title: 'Zigzag' }),
+      warm('a', { title: 'Arpeggios' }),
+      warm('m', { title: 'Major scales' }),
+    );
+    expect(ids(rankToday(f, stamps(), stamps(), NOW))).toEqual(['a', 'm', 'z']);
+  });
+
+  it('hides a warm-up marked done today and shows it again tomorrow', () => {
+    const f = facts(warm('Scales'), warm('Chords'));
+    const doneToday = stamps({ [pieceKey('Scales')]: new Date(2026, 10, 4, 8, 0).getTime() });
+    expect(ids(rankToday(f, stamps(), doneToday, NOW))).toEqual(['Chords']);
+    const yesterday = stamps({ [pieceKey('Scales')]: new Date(2026, 10, 3, 23, 0).getTime() });
+    expect(ids(rankToday(f, stamps(), yesterday, NOW))).toEqual(['Chords', 'Scales']);
+  });
+
+  it('lists a pinned warm-up once, as a warm-up, and not again as a pinned piece', () => {
+    const f = facts(warm('Scales', { pinned: true, lastPractisedAt: daysAgo(9) }));
+    const out = rankToday(f, stamps(), stamps(), NOW);
+    expect(out).toHaveLength(1);
+    expect(out[0]?.warmUp).toBe(true);
+  });
+
+  it('still ranks the warm-up piece’s own hard bit with the rest', () => {
+    const f = facts(warm('Scales', { bits: [bit('run', 0.3)] }));
+    const out = rankToday(f, stamps(), stamps(), NOW);
+    expect(ids(out)).toEqual(['Scales', 'run']);
+    expect(out.map((s) => s.warmUp)).toEqual([true, false]);
+  });
+
+  it('says what the warm-up is and when it was last practised', () => {
+    const never = rankToday(facts(warm('Scales')), stamps(), stamps(), NOW)[0]!;
+    expect(describeSuggestion(never, NOW)).toBe('🎼 Scales: not practised yet');
+    const lately = rankToday(
+      facts(warm('Scales', { lastPractisedAt: daysAgo(2) })),
+      stamps(),
+      stamps(),
+      NOW,
+    )[0]!;
+    expect(describeSuggestion(lately, NOW)).toBe('🎼 Scales: last practised 2 days ago');
+  });
+
+  it('leaves an ordinary ranking exactly as it was when nothing is tagged', () => {
+    const f = facts(many('a'), many('b'));
+    expect(rankToday(f, stamps(), stamps(), NOW).every((s) => !s.warmUp)).toBe(true);
   });
 });
 

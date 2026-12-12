@@ -1530,6 +1530,29 @@ describe('DataRepo practise-today facts', () => {
     expect(hers.pieces[0]?.bits[0]?.bestHand).not.toHaveProperty('right');
   });
 
+  it('lists a piece tagged warm-up even when it is not pinned and has no bit, with its tags', async () => {
+    await repo.createPiece({ title: 'Plain' });
+    await repo.createPiece({ title: 'Scales', tags: ['Warm-Up', 'technique'] });
+    await repo.createPiece({ title: 'Arpeggios', tags: ['warmup'] });
+    await repo.createPiece({ title: 'Cool down', tags: ['warm-ups'] });
+
+    const facts = await repo.getTodayFacts(dewi);
+    expect(facts.pieces.map((p) => p.title).sort()).toEqual(['Arpeggios', 'Scales']);
+    const scales = facts.pieces.find((p) => p.title === 'Scales');
+    expect(scales).toMatchObject({ pinned: false, bits: [], spots: [] });
+    expect(scales?.tags).toEqual(['Warm-Up', 'technique']);
+    expect((await repo.getTodayFacts(wife)).pieces.map((p) => p.title).sort()).toEqual([
+      'Arpeggios',
+      'Scales',
+    ]);
+  });
+
+  it('carries the tags of a piece that is listed for another reason', async () => {
+    const vals = await repo.createPiece({ title: 'Gran Vals', tags: ['waltz'] });
+    await repo.updatePiece(vals.id, { pinned: true });
+    expect((await repo.getTodayFacts(dewi)).pieces[0]?.tags).toEqual(['waltz']);
+  });
+
   it('is empty for an empty library', async () => {
     expect(await repo.getTodayFacts(dewi)).toEqual({ pieces: [] });
   });

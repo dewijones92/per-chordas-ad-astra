@@ -14,6 +14,7 @@ const facts: TodayFacts = {
       bestBpm: null,
       bits: [{ file: 'a.mscz', id: 'run', name: 'Run', fromBar: 1, toBar: 4, bestSpeed: 0.3 }],
       spots: [],
+      tags: [],
     },
   ],
 } as unknown as TodayFacts;
