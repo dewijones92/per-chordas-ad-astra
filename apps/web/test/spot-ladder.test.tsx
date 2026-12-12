@@ -23,6 +23,7 @@ const metronome = vi.hoisted(() => ({
   running: false,
   tick: null as { bpm: number } | null,
   ladder: null as Held | null,
+  startError: null as string | null,
   startLadder: vi.fn(),
   dismissLadder: vi.fn(),
   toggle: vi.fn(),
@@ -44,6 +45,7 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
     running: metronome.running,
     tick: metronome.tick,
     ladder: metronome.ladder,
+    startError: metronome.startError,
     startLadder: metronome.startLadder,
     dismissLadder: metronome.dismissLadder,
     toggle: metronome.toggle,
@@ -72,9 +74,11 @@ const piece = Piece.parse({
   updatedAt: '2026-10-07T12:00:00.000Z',
 });
 
-const mount = (mark: Bookmark = spotMark, onPiece = vi.fn()) => {
-  render(<SpotControls piece={piece} mark={mark} tempo={100} onJump={vi.fn()} onPiece={onPiece} />);
-};
+const spotControls = (mark: Bookmark = spotMark, onPiece = vi.fn()) => (
+  <SpotControls piece={piece} mark={mark} tempo={100} onJump={vi.fn()} onPiece={onPiece} />
+);
+const mount = (mark: Bookmark = spotMark, onPiece = vi.fn()) =>
+  render(spotControls(mark, onPiece));
 
 const stoppedAt = (bpm: number, owner = 'etude/m1'): Held => ({
   owner,
@@ -97,6 +101,7 @@ describe('🪜 the tempo ladder on a hard spot', () => {
     metronome.running = false;
     metronome.tick = null;
     metronome.ladder = null;
+    metronome.startError = null;
     localStorage.clear();
   });
   afterEach(() => {
@@ -246,5 +251,38 @@ describe('🪜 the tempo ladder on a hard spot', () => {
 
     expect(screen.queryByTestId('spot-ladder-record')).not.toBeInTheDocument();
     expect(screen.queryByTestId('spot-ladder-stopped')).not.toBeInTheDocument();
+  });
+
+  it('shows one red line, from the spot’s own start, when the sound cannot start', () => {
+    metronome.startError = 'The audio device is busy';
+    mount();
+    expect(screen.queryByTestId('spot-ladder-error')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByTestId('spot-ladder'));
+
+    const line = screen.getByTestId('spot-ladder-error');
+    expect(line).toHaveTextContent(strings.metronome.startFailed('The audio device is busy'));
+    expect(line).toHaveAttribute('role', 'alert');
+    expect(line).toHaveClass('error');
+    expect(screen.getAllByTestId('spot-ladder-error')).toHaveLength(1);
+  });
+
+  it('shows no line on a spot that did not ask for the sound', () => {
+    metronome.startError = 'The audio device is busy';
+    mount();
+
+    expect(screen.queryByTestId('spot-ladder-error')).not.toBeInTheDocument();
+  });
+
+  it('shows no line once the error is cleared by the next start attempt', () => {
+    metronome.startError = 'The audio device is busy';
+    const view = mount();
+    fireEvent.click(screen.getByTestId('spot-ladder'));
+    expect(screen.getByTestId('spot-ladder-error')).toBeInTheDocument();
+
+    metronome.startError = null;
+    view.rerender(spotControls());
+
+    expect(screen.queryByTestId('spot-ladder-error')).not.toBeInTheDocument();
   });
 });
