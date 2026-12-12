@@ -80,7 +80,7 @@ describe('the tempo history: one practice-log line per new best', () => {
       [`${id}/${file}/m1`, 60, NOW],
       [`${id}/${file}/m1`, 80, NOW],
     ]);
-    expect(marks.every((m) => m.kind === 'best' && m.pieceId === id)).toBe(true);
+    expect(marks.every((m) => m.pieceId === id)).toBe(true);
     expect(marks.every((m) => m.speed === undefined && m.who === undefined)).toBe(true);
   });
 

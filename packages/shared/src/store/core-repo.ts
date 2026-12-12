@@ -55,13 +55,7 @@ import {
 } from '../schemas.ts';
 import { safeFileName, uniqueSlug } from '../slug.ts';
 import { applySourceEdit, formatStars } from '../source.ts';
-import {
-  bitKey,
-  isWarmUp,
-  type TodayFacts,
-  type TodayPiece,
-  type TodaySpot,
-} from '../today.ts';
+import { bitKey, isWarmUp, type TodayFacts, type TodayPiece, type TodaySpot } from '../today.ts';
 import {
   FRESH,
   NOOP_CHANGES,

@@ -325,9 +325,7 @@ export function createApp(deps: AppDeps): Hono {
 
   api.get('/bests', async (c) => {
     const pieceId = c.req.query('pieceId');
-    return c.json(
-      await repo.listBests(pieceId ? { pieceId: Slug.parse(pieceId) } : {}, person(c)),
-    );
+    return c.json(await repo.listBests(pieceId ? { pieceId: Slug.parse(pieceId) } : {}, person(c)));
   });
 
   api.get('/resume', async (c) => c.json(await deps.resume.get(person(c))));

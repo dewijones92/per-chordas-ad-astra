@@ -47,9 +47,7 @@ describe('the bar maths of turning by bars', () => {
   });
 
   it('stops at the first page with no bars set, since it cannot know when to turn after it', () => {
-    expect(pageEnds({ '1': 2, '3': 2 }, 1, 4, 4)).toEqual([
-      { page: 1, firstBeat: 0, lastBeat: 7 },
-    ]);
+    expect(pageEnds({ '1': 2, '3': 2 }, 1, 4, 4)).toEqual([{ page: 1, firstBeat: 0, lastBeat: 7 }]);
     expect(pageEnds({ '2': 2 }, 1, 3, 4)).toEqual([]);
     expect(pageEnds({}, 1, 3, 4)).toEqual([]);
     expect(pageEnds({ '1': 2 }, 1, 0, 4)).toEqual([]);
