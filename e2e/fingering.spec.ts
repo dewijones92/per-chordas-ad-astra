@@ -6,8 +6,15 @@ import {
   zipScore,
 } from '../packages/fixtures/src/index.ts';
 import { Fingering } from '../packages/shared/src/index.ts';
-import { expect, test, type Page } from '@playwright/test';
-import { createPiece, eventuallyInRemote, remoteFile, remoteLog } from './support/helpers.ts';
+import { expect, test } from '@playwright/test';
+import {
+  clickNote,
+  createPiece,
+  eventuallyInRemote,
+  remoteFile,
+  remoteLog,
+  settledBox,
+} from './support/helpers.ts';
 import { strings, tips, units } from '../apps/web/src/strings.ts';
 
 const waltzXml = () => ({
@@ -15,37 +22,6 @@ const waltzXml = () => ({
   mimeType: 'application/xml',
   buffer: Buffer.from(makeMusicXml(PIANO_WALTZ)),
 });
-
-async function settledBox(page: Page) {
-  const canvas = page.getByTestId('playalong-canvas');
-  if ((await page.getByTestId('notation-frame').count()) > 0)
-    await expect(page.locator('[data-testid="notation-frame"] svg').first()).toBeVisible();
-  let last = JSON.stringify(await canvas.boundingBox());
-  await expect
-    .poll(async () => {
-      await page.waitForTimeout(300);
-      const now = JSON.stringify(await canvas.boundingBox());
-      const same = now === last;
-      last = now;
-      return same;
-    })
-    .toBe(true);
-  return canvas.boundingBox();
-}
-
-async function clickNote(page: Page, pitch: number): Promise<void> {
-  await settledBox(page);
-  const canvas = page.getByTestId('playalong-canvas');
-  const blocks = (await canvas.getAttribute('data-blocks')) ?? '';
-  const hit = blocks
-    .split(' ')
-    .map((b) => b.split(':').map(Number))
-    .find(([p]) => p === pitch);
-  if (!hit) throw new Error(`no block for ${String(pitch)} in "${blocks}"`);
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error('no canvas');
-  await page.mouse.click(box.x + (hit[1] ?? 0), box.y + (hit[2] ?? 0));
-}
 
 test('click a falling note and press a number to finger it; the finger is saved, shared and cleared', async ({
   page,

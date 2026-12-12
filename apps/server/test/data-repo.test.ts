@@ -1445,6 +1445,172 @@ describe('DataRepo fingering', () => {
   });
 });
 
+describe('DataRepo hand moves', () => {
+  let cleanup: () => Promise<void>;
+  let changes: RecordingChanges;
+  let repo: DataRepo;
+  const zip = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]);
+
+  beforeEach(async () => {
+    let dir: string;
+    ({ path: dir, cleanup } = await tempDir());
+    changes = new RecordingChanges();
+    repo = new DataRepo({ dir, changes, log: silentLog });
+  });
+  afterEach(async () => cleanup());
+
+  it('starts with no hand moves, for every piece', async () => {
+    const piece = await repo.createPiece({ title: 'Nocturne' });
+    expect(await repo.getHands(piece.id)).toEqual({ files: {} });
+  });
+
+  it('keeps one hand per written note per music file, and says which note in the commit', async () => {
+    const piece = await repo.createPiece({ title: 'Nocturne' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    const b = await repo.addMusic(piece.id, 'b.mscz', new Blob([zip]));
+    const first = await repo.putHands(piece.id, a.file, {
+      notes: [{ note: 's0m4t9600p70', hand: 'left' }],
+      label: 'B♭4 in bar 5',
+    });
+    expect(first).toEqual({ notes: { s0m4t9600p70: 'left' } });
+    expect(changes.descriptions.at(-1)).toBe("Left hand for B♭4 in bar 5 of 'Nocturne' (a.mscz)");
+    await repo.putHands(piece.id, b.file, {
+      notes: [{ note: 's0m0t0p60', hand: 'right' }],
+      label: 'C4 in bar 1',
+    });
+    expect(changes.descriptions.at(-1)).toBe("Right hand for C4 in bar 1 of 'Nocturne' (b.mscz)");
+    expect(await repo.getHands(piece.id)).toEqual({
+      files: { 'a.mscz': { s0m4t9600p70: 'left' }, 'b.mscz': { s0m0t0p60: 'right' } },
+    });
+  });
+
+  it('moves a whole chord in one request and one commit, never the whole document', async () => {
+    const piece = await repo.createPiece({ title: 'Nocturne' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putHands(piece.id, a.file, {
+      notes: [{ note: 's0m0t0p36', hand: 'left' }],
+      label: 'C2 in bar 1',
+    });
+    const before = changes.descriptions.length;
+    const saved = await repo.putHands(piece.id, a.file, {
+      notes: [
+        { note: 's0m1t480p60', hand: 'right' },
+        { note: 's0m1t480p64', hand: 'right' },
+        { note: 's0m1t480p67', hand: 'right' },
+      ],
+      label: 'C4 in bar 2 and 2 more',
+    });
+    expect(saved).toEqual({
+      notes: {
+        s0m0t0p36: 'left',
+        s0m1t480p60: 'right',
+        s0m1t480p64: 'right',
+        s0m1t480p67: 'right',
+      },
+    });
+    expect(changes.descriptions.length - before).toBe(1);
+    expect(changes.descriptions.at(-1)).toBe(
+      "Right hand for C4 in bar 2 and 2 more of 'Nocturne' (a.mscz)",
+    );
+  });
+
+  it('clears a note or a chord with null, says so in the commit, and drops the file when it is empty', async () => {
+    const piece = await repo.createPiece({ title: 'Nocturne' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putHands(piece.id, a.file, {
+      notes: [
+        { note: 's0m0t0p60', hand: 'left' },
+        { note: 's0m0t0p64', hand: 'left' },
+      ],
+      label: 'C4 in bar 1 and 1 more',
+    });
+    const one = await repo.putHands(piece.id, a.file, {
+      notes: [{ note: 's0m0t0p60', hand: null }],
+      label: 'C4 in bar 1',
+    });
+    expect(one).toEqual({ notes: { s0m0t0p64: 'left' } });
+    expect(changes.descriptions.at(-1)).toBe("Auto hand for C4 in bar 1 of 'Nocturne' (a.mscz)");
+    const none = await repo.putHands(piece.id, a.file, {
+      notes: [{ note: 's0m0t0p64', hand: null }],
+      label: 'E4 in bar 1',
+    });
+    expect(none).toEqual({ notes: {} });
+    expect(await repo.getHands(piece.id)).toEqual({ files: {} });
+  });
+
+  it('writes and commits nothing when the hand is already what was asked', async () => {
+    const piece = await repo.createPiece({ title: 'Nocturne' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putHands(piece.id, a.file, {
+      notes: [{ note: 's0m0t0p60', hand: 'left' }],
+      label: 'C4 in bar 1',
+    });
+    const before = changes.descriptions.length;
+    const again = await repo.putHands(piece.id, a.file, {
+      notes: [
+        { note: 's0m0t0p60', hand: 'left' },
+        { note: 's0m0t0p99', hand: null },
+      ],
+      label: 'C4 in bar 1',
+    });
+    expect(again).toEqual({ notes: { s0m0t0p60: 'left' } });
+    expect(changes.descriptions.length).toBe(before);
+  });
+
+  it('refuses a hand for an unknown file, a made-up note key, a hand that is not right or left, or nothing', async () => {
+    const piece = await repo.createPiece({ title: 'X' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    const one = (note: string, hand: string) => ({
+      notes: [{ note, hand }],
+      label: 'C4',
+    });
+    await expect(
+      repo.putHands(piece.id, file('ghost.mscz'), one('s0m0t0p60', 'left')),
+    ).rejects.toThrow(/Unknown music file/);
+    await expect(repo.putHands(piece.id, a.file, one('../evil', 'left'))).rejects.toThrow();
+    await expect(repo.putHands(piece.id, a.file, one('s0m0t0p60', 'both'))).rejects.toThrow();
+    await expect(repo.putHands(piece.id, a.file, { notes: [], label: 'C4' })).rejects.toThrow();
+  });
+
+  it('does not touch the fingering, and the fingering does not touch the hands', async () => {
+    const piece = await repo.createPiece({ title: 'X' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.putFinger(piece.id, a.file, { note: 's0m0t0p60', finger: '1', label: 'C4' });
+    await repo.putHands(piece.id, a.file, {
+      notes: [{ note: 's0m0t0p60', hand: 'left' }],
+      label: 'C4',
+    });
+    await repo.putFinger(piece.id, a.file, { note: 's0m0t0p60', finger: null, label: 'C4' });
+    expect(await repo.getHands(piece.id)).toEqual({
+      files: { 'a.mscz': { s0m0t0p60: 'left' } },
+    });
+    expect((await repo.getFingering(piece.id)).files).toEqual({});
+  });
+
+  it('drops a music file’s hand moves when the file is removed, and only that file’s', async () => {
+    const piece = await repo.createPiece({ title: 'Y' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    const b = await repo.addMusic(piece.id, 'b.mscz', new Blob([zip]));
+    for (const m of [a, b])
+      await repo.putHands(piece.id, m.file, {
+        notes: [{ note: 's0m0t0p60', hand: 'left' }],
+        label: 'C4',
+      });
+    await repo.removeFile(piece.id, a.file);
+    expect((await repo.getHands(piece.id)).files).toEqual({
+      'b.mscz': { s0m0t0p60: 'left' },
+    });
+  });
+
+  it('leaves no hands file behind when a file with no hand moves is removed', async () => {
+    const piece = await repo.createPiece({ title: 'Z' });
+    const a = await repo.addMusic(piece.id, 'a.mscz', new Blob([zip]));
+    await repo.removeFile(piece.id, a.file);
+    expect(await repo.getHands(piece.id)).toEqual({ files: {} });
+    expect(await readdir(repo.path('pieces', piece.id))).not.toContain('hands.json');
+  });
+});
+
 describe('DataRepo practise-today facts', () => {
   let cleanup: () => Promise<void>;
   let repo: DataRepo;

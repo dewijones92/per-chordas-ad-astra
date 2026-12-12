@@ -177,6 +177,22 @@ describe('static backend', () => {
     });
     expect(finger.notes['s0m1t0p60']).toBe('1');
 
+    expect(await api.getHands(created.id)).toEqual({ files: {} });
+    const moved = await api.putHands(created.id, music.file, {
+      notes: [
+        { note: 's0m1t0p60', hand: 'left' },
+        { note: 's0m1t0p64', hand: 'left' },
+      ],
+      label: 'C4 in bar 2 and 1 more',
+    });
+    expect(moved.notes).toEqual({ s0m1t0p60: 'left', s0m1t0p64: 'left' });
+    const cleared = await api.putHands(created.id, music.file, {
+      notes: [{ note: 's0m1t0p60', hand: null }],
+      label: 'C4 in bar 2',
+    });
+    expect(cleared.notes).toEqual({ s0m1t0p64: 'left' });
+    expect((await api.getHands(created.id)).files[music.file]).toEqual({ s0m1t0p64: 'left' });
+
     const bits = await api.putHardBits(created.id, music.file, [
       { id: 'hb1', name: 'Trill', from: 0, to: 1, fromBar: 1, toBar: 1, bestSpeed: 0.7 },
     ]);
