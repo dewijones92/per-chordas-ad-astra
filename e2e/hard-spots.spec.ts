@@ -153,3 +153,136 @@ test('giving a bookmark a target tempo and recording a best never resizes the pa
   await expect(page.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 70, 100));
   expect(await measure()).toEqual(before);
 });
+
+interface StoredMetronome {
+  bpm: number;
+  beatsPerBar: number;
+  subdivision: number;
+  accentFirstBeat: boolean;
+  trainer: { enabled: boolean; stepBpm: number; everyBars: number; maxBpm: number };
+  sound: string;
+  groove: string;
+  gap: { enabled: boolean; play: number; mute: number };
+}
+
+const SHORT_BARS: StoredMetronome = {
+  bpm: 80,
+  beatsPerBar: 1,
+  subdivision: 1,
+  accentFirstBeat: true,
+  trainer: { enabled: false, stepBpm: 10, everyBars: 1, maxBpm: 160 },
+  sound: 'click',
+  groove: 'rock',
+  gap: { enabled: false, play: 2, mute: 2 },
+};
+
+async function storedMetronome(page: Page): Promise<StoredMetronome | null> {
+  const response = await page.request.get('/api/settings');
+  const file = (await response.json()) as { metronome?: StoredMetronome } | null;
+  return file?.metronome ?? null;
+}
+
+async function putMetronome(page: Page, settings: StoredMetronome): Promise<void> {
+  const saved = await page.request.put('/api/settings/metronome', {
+    data: { settings, at: Date.now() },
+  });
+  expect(saved.status()).toBe(200);
+}
+
+test('a tempo ladder on a hard spot climbs from ten under the best to the target, and stopping it offers to record the tempo it reached', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Ladder Etude');
+  await expect(page.locator('.page')).toHaveCount(3);
+  await bookmarkOnPageThree(page, id, 'ladder-etude.pdf');
+  const route = (leaf: string) => `/api/pieces/${id}/bookmarks/m1/${leaf}`;
+  expect((await page.request.put(route('target'), { data: { targetBpm: 100 } })).status()).toBe(
+    200,
+  );
+  expect((await page.request.put(route('best'), { data: { bpm: 80 } })).status()).toBe(200);
+  const original = await storedMetronome(page);
+  await putMetronome(page, SHORT_BARS);
+
+  try {
+    await page.goto(`/piece/${id}`);
+    const spot = page.getByTestId('hard-spot');
+    await expect(spot.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 80, 100));
+    await expect(spot.getByTestId('spot-ladder-record')).toHaveCount(0);
+
+    const ladder = spot.getByTestId('spot-ladder');
+    await expect(ladder).toHaveText(strings.piece.ladder);
+    await expect(ladder).toHaveAttribute('aria-pressed', 'false');
+    await ladder.click();
+    await expect(ladder).toHaveText(strings.piece.ladderStop);
+    await expect(ladder).toHaveAttribute('aria-pressed', 'true');
+
+    const now = spot.getByTestId('spot-ladder-now');
+    await expect(now).toHaveAttribute('data-bpm', '70');
+    await expect(now).toHaveText(strings.piece.ladderNow(70, 100));
+    await expect
+      .poll(async () => Number(await now.getAttribute('data-bpm')), { timeout: 15_000 })
+      .toBeGreaterThanOrEqual(80);
+    expect(await storedMetronome(page)).toMatchObject({
+      bpm: 80,
+      trainer: { enabled: false },
+    });
+
+    await ladder.click();
+    await expect(ladder).toHaveText(strings.piece.ladder);
+    const record = spot.getByTestId('spot-ladder-record');
+    await expect(record).toHaveText(/^🏆 Record \d+ bpm as best$/);
+    const reached = Number(/\d+/.exec(await record.innerText())?.[0]);
+    expect([80, 90, 100]).toContain(reached);
+    await expect(record).toHaveText(strings.piece.ladderRecord(reached));
+    await expect(spot.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 80, 100));
+    await expect(spot.getByTestId('spot-status')).toHaveCount(0);
+
+    await record.click();
+    await expect(spot.getByTestId('spot-chip')).toHaveText(
+      strings.piece.spotChip(NAME, reached, 100),
+    );
+    await expect(spot.getByTestId('spot-status')).toHaveText(strings.piece.spotSaved(NAME));
+    await expect(record).toHaveCount(0);
+    await eventuallyInRemote('pieces/ladder-etude/piece.json', (t) =>
+      new RegExp(`"bestBpm":\\s*${String(reached)}\\b`).test(t),
+    );
+    expect(await storedMetronome(page)).toMatchObject({ bpm: 80, trainer: { enabled: false } });
+  } finally {
+    await putMetronome(page, original ?? { ...SHORT_BARS, beatsPerBar: 4 });
+  }
+});
+
+test('a tempo ladder stopped no faster than the best says so and offers nothing to record', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Ladder Slow');
+  await expect(page.locator('.page')).toHaveCount(3);
+  await bookmarkOnPageThree(page, id, 'ladder-slow.pdf');
+  const route = (leaf: string) => `/api/pieces/${id}/bookmarks/m1/${leaf}`;
+  expect((await page.request.put(route('target'), { data: { targetBpm: 100 } })).status()).toBe(
+    200,
+  );
+  expect((await page.request.put(route('best'), { data: { bpm: 95 } })).status()).toBe(200);
+  const original = await storedMetronome(page);
+  await putMetronome(page, {
+    ...SHORT_BARS,
+    trainer: { ...SHORT_BARS.trainer, everyBars: 64 },
+  });
+
+  try {
+    await page.goto(`/piece/${id}`);
+    const spot = page.getByTestId('hard-spot');
+    const ladder = spot.getByTestId('spot-ladder');
+    await ladder.click();
+    await expect(spot.getByTestId('spot-ladder-now')).toHaveAttribute('data-bpm', '85');
+    await ladder.click();
+
+    await expect(spot.getByTestId('spot-ladder-stopped')).toHaveText(
+      strings.piece.ladderStopped(85, 95),
+    );
+    await expect(spot.getByTestId('spot-ladder-record')).toHaveCount(0);
+    await expect(spot.getByTestId('spot-chip')).toHaveText(strings.piece.spotChip(NAME, 95, 100));
+  } finally {
+    await putMetronome(page, original ?? { ...SHORT_BARS, beatsPerBar: 4 });
+  }
+});
