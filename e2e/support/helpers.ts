@@ -68,7 +68,7 @@ export const toneFile = (name: string, seconds = 8) => ({
 
 export async function switchSaved(
   page: Page,
-  name: 'learnKey' | 'scoreFocus',
+  name: 'learnKey' | 'scoreFocus' | 'sessionRounds',
   on: boolean,
 ): Promise<void> {
   await expect

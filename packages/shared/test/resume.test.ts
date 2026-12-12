@@ -277,6 +277,26 @@ describe('timed session minutes', () => {
   });
 });
 
+describe('timed session rounds', () => {
+  it('default to none, keep the newest choice when merged, and refuse a non-boolean', () => {
+    expect(ResumeState.parse({}).sessionRounds).toBeNull();
+    expect(emptyResume().sessionRounds).toBeNull();
+    const off = ResumeState.parse({ sessionRounds: { on: false, at: 10 } });
+    const on = ResumeState.parse({ sessionRounds: { on: true, at: 20 } });
+    expect(mergeResume(off, on).sessionRounds).toEqual({ on: true, at: 20 });
+    expect(mergeResume(on, off).sessionRounds).toEqual({ on: true, at: 20 });
+    expect(mergeResume(off, emptyResume()).sessionRounds).toEqual({ on: false, at: 10 });
+    expect(ResumeState.safeParse({ sessionRounds: { on: 'yes', at: 1 } }).success).toBe(false);
+  });
+
+  it('are sent by a changes-only push only when they changed', () => {
+    const off = ResumeState.parse({ sessionRounds: { on: false, at: 10 } });
+    const on = ResumeState.parse({ sessionRounds: { on: true, at: 20 } });
+    expect(resumeChangesSince(off, on).sessionRounds).toEqual({ on: true, at: 20 });
+    expect(resumeChangesSince(on, on).sessionRounds).toBeNull();
+  });
+});
+
 describe('pruneResumeForPiece', () => {
   const stamp = { at: 1 };
   const recordFields = (): string[] =>
@@ -399,6 +419,7 @@ describe('resumeChangesSince', () => {
       bitsTried: { 'a/a.pdf/b1': { at } },
       todayDone: { 'piece/a': { at } },
       sessionMinutes: { minutes: 5, at },
+      sessionRounds: { on: true, at },
       trouble: { 'a/a.mscz': { at, bars: { '1': { heat: 0.5, plays: 2 } } } },
       looped: { 'a/a.mscz': { [RIBBON]: span(3, at) } },
       loopedGone: { 'a/a.mscz': { '9.0-9.0x1': at } },

@@ -6,11 +6,13 @@ import {
   EXTRA_MINUTES,
   extend,
   FINISH_PASS_CAP_MS,
+  halfMinutes,
   isLastItem,
   markGone,
   MINUTE_MS,
   nextItem,
   remainingMs,
+  roundOf,
   settle,
   startSession,
   summaryOf,
@@ -234,6 +236,79 @@ describe('the minutes counted are the minutes the countdown ran (ADR 0039 decisi
     const next = nextItem(extend(up, T0 + 9 * MINUTE_MS), T0 + 10 * MINUTE_MS);
     expect(next.spentMs).toBe(6 * MINUTE_MS);
     expect(endSession(next, T0 + 12 * MINUTE_MS).spentMs).toBe(8 * MINUTE_MS);
+  });
+});
+
+describe('two rounds (ADR 0046)', () => {
+  const two = (minutes = 4, list: readonly SessionItem[] = three): SessionState => {
+    const state = startSession(list, minutes, T0, 2);
+    if (!state) throw new Error('no session');
+    return state;
+  };
+  const keys = (s: SessionState) => s.items.map((i) => i.key);
+
+  it('is off unless asked for: one round, the full minutes, each item once', () => {
+    const s = started(5);
+    expect(s).toMatchObject({ rounds: 1, perRound: 3, minutes: 5 });
+    expect(keys(s)).toEqual(['a', 'b', 'c']);
+    expect(roundOf(s)).toBe(1);
+    expect(startSession(three, 5, T0, 1)).toEqual(s);
+  });
+
+  it('walks the list twice, in the same order', () => {
+    const s = two();
+    expect(keys(s)).toEqual(['a', 'b', 'c', 'a', 'b', 'c']);
+    expect(s).toMatchObject({ rounds: 2, perRound: 3, index: 0, phase: 'running' });
+  });
+
+  it('halves each item’s minutes to a whole minute, rounding half up and never under one', () => {
+    const halves = [1, 2, 3, 4, 5, 6, 7, 10, 59, 60].map(halfMinutes);
+    expect(halves).toEqual([1, 1, 2, 2, 3, 3, 4, 5, 30, 30]);
+    expect(two(5).minutes).toBe(3);
+    expect(remainingMs(two(10), T0)).toBe(5 * MINUTE_MS);
+    expect(remainingMs(two(1), T0)).toBe(MINUTE_MS);
+    expect(two(0).minutes).toBe(1);
+    expect(two(500).minutes).toBe(30);
+  });
+
+  it('says which round each item is in, and finishes after the sixth', () => {
+    let s = two();
+    const seen: number[] = [];
+    for (let i = 0; i < 6; i++) {
+      seen.push(roundOf(s));
+      s = nextItem(s, T0 + (i + 1) * 4 * MINUTE_MS);
+    }
+    expect(seen).toEqual([1, 1, 1, 2, 2, 2]);
+    expect(s.phase).toBe('summary');
+    expect(summaryOf(s)).toEqual({ done: 6, total: 6, minutes: 12 });
+  });
+
+  it('gives every item of round two the halved time, and chimes at it', () => {
+    let s = two(4);
+    for (let i = 0; i < 3; i++) s = nextItem(s, T0 + (i + 1) * 2 * MINUTE_MS);
+    expect(roundOf(s)).toBe(2);
+    expect(currentItem(s)).toEqual(item('a'));
+    expect(s.allowedMs).toBe(2 * MINUTE_MS);
+    const start = s.itemStartedAt;
+    expect(tick(s, start + 2 * MINUTE_MS - 1, false).chime).toBe(false);
+    expect(tick(s, start + 2 * MINUTE_MS, false).chime).toBe(true);
+  });
+
+  it('keeps the two extra minutes as they were, for this item only', () => {
+    const more = extend(tick(two(4), T0 + 2 * MINUTE_MS, false).state, T0 + 2 * MINUTE_MS);
+    expect(remainingMs(more, T0 + 2 * MINUTE_MS)).toBe(EXTRA_MINUTES * MINUTE_MS);
+    expect(nextItem(more, T0 + 3 * MINUTE_MS).allowedMs).toBe(2 * MINUTE_MS);
+  });
+
+  it('plays a single item twice, and the second time is the last', () => {
+    const s = two(4, [item('a')]);
+    expect(keys(s)).toEqual(['a', 'a']);
+    expect(isLastItem(s)).toBe(false);
+    expect(isLastItem(nextItem(s, T0 + MINUTE_MS))).toBe(true);
+  });
+
+  it('never starts on an empty list', () => {
+    expect(startSession([], 4, T0, 2)).toBeNull();
   });
 });
 

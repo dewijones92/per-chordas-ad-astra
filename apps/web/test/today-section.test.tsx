@@ -24,10 +24,12 @@ vi.mock('../src/api/client.ts', async (importOriginal) => ({
   api: { getToday: vi.fn(() => Promise.resolve(facts)) },
 }));
 
+const startSession = vi.hoisted(() => vi.fn());
+
 vi.mock('../src/practice/TimedSession.tsx', () => ({
   useTimedSession: () => ({
     state: null,
-    start: vi.fn(),
+    start: startSession,
     next: vi.fn(),
     more: vi.fn(),
     end: vi.fn(),
@@ -36,6 +38,48 @@ vi.mock('../src/practice/TimedSession.tsx', () => ({
 }));
 
 import { TodaySection } from '../src/library/TodaySection.tsx';
+import { readResume } from '../src/resume/resume.ts';
+
+describe('the 2 rounds switch beside the session minutes', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    localStorage.clear();
+    startSession.mockClear();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    localStorage.clear();
+  });
+
+  it('is off to begin with, and a session then starts with one round', async () => {
+    render(<TodaySection />);
+    await screen.findAllByTestId('today-item');
+    expect(screen.getByTestId('session-rounds')).not.toBeChecked();
+    fireEvent.click(screen.getByTestId('session-start'));
+    expect(startSession).toHaveBeenCalledWith(expect.any(Array), 5, 1);
+  });
+
+  it('starts a session with two rounds once it is ticked, and remembers it for next time', async () => {
+    const view = render(<TodaySection />);
+    await screen.findAllByTestId('today-item');
+    fireEvent.click(screen.getByTestId('session-rounds'));
+    expect(screen.getByTestId('session-rounds')).toBeChecked();
+    expect(readResume().sessionRounds).toMatchObject({ on: true });
+    fireEvent.click(screen.getByTestId('session-start'));
+    expect(startSession).toHaveBeenCalledWith(expect.any(Array), 5, 2);
+
+    view.unmount();
+    render(<TodaySection />);
+    await screen.findAllByTestId('today-item');
+    expect(screen.getByTestId('session-rounds')).toBeChecked();
+  });
+});
 
 describe('Practise today left open past midnight', () => {
   beforeEach(() => {

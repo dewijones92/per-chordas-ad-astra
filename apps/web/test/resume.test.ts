@@ -16,11 +16,13 @@ import {
   rememberPieceScore,
   rememberScore,
   rememberLooped,
+  rememberSessionRounds,
   rememberTimer,
   rememberTrouble,
   rememberViewMode,
   rememberZoom,
   savedLooped,
+  savedSessionRounds,
   savedTrouble,
   savedViewMode,
   savedZoom,
@@ -345,6 +347,20 @@ describe('resume store', () => {
     expect(savedViewMode()).toBe('page');
     rememberViewMode('width');
     expect(savedViewMode()).toBe('width');
+  });
+
+  it('remembers the timed session’s two-rounds switch, off to begin with, stamped each time', () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(new Response('{}'))),
+    );
+    expect(savedSessionRounds()).toBe(false);
+    rememberSessionRounds(true);
+    expect(savedSessionRounds()).toBe(true);
+    expect(readResume().sessionRounds?.at).toBeGreaterThan(0);
+    rememberSessionRounds(false);
+    expect(savedSessionRounds()).toBe(false);
+    expect(readResume().sessionRounds).toMatchObject({ on: false });
   });
 
   it('remembers which bars you find hard per file, and a clear is a stamped empty entry that other devices clear too', () => {

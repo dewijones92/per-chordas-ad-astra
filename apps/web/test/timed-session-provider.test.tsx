@@ -157,6 +157,50 @@ describe('the timed Practise today session', () => {
     expect(chime).not.toHaveBeenCalled();
   });
 
+  it('shows no round at all when it is not two rounds', () => {
+    mount();
+    act(() => {
+      api().start(items, 5);
+    });
+    expect(screen.queryByTestId('session-round')).toBeNull();
+    expect(screen.getByTestId('session-item')).toHaveTextContent(
+      strings.session.item(1, 2, '‘Opening’ in Waltz'),
+    );
+  });
+
+  it('with two rounds halves the time, says the round, and comes back to the first item for round two', () => {
+    mount();
+    act(() => {
+      api().start(items, 4, 2);
+    });
+    expect(screen.getByTestId('session-round')).toHaveTextContent(strings.session.round(1, 2));
+    expect(screen.getByTestId('session-item')).toHaveTextContent(
+      strings.session.item(1, 4, '‘Opening’ in Waltz'),
+    );
+    expect(screen.getByTestId('session-clock')).toHaveTextContent(strings.session.left('2:00'));
+
+    act(() => {
+      api().next();
+    });
+    expect(here()).toBe('/piece/etude');
+    expect(screen.getByTestId('session-round')).toHaveTextContent(strings.session.round(1, 2));
+
+    act(() => {
+      api().next();
+    });
+    expect(here()).toBe('/piece/waltz?bit=b1&file=waltz.mscz');
+    expect(screen.getByTestId('session-round')).toHaveTextContent(strings.session.round(2, 2));
+    expect(screen.getByTestId('session-item')).toHaveTextContent(
+      strings.session.item(3, 4, '‘Opening’ in Waltz'),
+    );
+    expect(screen.getByTestId('session-clock')).toHaveTextContent(strings.session.left('2:00'));
+    expect(seen.nonce).toBe(3);
+
+    elapse(2 * MINUTE_MS + 500);
+    expect(chime).toHaveBeenCalledTimes(1);
+    expect(phase()).toBe('timeUp');
+  });
+
   it('chimes and waits when time is up with nothing looping, and never moves by itself', () => {
     mount();
     act(() => {

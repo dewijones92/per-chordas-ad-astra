@@ -1,6 +1,12 @@
 import { makeMscx, PIANO_WALTZ, zipScore } from '../packages/fixtures/src/index.ts';
 import { expect, test, type Page } from '@playwright/test';
-import { CLICK_PITCHES, createPiece, openLibrary, watchVoices } from './support/helpers.ts';
+import {
+  CLICK_PITCHES,
+  createPiece,
+  openLibrary,
+  switchSaved,
+  watchVoices,
+} from './support/helpers.ts';
 import { strings, units } from '../apps/web/src/strings.ts';
 
 async function waltzWithBit(page: Page, title: string, bestSpeed: number): Promise<string> {
@@ -146,4 +152,64 @@ test('time up in the middle of a looping pass lets the pass finish, then pauses 
   await page.reload();
   await expect(page.getByTestId('playalong-canvas')).toBeVisible();
   await expect(card).toHaveCount(0);
+});
+
+test('two rounds halve each item’s minutes, walk the list twice and say round 2', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.clock.install();
+  const alpha = await waltzWithBit(page, 'Rounds Alpha', 0.2);
+  const beta = await waltzWithBit(page, 'Rounds Beta', 0.3);
+
+  await openLibrary(page);
+  await keepOnlyThese(page, /in Rounds (Alpha|Beta)/);
+  await expect(page.getByTestId('today-item')).toHaveCount(2);
+  const twice = page.getByTestId('session-rounds');
+  await expect(twice).toBeVisible();
+  await expect(twice).not.toBeChecked();
+  await page.getByTestId('session-minutes').fill('2');
+  await twice.check();
+  await switchSaved(page, 'sessionRounds', true);
+
+  await page.getByTestId('session-start').click();
+  await expect(page).toHaveURL(toPiece(alpha));
+  const card = page.getByTestId('session-card');
+  await expect(page.getByTestId('session-item')).toHaveText(
+    strings.session.item(1, 4, opening('Rounds Alpha')),
+  );
+  await expect(page.getByTestId('session-round')).toHaveText(strings.session.round(1, 2));
+  await expect(card).toHaveAttribute('data-phase', 'running');
+
+  await page.clock.fastForward('01:05');
+  await expect(card).toHaveAttribute('data-phase', 'timeUp');
+
+  await page.getByTestId('session-next').click();
+  await expect(page).toHaveURL(toPiece(beta));
+  await expect(page.getByTestId('session-item')).toHaveText(
+    strings.session.item(2, 4, opening('Rounds Beta')),
+  );
+  await expect(page.getByTestId('session-round')).toHaveText(strings.session.round(1, 2));
+
+  await page.getByTestId('session-next').click();
+  await expect(page).toHaveURL(toPiece(alpha));
+  await expect(page.getByTestId('session-item')).toHaveText(
+    strings.session.item(3, 4, opening('Rounds Alpha')),
+  );
+  await expect(page.getByTestId('session-round')).toHaveText(strings.session.round(2, 2));
+  await expect(page.getByTestId('playalong-loop')).toContainText('Bars 1–1');
+  await expect(card).toHaveAttribute('data-phase', 'running');
+
+  await page.getByTestId('session-next').click();
+  await expect(page).toHaveURL(toPiece(beta));
+  await expect(page.getByTestId('session-round')).toHaveText(strings.session.round(2, 2));
+  await expect(page.getByTestId('session-next')).toHaveText(strings.session.finishList);
+  await page.getByTestId('session-next').click();
+  await expect(page.getByTestId('session-summary')).toContainText('4 of 4 items');
+  await page.getByTestId('session-close').click();
+
+  await openLibrary(page);
+  await expect(page.getByTestId('session-rounds')).toBeChecked();
+  await page.getByTestId('session-rounds').uncheck();
+  await switchSaved(page, 'sessionRounds', false);
 });
