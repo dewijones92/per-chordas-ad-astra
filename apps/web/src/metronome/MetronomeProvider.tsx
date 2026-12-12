@@ -15,6 +15,7 @@ import {
 } from '@pcaa/shared';
 import { api } from '../api/client.ts';
 import { saves } from '../sync/saves.ts';
+import type { CountInPlan, CountInPlayback } from './count-in.ts';
 import { MetronomeEngine } from './engine.ts';
 import { clampBpm, type MetronomeSettings, type Tick } from './scheduler.ts';
 import { loadSettings, reconcile, saveSettings, type StampedSettings } from './settings-store.ts';
@@ -33,6 +34,7 @@ export interface MetronomeApi {
   played: number;
   unlockAudio: () => void;
   chime: () => void;
+  playCountIn: (plan: CountInPlan) => Promise<CountInPlayback>;
 }
 
 const MetronomeContext = createContext<MetronomeApi | null>(null);
@@ -232,6 +234,8 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
       });
   }, []);
 
+  const playCountIn = useCallback((plan: CountInPlan) => getEngine().countIn(plan), []);
+
   const value = useMemo<MetronomeApi>(
     () => ({
       settings,
@@ -244,8 +248,9 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
       played,
       unlockAudio,
       chime,
+      playCountIn,
     }),
-    [settings, update, setBpm, running, toggle, tap, tick, played, unlockAudio, chime],
+    [settings, update, setBpm, running, toggle, tap, tick, played, unlockAudio, chime, playCountIn],
   );
   return <MetronomeContext value={value}>{children}</MetronomeContext>;
 }

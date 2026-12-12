@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-09
+updated: 2026-12-12
 ---
 
 # Architecture
@@ -36,6 +36,7 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Test MIDI files                                              | `packages/fixtures/src/midi.ts` (`makeMidi`, an independent writer of the spec) |
 | Score model (measures, notes, repeats)                       | `apps/web/src/music/model.ts`                                                   |
 | Play-along prefs, speed limits, views                        | `packages/shared/src/prefs.ts`                                                  |
+| Count-in beat maths (Play-along and Record myself)           | `apps/web/src/metronome/count-in.ts` (ADR 0042)                                 |
 | Loop ribbons: span key, count shape, per-span merge          | `packages/shared/src/looped.ts` (ADR 0034)                                      |
 | Where a piece came from: site names, link and number parsing | `packages/shared/src/source.ts` (ADR 0028)                                      |
 | Piano samples and their licence                              | `apps/web/public/piano/manifest.json` (built by `tools/build-piano-samples.sh`) |
@@ -70,7 +71,8 @@ pushing → clean | push-failed`.
 - `annotate/`: `AnnotationLayer` (pointer input → items), `history.ts` (pure reducer, coalesced
   groups), `geometry.ts` (hit-testing, paths), `use-annotations.ts` (load and autosave),
   `use-pdf-marks.ts` (one-time import of a PDF's marks on first open).
-- `metronome/`: `scheduler.ts` (pure), `engine.ts` (Web Audio), `MetronomeProvider` (app-wide).
+- `metronome/`: `scheduler.ts` (pure), `engine.ts` (Web Audio), `MetronomeProvider` (app-wide), `count-in.ts` (pure
+  count-in maths shared by Play-along and Record myself; the engine plays a count-in on the app-wide audio context).
 - `drums/`: `grooves.ts` (pure patterns and the tick-to-hits function), `voices.ts` (synthesised drum sounds); used by the
   metronome and the play-along (ADR 0022).
 - `music/`: Play-along (ADR 0014). `load.ts` unzips and picks the reader (`MThd` means MIDI); `mscx.ts` (MuseScore 2–4),

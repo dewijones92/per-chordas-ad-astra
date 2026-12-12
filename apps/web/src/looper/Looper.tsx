@@ -1,6 +1,8 @@
 import { newId, type Loop, type TrackRef } from '@pcaa/shared';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api, useFileUrl } from '../api/client.ts';
+import { metronomeCountIn } from '../metronome/count-in.ts';
+import { useMetronome } from '../metronome/MetronomeProvider.tsx';
 import { onResumeFlush, readResume, rememberLooper } from '../resume/resume.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { useAsync } from '../ui/use-async.ts';
@@ -165,8 +167,10 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
     rate: 1,
   });
   const carriedOver = useRef<{ file: string; positionSec: number } | null>(null);
+  const metronome = useMetronome();
   const recorder = useRecorder({
     pieceId,
+    countIn: { plan: metronomeCountIn(metronome.settings), play: metronome.playCountIn },
     onRecorded: () => {
       setShowRecording(true);
     },

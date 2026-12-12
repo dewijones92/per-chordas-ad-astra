@@ -1,12 +1,18 @@
 import { MAX_TRACK_BYTES, type TrackRef } from '@pcaa/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../api/client.ts';
+import {
+  countInDuration,
+  type CountInPlayback,
+  type CountInSource,
+} from '../metronome/count-in.ts';
 import { useSessionBridge } from '../practice/session-bridge.ts';
 import { strings } from '../strings.ts';
 import {
   recordingToWav,
   startMicRecording,
   type MicRecording,
+  type MicRecordingHandlers,
   type RecordingToWav,
   type StartMicRecording,
 } from './mic-recording.ts';
@@ -33,6 +39,7 @@ export interface Recording {
 
 export type RecorderPhase =
   | { kind: 'idle' }
+  | { kind: 'counting'; beat: number; beats: number }
   | { kind: 'starting' }
   | { kind: 'recording'; startedAt: number }
   | { kind: 'preparing' };
@@ -61,6 +68,7 @@ export interface RecorderOptions {
   pieceId: string;
   onRecorded: (recording: Recording) => void;
   onKept: (ref: TrackRef) => void;
+  countIn?: CountInSource;
   deps?: Partial<RecorderDeps>;
 }
 
@@ -102,6 +110,16 @@ export function useRecorder(options: RecorderOptions): RecorderState {
   const nextId = useRef(1);
   const held = useRef<Recording | null>(null);
   const recordingStartedAt = useRef<number | null>(null);
+  const countingIn = useRef<(() => void) | null>(null);
+
+  const cancelCountIn = useCallback((why: string): boolean => {
+    const teardown = countingIn.current;
+    if (!teardown) return false;
+    countingIn.current = null;
+    teardown();
+    console.info('dewidebug recording count-in cancelled', { why });
+    return true;
+  }, []);
 
   const replaceRecording = useCallback((next: Recording | null) => {
     const previous = held.current;
@@ -126,6 +144,13 @@ export function useRecorder(options: RecorderOptions): RecorderState {
   }, []);
 
   const stop = useCallback(() => {
+    if (cancelCountIn('stop pressed while counting in')) {
+      generation.current += 1;
+      busy.current = false;
+      setPhase({ kind: 'idle' });
+      console.info('dewidebug recording stopped during the count-in; nothing recorded');
+      return;
+    }
     const active = session.current;
     if (!active) {
       console.info('dewidebug recording stop ignored: nothing is being recorded');
@@ -143,7 +168,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
     }
     stopping.current = true;
     active.stop();
-  }, []);
+  }, [cancelCountIn]);
 
   const stopIfOverLimit = useCallback(
     (seconds: number, via: 'tick' | 'chunk') => {
@@ -170,8 +195,11 @@ export function useRecorder(options: RecorderOptions): RecorderState {
     stopping.current = false;
     setError(null);
     setNotice(null);
-    setPhase({ kind: 'starting' });
-    console.info('dewidebug recording requested', { pieceId: live.current.pieceId });
+    const countIn = live.current.countIn;
+    console.info('dewidebug recording requested', {
+      pieceId: live.current.pieceId,
+      countIn: countIn?.plan ?? null,
+    });
 
     const prepare = async (recorded: Blob) => {
       if (recorded.size === 0) {
@@ -219,7 +247,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
       }
     };
 
-    session.current = live.current.deps.start({
+    const handlers: MicRecordingHandlers = {
       onRecording: () => {
         if (generation.current !== mine) return;
         started.current = true;
@@ -258,7 +286,65 @@ export function useRecorder(options: RecorderOptions): RecorderState {
         setError(strings.tuner.micUnavailable(message));
         finish(mine);
       },
-    });
+    };
+
+    const open = () => {
+      setPhase({ kind: 'starting' });
+      session.current = live.current.deps.start(handlers);
+    };
+
+    if (!countIn) {
+      open();
+      return;
+    }
+
+    const { beats, seconds } = countIn.plan;
+    const timers: number[] = [];
+    let cancelled = false;
+    let playback: CountInPlayback | null = null;
+    countingIn.current = () => {
+      cancelled = true;
+      for (const timer of timers) window.clearTimeout(timer);
+      playback?.cancel();
+    };
+    setPhase({ kind: 'counting', beat: 1, beats });
+    countIn.play(countIn.plan).then(
+      (playing) => {
+        if (cancelled) {
+          playing.cancel();
+          console.info('dewidebug recording count-in cancelled before its clicks sounded');
+          return;
+        }
+        playback = playing;
+        const at = (beat: number) => Math.round((playing.leadSeconds + beat * seconds) * 1000);
+        for (let beat = 1; beat < beats; beat++) {
+          timers.push(
+            window.setTimeout(() => {
+              console.info('dewidebug recording count-in beat', { beat: beat + 1, beats });
+              setPhase({ kind: 'counting', beat: beat + 1, beats });
+            }, at(beat)),
+          );
+        }
+        timers.push(
+          window.setTimeout(() => {
+            countingIn.current = null;
+            console.info('dewidebug recording count-in over; opening the microphone', {
+              beats,
+              seconds: countInDuration(countIn.plan),
+            });
+            open();
+          }, at(beats)),
+        );
+      },
+      (e: unknown) => {
+        if (cancelled) return;
+        countingIn.current = null;
+        const message = e instanceof Error ? e.message : String(e);
+        console.warn('dewidebug recording count-in could not play', { message });
+        setError(strings.recording.countInFailed(message));
+        finish(mine);
+      },
+    );
   }, [finish, replaceRecording, stopIfOverLimit]);
 
   const discard = useCallback(() => {
@@ -333,6 +419,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
   useEffect(
     () => () => {
       generation.current += 1;
+      cancelCountIn('the piece was left');
       session.current?.cancel();
       session.current = null;
       const leaving = held.current;
@@ -342,7 +429,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
       }
       held.current = null;
     },
-    [],
+    [cancelCountIn],
   );
 
   return { phase, elapsedSec, error, notice, recording, keep, start, stop, discard, keepAsTrack };

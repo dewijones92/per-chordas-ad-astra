@@ -364,6 +364,16 @@ Each heading is a suite; each bullet is something it covers.
 ### `apps/web/test/use-recorder.test.tsx`
 
 - Record myself as a state machine with fake recorder, WAV and upload: each phase, one at a time, refused or unsupported or broken says why, nothing heard keeps nothing, the size limit stops it with a notice, a stop before the microphone opened, a new take frees the old URL, discard, Keep uploads once through the track upload as a WAV with the dated name, a failed save can be retried, leaving cancels and frees
+- the count-in before a take (12 Dec 2026, ADR 0042, red first): start plays one bar through the count-in source and shows `counting` with the beat, opens the microphone only when the bar is over, Stop during it silences the clicks and records nothing (also when the clicks were still being scheduled), a second start while counting is ignored, a new count-in can follow a cancelled one, leaving the piece silences it, a count-in that cannot play says why and records nothing, and a count-in is not an unkept take
+
+### `apps/web/test/count-in.test.ts`
+
+- the shared count-in maths (12 Dec 2026, ADR 0042, red first: the module did not exist): beats of a bar rounded with a two-beat floor, a chosen number of beats, a beat's length at any speed and never dividing by a speed near zero, the first click on the start as the accent and the rest a beat apart, the metronome's count-in (4 at 120 bpm, a waltz, a one-beat bar counting two), and Play-along's `countInFor` giving the same answer for the same bar
+- `MetronomeEngine.countIn` on the fake audio clock: the accent then beat clicks a beat apart on the app-wide context, the metronome left stopped, and a cancel that silences every click
+
+### `apps/web/test/recording-controls.test.tsx`
+
+- while counting in the Record button is enabled, reads the beat it is on, carries the cancel tooltip and cancels instead of starting (red first: it was disabled); idle starts a take and the starting phase is not clickable
 
 ### `apps/web/test/use-tuner.test.ts`
 
@@ -803,6 +813,7 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - a new take replaces an unkept one, Discard and leaving the piece throw it away with no upload
 - next to a backing track the take is another source and the track keeps its loop
 - a refused microphone shows the reason
+- the count-in (12 Dec 2026, ADR 0042, red first: the phase went straight to starting): every take now goes through the `counting` phase first; one test reads the metronome's tempo and beats from `/api/settings`, sees the Record button read `🥁 n…` with the cancel tooltip and no elapsed readout, then sees the click voices (an accent at 1760 Hz then beat clicks at 1175 Hz, a beat apart, as many as the bar's beats with a floor of two), the take recording and still nothing clicking during it or after it, and the take opening in the looper with a real duration; another presses the same button during the count-in and sees nothing recorded, uploaded or shown after the bar would have ended. Not covered: that the first note after the last click is not lost to the microphone's start-up time (the fake microphone is a file, so the test cannot hear it), and that the clicks are audible
 
 ### `rhythm-variation.spec.ts`
 

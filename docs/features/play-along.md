@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Play-along
@@ -462,6 +462,9 @@ keyboard from above, like the bird's-eye piano videos.
 - **Keys**: Space or K play/pause, in the Notes and Both views, even after clicking a tick box, the slider or a
   button, or typing a speed in the % box (which takes the typed speed); holding Space plays once; `[` `]` slower/faster, `,` `.` previous/next bar, `I` / `N` loop from here / to here, `B` loop on/off, `C` fewer/more controls (also in Score view). Every shortcut is listed under ⌨️ Keys in the top bar
   ([ADR 0020](../adr/0020-one-shortcut-table.md)).
+- **The count-in's beat maths lives in `metronome/count-in.ts`** (12 Dec 2026, [ADR 0042](../adr/0042-count-in-before-record-myself.md)),
+  shared with the looper's Record myself: `countInFor` still finds the bar and the speed, and `PianoPlayer.countInAt`
+  still plays the same clicks or drum hits at the same times. Nothing about Play-along's count-in changed.
 
 Files: `apps/web/src/music/*` (`mscx.ts`, `musicxml.ts` and `load.ts` read files into one model;
 `unroll.ts` decides the play order; `performance.ts` turns bars into seconds; `transport.ts` schedules;

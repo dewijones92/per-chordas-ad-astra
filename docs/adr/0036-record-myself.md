@@ -2,7 +2,7 @@
 title: Record myself, a take from the microphone that opens in the looper
 status: accepted
 date: 2026-12-09
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # 0036 · Record myself, a take from the microphone that opens in the looper
@@ -76,3 +76,10 @@ key presses; this records sound.
 - The browser's own recorder decides the codec it records in. The WAV conversion needs `decodeAudioData` to accept it,
   which every browser that has `MediaRecorder` does.
 - Decoded audio is held in memory while converting: a 13 minute take is about 100 MB of 48 kHz floats for a moment.
+
+## Update, 12 Dec 2026: a bar of clicks comes first
+
+Decision 1's states gained a first one: pressing Record counts one bar in at the metronome's tempo (`counting`, the button
+reading `🥁 n…` and cancelling), and the microphone opens when the bar is over. See
+[ADR 0042](0042-count-in-before-record-myself.md). Decision 3's "unkept take" does not include a count-in: nothing has
+been recorded yet.

@@ -16,6 +16,7 @@ import {
 import { layerLoadDecision, layersStillToLoad, middleLayerName } from './layer-loading.ts';
 import { chooseSample, gainFor, SampleManifest, sampleFile } from './samples.ts';
 import { playClick } from '../metronome/click.ts';
+import { countInClicks, type CountInPlan } from '../metronome/count-in.ts';
 import { countInHits } from '../drums/grooves.ts';
 import { clickIsHeard, hitsForClick, levelAt, timeHits, type TimedHit } from './click-hits.ts';
 import { playDrum } from '../drums/voices.ts';
@@ -390,23 +391,18 @@ export class PianoPlayer {
     console.info('dewidebug play-along count-in', { count });
   }
 
-  private countInAt(
-    start: number,
-    from: number,
-    speed: number,
-  ): { beats: number; seconds: number } | null {
+  private countInAt(start: number, from: number, speed: number): CountInPlan | null {
     const ctx = this.ctx;
     const master = this.master;
     const count = countInFor(this.perf, from, speed, this.countIn);
     if (!ctx || !master || !count) return null;
-    for (let k = 0; k < count.beats; k++) {
-      const when = start + k * count.seconds;
+    for (const click of countInClicks(start, count)) {
       if (this.drums)
         this.playHits(
           this.countInClicks,
-          countInHits(k === 0).map((hit) => ({ hit, at: when })),
+          countInHits(click.index === 0).map((hit) => ({ hit, at: click.at })),
         );
-      else keep(this.countInClicks, playClick(ctx, master, when, k === 0 ? 'bar' : 'beat'));
+      else keep(this.countInClicks, playClick(ctx, master, click.at, click.kind));
     }
     console.info('dewidebug play-along count-in clicks', {
       at: start.toFixed(3),

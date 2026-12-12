@@ -1,4 +1,5 @@
 import { playChime, playClick } from './click.ts';
+import { countInClicks, type CountInPlan, type CountInPlayback } from './count-in.ts';
 import { drumHits, hitSeconds } from '../drums/grooves.ts';
 import { playDrum } from '../drums/voices.ts';
 import { tickSounds, TickScheduler, type MetronomeSettings, type Tick } from './scheduler.ts';
@@ -65,6 +66,37 @@ export class MetronomeEngine {
     const at = ctx.currentTime + START_DELAY_SEC;
     playChime(ctx, ctx.destination, at, this.volume);
     console.info('dewidebug chime played', { at: at.toFixed(3), state: ctx.state });
+  }
+
+  async countIn(plan: CountInPlan): Promise<CountInPlayback> {
+    await this.unlock();
+    const ctx = this.ctx;
+    if (!ctx) throw new Error('the audio context is not available');
+    const start = ctx.currentTime + START_DELAY_SEC;
+    const nodes = countInClicks(start, plan).map((click) =>
+      playClick(ctx, ctx.destination, click.at, click.kind, this.volume),
+    );
+    console.info('dewidebug count-in clicks scheduled', {
+      at: start.toFixed(3),
+      beats: plan.beats,
+      beatSeconds: plan.seconds.toFixed(3),
+      state: ctx.state,
+    });
+    return {
+      leadSeconds: START_DELAY_SEC,
+      cancel: () => {
+        let cut = 0;
+        for (const node of nodes) {
+          try {
+            node.stop();
+            cut += 1;
+          } catch (error) {
+            console.info('dewidebug count-in click already stopped', { error: String(error) });
+          }
+        }
+        console.info('dewidebug count-in cancelled', { clicks: nodes.length, cut });
+      },
+    };
   }
 
   retune(settings: MetronomeSettings): void {

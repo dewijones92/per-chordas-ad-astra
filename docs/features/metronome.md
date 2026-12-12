@@ -1,7 +1,7 @@
 ---
 title: Metronome
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Metronome
@@ -31,6 +31,11 @@ updated: 2026-12-11
   the panel says `🤫 Silent bar 1 of 2` through each silent bar, and the compact panel on a piece page has just the
   tick box. The rule is one function, `gapSilent` in `packages/shared/src/prefs.ts`, which the Play-along's own gap
   click shares; the Play-along keeps its own numbers per file ([Play-along](play-along.md)).
+- **Count-in** (12 Dec 2026, [ADR 0042](../adr/0042-count-in-before-record-myself.md)): `metronome/count-in.ts` holds
+  the beat maths of a count-in (how many beats a bar counts in, how long each lasts, where each click falls) for
+  Play-along's count-in and for Record myself's, and `MetronomeEngine.countIn` plays one on the same audio context
+  without starting the metronome. Record myself counts in one bar at this page's tempo and beats per bar
+  ([looper](looper.md)); the speed trainer, the gap click and the drum sound do not apply to it.
 - Scheduling: a pure `TickScheduler` computes each tick as `anchor + n × interval` (no accumulated
   drift; an hour at 97 bpm triplets is checked to 9 decimal places). The engine schedules 120 ms ahead
   every 25 ms on the Web Audio clock.

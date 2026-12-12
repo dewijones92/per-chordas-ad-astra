@@ -4,12 +4,15 @@ import type { RecorderState } from './use-recorder.ts';
 
 export function RecordingControls({ recorder }: { recorder: RecorderState }) {
   const { phase, recording, keep, error, notice } = recorder;
+  const counting = phase.kind === 'counting';
   const busyLabel =
-    phase.kind === 'starting'
-      ? strings.recording.starting
-      : phase.kind === 'preparing'
-        ? strings.recording.preparing
-        : strings.recording.record;
+    phase.kind === 'counting'
+      ? strings.recording.countingIn(phase.beat)
+      : phase.kind === 'starting'
+        ? strings.recording.starting
+        : phase.kind === 'preparing'
+          ? strings.recording.preparing
+          : strings.recording.record;
   return (
     <div
       className="recording-controls"
@@ -37,10 +40,10 @@ export function RecordingControls({ recorder }: { recorder: RecorderState }) {
         ) : (
           <button
             type="button"
-            className="btn small teal"
-            title={tips.recording.record}
-            disabled={phase.kind !== 'idle'}
-            onClick={recorder.start}
+            className={`btn small ${counting ? 'coral' : 'teal'}`}
+            title={counting ? tips.recording.cancelCount : tips.recording.record}
+            disabled={phase.kind !== 'idle' && !counting}
+            onClick={counting ? recorder.stop : recorder.start}
             data-testid="recording-start"
           >
             {busyLabel}

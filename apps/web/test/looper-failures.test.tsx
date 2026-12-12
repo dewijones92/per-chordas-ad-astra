@@ -15,6 +15,10 @@ vi.mock('../src/api/client.ts', () => ({
     file ? `/api/pieces/jam/files/${file}` : null,
 }));
 
+vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
+  useMetronome: () => ({ settings: { bpm: 80, beatsPerBar: 4 }, playCountIn: vi.fn() }),
+}));
+
 const track = TrackRef.parse({ file: 'backing.wav', name: 'Backing' });
 
 function stubDecoding(decode: () => Promise<unknown>, ok = true) {

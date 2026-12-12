@@ -575,6 +575,9 @@ export const strings = {
   recording: {
     record: '🎙️ Record myself',
     starting: '⏳ Waiting for the microphone…',
+    countingIn: (beat: number) => `🥁 ${String(beat)}…`,
+    countInFailed: (error: string) =>
+      `❌ Could not play the count-in, so nothing was recorded: ${error}`,
     recording: (time: string) => `⏺️ Recording ${time}`,
     stop: '⏹️ Stop recording',
     preparing: '⏳ Preparing your recording…',
@@ -1061,7 +1064,8 @@ export const tips = {
   recording: {
     panel: 'Record myself',
     record:
-      'Record myself from the microphone, then play it back here, slowed down and looped. Use headphones if a backing track is playing. Nothing is saved unless you keep it as a track: leaving this piece or reloading discards it.',
+      'Record myself from the microphone, then play it back here, slowed down and looped. It counts in one bar at the metronome’s tempo first, then records with no click. Use headphones if a backing track is playing. Nothing is saved unless you keep it as a track: leaving this piece or reloading discards it.',
+    cancelCount: 'Cancel the count-in; nothing is recorded',
     stop: 'Stop recording and open it in the looper',
     yours:
       'This recording lives in this page only. Keep it as a track to save it with the piece; leaving this piece or reloading discards it.',
