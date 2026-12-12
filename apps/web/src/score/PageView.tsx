@@ -4,6 +4,7 @@ import { AnnotationLayer, type TextEditRequest } from '../annotate/AnnotationLay
 import type { HistoryAction } from '../annotate/history.ts';
 import type { ToolState } from '../annotate/tools.ts';
 import { strings, tips } from '../strings.ts';
+import { PageBarsField } from './PageBarsField.tsx';
 import { annotationMode, turnedViewport, turnTransform, type PDFPageProxy } from './pdf.ts';
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
   hidePdfAnnotations: boolean;
   turn: QuarterTurn;
   onTurn?: (page: number) => void;
+  bars?: { value: number | null; onSave: (bars: number | null) => Promise<void> };
   children?: React.ReactNode;
 }
 
@@ -116,6 +118,9 @@ export function PageView(props: Props) {
         />
         {props.children}
       </div>
+      {props.bars && (
+        <PageBarsField page={number} bars={props.bars.value} onSave={props.bars.onSave} />
+      )}
       {props.onTurn && (
         <button
           type="button"

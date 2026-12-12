@@ -32,6 +32,8 @@ import {
   MAX_MUSIC_BYTES,
   MAX_SCORE_BYTES,
   MAX_TRACK_BYTES,
+  PageBarsPut,
+  PageNumber,
   PageTurnRequest,
   PdfImportRequest,
   Piece,
@@ -547,8 +549,11 @@ export class CoreRepo {
         const { [file]: _removed, ...rest } = loops.tracks;
         await writeJsonToStore(this.store, ['pieces', id, 'loops.json'], { tracks: rest });
       }
+      const { pageBars: scoresWithBars, ...unbarred } = piece;
+      const { [file]: _barsGone, ...keptBars } = scoresWithBars ?? {};
       const next = Piece.parse({
-        ...piece,
+        ...unbarred,
+        ...(Object.keys(keptBars).length === 0 ? {} : { pageBars: keptBars }),
         scores: piece.scores.filter((r) => r.file !== file),
         tracks: piece.tracks.filter((r) => r.file !== file),
         music: piece.music.filter((r) => r.file !== file),
@@ -1092,6 +1097,52 @@ export class CoreRepo {
         stored === undefined
           ? `Add bookmark ${quote(incoming.name)} to ${quote(piece.title)}`
           : `Edit bookmark ${quote(incoming.name)} in ${quote(piece.title)}`,
+      );
+      return pieceFor(person, next);
+    });
+  }
+
+  async putPageBars(
+    id: Slug,
+    score: string,
+    page: number,
+    input: unknown,
+    person: Person = SOLE_USER,
+  ): Promise<Piece> {
+    const { bars } = PageBarsPut.parse(input);
+    const number = PageNumber.parse(page);
+    return this.locked(`piece:${id}`, async () => {
+      const piece = await this.getPiece(id, FRESH);
+      if (!piece.scores.some((s) => s.file === score)) {
+        throw new RejectedError(`Unknown score: ${score}`);
+      }
+      const key = String(number);
+      const { [score]: ofScore, ...otherScores } = piece.pageBars ?? {};
+      const before = ofScore?.[key] ?? null;
+      if (before === bars) {
+        this.log.debug(
+          { person: person.key, score, page: number, bars },
+          'dewidebug repo page bars not written: the page already has that',
+        );
+        return pieceFor(person, piece);
+      }
+      const { [key]: _was, ...otherPages } = ofScore ?? {};
+      const pages = bars === null ? otherPages : { ...otherPages, [key]: bars };
+      const pageBars =
+        Object.keys(pages).length === 0 ? otherScores : { ...otherScores, [score]: pages };
+      const { pageBars: _old, ...unbarred } = piece;
+      const next = Piece.parse(
+        Object.keys(pageBars).length === 0 ? unbarred : { ...unbarred, pageBars },
+      );
+      await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
+      this.log.info(
+        { person: person.key, owner: person.owner, score, page: number, before, after: bars },
+        'dewidebug repo page bars saved; the other pages are untouched',
+      );
+      this.changes.markDirty(
+        bars === null
+          ? `Page ${key} of ${score} no longer turns in ${quote(piece.title)}`
+          : `Page ${key} of ${score} turns after ${String(bars)} bar${bars === 1 ? '' : 's'} in ${quote(piece.title)}`,
       );
       return pieceFor(person, next);
     });

@@ -402,6 +402,30 @@ Each heading is a suite; each bullet is something it covers.
 - the 📈 History popover with the API mocked: a closed button that asks for nothing; ⏳, then one point for each day with the day's best, the summary and the spot's target line; an empty message; a red failure with Retry; a bit in percent with no target; the popover is in the body, not the row, and closes with the button, Escape, Close or a press outside (and not on a press inside), asking again on each opening
 - `BpmChart`'s `unit` and `empty` props, and that the practice log's own chart keeps its wording
 
+### `packages/shared/test/page-bars.test.ts`
+
+- the bars on a page (12 Dec 2026, ADR 0049, red first: no `PageBarsPut`, `Piece.pageBars` or `turnByBars`): 1 to 64 whole bars or null, nothing else and no other field; a piece with none has no `pageBars` at all; a page that is not a number, zero, or a count that is not allowed is refused
+- turn by bars in the resume state: off by default, the newest choice per piece wins from either device and is symmetric, only changed pieces are sent, and a piece's entry is forgotten with the piece
+
+### `apps/server/test/page-bars.test.ts`
+
+- one page's bars saved on their own (12 Dec 2026, ADR 0049, red first: no `putPageBars`): set, change and clear a page, the other pages and scores untouched, an empty score and the empty field dropped, the same bars or clearing a page with none writes and commits nothing, the piece's changed time left alone, shared by both people, a score the piece does not have and a bad count or page refused with nothing written, no piece, removing a score takes its page bars (and the field when it was the only one), and bookmarks and other edits leave it alone
+
+### `apps/server/test/page-bars-http.test.ts`
+
+- `PUT /api/pieces/:id/page-bars/:file/:page` over HTTP: sets and clears for either person and answers the piece; 422 for a score the piece does not have; 400 for a count of 0, text, an extra field, a page that is text, zero or a fraction; 404 for no piece
+
+### `apps/web/test/turn-by-bars.test.ts`
+
+- the bar maths and the run of turn by bars (12 Dec 2026, ADR 0049, red first: no `turn-by-bars.ts`): beats numbered from the start; each page's turn on the last beat of its last bar and chained from the page on screen; the last page and a page with no bars set end the chain; turns due by a beat; bars left including the one being played
+- `TurnByBarsRun` fed ticks: idle while off or stopped, one turn on the last beat and not a beat before, once however often the tick is seen, from the page on screen (read once), through consecutive pages, a skipped tick still turns (once for each page skipped), the countdown falling to 1 then the next page's, a page with no bars set, nothing on the last page or before the score has pages, forgotten on stop or off, counting from the bar line of the bar it was switched on in or a late first tick, bars set while it runs, three beats to a bar, and listeners told only on a change with the same snapshot object between
+
+### `apps/web/test/turn-by-bars-view.test.tsx`
+
+- the bars field on a page (a number field of 1 to 64, saves on leaving or Enter and not while typing, ⏳ then ✅, an empty field clears and an empty field that had none saves nothing, an unchanged number saves nothing, 0, 65, 2.5, -3 and 1e2 say `⚠️ 1 to 64`, save nothing and put the saved bars back, a failure is red and puts them back, a press on it does not reach the page)
+- the choice kept in the resume state per piece; the dock's `📖 Turn by bars` button (aria-pressed, one click to switch either way) and its countdown line (`Turn in 2 bars`, `1 bar`, `Set the bars on page 2 to turn it`, gone when the metronome stops, singular and plural)
+- `useTurnByBars` with the metronome mocked: turns forward on the last beat, from the page on screen, nothing while off or stopped, the metronome's own beats to a bar, and forgets its count when the page is left. The turn itself is `ScoreViewerHandle.turn(1)`, which has its own tests in `turn.test.ts`; that the page really moves is in the e2e
+
 ### `apps/web/test/library-sort.test.ts`
 
 - every library sort, reverse with missing values last, pins on top, Continue row, Pick-for-me weights, "ago" text, remembered sort, last opened
@@ -562,6 +586,13 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - `📈 I managed…` raises the chip and the remote's `bestBpm`, adds no practice-log session and rests the spot for a day, a slower tempo keeps the best, and clearing the target makes it a plain bookmark
 - the tempo ladder (12 Dec 2026, ADR 0044, red first: no ladder button): with the metronome seeded to one beat a bar, a spot with best 80 and target 100 starts the ladder at 70, the shown tempo rises to at least 80, stopping offers `🏆 Record N bpm as best` for the tempo reached with the chip unchanged and no status until the tap, the tap raises the chip and the remote's `bestBpm`, and the saved metronome settings (bpm, trainer off) never change; a spot with best 95 stopped at 85 says it is not faster and offers nothing. Each restores the metronome settings it seeded. Not covered: that the clicks themselves follow the rising tempo (the shown tempo is the scheduler's, not measured from the audio)
 - a second person has their own best and never sees the first person's
+
+### `turn-by-bars.spec.ts`
+
+- turn by bars (12 Dec 2026, ADR 0049, red first: no button, field or route): the bars of pages 1 and 2 set in the page's corner box (Enter and leaving the box, `⚠️ 1 to 64` for 0, an empty box clears page 1), saved one page at a time in `piece.json` and read back, the pages not resized, and the choice and the bars still there after a reload
+- with the metronome seeded to 240 bpm and two beats a bar (restored afterwards) and 4 bars on pages 1 and 2, starting it shows `📖 Turn in N bars` in the dock, the page turns to page 2 and then page 3 (by the scroller reaching each page's top, not a fixed height), the countdown goes at the last page and the page stays there
+- counting from the page on screen: with page 2 on screen, 64 bars on page 1 and 1 bar on page 2, the count starts at `Turn in 1 bar` and the page turns within seconds
+- with the button off, or on a page with no bars set (`Set the bars on page 1 to turn it`), the metronome runs for 2.5 s and the page never moves. Not covered: that the turn lands on the exact beat (the unit tests cover the beat maths; the e2e checks the page changed, since a real audio clock cannot be sampled to the beat)
 
 ### `tempo-history.spec.ts`
 

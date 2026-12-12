@@ -26,6 +26,10 @@ updated: 2026-12-12
   panel, its compact form in the piece page's dock, and the hard spot's 🪜 Ladder (only on the spot that asked, so
   four spots do not repeat it). The tuner drone's `❌ Could not play the note` is the precedent. A start by the `M` key
   with none of those on screen shows nothing.
+- **📖 Turn by bars** (12 Dec 2026, [ADR 0049](../adr/0049-turn-by-bars.md)): the piece page's dock offers a button that
+  makes the open PDF turn its page on the last beat of the page's last bar. It reads only `tick.bar`, `tick.beat`,
+  `running` and `settings.beatsPerBar` from `useMetronome()` (the provider is unchanged), so the gap click, the trainer and
+  a ladder do not affect it. See [score-annotation](score-annotation.md).
 - **Speed trainer**: +N bpm every M bars up to a ceiling, applied from the bar it changes on. Its three numbers have
   limits in one place, `packages/shared/src/prefs.ts`: +1 to 40 bpm, every 1 to 64 bars, a ceiling of 20 to 400 bpm
   (11 Dec 2026). The step and bars boxes are the shared `CountInput` (a typed number is pulled into the range, an emptied

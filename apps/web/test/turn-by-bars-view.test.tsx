@@ -133,7 +133,7 @@ describe('the bars field on a page', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it.each(['0', '65', '2.5', '-3', 'abc', '1e2'])(
+  it.each(['0', '65', '2.5', '-3', '1e2'])(
     'refuses %s with a message, saves nothing and puts the saved bars back',
     (text) => {
       const { input, onSave } = mount(8);

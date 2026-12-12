@@ -14,6 +14,7 @@ import type { ToolState } from '../annotate/tools.ts';
 import { openPdf, turnedViewport, type PDFPageProxy } from './pdf.ts';
 import { PageView } from './PageView.tsx';
 import { turnTarget } from './turn.ts';
+import type { PageBarsMap } from './turn-by-bars.ts';
 import './score.css';
 import { strings } from '../strings.ts';
 
@@ -47,13 +48,14 @@ interface Props {
   onPages?: (opened: { url: string; pages: PDFPageProxy[] } | null) => void;
   turns?: PageTurns;
   onTurn?: (page: number) => void;
+  pageBars?: { bars: PageBarsMap; onSave: (page: number, bars: number | null) => Promise<void> };
 }
 
 const PAGE_GAP = 24;
 const TURN_SETTLE_MS = 700;
 
 export function ScoreViewer(props: Props) {
-  const { url, history, dispatch, tools, zoom, mode, selected, onSelect } = props;
+  const { url, history, dispatch, tools, zoom, mode, selected, onSelect, pageBars } = props;
   const scroller = useRef<HTMLDivElement>(null);
   const pendingTurn = useRef<{ top: number; until: number } | null>(null);
   const lastPosition = useRef<ScorePosition | null>(null);
@@ -266,6 +268,14 @@ export function ScoreViewer(props: Props) {
             onEditText={textEditing.start}
             turn={turnOf(number)}
             {...(props.onTurn ? { onTurn: props.onTurn } : {})}
+            {...(pageBars
+              ? {
+                  bars: {
+                    value: pageBars.bars[String(number)] ?? null,
+                    onSave: (bars: number | null) => pageBars.onSave(number, bars),
+                  },
+                }
+              : {})}
           >
             {textEditing.editor(number, (x, y) => ({ left: x * scale, top: y * scale }), scale)}
           </PageView>

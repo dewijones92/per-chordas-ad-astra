@@ -514,6 +514,8 @@ export function createStaticApi() {
       tracked('bookmark', () => runRepo((r) => r.putBookmark(id as Slug, mark))),
     deleteBookmark: (id: string, bookmark: string) =>
       tracked('bookmark', () => runRepo((r) => r.removeBookmark(id as Slug, bookmark))),
+    putPageBars: (id: string, file: string, page: number, bars: number | null) =>
+      tracked('page bars', () => runRepo((r) => r.putPageBars(id as Slug, file, page, { bars }))),
     putBookmarkTarget: (id: string, bookmark: string, targetBpm: number | null) =>
       tracked('hard spot', () =>
         runRepo((r) => r.putBookmarkTarget(id as Slug, bookmark, { targetBpm })),

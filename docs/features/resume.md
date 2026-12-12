@@ -37,6 +37,9 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
   newest stamp wins). The running session itself is not stored: a reload ends it.
 - **Timed session rounds** (ADR [0046](../adr/0046-interleaved-rounds.md), 12 Dec 2026) keep whether the `🔁 2 rounds`
   switch is on (`sessionRounds`: `{ on, at }`, empty means off; the newest stamp wins), the way the minutes are kept.
+- **Turn by bars** (ADR [0049](../adr/0049-turn-by-bars.md), 12 Dec 2026) keeps, per piece, whether `📖 Turn by bars` is on
+  (`turnByBars`: `{ <piece>: { on, at } }`, empty means off; the newest stamp wins per piece, only changed pieces are sent,
+  the entry goes with its piece). The bars on each page are not here: they are on the piece, shared by both people.
 - **Next-time notes** (ADR [0047](../adr/0047-next-time-notes.md), 12 Dec 2026) keep, per Practise-today item key, the one
   line you left yourself in a timed session (`nextTime`: `{ text, label, at }`, at most 200 characters, `label` the item's
   name when it was written). The newest stamp wins per key; clearing is a stamped empty `text`, never shown; only the

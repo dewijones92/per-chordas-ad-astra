@@ -344,6 +344,14 @@ body.notes-focus .piece-head {
   overflow-wrap: anywhere;
 }
 
+.turn-bars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
 .dock-head {
   flex-wrap: wrap;
   gap: 6px;
