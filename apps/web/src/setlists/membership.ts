@@ -1,4 +1,4 @@
-import type { Setlists } from '@pcaa/shared';
+import type { Setlists, Slug } from '@pcaa/shared';
 import { useCallback, useState } from 'react';
 import { api } from '../api/client.ts';
 import { strings } from '../strings.ts';
@@ -34,7 +34,7 @@ export function membershipStatusText(status: MembershipStatus): string | null {
 export function withMembership(
   lists: Setlists,
   setlistId: string,
-  pieceId: string,
+  pieceId: Slug,
   member: boolean,
   at?: number,
 ): Setlists {
@@ -58,7 +58,7 @@ export function useSetlistMembership(setlists: AsyncState<Setlists>) {
   const { data, setData } = setlists;
 
   const change = useCallback(
-    (setlistId: string, setlistName: string, pieceId: string, member: boolean) => {
+    (setlistId: string, setlistName: string, pieceId: Slug, member: boolean) => {
       const at = data?.setlists.find((s) => s.id === setlistId)?.pieceIds.indexOf(pieceId);
       console.info('dewidebug setlist membership change', {
         setlist: setlistId,

@@ -190,12 +190,13 @@ test('drawings survive failed saves and reach GitHub once the server answers aga
     }
     await route.continue();
   });
+  await page.keyboard.press('s');
+  await page.waitForTimeout(400);
   const box = await page.getByTestId('annotation-layer-1').boundingBox();
   if (!box) throw new Error('no layer');
   const pageBox = () => page.locator('.page[data-page="1"]').boundingBox();
   const before = await pageBox();
   expect(before).not.toBeNull();
-  await page.keyboard.press('s');
   await page.mouse.click(box.x + 100, box.y + 100);
   await expect(page.getByTestId('drawings-save-error')).toBeVisible();
   await page.waitForTimeout(400);

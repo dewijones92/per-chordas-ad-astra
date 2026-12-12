@@ -413,11 +413,13 @@ describe('DataRepo', () => {
 describe('DataRepo review fixes', () => {
   let dir: string;
   let cleanup: () => Promise<void>;
+  let changes: RecordingChanges;
   let repo: DataRepo;
 
   beforeEach(async () => {
     ({ path: dir, cleanup } = await tempDir());
-    repo = new DataRepo({ dir, changes: new RecordingChanges(), log: silentLog });
+    changes = new RecordingChanges();
+    repo = new DataRepo({ dir, changes, log: silentLog });
   });
   afterEach(async () => cleanup());
 

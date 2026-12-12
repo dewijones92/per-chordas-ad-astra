@@ -36,7 +36,8 @@ function stubDecoding(decode: () => Promise<unknown>, ok = true) {
   );
 }
 
-const mount = () => render(<Looper pieceId="jam" tracks={[track]} onTrackAdded={() => undefined} />);
+const mount = () =>
+  render(<Looper pieceId="jam" tracks={[track]} onTrackAdded={() => undefined} />);
 
 describe('a looper track that cannot be used says so', () => {
   beforeEach(() => {

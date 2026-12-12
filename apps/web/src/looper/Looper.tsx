@@ -193,7 +193,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
         onTrackAdded();
         return;
       }
-      api
+      void api
         .putLoop(pieceId, ref.file, {
           id: newId(),
           name: units.loopName(1),
@@ -414,7 +414,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
           audio.preservesPitch = true;
           audio.playbackRate = rate;
           const carried = carriedOver.current;
-          if (carried && carried.file === trackFile) {
+          if (carried?.file === trackFile) {
             carriedOver.current = null;
             audio.currentTime = Math.min(carried.positionSec, Math.max(0, audio.duration - 0.1));
             setPosition(audio.currentTime);

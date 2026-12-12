@@ -1,4 +1,4 @@
-import type { Setlists } from '@pcaa/shared';
+import type { Setlists, Slug } from '@pcaa/shared';
 import { act, renderHook } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,11 +16,15 @@ const client = vi.hoisted(() => ({
 
 vi.mock('../src/api/client.ts', () => ({ api: client }));
 
+const alpha = 'alpha' as Slug;
+const beta = 'beta' as Slug;
+const gamma = 'gamma' as Slug;
+const delta = 'delta' as Slug;
 const warm = { id: 'warm', name: 'Warm-ups' };
 const START: Setlists = {
   setlists: [
-    { id: 'warm', name: 'Warm-ups', pieceIds: ['alpha', 'beta', 'gamma'] },
-    { id: 'gig', name: 'Gig', pieceIds: ['gamma'] },
+    { id: 'warm', name: 'Warm-ups', pieceIds: [alpha, beta, gamma] },
+    { id: 'gig', name: 'Gig', pieceIds: [gamma] },
   ],
 };
 
@@ -57,21 +61,21 @@ function pending<T>() {
 
 describe('withMembership', () => {
   it('adds a piece to the end of one setlist and leaves the others and the input alone', () => {
-    const next = withMembership(START, 'gig', 'alpha', true);
+    const next = withMembership(START, 'gig', alpha, true);
     expect(membersOf(next, 'gig')).toEqual(['gamma', 'alpha']);
     expect(membersOf(next, 'warm')).toEqual(['alpha', 'beta', 'gamma']);
     expect(membersOf(START, 'gig')).toEqual(['gamma']);
   });
 
   it('puts a piece back at the place it had, and never adds one twice', () => {
-    const without = withMembership(START, 'warm', 'beta', false);
+    const without = withMembership(START, 'warm', beta, false);
     expect(membersOf(without, 'warm')).toEqual(['alpha', 'gamma']);
-    expect(membersOf(withMembership(without, 'warm', 'beta', true, 1), 'warm')).toEqual([
+    expect(membersOf(withMembership(without, 'warm', beta, true, 1), 'warm')).toEqual([
       'alpha',
       'beta',
       'gamma',
     ]);
-    expect(membersOf(withMembership(START, 'warm', 'alpha', true), 'warm')).toEqual([
+    expect(membersOf(withMembership(START, 'warm', alpha, true), 'warm')).toEqual([
       'alpha',
       'beta',
       'gamma',
@@ -79,7 +83,7 @@ describe('withMembership', () => {
   });
 
   it('leaves everything alone for a setlist that is not there', () => {
-    expect(withMembership(START, 'vanished', 'alpha', true)).toEqual(START);
+    expect(withMembership(START, 'vanished', alpha, true)).toEqual(START);
   });
 });
 
@@ -101,7 +105,7 @@ describe('changing one setlist membership', () => {
     const { result } = harness();
 
     act(() => {
-      result.current.change(warm.id, warm.name, 'delta', true);
+      result.current.change(warm.id, warm.name, delta, true);
     });
     expect(client.addToSetlist).toHaveBeenCalledExactlyOnceWith('warm', 'delta');
     expect(membersOf(result.current.data, 'warm')).toEqual(['alpha', 'beta', 'gamma', 'delta']);
@@ -123,7 +127,7 @@ describe('changing one setlist membership', () => {
     const { result } = harness();
 
     act(() => {
-      result.current.change(warm.id, warm.name, 'delta', true);
+      result.current.change(warm.id, warm.name, delta, true);
     });
     await act(async () => {
       save.reject(new Error('Server on fire'));
@@ -141,7 +145,7 @@ describe('changing one setlist membership', () => {
     const { result } = harness();
 
     act(() => {
-      result.current.change(warm.id, warm.name, 'beta', false);
+      result.current.change(warm.id, warm.name, beta, false);
     });
     expect(client.removeFromSetlist).toHaveBeenCalledExactlyOnceWith('warm', 'beta');
     expect(membersOf(result.current.data, 'warm')).toEqual(['alpha', 'gamma']);
@@ -161,10 +165,10 @@ describe('changing one setlist membership', () => {
     const { result } = harness();
 
     act(() => {
-      result.current.change('warm', 'Warm-ups', 'delta', true);
+      result.current.change('warm', 'Warm-ups', delta, true);
     });
     act(() => {
-      result.current.change('gig', 'Gig', 'alpha', true);
+      result.current.change('gig', 'Gig', alpha, true);
     });
     await act(async () => {
       first.reject(new Error('offline'));
@@ -180,13 +184,13 @@ describe('changing one setlist membership', () => {
     const { result } = harness();
 
     await act(async () => {
-      result.current.change(warm.id, warm.name, 'delta', true);
+      result.current.change(warm.id, warm.name, delta, true);
       await Promise.resolve();
     });
     expect(result.current.status.kind).toBe('failed');
 
     await act(async () => {
-      result.current.change(warm.id, warm.name, 'delta', true);
+      result.current.change(warm.id, warm.name, delta, true);
       await Promise.resolve();
     });
     expect(result.current.status.kind).toBe('done');

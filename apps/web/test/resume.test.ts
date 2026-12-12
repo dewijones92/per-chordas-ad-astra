@@ -109,7 +109,7 @@ describe('resume store', () => {
       expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(true);
     });
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')?.[1];
-    const sent = JSON.parse(String(put?.body)) as { timers: Record<string, unknown> };
+    const sent = JSON.parse(put?.body as string) as { timers: Record<string, unknown> };
     expect(sent.timers['p']).toMatchObject({ accumulatedMs: 7000 });
     expect(put?.keepalive).toBe(true);
 
@@ -171,24 +171,27 @@ describe('resume store', () => {
   it.each([
     ['the server refuses it', () => Promise.resolve(new Response('', { status: 502 })), '502'],
     ['the server cannot be reached', () => Promise.reject(new Error('offline')), 'offline'],
-  ])('tells the sync pill the place is not synced when %s, and clears it when a push works', async (_when, fail, why) => {
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    const fetchMock = vi.fn(fail as () => Promise<Response>);
-    vi.stubGlobal('fetch', fetchMock);
-    rememberPath('/piece/a');
+  ])(
+    'tells the sync pill the place is not synced when %s, and clears it when a push works',
+    async (_when, fail, why) => {
+      vi.spyOn(console, 'info').mockImplementation(() => undefined);
+      const fetchMock = vi.fn(fail);
+      vi.stubGlobal('fetch', fetchMock);
+      rememberPath('/piece/a');
 
-    flushResume();
-    await vi.waitFor(() => {
-      expect(saves.getSnapshot().placeError).toEqual(expect.stringContaining(why));
-    });
-    expect(saves.getSnapshot().lastError).toBeNull();
+      flushResume();
+      await vi.waitFor(() => {
+        expect(saves.getSnapshot().placeError).toEqual(expect.stringContaining(why));
+      });
+      expect(saves.getSnapshot().lastError).toBeNull();
 
-    fetchMock.mockImplementation(() => Promise.resolve(new Response('{}')));
-    flushResume();
-    await vi.waitFor(() => {
-      expect(saves.getSnapshot().placeError).toBeNull();
-    });
-  });
+      fetchMock.mockImplementation(() => Promise.resolve(new Response('{}')));
+      flushResume();
+      await vi.waitFor(() => {
+        expect(saves.getSnapshot().placeError).toBeNull();
+      });
+    },
+  );
 
   it('leaves an expired sign-in to its own handling, not as an unsynced place', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);

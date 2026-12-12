@@ -277,11 +277,7 @@ const httpApi = {
   addToSetlist: (setlist: string, pieceId: string) =>
     tracked(
       'setlists',
-      request(
-        `/api/setlists/${enc(setlist)}/pieces`,
-        Setlists,
-        jsonInit('POST', { pieceId }),
-      ),
+      request(`/api/setlists/${enc(setlist)}/pieces`, Setlists, jsonInit('POST', { pieceId })),
     ),
   removeFromSetlist: (setlist: string, pieceId: string) =>
     tracked(

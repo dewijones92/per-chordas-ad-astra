@@ -43,6 +43,7 @@ key presses; this records sound.
    chosen while it uploaded) the new track opens as before, at the start with no loop. A failed save of that loop shows
    the looper's usual `❌` line and the loop is still set, only unsaved. This is an interpretation of "carry the loop
    and position over"; saving the loop is the part that was not asked for by name.
+
 4. **One at a time.** Recording is refused while one is running; a new recording replaces an unkept one only once it has
    finished successfully, so a refused microphone loses nothing.
 5. **Saved as WAV, not as the browser's format.** `MediaRecorder` writes WebM or MP4 with no duration or seek index

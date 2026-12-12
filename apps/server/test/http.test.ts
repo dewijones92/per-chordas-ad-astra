@@ -804,9 +804,7 @@ describe('HTTP API with two people', () => {
     });
     expect(upload.status).toBe(422);
     expect(((await upload.json()) as { error: string }).error).toMatch(/not an MP3/);
-    const after = (await (
-      await app.request(`/api/pieces/${piece.id}`, as(DEWI))
-    ).json()) as Piece;
+    const after = (await (await app.request(`/api/pieces/${piece.id}`, as(DEWI))).json()) as Piece;
     expect(after.tracks).toEqual([]);
   });
 
@@ -817,7 +815,9 @@ describe('HTTP API with two people', () => {
     const upload = await app.request(`/api/pieces/${piece.id}/tracks`, {
       method: 'POST',
       headers: { 'x-file-name': 'backing.wav' },
-      body: new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0, 0, 0, 0]),
+      body: new Uint8Array([
+        0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x41, 0x56, 0x45, 0, 0, 0, 0,
+      ]),
     });
     expect(upload.status).toBe(201);
     const base = `/api/pieces/${piece.id}/loops/backing.wav`;
