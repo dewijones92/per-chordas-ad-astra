@@ -118,7 +118,7 @@ test('a chord goes to the other hand in one request, and Auto chord gives back o
     s1m0t0p55: 'right',
   });
   expect(remoteLog('%B').join('\n')).toContain(
-    `Right hand for ${units.noteAndMore(units.noteInBar('E3', 1), 1)} of 'Hand Chord Study'`,
+    `Right hand for ${units.chordWith(units.noteInBar('E3', 1))} of 'Hand Chord Study'`,
   );
 
   await page.reload();

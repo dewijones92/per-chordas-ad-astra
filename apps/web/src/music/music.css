@@ -394,6 +394,30 @@
   pointer-events: none;
 }
 
+.hand-bar {
+  position: absolute;
+  top: 46px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100% - 16px);
+  padding: 4px 8px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.hand-bar-status[data-kind='failed'] {
+  color: var(--danger);
+}
+
 .playalong-take-status {
   font-weight: 800;
   font-variant-numeric: tabular-nums;

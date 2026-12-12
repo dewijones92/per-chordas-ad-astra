@@ -12,6 +12,12 @@ import {
   type FileKind,
 } from '../files.ts';
 import { newId } from '../ids.ts';
+import {
+  applyNoteEdits,
+  type NoteEdit,
+  type NoteOverlayDoc,
+  type NoteOverlayFile,
+} from '../note-overlay.ts';
 import { MetronomeSave, SettingsFile, speedPercent, type MetronomeSettings } from '../prefs.ts';
 import {
   AnnotationChanges,
@@ -24,6 +30,8 @@ import {
   emptyAnnotations,
   FingerChange,
   Fingering,
+  HandMoveChange,
+  HandMoves,
   HardBit,
   HardBitBest,
   HardBits,
@@ -44,11 +52,14 @@ import {
   Setlists,
   Slug,
   type FileFingering,
+  type FileHandMoves,
   type FileName,
   type FileSourceEdit,
+  type FingerText,
   type HardBitHand,
   type MusicRef,
   type NewPracticeSession,
+  type NoteHand,
   type PieceSource,
   type ScoreRef,
   type TrackRef,
@@ -181,6 +192,21 @@ const audioList = AUDIO_EXTENSIONS.join(', ');
 
 function quote(title: string): string {
   return `'${title}'`;
+}
+
+const FINGERING_FILE: NoteOverlayFile<FingerText> = { path: 'fingering.json', schema: Fingering };
+const HANDS_FILE: NoteOverlayFile<NoteHand> = { path: 'hands.json', schema: HandMoves };
+
+function describeHandMove(edits: readonly NoteEdit<NoteHand>[]): string {
+  const values = [...new Set(edits.map((e) => e.value))];
+  const only = values.length === 1 ? values[0] : undefined;
+  return only === null
+    ? 'Auto hand for'
+    : only === 'left'
+      ? 'Left hand for'
+      : only === 'right'
+        ? 'Right hand for'
+        : 'Hands for';
 }
 
 function describeSource(title: string, source: PieceSource | undefined, file?: FileName): string {
@@ -528,11 +554,8 @@ export class CoreRepo {
         await this.store.remove(['pieces', id, 'annotations', `${file}.falling.json`]);
       }
       if (kind === 'music') {
-        const fingering = await this.readFingering(id, FRESH);
-        if (fingering.files[file]) {
-          const { [file]: _gone, ...kept } = fingering.files;
-          await writeJsonToStore(this.store, ['pieces', id, 'fingering.json'], { files: kept });
-        }
+        await this.dropNoteOverlay(id, FINGERING_FILE, file);
+        await this.dropNoteOverlay(id, HANDS_FILE, file);
         const bits = await this.readHardBits(id, FRESH);
         if (bits.files[file]) {
           const { [file]: _removed, ...rest } = bits.files;
@@ -823,51 +846,98 @@ export class CoreRepo {
     });
   }
 
-  private async readFingering(id: Slug, options?: ReadOptions): Promise<Fingering> {
+  private async readNoteOverlay<V extends string>(
+    id: Slug,
+    overlay: NoteOverlayFile<V>,
+    options?: ReadOptions,
+  ): Promise<NoteOverlayDoc<V>> {
     await this.getPiece(id);
     return readJsonFromStore(
       this.store,
-      ['pieces', id, 'fingering.json'],
-      Fingering,
+      ['pieces', id, overlay.path],
+      overlay.schema,
       () => ({ files: {} }),
       options,
     );
   }
 
-  async getFingering(id: Slug): Promise<Fingering> {
-    return this.readFingering(id);
-  }
-
-  async putFinger(id: Slug, file: FileName, input: unknown): Promise<FileFingering> {
-    const change = FingerChange.parse(input);
+  private async changeNoteOverlay<V extends string>(
+    id: Slug,
+    file: FileName,
+    overlay: NoteOverlayFile<V>,
+    edits: readonly NoteEdit<V>[],
+    describe: (title: string) => string,
+  ): Promise<{ notes: Record<string, V> }> {
     return this.locked(`piece:${id}`, async () => {
       const piece = await this.getPiece(id, FRESH);
       if (!piece.music.some((m) => m.file === file)) {
         throw new RejectedError(`Unknown music file: ${file}`);
       }
-      const current = await this.readFingering(id, FRESH);
-      const { [file]: previous = {}, ...others } = current.files;
-      const { [change.note]: was, ...rest } = previous;
-      const notes = change.finger === null ? rest : { ...rest, [change.note]: change.finger };
-      const next: Fingering = {
-        files: Object.keys(notes).length > 0 ? { ...others, [file]: notes } : others,
+      const current = await this.readNoteOverlay(id, overlay, FRESH);
+      const applied = applyNoteEdits(current, file, edits);
+      const logged = {
+        overlay: overlay.path,
+        file,
+        notes: edits.map((e) => `${e.note}=${e.value ?? 'cleared'}`),
+        changed: applied.changed,
+        count: Object.keys(applied.notes).length,
       };
-      await writeJsonToStore(this.store, ['pieces', id, 'fingering.json'], next);
-      this.log.debug(
-        {
-          file,
-          note: change.note,
-          from: was ?? null,
-          to: change.finger,
-          count: Object.keys(notes).length,
-        },
-        'dewidebug repo finger saved',
-      );
-      this.changes.markDirty(
-        `${change.finger === null ? 'Clear finger' : `Finger ${change.finger}`} on ${change.label} of ${quote(piece.title)} (${file})`,
-      );
-      return { notes };
+      if (applied.changed === 0) {
+        this.log.debug(logged, 'dewidebug repo note overlay unchanged: nothing written');
+        return { notes: applied.notes };
+      }
+      await writeJsonToStore(this.store, ['pieces', id, overlay.path], applied.doc);
+      this.log.debug(logged, 'dewidebug repo note overlay saved');
+      this.changes.markDirty(describe(quote(piece.title)));
+      return { notes: applied.notes };
     });
+  }
+
+  private async dropNoteOverlay<V extends string>(
+    id: Slug,
+    overlay: NoteOverlayFile<V>,
+    file: FileName,
+  ): Promise<void> {
+    const current = await this.readNoteOverlay(id, overlay, FRESH);
+    if (!current.files[file]) return;
+    const { [file]: _gone, ...kept } = current.files;
+    await writeJsonToStore(this.store, ['pieces', id, overlay.path], { files: kept });
+    this.log.debug(
+      { overlay: overlay.path, file },
+      'dewidebug repo note overlay dropped with its file',
+    );
+  }
+
+  async getFingering(id: Slug): Promise<Fingering> {
+    return this.readNoteOverlay(id, FINGERING_FILE);
+  }
+
+  async putFinger(id: Slug, file: FileName, input: unknown): Promise<FileFingering> {
+    const change = FingerChange.parse(input);
+    return this.changeNoteOverlay(
+      id,
+      file,
+      FINGERING_FILE,
+      [{ note: change.note, value: change.finger }],
+      (title) =>
+        `${change.finger === null ? 'Clear finger' : `Finger ${change.finger}`} on ${change.label} of ${title} (${file})`,
+    );
+  }
+
+  async getHands(id: Slug): Promise<HandMoves> {
+    return this.readNoteOverlay(id, HANDS_FILE);
+  }
+
+  async putHands(id: Slug, file: FileName, input: unknown): Promise<FileHandMoves> {
+    const change = HandMoveChange.parse(input);
+    const edits = change.notes.map((n): NoteEdit<NoteHand> => ({ note: n.note, value: n.hand }));
+    return this.changeNoteOverlay(
+      id,
+      file,
+      HANDS_FILE,
+      edits,
+      (title) => `${describeHandMove(edits)} ${change.label} of ${title} (${file})`,
+    );
   }
 
   private async readHardBits(id: Slug, options?: ReadOptions): Promise<HardBits> {

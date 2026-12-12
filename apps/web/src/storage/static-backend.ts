@@ -30,6 +30,7 @@ import {
   type FindImported,
   type FindSkipped,
   type FoundScore,
+  type HandMoveChange,
   type HardBit,
   type HardBitHand,
   type Loop,
@@ -599,6 +600,9 @@ export function createStaticApi() {
     getFingering: (id: string) => runRepo((r) => r.getFingering(id as Slug)),
     putFinger: (id: string, file: string, change: FingerChange) =>
       tracked('fingering', () => runRepo((r) => r.putFinger(id as Slug, file as FileName, change))),
+    getHands: (id: string) => runRepo((r) => r.getHands(id as Slug)),
+    putHands: (id: string, file: string, change: HandMoveChange) =>
+      tracked('hand moves', () => runRepo((r) => r.putHands(id as Slug, file as FileName, change))),
     getSetlists: () => runRepo((r) => r.getSetlists()),
     putSetlists: (setlists: Setlists) =>
       tracked('setlists', () => runRepo((r) => r.putSetlists(setlists))),

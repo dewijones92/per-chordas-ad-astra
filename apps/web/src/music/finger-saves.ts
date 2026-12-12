@@ -1,20 +1,18 @@
-import type { FileFingering, Fingering } from '@pcaa/shared';
+import type { NoteOverlayDoc } from '@pcaa/shared';
 
-type Notes = FileFingering['notes'];
-
-export class FingerSaves {
+export class NoteOverlaySaves<V extends string> {
   private issued = 0;
   private newest = 0;
   private pending = 0;
-  private confirmed: Fingering | undefined;
+  private confirmed: NoteOverlayDoc<V> | undefined;
 
-  begin(shown: Fingering | undefined): number {
+  begin(shown: NoteOverlayDoc<V> | undefined): number {
     if (this.pending === 0) this.confirmed = shown;
     this.pending++;
     return ++this.issued;
   }
 
-  succeeded(ticket: number, file: string, notes: Notes): Fingering | null {
+  succeeded(ticket: number, file: string, notes: Record<string, V>): NoteOverlayDoc<V> | null {
     if (ticket > this.newest) {
       this.newest = ticket;
       this.confirmed = { files: { ...(this.confirmed?.files ?? {}), [file]: notes } };
@@ -22,11 +20,11 @@ export class FingerSaves {
     return this.settle();
   }
 
-  failed(): Fingering | null {
+  failed(): NoteOverlayDoc<V> | null {
     return this.settle();
   }
 
-  private settle(): Fingering | null {
+  private settle(): NoteOverlayDoc<V> | null {
     this.pending = Math.max(0, this.pending - 1);
     return this.pending === 0 ? (this.confirmed ?? null) : null;
   }
