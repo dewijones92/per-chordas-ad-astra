@@ -379,6 +379,29 @@ Each heading is a suite; each bullet is something it covers.
 
 - the same first-of-the-day rule through the browser-only backend
 
+### `packages/shared/test/best-mark.test.ts`
+
+- the shape of a best line (12 Dec 2026, ADR 0048, red first: no `BestMark`): a tempo for a hard spot or a speed and hand for a hard bit, never both and never neither; a tempo from 20 to 400 whole bpm; a speed in range; a hand from the three; `who` a person key; `kind` is always `best`; a best is never a session and a session is never a best
+
+### `apps/server/test/best-history.test.ts`
+
+- the log line for each new best (12 Dec 2026, ADR 0048, red first: no `listBests`): a line for each raise of a hard spot (60 then 80) and of a hard bit (speed and hand, the hand always recorded), none for a best that is not faster, is refused or names nothing, in the month's one log file and with no commit message of its own
+- a best line is not practised time: `listSessions`, the session totals, Practise today's last practised and best tempo are unchanged by it, a piece with only best lines has no session, a best line is not reported as a corrupt line while a line that is neither still is
+- per person: the owner reads their own and the old unmarked lines, another person's carry `who` and the owner never sees them; the list can be filtered by piece
+
+### `apps/server/test/best-history-http.test.ts`
+
+- `GET /api/bests?pieceId=` over HTTP with two people: each sees only their own, sessions stay empty, an empty list for a piece with no bests, 400 for a piece id that is not one
+
+### `apps/web/test/tempo-history.test.ts`
+
+- the history derivation (12 Dec 2026, ADR 0048, red first: no `spotHistory` or `bitHistory`): the best of each local day, oldest first, however the lines came; a day with no best has no point; other spots, other pieces' keys and the other kind of line are ignored; a bit is in percent of speed (no floating-point tail), both hands together, and only what it plots is counted. Other people are separated on the server, not here
+
+### `apps/web/test/tempo-history-view.test.tsx`
+
+- the 📈 History popover with the API mocked: a closed button that asks for nothing; ⏳, then one point for each day with the day's best, the summary and the spot's target line; an empty message; a red failure with Retry; a bit in percent with no target; the popover is in the body, not the row, and closes with the button, Escape, Close or a press outside (and not on a press inside), asking again on each opening
+- `BpmChart`'s `unit` and `empty` props, and that the practice log's own chart keeps its wording
+
 ### `apps/web/test/library-sort.test.ts`
 
 - every library sort, reverse with missing values last, pins on top, Continue row, Pick-for-me weights, "ago" text, remembered sort, last opened
@@ -539,6 +562,13 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - `📈 I managed…` raises the chip and the remote's `bestBpm`, adds no practice-log session and rests the spot for a day, a slower tempo keeps the best, and clearing the target makes it a plain bookmark
 - the tempo ladder (12 Dec 2026, ADR 0044, red first: no ladder button): with the metronome seeded to one beat a bar, a spot with best 80 and target 100 starts the ladder at 70, the shown tempo rises to at least 80, stopping offers `🏆 Record N bpm as best` for the tempo reached with the chip unchanged and no status until the tap, the tap raises the chip and the remote's `bestBpm`, and the saved metronome settings (bpm, trainer off) never change; a spot with best 95 stopped at 85 says it is not faster and offers nothing. Each restores the metronome settings it seeded. Not covered: that the clicks themselves follow the rising tempo (the shown tempo is the scheduler's, not measured from the audio)
 - a second person has their own best and never sees the first person's
+
+### `tempo-history.spec.ts`
+
+- tempo history (12 Dec 2026, ADR 0048, red first: no History button, no `/api/bests`): a hard spot raised twice through the existing route (60 then 80) shows `📈 2 new bests on 1 day` and one point at 80 under the target line in `📈 History`, the server holds two lines for it and no session, and the pages, the jump bar and the score frame keep their heights while the popover opens and after Escape closes it. Because the chart is the best per day, two raises on one day are one point; two points need two days, which the e2e cannot seed without writing into the server's data dir, so that is in the unit tests
+- a best recorded with `📈 I managed…` joins the history and a slower one does not
+- a spot with no new best says so, and a second person sees and writes only their own history
+- a hard bit's History is in its chip row, in percent of speed, with the row's height unchanged
 
 ### `cold-try.spec.ts`
 
@@ -1171,7 +1201,10 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   delivered (one `loop` event, one `looped` credit), and a pause also delivers the whole pass.
 - `apps/web/test/hard-spots.test.ts`: `holdsSpotData`, `spotsOnScore` and the remove-PDF confirm's hard-spot count.
 - `apps/web/test/spot-controls.test.tsx`: a tempo not above the best says so, sends nothing and does not stamp the spot
-  as tried; a faster one saves and stamps.
+  as tried; a faster one saves and stamps; a hard spot offers 📈 History for its own spot and a plain bookmark does not.
+- `apps/web/test/client.test.ts` and `static-backend.test.ts` (tempo history): the client asks `GET /api/bests` by piece id
+  and rejects a line that is not a best; the browser-only backend logs a line for each raise of a spot and a bit, none for
+  a slower one, and lists them with no session.
 - `apps/web/test/today-section.test.tsx`: Practise today left open past midnight drops an item once it is marked done.
 - `apps/web/test/timed-session.test.ts`, `timed-session-provider.test.tsx`: a deleted page or bit is reported on the
   card for the current item only, and Next and End still work.

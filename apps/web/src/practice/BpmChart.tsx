@@ -8,13 +8,20 @@ const PAD = { left: 34, right: 10, top: 12, bottom: 22 };
 export function BpmChart({
   points,
   target,
+  unit = 'bpm',
+  empty = strings.practiceChart.empty,
 }: {
   points: readonly BpmPoint[];
   target: number | null;
+  unit?: 'bpm' | 'percent';
+  empty?: string;
 }) {
   if (points.length === 0) {
-    return <p className="muted">{strings.practiceChart.empty}</p>;
+    return <p className="muted">{empty}</p>;
   }
+  const percent = unit === 'percent';
+  const summary = percent ? tips.practiceChart.summaryPercent : tips.practiceChart.summary;
+  const pointTip = percent ? tips.practiceChart.pointPercent : tips.practiceChart.point;
   const values = points.map((p) => p.bpm).concat(target ?? []);
   const min = Math.max(0, Math.min(...values) - 10);
   const max = Math.max(...values) + 10;
@@ -34,7 +41,7 @@ export function BpmChart({
       viewBox={`0 0 ${String(W)} ${String(H)}`}
       className="bpm-chart"
       role="img"
-      aria-label={tips.practiceChart.summary(first?.bpm ?? 0, last?.bpm ?? 0)}
+      aria-label={summary(first?.bpm ?? 0, last?.bpm ?? 0)}
     >
       {[min, Math.round((min + max) / 2), max].map((v) => (
         <g key={v}>
@@ -84,8 +91,11 @@ export function BpmChart({
           fill="var(--sun)"
           stroke="var(--ink)"
           strokeWidth="2"
+          data-testid="bpm-point"
+          data-day={p.day}
+          data-value={p.bpm}
         >
-          <title>{tips.practiceChart.point(p.day, p.bpm)}</title>
+          <title>{pointTip(p.day, p.bpm)}</title>
         </circle>
       ))}
       {first && (

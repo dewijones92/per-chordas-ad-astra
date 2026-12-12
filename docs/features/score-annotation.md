@@ -42,11 +42,18 @@ remove.
 target tempo: **🎯 Make a hard spot** asks for the bpm (prefilled with the piece's target tempo or the metronome's), and
 leaving the answer empty later makes it plain again. A hard spot reads `🔥 Bars 17-32: 60 of 100 bpm` (click to jump), with
 **🎯 Target tempo** and **📈 I managed…**, which asks for the bpm you managed today (prefilled with the metronome's) and keeps
-it only if it beats your best. Recording also marks the spot as tried today; it does not add to the practice log, which
-holds only timed practice. Each save shows ⏳, then ✅ or ❌ beside the buttons. The tempo fields are `targetBpm`, `bestBpm` (the owner's) and a
+it only if it beats your best. Recording also marks the spot as tried today; it adds no session to the practice log
+(only timed practice is a session; the new best is logged as a separate non-session line, see 📈 History below). Each save shows ⏳, then ✅ or ❌ beside the buttons. The tempo fields are `targetBpm`, `bestBpm` (the owner's) and a
 `best` map (other people's) on the bookmark in `piece.json`; they are written only through
 `PUT /api/pieces/:id/bookmarks/:bookmark/target` and `/best`; adding a bookmark again by its id changes only its name and place and keeps them.
 Hard spots feed Practise today ([library](library.md)); plain bookmarks do not.
+
+**📈 History** (12 Dec 2026, ADR [0048](../adr/0048-tempo-history.md)). A hard spot also has a **📈 History** button
+beside **📈 I managed…**. It opens a small popover (not part of the jump bar, so nothing above the score moves) with the
+best tempo for each day as the practice log's BPM chart with the target as its line, and a count of the new bests
+(`📈 2 new bests on 1 day`); ⏳ while it loads, `❌` with the reason and a Retry if it cannot, and a line saying nothing has
+been beaten yet. It comes from the log line each raise writes ([practice log](practice-log.md)); a raise before this
+feature is not in it, and the chart is per day, so two raises the same day are one point.
 
 **🪜 Ladder** (12 Dec 2026, ADR [0044](../adr/0044-tempo-ladder-for-hard-spots.md)). A hard spot also has a **🪜 Ladder**
 button. It starts the metronome at your best minus 10 bpm (70% of the target when you have no best; never under 20 bpm
@@ -67,5 +74,5 @@ loaded" and "not saved yet" strips are an overlay over the top of the score (`Dr
 column), because in Page layout the pages are fitted to the score area's height and a strip in the flow resized every
 page and moved the reader's place when a save failed or recovered (11 Dec 2026; the same rule as the PDF-mark check).
 
-Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `SpotLadder.tsx`, `ladder.ts`, `hard-spots.ts` and `bookmark-status.ts`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest`.
-Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots`, `ladder`, `spot-ladder` and `metronome-provider-ladder` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`.
+Files: `apps/web/src/score/*`, `apps/web/src/annotate/*`, `DataRepo.changeAnnotations`, `packages/shared/src/annotation-changes.ts`, `DataRepo.importPdfMarks`, `apps/web/src/piece/SpotControls.tsx`, `SpotLadder.tsx`, `ladder.ts`, `hard-spots.ts` and `bookmark-status.ts`, `apps/web/src/practice/TempoHistory.tsx`, `CoreRepo.putBookmark/removeBookmark/putBookmarkTarget/putBookmarkBest/listBests`.
+Tests: `history`, `geometry`, `turn`, `zoom`, `pdf-marks`, `hard-spots`, `ladder`, `spot-ladder`, `metronome-provider-ladder`, `tempo-history` and `tempo-history-view` unit tests; `e2e/annotate.spec.ts`, `e2e/zoom.spec.ts`, `e2e/pdf-marks.spec.ts`, `e2e/hard-spots.spec.ts`, `e2e/tempo-history.spec.ts`.

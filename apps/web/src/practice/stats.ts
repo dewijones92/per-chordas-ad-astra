@@ -1,4 +1,4 @@
-import type { PracticeSession } from '@pcaa/shared';
+import { speedPercent, type BestMark, type PracticeSession } from '@pcaa/shared';
 
 export function localDay(iso: string): string {
   const d = new Date(iso);
@@ -41,15 +41,50 @@ export interface BpmPoint {
   bpm: number;
 }
 
-export function bestBpmByDay(sessions: readonly PracticeSession[]): BpmPoint[] {
+interface Reached {
+  startedAt: string;
+  value: number;
+}
+
+function bestPerDay(reached: readonly Reached[]): BpmPoint[] {
   const map = new Map<string, number>();
-  for (const s of sessions) {
-    if (s.bpm === null) continue;
-    const day = localDay(s.startedAt);
-    map.set(day, Math.max(map.get(day) ?? 0, s.bpm));
+  for (const r of reached) {
+    const day = localDay(r.startedAt);
+    map.set(day, Math.max(map.get(day) ?? 0, r.value));
   }
   return [...map].map(([day, bpm]) => ({ day, bpm })).sort((a, b) => a.day.localeCompare(b.day));
 }
+
+export function bestBpmByDay(sessions: readonly PracticeSession[]): BpmPoint[] {
+  return bestPerDay(
+    sessions.flatMap((s) => (s.bpm === null ? [] : [{ startedAt: s.startedAt, value: s.bpm }])),
+  );
+}
+
+export interface HistorySeries {
+  points: BpmPoint[];
+  bests: number;
+}
+
+function historyOf(
+  marks: readonly BestMark[],
+  key: string,
+  valueOf: (mark: BestMark) => number | null,
+): HistorySeries {
+  const kept = marks.flatMap((mark) => {
+    const value = mark.key === key ? valueOf(mark) : null;
+    return value === null ? [] : [{ startedAt: mark.startedAt, value }];
+  });
+  return { points: bestPerDay(kept), bests: kept.length };
+}
+
+export const spotHistory = (marks: readonly BestMark[], key: string): HistorySeries =>
+  historyOf(marks, key, (mark) => mark.bpm ?? null);
+
+export const bitHistory = (marks: readonly BestMark[], key: string): HistorySeries =>
+  historyOf(marks, key, (mark) =>
+    mark.speed === undefined || (mark.hand ?? 'both') !== 'both' ? null : speedPercent(mark.speed),
+  );
 
 export function streakDays(sessions: readonly PracticeSession[], today: string): number {
   const days = new Set(sessions.map((s) => localDay(s.startedAt)));

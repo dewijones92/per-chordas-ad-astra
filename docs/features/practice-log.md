@@ -1,7 +1,7 @@
 ---
 title: Practice timer and log
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Practice timer and log
@@ -43,6 +43,14 @@ updated: 2026-12-11
   countdown is a pacing aid and its summary minutes are on screen only. Real practice inside it is logged as usual, by the
   practice timer and by Play-along when you leave each piece; moving from one item to the next on the same piece
   remounts the piece, which logs what Play-along had played so far.
+- **A new best of a hard spot or hard bit is a line in the log that is not a session** (12 Dec 2026, ADR
+  [0048](../adr/0048-tempo-history.md)). Each time `putBookmarkBest` or `putHardBitBest` actually raises a best, one
+  `BestMark` line (`kind: 'best'`, the spot's or bit's key, its tempo or speed and hand, `who` for anyone but the owner)
+  is appended to the month's file, inside the piece's lock; a best that is not faster writes nothing. No reader of
+  sessions counts it: `listSessions` leaves it out, so no minutes, streak, "last practised", chart point or Practise
+  today ranking comes from it, and `listBests` (`GET /api/bests?pieceId=`) reads it back, per person. It feeds
+  **📈 History** (best per day, [score annotation](score-annotation.md) and [play-along](play-along.md)); bests from
+  before this change are not in it.
 - The **Practice log** page shows the day streak (today counts once you practise), minutes this week
   (weeks start Monday), sessions logged, a four-week bar chart, and recent sessions. It refreshes when a save
   finishes, so a session logged as you left a piece appears without reloading.
@@ -51,5 +59,5 @@ updated: 2026-12-11
   the log, the piece's totals and the library's practised sorts show only your own; lines from before count as
   the owner's. Hard-bit best speeds are per person too.
 
-Files: `apps/web/src/practice/*`, `DataRepo.addSession/listSessions`, `apps/server/src/person.ts`.
-Tests: `test/practice.test.ts`, `e2e/practice.spec.ts`, `e2e/people.spec.ts`.
+Files: `apps/web/src/practice/*`, `DataRepo.addSession/listSessions/listBests`, `apps/server/src/person.ts`.
+Tests: `test/practice.test.ts`, `best-history.test.ts`, `best-history-http.test.ts`, `best-mark.test.ts`, `e2e/practice.spec.ts`, `e2e/people.spec.ts`, `e2e/tempo-history.spec.ts`.

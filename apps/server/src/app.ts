@@ -312,6 +312,13 @@ export function createApp(deps: AppDeps): Hono {
     c.json(await repo.addSession(NewPracticeSession.parse(await c.req.json()), person(c)), 201),
   );
 
+  api.get('/bests', async (c) => {
+    const pieceId = c.req.query('pieceId');
+    return c.json(
+      await repo.listBests(pieceId ? { pieceId: Slug.parse(pieceId) } : {}, person(c)),
+    );
+  });
+
   api.get('/resume', async (c) => c.json(await deps.resume.get(person(c))));
   api.put('/resume', async (c) => {
     const who = person(c);
