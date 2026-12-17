@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # Play-along
@@ -221,8 +221,13 @@ keyboard from above, like the bird's-eye piano videos.
   means that; the change happens exactly at the loop point, so no note is cut. The next pass's speed is decided about 0.15 s before the loop point; a pause, seek, transpose, parts change or new loop in that moment cancels it and the speed goes back to the pass that was ending, so the next Play steps once, not twice (8 Dec 2026: the speed box showed the old speed while the music went on at the new one, and the following pass stepped again). A speed you type or drag in that moment wins. **🔁 Loop** switches the loop off
   and on without losing it: off, the music plays straight through and the bars stay marked (paler) on the strip;
   setting a loop (From/To here, a drag, a hard bit) switches it back on. Speed runs from 5% to 200% in half-percent
-  steps: drag the wide slider, use − / + or `[` / `]` (to the next half percent either way, so a speed a loop pass left at 55.1% goes to 55.5% or 55%), or type an exact number and press
-  Enter (the box applies on Enter or when you leave it, so typing 50 never plays at 5% on the way). Speed, the
+  steps: drag the wide slider, use − / + or `[` / `]` (to the next half percent either way, so a speed a loop pass left at 55.1% goes to 55.5% or 55%), or type an exact number.
+  Every % box (speed, speed-up step and stop, clean-pass accuracy; the shared `PercentInput`) applies a typed number
+  at once on Enter or when you leave it, pulled into its range, and on its own once typing has paused for 0.7 s if
+  it is already in range, so typing 50 never plays at 5% on the way. Until 17 Dec 2026 it applied only on Enter or
+  leaving: Dewi typed a 0.5 step while a 1% speed-up was playing, went back to the instrument, and the box showed 0.5
+  while every pass still stepped by 1% ("it ignores my 0.5% and just does a 1% increment"). The arrow keys step from
+  the number on screen, not the last applied one. Speed, the
   speed-up step and stop, the loop and the switch are remembered per file, on every device.
   **✅ Only after a clean pass** (the clean-pass gate, 4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md))
   appears beside the speed-up field once **📈 Speed up each loop** is ticked, greyed out until **🎮 Rhythm** or **✋ Self-check** is on (it
