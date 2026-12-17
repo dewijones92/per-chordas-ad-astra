@@ -21,4 +21,12 @@ A change is not done until the docs that describe it are true again, in the same
 - Start, finish or drop backlog work → update `docs/todos/_index.md`.
 - Add or move test coverage → update `docs/tests/_index.md`.
 
-Bump each touched doc's `updated:` date. `pnpm preflight` checks the frontmatter and the indexes.
+Bump each touched doc's `updated:` date. `pnpm preflight` checks the frontmatter, the indexes and every relative
+Markdown link.
+
+## How a change reaches main
+
+Through a pull request, never a direct push ([ADR 0051](docs/adr/0051-changes-reach-main-through-pull-requests.md)).
+Work on a branch, run `pnpm quick` (plus a changed flow's e2e spec), push the branch, and open a pull request
+from [the template](.github/PULL_REQUEST_TEMPLATE.md). It merges when `Gate (lint, types, unit, e2e)` and
+`pr-quality` are green; the merge deploys.

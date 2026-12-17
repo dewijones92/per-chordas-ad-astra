@@ -1,13 +1,14 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # Tests
 
 **Pyramid.** Vitest unit tests on pure modules and the server (with real git against a bare repo);
 Playwright e2e for every flow, against the built server, with a bare repo standing in for GitHub and a
-generated 110 Hz tone as a fake microphone. CI runs all of it on every push and pull request
+generated 110 Hz tone as a fake microphone. CI runs all of it on every pull request and every merge to `main`, and a
+pull request merges only when it is green (ADR 0051)
 (`pnpm gate` runs the same locally; before a push only `pnpm quick`, everything but e2e, plus a changed flow's own spec). The coverage gate is 75% lines, functions and statements, and 70%
 branches (currently about 93% of lines). On CI the e2e run stops itself after 20 minutes, the step after 22 and the
 job after 32, so a hang fails the step and uploads the Playwright report; on 4 Dec 2026 a hang ran into the job's
