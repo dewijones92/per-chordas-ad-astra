@@ -136,7 +136,7 @@ keyboard from above, like the bird's-eye piano videos.
   (a piano score's RH and LH), and on guitar parts changes only the side the finger guess and chord names read. A
   ✂️ thinned octave note is not played, cannot be picked and is never part of a chord. It is saved to GitHub in
   `hands.json` for everyone who opens the piece, one request and one commit for a chord (`Left hand for the chord with
-  B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving the hand…` and `✅ Hand saved` or
+B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving the hand…` and `✅ Hand saved` or
   `❌ Could not save the hand: <why>`, and a failed save puts the hands back to the last saved ones. The buttons wait,
   with a hover text, until the saved hands have loaded. There is no keyboard shortcut for it.
 - **🎸 Chord names** (off to start with, remembered per file): each new harmony of the left hand is named (G, Am, D7,
