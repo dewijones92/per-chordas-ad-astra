@@ -3053,7 +3053,7 @@ export function PlayAlong({
                 {b.name}
               </button>
               <span
-                className="muted small-print"
+                className="muted small-print hard-bit-best"
                 data-testid="hard-bit-best"
                 data-varied={varied}
                 title={varied ? tips.playAlong.variationNoBest : undefined}
