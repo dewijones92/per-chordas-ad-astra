@@ -50,8 +50,11 @@ here, with these choices:
    YAML check is not copied: `prettier --check` already parses every YAML file and fails on one that does not parse.
 7. **Dependabot opens update pull requests** for npm packages and GitHub Actions, weekly on Monday at 08:00 London
    time, at most five each; npm minor and patch updates are grouped into one pull request. TypeScript gets patch
-   updates only, because it is pinned to 6.0.x (typescript-eslint supports `<6.1`). Each update goes through the same
-   gate, and Claude merges it once green, as for any other pull request.
+   updates only, because it is pinned to 6.0.x (typescript-eslint supports `<6.1`). `@types/node` gets no major
+   updates, because its major follows the Node version in `.nvmrc` (24); Dependabot's first run offered 26 and the
+   gate failed on it. Each update goes through the same gate. **Dependabot's pull requests are not Claude's own**, so
+   decision 3 does not cover them: they merge on Dewi's word (corrected 17 Dec 2026; the first version of this ADR said
+   Claude merges them once green, which Dewi had not agreed).
 8. **CODEOWNERS names Dewi for every path**, as in the AR repo. With no required review it only sets who GitHub asks.
 
 ## Consequences
