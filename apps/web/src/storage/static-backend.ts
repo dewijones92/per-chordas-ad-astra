@@ -49,18 +49,30 @@ import {
 import { ApiError, AuthExpiredError } from '../api/errors.ts';
 import { strings, tips } from '../strings.ts';
 import { saves } from '../sync/saves.ts';
-import { copyMissingToDrive, CopyToDriveError, type CopyReport } from './copy-to-drive.ts';
 import {
+  copyMissingToDrive,
+  CopyToDriveError,
+  type CopyProgress,
+  type CopyReport,
+} from './copy-to-drive.ts';
+import {
+  beginDriveSignIn,
   fetchDriveAccount,
   readCachedDriveAccount,
   readCachedToken,
   readDriveCopied,
+  readSealedKey,
+  refreshDriveToken,
   requestDriveToken,
   revokeDriveToken,
+  revokeSealedKey,
+  takeDriveSignInReturn,
   writeCachedDriveAccount,
   writeCachedToken,
   writeDriveCopied,
+  writeSealedKey,
   type DriveAccount,
+  type DriveSignInReturn,
 } from './drive-auth.ts';
 import { GoogleDriveFileStore } from './drive-store.ts';
 import { createBrowserLocalStore } from './idb-store.ts';
@@ -82,6 +94,21 @@ export interface StaticStorageSnapshot {
 function configuredClientId(): string {
   const raw: unknown = import.meta.env['VITE_GOOGLE_CLIENT_ID'];
   return typeof raw === 'string' ? raw.trim() : '';
+}
+
+function configuredDriveAuthUrl(): string {
+  const raw: unknown = import.meta.env['VITE_DRIVE_AUTH_URL'];
+  return typeof raw === 'string' ? raw.trim().replace(/\/+$/, '') : '';
+}
+
+function currentHash(): string {
+  return typeof window === 'undefined' ? '' : window.location.hash;
+}
+
+function replaceHash(hash: string): void {
+  if (typeof window === 'undefined') return;
+  const { pathname, search } = window.location;
+  window.history.replaceState(window.history.state, '', `${pathname}${search}${hash}`);
 }
 
 function mimeFor(file: string): string {
@@ -135,12 +162,24 @@ export class StaticStorageManager {
   private readonly blobUrls = new Map<string, string>();
   private readonly listeners = new Set<() => void>();
   private accessToken: string | null = null;
+  private tokenRenewal: Promise<string> | null = null;
   private state: StaticStorageSnapshot;
 
-  constructor(private readonly clientId: string = configuredClientId()) {
+  constructor(
+    private readonly clientId: string = configuredClientId(),
+    private readonly authUrl: string = configuredDriveAuthUrl(),
+  ) {
+    const signInReturn =
+      this.clientId !== '' && this.authUrl !== '' ? takeDriveSignInReturn(currentHash()) : null;
+    if (signInReturn !== null) replaceHash(signInReturn.returnTo);
+    if (signInReturn?.kind === 'signed-in') {
+      writeCachedToken(signInReturn.accessToken, signInReturn.expiresInSec);
+      if (signInReturn.sealed !== null) writeSealedKey(signInReturn.sealed);
+    }
     const remembered = readCachedDriveAccount();
     const cachedToken = this.clientId !== '' ? readCachedToken() : null;
-    if (cachedToken && remembered) {
+    const staysSignedIn = this.authUrl !== '' && readSealedKey() !== null;
+    if ((cachedToken || staysSignedIn) && remembered && signInReturn === null) {
       this.accessToken = cachedToken;
       this.driveStore = this.createDriveStore();
       this.activeStore = this.driveStore;
@@ -170,6 +209,28 @@ export class StaticStorageManager {
       };
     }
     this.repo = this.makeRepo(this.activeStore);
+    if (signInReturn !== null) void this.finishSignIn(signInReturn);
+  }
+
+  private async finishSignIn(signInReturn: DriveSignInReturn): Promise<void> {
+    if (signInReturn.kind === 'failed') {
+      console.warn('dewidebug drive sign-in came back without a pass', {
+        reason: signInReturn.reason,
+      });
+      this.update({ error: tips.storage.signInFailed(signInReturn.reason) });
+      return;
+    }
+    console.info('dewidebug drive sign-in came back', {
+      staysSignedIn: signInReturn.sealed !== null,
+      returnTo: signInReturn.returnTo,
+    });
+    this.update({ connecting: true, error: null, notice: null });
+    try {
+      await this.adoptDrive(signInReturn.accessToken);
+    } catch (error) {
+      console.warn('dewidebug drive sign-in could not finish', { error: String(error) });
+      this.update({ connecting: false, error: connectErrorText(error) });
+    }
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -195,48 +256,59 @@ export class StaticStorageManager {
       return;
     }
     this.update({ connecting: true, error: null, notice: null });
+    if (this.authUrl !== '') {
+      beginDriveSignIn(this.authUrl, currentHash() || '#/');
+      return;
+    }
     try {
       const { accessToken, expiresInSec } = await requestDriveToken(this.clientId, true);
-      this.accessToken = accessToken;
       writeCachedToken(accessToken, expiresInSec);
-      const account = await fetchDriveAccount(accessToken);
-      writeCachedDriveAccount(account);
-      const drive = this.createDriveStore();
-      let report: CopyReport | null = null;
-      if (readDriveCopied(account)) {
-        console.info('dewidebug drive connect: this browser was already copied to this account', {
-          email: account.email,
-        });
-      } else {
-        report = await copyMissingToDrive(this.localStore, drive);
-        writeDriveCopied(account, true);
-      }
-      this.driveStore = drive;
-      this.activeStore = drive;
-      this.repo = this.makeRepo(drive);
-      this.revokeBlobUrls();
-      saves.setAuthExpired(false);
-      this.update({
-        backend: 'drive',
-        account,
-        rememberedAccount: account,
-        connecting: false,
-        authExpired: false,
-        error: null,
-        notice:
-          report !== null && report.copied + report.alreadyThere > 0
-            ? strings.storage.copiedToDrive(report.copied, report.alreadyThere)
-            : null,
-        version: this.state.version + 1,
-      });
+      await this.adoptDrive(accessToken);
     } catch (error) {
       console.warn('dewidebug drive connect failed', { error: String(error) });
       this.update({ connecting: false, error: connectErrorText(error) });
     }
   }
 
+  private async adoptDrive(accessToken: string): Promise<void> {
+    this.accessToken = accessToken;
+    const account = await fetchDriveAccount(accessToken);
+    writeCachedDriveAccount(account);
+    const drive = this.createDriveStore();
+    let report: CopyReport | null = null;
+    if (readDriveCopied(account)) {
+      console.info('dewidebug drive connect: this browser was already copied to this account', {
+        email: account.email,
+      });
+    } else {
+      report = await copyMissingToDrive(this.localStore, drive);
+      writeDriveCopied(account, true);
+    }
+    this.driveStore = drive;
+    this.activeStore = drive;
+    this.repo = this.makeRepo(drive);
+    this.revokeBlobUrls();
+    saves.setAuthExpired(false);
+    this.update({
+      backend: 'drive',
+      account,
+      rememberedAccount: account,
+      connecting: false,
+      authExpired: false,
+      error: null,
+      notice:
+        report !== null && report.copied + report.alreadyThere > 0
+          ? strings.storage.copiedToDrive(report.copied, report.alreadyThere)
+          : null,
+      version: this.state.version + 1,
+    });
+  }
+
   disconnectDrive(): void {
     if (this.state.account) writeDriveCopied(this.state.account, false);
+    const sealed = readSealedKey();
+    if (sealed !== null && this.authUrl !== '') void revokeSealedKey(this.authUrl, sealed);
+    writeSealedKey(null);
     revokeDriveToken(this.accessToken);
     this.accessToken = null;
     this.driveStore?.clearCache();
@@ -257,7 +329,7 @@ export class StaticStorageManager {
     });
   }
 
-  async importLibrary(zip: Uint8Array): Promise<CopyReport> {
+  async importLibrary(zip: Uint8Array, onProgress?: CopyProgress): Promise<CopyReport> {
     const entries = unzipLibrary(zip);
     const resume = entries.find((entry) => entry.path === LIBRARY_RESUME_FILE);
     const files = entries.filter((entry) => entry !== resume);
@@ -271,6 +343,7 @@ export class StaticStorageManager {
       report = await copyMissingToDrive(
         { exportEntries: () => Promise.resolve(files) },
         this.activeStore,
+        onProgress,
       );
     } catch (error) {
       if (error instanceof CopyToDriveError) {
@@ -368,18 +441,60 @@ export class StaticStorageManager {
 
   private createDriveStore(): GoogleDriveFileStore {
     return new GoogleDriveFileStore({
-      getToken: () => {
-        const token = this.accessToken ?? readCachedToken();
-        if (!token) {
-          this.markAuthExpired();
-          return Promise.reject(new AuthExpiredError('Google Drive sign-in expired'));
-        }
-        return Promise.resolve(token);
-      },
+      getToken: () => this.currentToken(),
       onUnauthorized: () => {
+        if (this.canRenewSilently()) {
+          this.accessToken = null;
+          writeCachedToken(null);
+          return true;
+        }
         this.markAuthExpired();
+        return false;
       },
     });
+  }
+
+  private canRenewSilently(): boolean {
+    return this.authUrl !== '' && readSealedKey() !== null;
+  }
+
+  private currentToken(): Promise<string> {
+    const cached = readCachedToken();
+    if (cached) return Promise.resolve(cached);
+    const sealed = this.authUrl !== '' ? readSealedKey() : null;
+    if (sealed !== null) {
+      this.tokenRenewal ??= this.renewToken(sealed).finally(() => {
+        this.tokenRenewal = null;
+      });
+      return this.tokenRenewal;
+    }
+    if (this.accessToken) return Promise.resolve(this.accessToken);
+    this.markAuthExpired();
+    return Promise.reject(new AuthExpiredError('Google Drive sign-in expired'));
+  }
+
+  private async renewToken(sealed: string): Promise<string> {
+    try {
+      const { accessToken, expiresInSec } = await refreshDriveToken(this.authUrl, sealed);
+      writeCachedToken(accessToken, expiresInSec);
+      this.accessToken = accessToken;
+      console.info('dewidebug drive pass renewed quietly', { expiresInSec });
+      if (this.state.authExpired) {
+        saves.setAuthExpired(false);
+        this.update({ authExpired: false });
+      }
+      return accessToken;
+    } catch (error) {
+      console.warn('dewidebug drive pass could not be renewed', {
+        signedOut: error instanceof AuthExpiredError,
+        error: String(error),
+      });
+      if (error instanceof AuthExpiredError) {
+        writeSealedKey(null);
+        this.markAuthExpired();
+      }
+      throw error;
+    }
   }
 
   private markAuthExpired(): void {

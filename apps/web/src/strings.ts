@@ -689,6 +689,8 @@ export const strings = {
       '💡 One zip of every piece, score, recording and drawing, with your own practice log, best speeds and place. Keep it as a copy, or import it into the public app to keep your library in your own Google Drive.',
     import: '📥 Import a library',
     importing: '⏳ Importing…',
+    importingProgress: (done: number, total: number) =>
+      `⏳ Importing… ${String(done)} of ${String(total)} pieces`,
     imported: (copied: number, alreadyThere: number) =>
       `✅ ${String(copied)} ${copied === 1 ? 'piece' : 'pieces'} imported${alreadyThere > 0 ? ` (${String(alreadyThere)} already here, left as they are)` : ''}`,
     importFailed: (reason: string) => `❌ Could not import: ${reason}`,
@@ -1251,6 +1253,8 @@ export const tips = {
     disconnectDrive: 'Sign out of Google Drive and switch back to browser-only storage',
     copyFailed: (copied: number, total: number, reason: string) =>
       `Copied ${String(copied)} of ${String(total)} pieces from this browser to Google Drive before it stopped: ${reason}. Sign in again to carry on where it stopped.`,
+    signInFailed: (reason: string) =>
+      `Google Drive sign-in did not finish (${reason}). Click Sign in with Google Drive to try again.`,
   },
   libraryZip: {
     download:

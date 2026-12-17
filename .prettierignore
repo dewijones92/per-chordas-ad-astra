@@ -1,6 +1,7 @@
 pnpm-lock.yaml
 dist
 dist-static
+dist-static-auth
 coverage
 playwright-report
 test-results

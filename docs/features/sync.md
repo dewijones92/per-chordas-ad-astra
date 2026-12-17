@@ -10,6 +10,14 @@ See [ADR 0001](../adr/0001-data-in-a-private-github-repo.md), [ADR 0002](../adr/
 
 In static GitHub Pages builds (`VITE_STORAGE_MODE=static`), the same header pill manages browser IndexedDB storage and optional Google Drive sign-in (`Saved in browser`, `Sign in with Google Drive`, `Google Drive`, `Reconnect Google Drive`). Drive sign-in asks only for the `drive.file` scope, keeps the token in the tab's session storage and sends it only to Google; the public [privacy policy](../../apps/web/public/privacy.html) (served at `/privacy.html`, linked from the top bar) says so, and ADR 0031 records that the consent screen is published "In production".
 
+**You stay signed in until you sign out** (17 Dec 2026, ADR 0031 decision 11). Signing in goes through the app's
+sign-in helper (`apps/drive-auth`, a Cloudflare Worker that stores nothing), which hands back the usual one-hour
+pass plus a sealed long-lasting key kept in the browser. When the pass runs out, the next Drive call quietly gets a
+new one from the helper, so closing the tab, a long import or a day away no longer signs you out. Reconnect only
+appears when Google itself stops honouring the key (signed out from Google's side, password changed, six months
+unused). Switch to browser storage signs out and revokes the key. A build without `VITE_DRIVE_AUTH_URL` keeps the
+old hourly popup sign-in.
+
 In static builds every save is written straight to IndexedDB or Drive and awaited, so there is nothing to flush:
 `api.flush` (called when a tab is hidden) only returns a clean status and never touches the storage version. Only the
 **Refresh from Drive** button, connecting and disconnecting bump that version, which remounts the app on purpose
