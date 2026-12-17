@@ -77,6 +77,16 @@
   font-size: 13.5px;
 }
 
+.playalong-bits .playalong-part {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.hard-bit-best {
+  white-space: nowrap;
+  min-width: 11ch;
+}
+
 .hard-bit-extras {
   display: inline-flex;
   align-items: center;

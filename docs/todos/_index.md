@@ -1,6 +1,6 @@
 ---
 title: Backlog
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # Backlog
@@ -28,6 +28,7 @@ updated: 2026-12-11
 | Resume stamps from a fast clock win forever                                 | newest-wins trusts each device's clock; a device running ahead (or an e2e fake clock, 24 Oct 2026) outranks every later stamp; the server could cap stamps at its own time                                                                                                                                                                        | S    |
 | First Play can sound a late click or note on a slow machine                 | Play waits only for the middle piano layer; the other layers load while the music plays, and on CI's runner that stalled the page past the 150 ms schedule-ahead, so `playClick` pulled an overdue click to "now" (29 and 52 ms late, three CI runs, 8 and 11 Dec 2026). Load the extra layers when playback is paused, or schedule further ahead | S    |
 | Bookmarks saved as a whole list                                             | adding or deleting a bookmark sends every bookmark, so a stale device can drop one another device added (and its hard-spot tempo) or bring a deleted one back; per-id routes like the tempo ones (batch sweep, 9 Dec 2026)                                                                                                                        | S    |
+| The show row grows when Play starts in a narrower Both view                 | at 1400 px wide and below, `playalong-show-row` is 140 px before Play and 169 px after the first pass, so the falling notes drop by a line; seen on `main` and the batch alike, not at CI's 1440 (found with a width sweep of `cold-try.spec.ts`, 17 Dec 2026)                                                                                    | S    |
 | Removing a music file deletes its hard bits and fingering silently          | the PDF remove now says it takes its hard spots; the music-file remove should say the same (batch review fixes, 9 Dec 2026)                                                                                                                                                                                                                       | S    |
 | A deleted piece's resume state survives                                     | ribbons, trouble bars, zoom and position come back if a new piece reuses the slug and file name; prune them on delete (batch sweep, 9 Dec 2026)                                                                                                                                                                                                   | S    |
 | Timed session Next drops an unkept take                                     | Next remounts the piece, which discards a take not yet kept, without asking (ADR 0036 accepts it for leaving a piece) (batch sweep, 9 Dec 2026)                                                                                                                                                                                                   | S    |
