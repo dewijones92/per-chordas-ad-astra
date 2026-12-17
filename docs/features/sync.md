@@ -1,7 +1,7 @@
 ---
 title: GitHub sync, Google Drive storage and the status pill
 status: shipped
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # Sync
@@ -28,6 +28,18 @@ its `piece.json` is there), and the Drive menu says how many were copied and how
 fails halfway the pill shows how many of how many were copied; signing in again carries on, and nothing already copied
 is sent twice. After a finished copy the same account is not copied again, so a piece deleted from Drive stays deleted
 when the sign-in is renewed (ADR 0031, decision 9).
+
+**📦 Your library** on the Tools page (17 Dec 2026, ADR 0031 decision 10) moves a library from the Pi to the public
+app. On the Pi, **📦 Download my library** (`GET /api/library.zip`) gives the signed-in person one zip of every piece,
+score, recording, drawing, loop and hard bit, with only their own practice log lines, best speeds, cold tries and
+hard-spot bests (a second person's become plain "mine", as the single-person public app keeps them) and their own
+"where I left off" as `resume.json`; `.git`, `.state` and the other person's resume state stay out. In the public app,
+**📥 Import a library** reads such a zip (or a GitHub download of the data repo, inside one folder) and copies it into
+the active storage, Drive when signed in, through the same piece-by-piece copy as the first sign-in: a piece already
+there is left as it is, so importing twice adds nothing, and a failure says how many pieces were copied. The place is
+merged into the resume state, newest wins. Both end with ✅ or ❌ under the button. Files have to go through the app
+because the `drive.file` scope only lets it see files it made itself: a zip unpacked into Drive by hand would be
+invisible to it.
 
 The pill in the header:
 

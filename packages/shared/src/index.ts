@@ -16,3 +16,4 @@ export * from './note-overlay.ts';
 export * from './store/file-store.ts';
 export * from './store/person.ts';
 export * from './store/core-repo.ts';
+export * from './store/library-zip.ts';

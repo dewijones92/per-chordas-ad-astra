@@ -1,7 +1,12 @@
-import { readUploadBytes, type FileStore, type UploadRules, type UploadSource } from '@pcaa/shared';
+import {
+  readUploadBytes,
+  type FileStore,
+  type StoredEntry,
+  type UploadRules,
+  type UploadSource,
+} from '@pcaa/shared';
 
-export type StoredEntry =
-  { path: string; kind: 'text'; text: string } | { path: string; kind: 'bytes'; bytes: Uint8Array };
+export type { StoredEntry };
 
 const DB_NAME = 'pcaa-library-v1';
 const STORE_NAME = 'files';

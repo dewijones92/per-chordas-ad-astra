@@ -2,7 +2,7 @@
 title: More than one person, told apart by the gate's email
 status: accepted
 date: 2026-10-30
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # 0019 · People: the gate says who you are; place, settings, log and bests are your own
@@ -55,3 +55,8 @@ settings** and **the practice log and best speeds**; drawings stay shared.
 - Adding someone needs two Pi changes outside this repo: their email on the gate's allowlist, and the nginx
   header (once). On this Pi the gate is one allowlist for every gated site, so a person who should reach only this
   app needs the other sites limited too (dot-files ADR).
+- **Each person can take their own copy away** (17 Dec 2026, ADR 0031 decision 10). Dewi asked for both his and his
+  wife's libraries to move to their own Google Drives. `GET /api/library.zip` gives the asking person the shared files
+  with only their own per-person facts, written the owner's way (`hardBitsFor`, `pieceFor`, unstamped log lines, their
+  resume state as `resume.json`), because the public app has one person per Drive. After the move the two libraries
+  are separate: a drawing one of them adds no longer reaches the other.
