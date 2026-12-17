@@ -990,6 +990,23 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 ### `static-mode.spec.ts`
 
 - serves the real built static web bundle under `/per-chordas-ad-astra/` with zero API server, creates a piece with a PDF score, renders it from IndexedDB Blob URLs with zero 404s, and verifies hash-routed persistence across reloads, the top bar's privacy link, and that `privacy.html` is served with its Limited Use statement
+- 📦 a library made in the Pi app moves to the public app (17 Dec 2026, ADR 0031 decision 10): Tools' **📦 Download
+  my library** saves a dated zip and says ✅ with its name; the public app's **📥 Import a library** refuses a file
+  that is not a zip with ❌, imports the zip with ✅, the piece then opens there with its PDF score drawn, and a second
+  import of the same zip imports 0 pieces, all already here
+
+### `packages/shared/test/library-zip.test.ts`, `apps/server/test/library-zip-http.test.ts`
+
+- the owner's copy keeps the shared files, the owner's best, per-hand best, cold try and hard-spot best and drops the
+  other person's maps; it keeps only unstamped log lines and the owner's place, and leaves out `.git`, `.state` and
+  `.gitignore`; a second person's copy turns their own `best`, `bestHandBy`, `coldBy` and bookmark `best` into plain
+  `bestSpeed`, `bestHand`, `cold` and `bestBpm`, keeps only their log lines without `who`, and leaves out a month of the
+  log that has none of theirs
+- the zip reads back exactly what was zipped (text as text, files as bytes); a GitHub download with everything in one
+  folder reads the same; hidden or climbing paths are skipped; a file that is not a zip, or a zip with no pieces, is
+  `NotALibraryError`
+- over HTTP with two people: `GET /api/library.zip` is `application/zip` with a dated file name per person, the PDF
+  comes back byte for byte, and each person's zip holds only their own session and place
 
 **Trouble-spot heat on the bar strip (4 Dec 2026, red first):**
 

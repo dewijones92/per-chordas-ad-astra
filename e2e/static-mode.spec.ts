@@ -4,6 +4,8 @@ import { createServer, type Server } from 'node:http';
 import { extname, join, resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { makeMusicXml, makePdf, PIANO_WALTZ } from '../packages/fixtures/src/index.ts';
+import { strings } from '../apps/web/src/strings.ts';
+import { createPiece } from './support/helpers.ts';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const STATIC_DIST = join(ROOT, 'apps', 'web', 'dist-static');
@@ -56,21 +58,76 @@ function startStaticServer(): Promise<{ server: Server; url: string }> {
   });
 }
 
+function ensureStaticBuild(): void {
+  if (existsSync(join(STATIC_DIST, 'index.html'))) return;
+  execFileSync('pnpm', ['--filter', '@pcaa/web', 'build'], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      VITE_STORAGE_MODE: 'static',
+      VITE_BASE_PATH: BASE_PATH,
+      VITE_OUT_DIR: 'dist-static',
+    },
+    stdio: 'inherit',
+  });
+}
+
+async function closeServer(server: Server): Promise<void> {
+  await new Promise<void>((done) => {
+    server.close(() => {
+      done();
+    });
+  });
+}
+
+test('a library downloaded from the Pi app imports into the public app, scores and all', async ({
+  page,
+}) => {
+  ensureStaticBuild();
+  const id = await createPiece(page, 'Carried Nocturne');
+  await page.goto('/tools');
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('library-download').click();
+  const download = await downloading;
+  const result = page.getByTestId('library-zip-result');
+  await expect(result).toHaveAttribute('data-outcome', 'done');
+  expect(download.suggestedFilename()).toMatch(/^per-chordas-ad-astra-.+-\d{4}-\d{2}-\d{2}\.zip$/);
+  await expect(result).toHaveText(strings.libraryZip.downloaded(download.suggestedFilename()));
+  const zip = await download.path();
+
+  const { server, url } = await startStaticServer();
+  try {
+    await page.goto(`${url}#/tools`);
+    await page.getByTestId('library-import-file').setInputFiles({
+      name: 'notes.zip',
+      mimeType: 'application/zip',
+      buffer: Buffer.from('not a zip'),
+    });
+    await expect(result).toHaveAttribute('data-outcome', 'failed');
+    await expect(result).toContainText(strings.libraryZip.importFailed('').trim());
+
+    await page.getByTestId('library-import-file').setInputFiles(zip);
+    await expect(result).toHaveAttribute('data-outcome', 'done', { timeout: 20_000 });
+    await expect(result).toContainText(/^✅ \d+ pieces? imported$/);
+    await page.goto(`${url}#/piece/${id}`);
+    await expect(page.getByRole('heading', { name: 'Carried Nocturne' })).toBeVisible();
+    await expect(page.locator('.score-frame canvas').first()).toBeVisible({ timeout: 15_000 });
+
+    await page.goto(`${url}#/tools`);
+    await page.getByTestId('library-import-file').setInputFiles(zip);
+    await expect(result).toHaveAttribute('data-outcome', 'done', { timeout: 20_000 });
+    await expect(result).toContainText(
+      /^✅ 0 pieces imported \(\d+ already here, left as they are\)$/,
+    );
+  } finally {
+    await closeServer(server);
+  }
+});
+
 test('static build runs with zero backend under a GitHub Pages subpath and persists in IndexedDB', async ({
   page,
 }) => {
-  if (!existsSync(join(STATIC_DIST, 'index.html'))) {
-    execFileSync('pnpm', ['--filter', '@pcaa/web', 'build'], {
-      cwd: ROOT,
-      env: {
-        ...process.env,
-        VITE_STORAGE_MODE: 'static',
-        VITE_BASE_PATH: BASE_PATH,
-        VITE_OUT_DIR: 'dist-static',
-      },
-      stdio: 'inherit',
-    });
-  }
+  ensureStaticBuild();
 
   const { server, url } = await startStaticServer();
   const failedRequests: string[] = [];
@@ -120,10 +177,6 @@ test('static build runs with zero backend under a GitHub Pages subpath and persi
 
     expect(failedRequests).toEqual([]);
   } finally {
-    await new Promise<void>((done) => {
-      server.close(() => {
-        done();
-      });
-    });
+    await closeServer(server);
   }
 });

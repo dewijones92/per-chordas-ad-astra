@@ -11,6 +11,7 @@ import {
   importFilename,
   InvalidDataError,
   kindOfFile,
+  LIBRARY_RESUME_FILE,
   MAX_SCORE_BYTES,
   mergeResume,
   NotFoundError,
@@ -20,6 +21,7 @@ import {
   RejectedError,
   ResumeState,
   sourceOf,
+  unzipLibrary,
   writeJsonToStore,
   type AnnotationChanges,
   type BookmarkMark,
@@ -253,6 +255,47 @@ export class StaticStorageManager {
       notice: null,
       version: this.state.version + 1,
     });
+  }
+
+  async importLibrary(zip: Uint8Array): Promise<CopyReport> {
+    const entries = unzipLibrary(zip);
+    const resume = entries.find((entry) => entry.path === LIBRARY_RESUME_FILE);
+    const files = entries.filter((entry) => entry !== resume);
+    console.info('dewidebug library import read', {
+      files: files.length,
+      resume: resume !== undefined,
+      backend: this.state.backend,
+    });
+    let report: CopyReport;
+    try {
+      report = await copyMissingToDrive(
+        { exportEntries: () => Promise.resolve(files) },
+        this.activeStore,
+      );
+    } catch (error) {
+      if (error instanceof CopyToDriveError) {
+        throw new Error(tips.libraryZip.importStopped(error.copied, error.total, error.reason), {
+          cause: error,
+        });
+      }
+      throw error;
+    }
+    if (resume?.kind === 'text') {
+      let json: unknown;
+      try {
+        json = JSON.parse(resume.text);
+      } catch {
+        json = undefined;
+      }
+      const place = ResumeState.safeParse(json);
+      if (place.success) await this.mergeResumeState(place.data);
+      else console.warn('dewidebug library import: its resume.json is not valid; place not taken');
+    }
+    console.info('dewidebug library import finished', { ...report, backend: this.state.backend });
+    this.driveStore?.clearCache();
+    this.revokeBlobUrls();
+    this.update({ error: null, version: this.state.version + 1 });
+    return report;
   }
 
   refresh(): void {

@@ -679,6 +679,24 @@ export const strings = {
     tuner: '🎤 Tuner',
     metronomeHint: '💡 Space or M starts and stops it; + and − nudge the tempo on a score page.',
   },
+  libraryZip: {
+    title: '📦 Your library',
+    download: '📦 Download my library',
+    preparing: '⏳ Preparing your library…',
+    downloaded: (name: string) => `✅ Downloaded ${name}`,
+    downloadFailed: (reason: string) => `❌ Could not download your library: ${reason}`,
+    downloadHint:
+      '💡 One zip of every piece, score, recording and drawing, with your own practice log, best speeds and place. Keep it as a copy, or import it into the public app to keep your library in your own Google Drive.',
+    import: '📥 Import a library',
+    importing: '⏳ Importing…',
+    imported: (copied: number, alreadyThere: number) =>
+      `✅ ${String(copied)} ${copied === 1 ? 'piece' : 'pieces'} imported${alreadyThere > 0 ? ` (${String(alreadyThere)} already here, left as they are)` : ''}`,
+    importFailed: (reason: string) => `❌ Could not import: ${reason}`,
+    importHintDrive:
+      '💡 Pick a library zip (📦 Download my library in the Pi app) to copy its pieces into your Google Drive. Pieces already here are left as they are.',
+    importHintLocal:
+      '💡 Pick a library zip (📦 Download my library in the Pi app) to copy its pieces into this browser. Sign in with Google Drive first to keep them in your Drive.',
+  },
   tuner: {
     start: '🎤 Start tuner',
     stop: '⏹️ Stop listening',
@@ -1234,10 +1252,19 @@ export const tips = {
     copyFailed: (copied: number, total: number, reason: string) =>
       `Copied ${String(copied)} of ${String(total)} pieces from this browser to Google Drive before it stopped: ${reason}. Sign in again to carry on where it stopped.`,
   },
+  libraryZip: {
+    download:
+      'Download a zip of your library: every piece, with your own log, best speeds and place',
+    import: 'Choose a library zip to copy its pieces here',
+    importStopped: (copied: number, total: number, reason: string) =>
+      `imported ${String(copied)} of ${String(total)} pieces before it stopped (${reason}); import the same zip again to carry on`,
+    notALibrary: (detail: string) => `that file is not a library zip: ${detail}`,
+  },
 } as const;
 
 export const names = {
   app: { first: 'per chordas', second: 'ad astra' },
+  libraryFile: 'per-chordas-ad-astra-library.zip',
   pianoCredit: 'Piano sound: Salamander Grand Piano by Alexander Holm,',
   pianoLicence: 'CC BY 3.0',
 } as const;

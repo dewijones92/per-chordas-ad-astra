@@ -7,8 +7,10 @@ import {
   FileName,
   FindImportRequest,
   NewPracticeSession,
+  ownLibrary,
   personFromEmail,
   Slug,
+  zipLibrary,
   type Health,
   type SyncStatus,
 } from '@pcaa/shared';
@@ -333,6 +335,20 @@ export function createApp(deps: AppDeps): Hono {
   });
 
   api.get('/resume', async (c) => c.json(await deps.resume.get(person(c))));
+  api.get('/library.zip', async (c) => {
+    const who = person(c);
+    const entries = ownLibrary(who, await repo.libraryEntries(), await deps.resume.get(who));
+    const zip = zipLibrary(entries);
+    const name = `per-chordas-ad-astra-${who.key ?? 'library'}-${new Date().toISOString().slice(0, 10)}.zip`;
+    log.info(
+      { person: who.key, owner: who.owner, files: entries.length, bytes: zip.byteLength, name },
+      'dewidebug library zip sent',
+    );
+    return c.body(zip as Uint8Array<ArrayBuffer>, 200, {
+      'Content-Type': 'application/zip',
+      'Content-Disposition': `attachment; filename="${name}"`,
+    });
+  });
   api.put('/resume', async (c) => {
     const who = person(c);
     const claimed = c.req.header('x-resume-person');

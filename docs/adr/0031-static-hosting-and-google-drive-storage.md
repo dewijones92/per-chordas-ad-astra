@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-02
-updated: 2026-12-11
+updated: 2026-12-17
 ---
 
 # 0031 — Static hosting on GitHub Pages with browser and Google Drive storage
@@ -98,6 +98,21 @@ branch or duplicate client-side data layer would cause drift.
    and bring back a piece that was deleted from Drive since; switching to browser storage clears the marker, so the
    next connect copies what was added meanwhile. A local piece whose id matches a different piece already in Drive
    is counted as already there and left alone (nothing is merged).
+
+10. **A library moves from the Pi to Drive as one zip, through the app** (Dewi, 17 Dec 2026: "I'd rather it save to
+    Google Drive", for him and his wife). The `drive.file` scope lets the app see only files it created, so files put
+    into Drive any other way would be invisible to it: the copy has to be made by the app. One shared module,
+    `packages/shared/src/store/library-zip.ts`, does both ends so they cannot drift: `ownLibrary` turns the Pi's
+    multi-person tree into one person's single-person tree (`hardBitsFor`, `pieceFor`, own log lines without `who`,
+    their resume state as `resume.json`, nothing hidden such as `.git` or `.state`), `zipLibrary` writes it (fflate),
+    and `unzipLibrary` reads it back, also from a GitHub download with everything in one folder, skips hidden or
+    climbing paths and refuses a zip with no `pieces/<id>/piece.json`. The Pi serves `GET /api/library.zip` for the
+    signed-in person under the repo's write gate. The public app's `importLibrary` hands the entries to the same
+    `copyMissingToDrive` as decision 9, into whichever store is active, and merges `resume.json` into the resume state
+    (newest wins) rather than skipping it, because the public app always has one; it then bumps the storage version,
+    like Refresh from Drive (decision 7). Both are the **📦 Your library** card on the Tools page. The Pi library is
+    left as it is, so a move can be undone by going back to the Pi app. What the public app stores, sends or asks
+    Google for is unchanged, so the privacy page is too.
 
 ## Consequences
 

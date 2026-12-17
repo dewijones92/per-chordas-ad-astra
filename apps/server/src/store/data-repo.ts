@@ -7,6 +7,8 @@ import {
   describeMetronomeChange,
   describeTransposition,
   InvalidDataError,
+  isLibraryPath,
+  isLibraryTextPath,
   kindOf,
   musicHeadProblem,
   NotFoundError,
@@ -16,6 +18,7 @@ import {
   type FileName,
   type FileStore,
   type Slug,
+  type StoredEntry,
   type UploadRules,
   type UploadSource,
 } from '@pcaa/shared';
@@ -123,18 +126,45 @@ class NodeFileStore implements FileStore {
 
 export class DataRepo extends CoreRepo {
   private readonly dir: string;
+  private readonly writeGate: RepoGate;
 
   constructor(opts: DataRepoOptions) {
     const log = opts.log.child({ component: 'repo' });
     const tmp = resolveInside(opts.dir, '.state', 'tmp');
+    const gate = opts.gate ?? new RepoGate();
     super({
       store: new NodeFileStore(opts.dir, tmp, log),
       changes: opts.changes,
       log,
-      gate: opts.gate ?? new RepoGate(),
+      gate,
       ...(opts.now ? { now: opts.now } : {}),
     });
     this.dir = opts.dir;
+    this.writeGate = gate;
+  }
+
+  libraryEntries(): Promise<StoredEntry[]> {
+    return this.writeGate.write(async () => {
+      const entries: StoredEntry[] = [];
+      const walk = async (folder: string[]): Promise<void> => {
+        for (const item of await readdir(this.path(...folder), { withFileTypes: true })) {
+          const parts = [...folder, item.name];
+          const path = parts.join('/');
+          if (!isLibraryPath(path)) continue;
+          if (item.isDirectory()) await walk(parts);
+          else if (item.isFile()) {
+            const file = this.path(...parts);
+            entries.push(
+              isLibraryTextPath(path)
+                ? { path, kind: 'text', text: await readFile(file, 'utf8') }
+                : { path, kind: 'bytes', bytes: new Uint8Array(await readFile(file)) },
+            );
+          }
+        }
+      };
+      await walk([]);
+      return entries;
+    });
   }
 
   path(...parts: string[]): string {

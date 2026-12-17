@@ -3,6 +3,7 @@ import { useSpaceForMetronome } from '../metronome/MetronomeProvider.tsx';
 import { TunerPanel } from '../tuner/TunerPanel.tsx';
 import '../piece/piece.css';
 import { strings } from '../strings.ts';
+import { LibraryCard } from './LibraryCard.tsx';
 
 export function ToolsPage() {
   useSpaceForMetronome();
@@ -18,6 +19,7 @@ export function ToolsPage() {
         <h2>{strings.tools.tuner}</h2>
         <TunerPanel />
       </section>
+      <LibraryCard />
     </div>
   );
 }
