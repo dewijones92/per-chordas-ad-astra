@@ -234,11 +234,12 @@ describe('what the picked note can do', () => {
   it('follows what is already moved: a moved note leaves the chord it was in, and shows it is the user’s', () => {
     const { perf } = pianoWaltz();
     const second = byStart(perf.notes.filter((n) => n.pitch === 59))[0];
-    if (!second) throw new Error('fixture');
+    const tiedG = byStart(perf.notes.filter((n) => n.pitch === 67))[0];
+    if (!second || !tiedG) throw new Error('fixture');
     const overrides: Record<string, Hand> = { [keyOf(second)]: 'right' };
     const moved = pick(perf, 59, overrides);
     expect(moved).toMatchObject({ side: 'right', other: 'left', overridden: true });
-    expect(moved?.chord).toEqual([keyOf(second)]);
+    expect(moved?.chord).toEqual([keyOf(second), keyOf(tiedG)]);
     expect(moved?.chordOverridden).toEqual([keyOf(second)]);
     const stayed = pick(perf, 62, overrides);
     expect(stayed).toMatchObject({ side: 'left', overridden: false });
@@ -305,12 +306,15 @@ describe('the changes a button sends', () => {
 describe('pins from the saved hands', () => {
   it('pins every playing of a written note, so a repeat is split the same way each time', () => {
     const { perf } = pianoWaltz();
-    const b4 = perf.notes.filter((n) => n.pitch === 71);
-    expect(b4.length).toBeGreaterThan(1);
-    const first = b4[0];
+    const allB4 = perf.notes.filter((n) => n.pitch === 71);
+    const first = byStart(allB4)[0];
     if (!first) throw new Error('fixture');
+    const repeated = allB4.filter((n) => keyOf(n) === keyOf(first));
+    const elsewhere = allB4.filter((n) => keyOf(n) !== keyOf(first));
+    expect(repeated.length).toBeGreaterThan(1);
+    expect(elsewhere.length).toBeGreaterThan(0);
     const pins = pinsFor(perf.notes, { [keyOf(first)]: 'left' });
-    expect([...pins.keys()].sort((a, b) => a.start - b.start)).toEqual(byStart(b4));
+    expect([...pins.keys()].sort((a, b) => a.start - b.start)).toEqual(byStart(repeated));
     expect(new Set(pins.values())).toEqual(new Set(['left']));
   });
 
