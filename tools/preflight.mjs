@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, dirname, join, normalize } from 'node:path';
 
 const started = performance.now();
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
@@ -40,6 +40,38 @@ for (const f of files.filter((f) => !/\.(png|pdf|wav|mp3|woff2?)$/.test(f))) {
   }
   if (secretPatterns.some((p) => p.test(text)))
     fail('secret', `${f} looks like it contains a credential`);
+}
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const forbiddenNames = [
+  /^\.env(\..+)?$/,
+  /\.(pem|key|p12|pfx|jks|keystore)$/,
+  /^id_(rsa|ecdsa|ed25519)$/,
+];
+const allowedNames = new Set(['.env.example']);
+for (const f of files) {
+  if (!existsSync(f)) continue;
+  const name = basename(f);
+  if (!allowedNames.has(name) && forbiddenNames.some((p) => p.test(name)))
+    fail('forbidden file', `${f} is a secret, key or local environment file`);
+  const bytes = statSync(f).size;
+  if (bytes > MAX_FILE_BYTES)
+    fail('large file', `${f} is ${(bytes / 1024 / 1024).toFixed(1)} MB, over the 5 MB limit`);
+}
+
+const linkPattern = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
+for (const f of files.filter((f) => f.endsWith('.md') && existsSync(f))) {
+  const text = read(f)
+    .replace(/^(```|~~~)[\s\S]*?^\1/gm, '')
+    .replace(/`[^`\n]+`/g, '');
+  for (const match of text.matchAll(linkPattern)) {
+    const target = (match[1] ?? '').replace(/^<|>$/g, '');
+    if (/^([a-z][a-z0-9+.-]*:|#)/i.test(target)) continue;
+    const path = decodeURIComponent(target.split('#')[0].split('?')[0]);
+    if (!path) continue;
+    const resolved = path.startsWith('/') ? path.slice(1) : normalize(join(dirname(f), path));
+    if (!existsSync(resolved)) fail('broken link', `${f} links to ${target}, which does not exist`);
+  }
 }
 
 const docs = files.filter((f) => f.startsWith('docs/') && f.endsWith('.md'));
