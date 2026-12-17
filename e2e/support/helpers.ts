@@ -109,9 +109,7 @@ export async function clickNote(page: Page, pitch: number): Promise<void> {
     .map((b) => b.split(':').map(Number))
     .find(([p]) => p === pitch);
   if (!hit) throw new Error(`no block for ${String(pitch)} in "${blocks}"`);
-  const box = await canvas.boundingBox();
-  if (!box) throw new Error('no canvas');
-  await page.mouse.click(box.x + (hit[1] ?? 0), box.y + (hit[2] ?? 0));
+  await canvas.click({ position: { x: hit[1] ?? 0, y: hit[2] ?? 0 } });
 }
 
 export async function pressedKeys(page: Page): Promise<Record<string, string>> {
