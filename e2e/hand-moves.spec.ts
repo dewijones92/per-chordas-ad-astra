@@ -176,15 +176,15 @@ test('a note picked on the stave moves to the other hand, and the grand staff dr
   await expect(svg.locator('g.staff')).toHaveCount(2, { timeout: 20_000 });
   const bassNotes = svg.locator('g.measure').first().locator('g.staff').nth(1).locator('g.note');
   const trebleNotes = svg.locator('g.measure').first().locator('g.staff').first().locator('g.note');
-  await expect(bassNotes).toHaveCount(1);
-  const trebleBefore = await trebleNotes.count();
+  await expect(bassNotes).toHaveCount(5);
+  await expect(trebleNotes).toHaveCount(1);
 
   await bassNotes.locator('g.notehead').first().click();
   await expect(page.getByTestId('hand-move-bar')).toBeVisible();
   await expect(page.getByTestId('hand-current')).toHaveText(strings.playAlong.handNames.left);
   await page.getByTestId('hand-other-note').click();
   await expect(page.getByTestId('hand-save-status')).toHaveText(strings.playAlong.handSaved);
-  await expect(bassNotes).toHaveCount(0, { timeout: 20_000 });
-  await expect(trebleNotes).toHaveCount(trebleBefore + 1);
+  await expect(bassNotes).toHaveCount(4, { timeout: 20_000 });
+  await expect(trebleNotes).toHaveCount(2);
   await eventuallyInRemote('pieces/stave-hand-moves/hands.json', (t) => t.includes('"right"'));
 });

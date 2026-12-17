@@ -760,7 +760,9 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - a note picked on the falling notes moves with 🔁 Other hand: its key changes colour, `hands.json` gets one line and one commit ("Left hand for ..."), it is still there after a reload, and ↩️ Auto hand clears it (12 Dec 2026, ADR 0050; the helpers `settledBox`, `clickNote` and `pressedKeys` live in `e2e/support/helpers.ts`, `settledBox` and `clickNote` moved there from `fingering.spec.ts`)
 - 🔁 Chord to other hand sends one `PUT` and makes one commit for the chord, then ↩️ Auto chord clears it
 - a failed save shows `❌ Could not save the hand: <reason>` and the note goes back to its saved hand
-- a note picked on the stave is redrawn on the grand staff in the other hand
+- a note picked on the stave is redrawn on the grand staff in the other hand: in the guitar-style waltz bar 1's bass
+  staff holds C3 and two C4+E4 (5 noteheads; G3 is the thinned lower octave of G4), and moving C3 leaves 4 there and
+  2 on the treble (the first version expected 1 bass note, a guess about the split, 17 Dec 2026)
 
 ### `learn-key.spec.ts`
 
