@@ -630,6 +630,9 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - speed up each loop goes 50% → 52.5% → 55.1% (each pass 5% faster than the last)
 - speed reaches 5%, moves half a percent by − / + and `[` / `]`, takes a typed 50, and a 5% speed-up stops at its 55% target, the hint `→ 52.5%` gives way to `✅ At your target: 55%` (`playalong-ramp-done`, with its hover text) and both are remembered after a reload
 - the ➕ points toggle beside the step (✖️ % of current is the default) adds fixed points instead, 50% → 51% → 52% with the hint `→ 51%` and then `✅ At your target: 52%`, and the choice is remembered after a reload
+- a speed-up step typed while a 1% ➕ points speed-up is playing counts with no Enter and the box still focused: the hint
+  reads the current speed + 0.5 and the speed reaches a half percent (red before 17 Dec 2026: the box showed 0.5 and
+  the hint `→ 55%`, still stepping by 1%)
 - PDF and notes side by side, one at a time, Space and K
 - a non-music file explains itself
 - the notation draws above the notes, lights up what is playing, jumps on a bar click, redraws the key signature when transposed, and its toggle survives a reload
@@ -1319,6 +1322,11 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   default and, with `clampOn="blur"`, lets a wide-range number be typed digit by digit and settles it on blur; the
   trainer boxes clamp (5000 to 40, 100 bars to 64, 9999 to 400 on blur) and ignore an emptied box; a push the schema
   refuses is a `Could not save metronome` pill state that a later metronome save clears.
+- `apps/web/test/percent-input.test.tsx` (`docs/features/play-along.md`, the % boxes): a number in range applies once
+  typing pauses for `PERCENT_INPUT_SETTLE_MS` with no Enter or blur; 5 then 50 without a pause applies only 50; a
+  partial 0 below the range waits; Enter and leaving the box apply at once, pulled into the range; an emptied box and
+  Escape keep the last value; the arrow keys step from the number on screen (red before 17 Dec 2026: only Enter or
+  leaving applied, and an arrow stepped from the last applied value).
 - `apps/server/test/data-repo.test.ts` ('setlist membership one at a time'), `http.test.ts`, `apps/web/test/client.test.ts`,
   `static-backend.test.ts`, `setlist-membership.test.tsx`, `e2e/piece-saves.spec.ts` (`docs/features/library.md`, ADR
   0041): adding a piece to a setlist appends it and keeps what another device added, removing takes only that piece,

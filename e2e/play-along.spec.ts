@@ -246,6 +246,46 @@ test('speed up each loop can add fixed points instead of a share of the current 
   await expect(page.getByTestId('playalong-ramp-step')).toHaveValue('1');
 });
 
+test('a speed-up step typed while playing counts at once, with no Enter and without leaving the box', async ({
+  page,
+}) => {
+  await createPiece(page, 'Typed Ramp', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles(waltzMscz());
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  const speed = page.getByTestId('playalong-speed');
+  await speed.fill('50');
+  await speed.press('Enter');
+  await expect(speed).toHaveValue('50');
+  await speed.blur();
+
+  await page.getByRole('button', { name: 'From here' }).click();
+  await clickBar(page, 1);
+  await page.getByRole('button', { name: 'To here' }).click();
+  await page.getByTestId('playalong-ramp').check();
+  await page
+    .getByTestId('playalong-ramp-mode')
+    .getByRole('button', { name: strings.playAlong.rampModes.fixed })
+    .click();
+  const step = page.getByTestId('playalong-ramp-step');
+  await step.fill('1');
+  await step.press('Enter');
+  await page.getByTestId('playalong-ramp-target').fill('99');
+  await page.getByTestId('playalong-ramp-target').press('Enter');
+  await page.getByTestId('playalong-countin').uncheck();
+  await page.getByTestId('playalong-play').click();
+  await expect(speed).toHaveValue('51', { timeout: 10_000 });
+
+  await step.fill('0.5');
+  await expect(step).toBeFocused();
+  const now = Number(await speed.inputValue());
+  await expect(page.getByTestId('playalong-ramp-next')).toHaveText(units.nextPass(now + 0.5));
+  await expect
+    .poll(async () => Number(await speed.inputValue()) % 1, { timeout: 15_000 })
+    .toBe(0.5);
+  await expect(step).toBeFocused();
+  await page.getByTestId('playalong-play').click();
+});
+
 test('speed up each loop plays the looped bar faster every time round, and a hard bit keeps its best', async ({
   page,
 }) => {
