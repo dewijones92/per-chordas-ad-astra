@@ -206,6 +206,7 @@ jobs:
           VITE_STORAGE_MODE: static
           VITE_BASE_PATH: /per-chordas-ad-astra/
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          VITE_DRIVE_AUTH_URL: ${{ vars.DRIVE_AUTH_URL }}
         run: pnpm --filter @pcaa/web build
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v4

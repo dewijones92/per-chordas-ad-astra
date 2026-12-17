@@ -1,6 +1,8 @@
 node_modules/
 dist/
 dist-static/
+dist-static-auth/
+.wrangler/
 coverage/
 playwright-report/
 test-results/

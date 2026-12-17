@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-12
+updated: 2026-12-17
 ---
 
 # Architecture
@@ -19,6 +19,8 @@ browser (React SPA) ──/api──▶ nginx_dewi (Google gate) ──▶ app c
 Static mode (GitHub Pages, ADR 0031):
 browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
                                 └──▶ GoogleDriveFileStore (Drive REST v3, Per Chordas Ad Astra/)
+                                          ▲ hourly pass, renewed quietly from a sealed key by
+                                          apps/drive-auth (Cloudflare Worker, stores nothing; decision 11)
 ```
 
 ## Where each fact lives (DRY)

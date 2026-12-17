@@ -35,7 +35,7 @@ interface DriveNode {
 
 export interface GoogleDriveFileStoreOptions {
   getToken: () => Promise<string>;
-  onUnauthorized?: () => void;
+  onUnauthorized?: () => boolean | undefined;
   fetchImpl?: typeof fetch;
   rootName?: string;
 }
@@ -88,7 +88,7 @@ function buildMultipartBody(
 
 export class GoogleDriveFileStore implements FileStore {
   private readonly getToken: () => Promise<string>;
-  private readonly onUnauthorized: (() => void) | undefined;
+  private readonly onUnauthorized: (() => boolean | undefined) | undefined;
   private readonly fetchImpl: typeof fetch;
   private readonly rootName: string;
   private rootIdPromise: Promise<string> | null = null;
@@ -318,13 +318,19 @@ export class GoogleDriveFileStore implements FileStore {
     else this.textCache.set(key, text);
   }
 
-  private async authorizedFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  private async authorizedFetch(
+    url: string,
+    init: RequestInit = {},
+    retried = false,
+  ): Promise<Response> {
     const token = await this.getToken();
     const headers = new Headers(init.headers);
     headers.set('authorization', `Bearer ${token}`);
     const res = await this.fetchImpl(url, { ...init, headers });
     if (res.status === 401) {
-      this.onUnauthorized?.();
+      const renewable = this.onUnauthorized?.() === true;
+      console.info('dewidebug drive request refused as signed out', { renewable, retried });
+      if (renewable && !retried) return this.authorizedFetch(url, init, true);
       throw new AuthExpiredError('Google Drive sign-in expired');
     }
     return res;

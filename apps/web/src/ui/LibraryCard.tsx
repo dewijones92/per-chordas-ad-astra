@@ -86,6 +86,7 @@ function ImportLibrary() {
   const snap = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [outcome, setOutcome] = useState<Outcome>(lastImport);
   const settle = (next: Outcome) => {
     lastImport = next;
@@ -93,10 +94,16 @@ function ImportLibrary() {
   };
   const importZip = async (file: File) => {
     setBusy(true);
+    setProgress(null);
     settle(null);
     console.info('dewidebug library import asked', { name: file.name, bytes: file.size });
     try {
-      const report = await staticStorage.importLibrary(new Uint8Array(await file.arrayBuffer()));
+      const report = await staticStorage.importLibrary(
+        new Uint8Array(await file.arrayBuffer()),
+        (done, total) => {
+          setProgress({ done, total });
+        },
+      );
       settle({
         kind: 'done',
         text: strings.libraryZip.imported(report.copied, report.alreadyThere),
@@ -131,7 +138,11 @@ function ImportLibrary() {
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          {busy ? strings.libraryZip.importing : strings.libraryZip.import}
+          {!busy
+            ? strings.libraryZip.import
+            : progress === null
+              ? strings.libraryZip.importing
+              : strings.libraryZip.importingProgress(progress.done, progress.total)}
         </button>
       </div>
       <Result outcome={outcome} />

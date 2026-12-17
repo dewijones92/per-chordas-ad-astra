@@ -114,11 +114,39 @@ branch or duplicate client-side data layer would cause drift.
     left as it is, so a move can be undone by going back to the Pi app. What the public app stores, sends or asks
     Google for is unchanged, so the privacy page is too.
 
+11. **Signed in until you sign out, through a sign-in helper that keeps nothing** (Dewi, 17 Dec 2026: "Once I'm
+    signed in, I don't want to ever be signed out unless I explicitly click on Log out"; the library import had
+    just stopped halfway when the hourly pass ran out). This **amends decision 2's "no backend, no client
+    secret"**. Google gives a browser-only app nothing but a one-hour pass, and renewing it needs a click, so a
+    long-lasting key needs something that can hold the client secret. That is `apps/drive-auth`, a Cloudflare
+    Worker (`pcaa-drive-auth.pcaa-drive-auth.workers.dev`, free plan) with no storage of any kind:
+    - **Sign-in** is a whole-tab redirect, not a popup (Google's sign-in pages can cut a popup off from the page
+      that opened it): the app saves a random `state` and where it was, goes to the helper's `/start`, which
+      sends it to Google (`drive.file`, `access_type=offline`, `prompt=select_account consent`, so a key comes
+      back every time), then to `/callback`, which swaps the code for a pass and a key, seals the key with
+      AES-GCM under `SEAL_KEY` (a Worker secret), and sends both back in the URL fragment
+      (`#/drive-signed-in?…`, which never reaches GitHub). The app checks `state`, keeps the sealed key in
+      localStorage (`pcaa.drive.sealed.v1`) and the pass in session storage as before, and puts the old route
+      back with `history.replaceState`.
+    - **Renewal** is silent: the Drive store's `getToken` asks `/refresh` with the sealed key whenever the
+      cached pass has under a minute left (one request at a time), and a 401 from Drive drops the pass and
+      retries the request once. Only `invalid_grant` from Google (signed out elsewhere, password changed, six
+      months unused) clears the key and shows Reconnect; a Google outage does not.
+    - **Sign-out** sends the sealed key to `/revoke` and forgets it.
+    - `/refresh` and `/revoke` answer only the app's origin; the helper logs no token, code or key.
+    - Without `VITE_DRIVE_AUTH_URL` (the `DRIVE_AUTH_URL` repo variable) the app keeps the old Google
+      Identity Services popup and hourly pass, which local runs and the e2e tests use.
+    - The Google client has a client secret again (one, made in the console and handed straight to
+      `wrangler secret put`, never written down) and the helper's `/callback` as its one redirect URI. The
+      helper is deployed by hand with `npx wrangler@4 deploy` from `apps/drive-auth`; deploying it from CI
+      is in the backlog.
+
 ## Consequences
 
 - Zero duplicated domain code between the Pi server and the public static app.
 - Visitors can practise immediately in browser storage or sign in with their own Google Drive with
-  zero server cost and zero user data ever touching a third-party server.
+  zero server cost and zero user data ever touching a third-party server. Since decision 11 the sign-in passes
+  through our own stateless helper on Cloudflare's free plan: passes and sealed keys go through it, files never do.
 - Mutopia search remains Pi-only (no CORS headers); Wikimedia Commons search works in both modes.
 - Google Drive OAuth requires a Google Cloud Web OAuth Client ID (`GOOGLE_CLIENT_ID` repo variable)
   allowing origin `https://dewijones92.github.io`.

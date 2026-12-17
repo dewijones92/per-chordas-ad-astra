@@ -128,13 +128,13 @@
     </header>
     <main class="wrap">
       <h1>Privacy policy</h1>
-      <p class="updated">Last updated 4 December 2026</p>
+      <p class="updated">Last updated 17 December 2026</p>
 
       <div class="summary">
         <p>
           Per chordas ad astra is a guitar practice app. Your library stays on your device, or in
-          your own Google Drive if you choose that. I do not run a server that receives your data,
-          and I do not track you.
+          your own Google Drive if you choose that. Apart from a small sign-in helper that keeps
+          nothing, I do not run a server that receives your data, and I do not track you.
         </p>
       </div>
 
@@ -188,18 +188,30 @@
         can show who is signed in. They are kept in your browser and are not sent anywhere else.
       </p>
       <p>
-        The sign-in token Google gives the app is kept in your browser (in that tab's session
-        storage, so it is cleared when you close the tab). It is sent only to Google, to read and
-        write your files. The app's Google sign-in code is loaded from Google (accounts.google.com)
-        only when you press the sign-in or reconnect button. The token expires after about an hour,
-        and the app then asks you to reconnect.
+        <strong>Staying signed in.</strong> So that you stay signed in until you choose to sign out,
+        signing in goes through a small sign-in helper of mine that runs on Cloudflare
+        (<code>pcaa-drive-auth.pcaa-drive-auth.workers.dev</code>). When you sign in, Google sends
+        the helper a one-time code. The helper swaps it with Google for two things: a pass that
+        lasts about an hour, and a long-lasting key. It locks the key with a secret only the helper
+        knows, hands both back to your browser, and forgets them. It keeps no copy, no database and
+        no record of who you are.
+      </p>
+      <p>
+        Your browser keeps the locked key (in its local storage) and the hourly pass (in that tab's
+        session storage). When the pass runs out, your browser sends the locked key to the helper,
+        which unlocks it, asks Google for a fresh pass, hands that back, and forgets it again. The
+        pass is sent only to Google, to read and write your files. The helper never reads your
+        files; it only handles the key and the passes, as described here. Cloudflare may keep
+        ordinary request records, such as your IP address, under its own privacy policy. I do not
+        look at them.
       </p>
 
       <h2>What I collect</h2>
       <p>
-        Nothing. On this public version there is no server of mine that receives your files, your
-        Google token or anything else about you. There is no analytics, no tracking, no advertising,
-        and nothing is sold or shared.
+        Nothing. On this public version there is no server of mine that receives your files or
+        anything else about you; the only thing of mine your sign-in passes through is the sign-in
+        helper described above, which keeps nothing. There is no analytics, no tracking, no
+        advertising, and nothing is sold or shared.
       </p>
       <p>Some things still go to other services, and you should know about them:</p>
       <ul>
@@ -237,7 +249,8 @@
       <ul>
         <li>
           <strong>Sign out of the app:</strong> open the Google Drive menu in the app and choose
-          "Switch to browser storage". This signs you out and asks Google to revoke the token.
+          "Switch to browser storage". This signs you out, removes the locked key from your browser
+          and asks Google to revoke both the key and the pass.
         </li>
         <li>
           <strong>Remove the app's access to Google:</strong> go to

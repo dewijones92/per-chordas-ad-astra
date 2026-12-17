@@ -1,4 +1,5 @@
 import type { FileStore } from '@pcaa/shared';
+import { AuthExpiredError } from '../api/errors.ts';
 import type { StoredEntry } from './idb-store.ts';
 
 export interface LocalExport {
@@ -11,18 +12,22 @@ export interface CopyReport {
   files: number;
 }
 
+export type CopyProgress = (done: number, total: number) => void;
+
 export class CopyToDriveError extends Error {
   readonly copied: number;
   readonly total: number;
   readonly reason: string;
+  readonly signInExpired: boolean;
 
   constructor(copied: number, total: number, cause: unknown) {
     const reason = cause instanceof Error ? cause.message : String(cause);
-    super(reason);
+    super(reason, { cause });
     this.name = 'CopyToDriveError';
     this.copied = copied;
     this.total = total;
     this.reason = reason;
+    this.signInExpired = cause instanceof AuthExpiredError;
   }
 }
 
@@ -54,6 +59,7 @@ function pieceIdOf(entry: StoredEntry): string | null {
 export async function copyMissingToDrive(
   local: LocalExport,
   drive: FileStore,
+  onProgress?: CopyProgress,
 ): Promise<CopyReport> {
   const entries = await local.exportEntries();
   const byPiece = new Map<string, StoredEntry[]>();
@@ -68,11 +74,14 @@ export async function copyMissingToDrive(
     pieces: byPiece.size,
     otherFiles: others.length,
   });
+  const progress = () => onProgress?.(report.copied + report.alreadyThere, byPiece.size);
+  progress();
   try {
     for (const [id, pieceEntries] of byPiece) {
       if ((await drive.readText(['pieces', id, PIECE_FILE])) !== null) {
         report.alreadyThere += 1;
         console.info('dewidebug drive copy: piece already in Drive, left as it is', { id });
+        progress();
         continue;
       }
       const pieceFile = `pieces/${id}/${PIECE_FILE}`;
@@ -86,6 +95,7 @@ export async function copyMissingToDrive(
       }
       report.copied += 1;
       console.info('dewidebug drive copy: piece copied', { id, files: ordered.length });
+      progress();
     }
     for (const entry of others) {
       if (await holds(drive, entry)) {
@@ -101,6 +111,7 @@ export async function copyMissingToDrive(
     console.warn('dewidebug drive copy stopped', {
       copied: report.copied,
       pieces: byPiece.size,
+      signInExpired: error instanceof AuthExpiredError,
       error: String(error),
     });
     throw new CopyToDriveError(report.copied, byPiece.size, error);

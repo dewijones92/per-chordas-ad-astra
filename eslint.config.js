@@ -9,6 +9,7 @@ export default tseslint.config(
       '.claude/**',
       '**/dist/**',
       '**/dist-static/**',
+      '**/dist-static-auth/**',
       '**/coverage/**',
       'playwright-report/**',
       'test-results/**',

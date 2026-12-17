@@ -1,0 +1,11 @@
+name = "pcaa-drive-auth"
+main = "src/worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+APP_URL = "https://dewijones92.github.io/per-chordas-ad-astra/"
+GOOGLE_CLIENT_ID = "256943610803-r3kh63q7sl8eeee4v9dojm60mnkhkhm8.apps.googleusercontent.com"
+
+[observability]
+enabled = true

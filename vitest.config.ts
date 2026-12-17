@@ -20,11 +20,24 @@ export default defineConfig({
           testTimeout: 20_000,
         },
       },
+      {
+        test: {
+          name: 'drive-auth',
+          root: './apps/drive-auth',
+          environment: 'node',
+          include: ['test/**/*.test.ts'],
+        },
+      },
       './apps/web/vitest.config.ts',
     ],
     coverage: {
       provider: 'v8',
-      include: ['packages/shared/src/**', 'apps/server/src/**', 'apps/web/src/**'],
+      include: [
+        'packages/shared/src/**',
+        'apps/server/src/**',
+        'apps/drive-auth/src/**',
+        'apps/web/src/**',
+      ],
       exclude: [
         '**/*.d.ts',
         'apps/server/src/main.ts',

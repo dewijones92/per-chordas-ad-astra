@@ -214,6 +214,135 @@ export async function requestDriveToken(
   });
 }
 
+const SEALED_STORAGE_KEY = 'pcaa.drive.sealed.v1';
+const SIGN_IN_STORAGE_KEY = 'pcaa.drive.signin.v1';
+export const DRIVE_SIGNED_IN_ROUTE = '#/drive-signed-in';
+
+const PendingSignIn = z.object({ state: z.string(), returnTo: z.string() });
+const Refreshed = z.object({ accessToken: z.string().min(1), expiresIn: z.number() });
+
+export function readSealedKey(): string | null {
+  try {
+    return localStorage.getItem(SEALED_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function writeSealedKey(sealed: string | null): void {
+  try {
+    if (sealed === null) localStorage.removeItem(SEALED_STORAGE_KEY);
+    else localStorage.setItem(SEALED_STORAGE_KEY, sealed);
+  } catch {
+    return;
+  }
+}
+
+function randomState(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  return btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+export function beginDriveSignIn(
+  authUrl: string,
+  returnTo: string,
+  navigate: (url: string) => void = (url) => {
+    window.location.assign(url);
+  },
+): void {
+  const state = randomState();
+  try {
+    sessionStorage.setItem(SIGN_IN_STORAGE_KEY, JSON.stringify({ state, returnTo }));
+  } catch {
+    return;
+  }
+  console.info('dewidebug drive sign-in: off to Google through the helper', { returnTo });
+  navigate(`${authUrl}/start?state=${state}`);
+}
+
+export type DriveSignInReturn =
+  | {
+      kind: 'signed-in';
+      accessToken: string;
+      expiresInSec: number;
+      sealed: string | null;
+      returnTo: string;
+    }
+  | { kind: 'failed'; reason: string; returnTo: string };
+
+export function takeDriveSignInReturn(hash: string): DriveSignInReturn | null {
+  if (!hash.startsWith(DRIVE_SIGNED_IN_ROUTE)) return null;
+  const params = new URLSearchParams(hash.slice(hash.indexOf('?') + 1));
+  let pending: z.infer<typeof PendingSignIn> | null;
+  try {
+    const parsed = PendingSignIn.safeParse(
+      JSON.parse(sessionStorage.getItem(SIGN_IN_STORAGE_KEY) ?? 'null'),
+    );
+    pending = parsed.success ? parsed.data : null;
+    sessionStorage.removeItem(SIGN_IN_STORAGE_KEY);
+  } catch {
+    pending = null;
+  }
+  const returnTo = pending?.returnTo ?? '#/';
+  if (pending?.state !== params.get('state')) {
+    console.warn('dewidebug drive sign-in: a return this tab did not start, ignored', {
+      started: pending !== null,
+    });
+    return { kind: 'failed', reason: 'sign-in was not started here', returnTo };
+  }
+  const accessToken = params.get('token');
+  const error = params.get('error');
+  if (accessToken === null || error !== null) {
+    return { kind: 'failed', reason: error ?? 'no pass from Google', returnTo };
+  }
+  const expires = Number(params.get('expires'));
+  return {
+    kind: 'signed-in',
+    accessToken,
+    expiresInSec: Number.isFinite(expires) && expires > 0 ? expires : 3600,
+    sealed: params.get('sealed'),
+    returnTo,
+  };
+}
+
+export async function refreshDriveToken(
+  authUrl: string,
+  sealed: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ accessToken: string; expiresInSec: number }> {
+  const res = await fetchImpl(`${authUrl}/refresh`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ sealed }),
+  });
+  if (res.status === 401) throw new AuthExpiredError('Google Drive sign-in expired');
+  if (!res.ok) throw new Error(`Google sign-in helper unavailable (${String(res.status)})`);
+  const parsed = Refreshed.safeParse(await res.json().catch(() => null));
+  if (!parsed.success) throw new Error('Google sign-in helper sent an odd reply');
+  return { accessToken: parsed.data.accessToken, expiresInSec: parsed.data.expiresIn };
+}
+
+export async function revokeSealedKey(
+  authUrl: string,
+  sealed: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  try {
+    await fetchImpl(`${authUrl}/revoke`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ sealed }),
+    });
+  } catch (error) {
+    console.warn('dewidebug drive sign-out: the helper could not revoke the key', {
+      error: String(error),
+    });
+  }
+}
+
 export function revokeDriveToken(token: string | null): void {
   writeCachedToken(null);
   writeCachedDriveAccount(null);

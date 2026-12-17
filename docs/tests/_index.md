@@ -995,6 +995,33 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   that is not a zip with ❌, imports the zip with ✅, the piece then opens there with its PDF score drawn, and a second
   import of the same zip imports 0 pieces, all already here
 
+### `apps/drive-auth/test/worker.test.ts`
+
+- the Drive sign-in helper (17 Dec 2026, ADR 0031 decision 11): `/start` sends the browser to Google for `drive.file`
+  only, offline, with consent, back to `/callback`, and refuses a missing or odd `state`; `/callback` swaps the code
+  for a pass and a key using the client secret and sends both back to the app's `#/drive-signed-in` route with the key
+  sealed (not readable in the URL, unsealed again only by the helper), and sends an error back when Google refuses or
+  the swap fails; `/refresh` gives a fresh pass for a sealed key only to the app's origin (403 elsewhere), says
+  signed out for a key it did not seal or that Google no longer honours, and 502 (not signed out) when Google fails;
+  `/revoke` revokes the key with Google; the preflight is answered and other paths are 404
+
+### `e2e/drive-stay-signed-in.spec.ts`
+
+- the public build with a sign-in helper set (its own static build, `dist-static-auth`), in a real browser with
+  Playwright standing in for the helper and for Google Drive: Sign in with Google Drive goes through the helper and
+  comes back connected on the page it left; a new tab (no pass in its session storage) opens on Drive and quietly
+  gets a fresh pass from the helper with the sealed key, and Drive sees the new pass; Switch to browser storage asks
+  the helper to revoke the key and removes it from the browser
+
+### `apps/web/test/static-library-import.test.ts`
+
+- staying signed in (red first: an import stopped halfway when the hourly pass ran out, 17 Dec 2026): with a sealed
+  key kept the app opens on Drive with no pass and renews on first use; an import that outlasts its pass renews it
+  quietly halfway and finishes every piece; when Google no longer honours the key the import stops, keeps what it
+  copied, forgets the key and shows Reconnect; a sign-in return this tab started keeps the key, goes back to the
+  route it left and connects; a return it did not start is ignored with an error; sign-out revokes and forgets the
+  key; an import reports its progress piece by piece (0 of 4 to 4 of 4)
+
 ### `packages/shared/test/library-zip.test.ts`, `apps/server/test/library-zip-http.test.ts`
 
 - the owner's copy keeps the shared files, the owner's best, per-hand best, cold try and hard-spot best and drops the
