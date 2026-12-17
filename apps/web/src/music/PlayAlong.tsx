@@ -61,7 +61,7 @@ import {
   type SetStateAction,
 } from 'react';
 import { api } from '../api/client.ts';
-import { NoteOverlaySaves } from './finger-saves.ts';
+import { NoteOverlaySaves } from './note-overlay-saves.ts';
 import { DrawingStatus, DrawingStatusSlot } from '../annotate/DrawingStatus.tsx';
 import { Toolbar } from '../annotate/Toolbar.tsx';
 import { fingerKeyOf, shortcutOf } from '../ui/shortcuts.ts';

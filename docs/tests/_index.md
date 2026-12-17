@@ -546,7 +546,7 @@ Each heading is a suite; each bullet is something it covers.
 - the shift to C major (or A minor for a minor key) is the nearest one for every key from 7 flats to 7 sharps, never more than six semitones (G major +5, E♭ major −3, B♭ minor −1), and C major and A minor stay put
 - moving a piece to C major changes one file by name and never sends the other files (red first: it read the piece and sent the whole music list)
 
-### `apps/web/test/finger-saves.test.ts`
+### `apps/web/test/note-overlay-saves.test.ts`
 
 - the last confirmed fingering is what shows when a save fails
 - replies applied by request order so a late older reply never drops a newer finger

@@ -26,7 +26,7 @@ change any of them if they are wrong.
    about who plays it, so both people see the same split and it is not resume state (ADR 0010, 0013). One key covers
    every pass of a repeated bar. A note with no entry has no override: the app's own answer stands.
 2. **One per-note overlay, two uses.** Fingering (ADR 0021) already was this: a document of `files -> note key ->
-   value`, one `CoreRepo` write that reads fresh under the piece lock and changes only the notes named, a route per
+value`, one `CoreRepo` write that reads fresh under the piece lock and changes only the notes named, a route per
    file, a prune when the music file is removed, and a client tracker that keeps the last confirmed state. Hands were
    not given a second copy; the pieces were generalised:
    - `noteOverlay(valueSchema)` and `fileNoteOverlay(valueSchema)` in `packages/shared/src/schemas.ts` build both
@@ -37,13 +37,13 @@ change any of them if they are wrong.
    - `CoreRepo.changeNoteOverlay`, `readNoteOverlay` and `dropNoteOverlay` do the locked read-modify-write, the read
      and the prune for both files; `putFinger` and `putHands` are thin callers. Removing a music file drops its
      fingering and its hand moves through the same call.
-   - `NoteOverlaySaves` (`apps/web/src/music/finger-saves.ts`, which still holds it) is the confirmed-state tracker
-     for both. Its file keeps the old name because the rename would be a file move.
-   The wire shapes were kept: `PUT /pieces/:id/fingering/:file` still takes `{ note, finger, label }`;
-   `PUT /pieces/:id/hands/:file` takes `{ notes: [{ note, hand | null }], label }` (1 to 40 notes). `GET
-   /pieces/:id/hands` and `getHands`/`putHands` on the client and the static back end mirror fingering's.
-   One behaviour changed for fingering too: a save that changes nothing (the same finger again, clearing a note that
-   has none) now writes and commits nothing; it used to write the same bytes and mark the repo dirty.
+   - `NoteOverlaySaves` (`apps/web/src/music/note-overlay-saves.ts`, renamed from `finger-saves.ts`) is the
+     confirmed-state tracker for both.
+     The wire shapes were kept: `PUT /pieces/:id/fingering/:file` still takes `{ note, finger, label }`;
+     `PUT /pieces/:id/hands/:file` takes `{ notes: [{ note, hand | null }], label }` (1 to 40 notes). `GET
+/pieces/:id/hands` and `getHands`/`putHands` on the client and the static back end mirror fingering's.
+     One behaviour changed for fingering too: a save that changes nothing (the same finger again, clearing a note that
+     has none) now writes and commits nothing; it used to write the same bytes and mark the repo dirty.
 3. **A chord is one request and one commit.** The chord move sends every note of the chord in one `PUT`, never the whole
    document; the commit names it: `Left hand for the chord with B4 in bar 5 of 'Nocturne' (a.mscz)`, or for one note
    `Left hand for B4 in bar 5 of 'Nocturne' (a.mscz)`; clearing says `Auto hand for ...`. A chord is the written notes
@@ -64,8 +64,8 @@ change any of them if they are wrong.
    - **As written:** `partLanes(perf, pins)` puts a pinned note in the lane whose role is its hand, where the score
      has one (a piano score's own RH and LH staves); `sideOfNote` answers the pin first, so on parts that are not hands
      (guitar staves) the colour and mute stay with the staff and the side the fingering guess and chord names use changes.
-   `pinsFor` turns the saved keys into pins for every playing of a written note, so a repeat is split the same way
-   each time.
+     `pinsFor` turns the saved keys into pins for every playing of a written note, so a repeat is split the same way
+     each time.
 6. **On screen.** The buttons sit in a bar under the "✋ B4 in bar 1: press 1 to 5…" hint over the falling notes, shown
    whenever a note is picked on either view and that note is played. The bar is laid over the notes (absolute, like the
    hint), so nothing above them moves. It names the note's hand now (🫱 Right hand, 🫲 Left hand, the existing names),

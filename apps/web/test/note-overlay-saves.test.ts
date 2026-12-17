@@ -1,6 +1,6 @@
 import type { FileFingering, Fingering } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
-import { NoteOverlaySaves } from '../src/music/finger-saves.ts';
+import { NoteOverlaySaves } from '../src/music/note-overlay-saves.ts';
 
 const doc = (notes: FileFingering['notes']): Fingering => ({ files: { 'a.mscz': notes } });
 const FingerSaves = NoteOverlaySaves<'1' | '2' | '3' | '4' | '5'>;
@@ -62,9 +62,7 @@ describe('the same tracker keeps the last confirmed hands', () => {
     const saves = new NoteOverlaySaves<'right' | 'left'>();
     const first = saves.begin(hands({}));
     const second = saves.begin(hands({ s0m0t0p60: 'left' }));
-    expect(
-      saves.succeeded(second, 'a.mscz', { s0m0t0p60: 'left', s0m0t0p64: 'left' }),
-    ).toBeNull();
+    expect(saves.succeeded(second, 'a.mscz', { s0m0t0p60: 'left', s0m0t0p64: 'left' })).toBeNull();
     expect(saves.succeeded(first, 'a.mscz', { s0m0t0p60: 'left' })).toEqual(
       hands({ s0m0t0p60: 'left', s0m0t0p64: 'left' }),
     );

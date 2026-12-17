@@ -69,7 +69,6 @@ describe('pinning a note to a hand in the split', () => {
 
   it('keeps the hand a note is pinned to, even where that crosses the hands', () => {
     const [low, high] = [note(36, 0, 1), note(72, 0, 1)];
-    if (!low || !high) throw new Error('fixture');
     const hands = assignHands(
       [low, high],
       undefined,
