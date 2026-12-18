@@ -200,24 +200,6 @@ export function decide(pr, reviews, allRuns, commits, now, pendingMinutes = PEND
   ];
 }
 
-const STATE_RANK = { success: 0, pending: 1, failure: 2 };
-
-export function combine(assessments) {
-  const ordered = [...assessments].sort(
-    (a, b) => STATE_RANK[a.state] - STATE_RANK[b.state] || a.number - b.number,
-  );
-  const best = ordered[0];
-  const each = [...assessments]
-    .sort((a, b) => a.number - b.number)
-    .map((a) => `#${String(a.number)}=${a.state}`)
-    .join(', ');
-  return {
-    state: best.state,
-    description: best.description,
-    reason: `best of the open PRs on this head (${each}), from #${String(best.number)}: ${best.reason}`,
-  };
-}
-
 export function prNumbersFromEvent(eventName, event, dispatchedNumber) {
   if (['pull_request', 'pull_request_review'].includes(eventName))
     return { numbers: [event.pull_request.number] };

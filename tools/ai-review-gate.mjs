@@ -10,7 +10,6 @@ import {
   PAGE,
   PENDING_MINUTES,
   byCodeRabbit,
-  combine,
   decide,
   exclusionsFrom,
   nothingToReview,
@@ -89,14 +88,14 @@ function baseExclusions(repo, base) {
   ];
 }
 
-function assess(repo, number, context, pendingMinutes) {
+function judge(repo, number, context, targetUrl, pendingMinutes) {
   const pr = ghApi(`repos/${repo}/pulls/${String(number)}`);
   const head = pr.head.sha;
   const headRepo = pr.head.repo?.full_name ?? '(deleted)';
   const author = pr.user?.login ?? '';
   if (pr.state !== 'open') {
     log(`PR #${String(number)} is ${String(pr.state)}; no status set`);
-    return null;
+    return;
   }
   const reviews = ghPages(`repos/${repo}/pulls/${String(number)}/reviews`);
   const checks =
@@ -122,32 +121,18 @@ function assess(repo, number, context, pendingMinutes) {
       description = `Nothing for CodeRabbit to review in ${short(head)}: every changed file is filtered out`;
     }
   }
+  description = description.slice(0, MAX_DESCRIPTION);
   const theirs = byCodeRabbit(reviews);
   const onCommits = [...new Set(theirs.map((r) => short(r.commit_id)))].sort().join(', ');
   log(
     `PR #${String(number)} head=${head} author=${author} head-repo=${headRepo} coderabbit-reviews=${String(theirs.length)} (on commits ${onCommits}) coderabbit-check-runs=${String(runs.length)} -> ${context}=${state} (${reason})`,
   );
-  return { number, head, headRepo, state, description, reason };
-}
-
-function openPrsOn(repo, head) {
-  return (ghApi(`repos/${repo}/commits/${head}/pulls`) ?? [])
-    .filter((p) => p.state === 'open' && p.head?.sha === head)
-    .map((p) => p.number);
-}
-
-function settle(repo, head, assessments, context, targetUrl) {
-  const fork = assessments.find((a) => a.headRepo !== repo);
-  if (fork) {
+  if (headRepo !== repo) {
     log(
-      `PR #${String(fork.number)} comes from a fork (${fork.headRepo}): this run's token cannot post statuses, so ${context} is not set on ${short(head)} and the PR cannot pass until Dewi relaxes the ruleset (ADR 0052)`,
+      `PR #${String(number)} comes from a fork (${headRepo}): this run's token cannot post statuses, so ${context} is not set and the PR cannot pass until Dewi relaxes the ruleset (ADR 0052)`,
     );
     return;
   }
-  const combined = combine(assessments);
-  const description = combined.description.slice(0, MAX_DESCRIPTION);
-  const state = combined.state;
-  log(`${short(head)}: ${context}=${state} (${combined.reason})`);
   ghApi(`repos/${repo}/statuses/${head}`, {
     method: 'POST',
     fields: [
@@ -195,48 +180,20 @@ function main() {
       );
     }
     const failed = [];
-    const known = new Map();
-    const attempt = (what, work) => {
+    for (const number of numbers) {
       try {
-        return work();
+        judge(repo, number, context, targetUrl, pendingMinutes);
       } catch (error) {
         if (!(error instanceof ApiFailed)) throw error;
-        log(`${what}: an API call failed, so its status may be missing or stale: ${error.message}`);
-        failed.push(what);
-        return undefined;
-      }
-    };
-    const assessOnce = (number) => {
-      if (!known.has(number))
-        known.set(
-          number,
-          attempt(`PR #${String(number)}`, () => assess(repo, number, context, pendingMinutes)),
+        log(
+          `PR #${String(number)}: an API call failed, so its status may be missing or stale: ${error.message}`,
         );
-      return known.get(number);
-    };
-    const heads = [
-      ...new Set(
-        numbers
-          .map(assessOnce)
-          .filter(Boolean)
-          .map((a) => a.head),
-      ),
-    ];
-    for (const head of heads) {
-      const others = attempt(`open PRs on ${short(head)}`, () => openPrsOn(repo, head));
-      if (others === undefined) continue;
-      const named = numbers.filter((n) => known.get(n)?.head === head);
-      const results = [...new Set([...named, ...others])].map(assessOnce);
-      if (results.includes(undefined)) {
-        log(`${short(head)}: not every open PR on it could be judged, so no status is posted`);
-        continue;
+        failed.push(number);
       }
-      const onHead = results.filter((a) => a !== null && a.head === head);
-      attempt(`status on ${short(head)}`, () => settle(repo, head, onHead, context, targetUrl));
     }
     if (failed.length > 0) {
       log(
-        `${String(failed.length)} step(s) failed (${failed.join('; ')}); dispatch the affected PRs again once the API answers`,
+        `${String(failed.length)} of ${String(numbers.length)} PR(s) not judged (${failed.map((n) => `#${String(n)}`).join(', ')}); dispatch each again once the API answers`,
       );
       return 1;
     }
