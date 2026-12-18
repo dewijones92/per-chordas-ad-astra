@@ -10,6 +10,8 @@ export const MAX_PAGES = 10;
 export const MAX_DESCRIPTION = 140;
 export const PENDING_MINUTES = 30;
 export const MAX_LISTED_COMMITS = 250;
+export const JUDGING = 'Judging whether CodeRabbit has reviewed';
+export const JUDGE_ATTEMPTS = 3;
 
 export class BadInput extends Error {}
 
@@ -63,7 +65,8 @@ export function exclusionsFrom(config) {
     : [];
 }
 
-export function nothingToReview(files, exclusions, source) {
+export function nothingToReview(entries, exclusions, source) {
+  const files = entries.map((f) => f.filename ?? '');
   if (files.length === 0)
     return [false, `the PR lists no changed files, so nothing is known to be filtered (${source})`];
   if (files.length >= PAGE * MAX_PAGES)
@@ -71,12 +74,18 @@ export function nothingToReview(files, exclusions, source) {
       false,
       `${String(files.length)} changed files, as many as this script reads, so the list may be partial (${source})`,
     ];
-  const left = files.filter((f) => !excludedBy(f, exclusions));
-  if (left.length > 0)
+  const paths = entries.flatMap((f) => [
+    f.filename ?? '',
+    ...(typeof f.previous_filename === 'string' ? [f.previous_filename] : []),
+  ]);
+  const left = paths.filter((p) => !excludedBy(p, exclusions));
+  if (left.length > 0) {
+    const renamed = entries.filter((f) => f.previous_filename).length;
     return [
       false,
-      `${String(left.length)} of ${String(files.length)} changed file(s) left to review, first '${left[0]}' (${source})`,
+      `${String(left.length)} of ${String(paths.length)} changed path(s) left to review, first '${left[0]}' (${String(renamed)} rename(s), both of whose paths count; ${source})`,
     ];
+  }
   const shown = files
     .slice(0, 5)
     .map((f) => `${f} by ${excludedBy(f, exclusions)}`)
@@ -142,18 +151,61 @@ export function dependabotOnly(pr, commits) {
       false,
       `author=${DEPENDABOT_LOGIN} but ${String(commits.length)} commit(s) were read and the PR says it has ${String(pr.commits)} (GitHub lists at most ${String(MAX_LISTED_COMMITS)}), so the unread ones cannot be checked: review needed`,
     ];
+  const last = commits.at(-1)?.sha ?? '';
+  if (last !== pr.head.sha)
+    return [
+      false,
+      `author=${DEPENDABOT_LOGIN} but the commits read end at ${short(last)}, not the head ${short(pr.head.sha)}, so they may belong to another revision: review needed`,
+    ];
   return [
     true,
     `author=${DEPENDABOT_LOGIN} and all ${String(commits.length)} commit(s) by ${DEPENDABOT_LOGIN}`,
   ];
 }
 
-export function decide(pr, reviews, allRuns, commits, now, pendingMinutes = PENDING_MINUTES) {
+export function peersOnHead(found, number, head) {
+  return found
+    .filter((p) => p.state === 'open' && p.number !== number && p.head?.sha === head)
+    .map((p) => p.number)
+    .sort((a, b) => a - b);
+}
+
+export function notExemptBecauseShared(sharedWith) {
+  return `open PR(s) ${JSON.stringify(sharedWith)} share this head commit and the status is per commit, so an exemption judged on this PR's diff would certify theirs too: a CodeRabbit review is needed`;
+}
+
+export function eventHead(eventName, event, repo, number) {
+  if (eventName === 'check_run') {
+    for (const listed of event.check_run?.pull_requests ?? []) {
+      const head = listed.head ?? {};
+      const url = head.repo?.url ?? '';
+      if (listed.number === number && url.endsWith(`/repos/${repo}`) && head.sha) return head.sha;
+    }
+    return null;
+  }
+  if (!['pull_request', 'pull_request_review'].includes(eventName)) return null;
+  const pull = event.pull_request ?? {};
+  const head = pull.head ?? {};
+  if (pull.number !== number || (pull.state ?? 'open') !== 'open') return null;
+  if (head.repo?.full_name !== repo || !head.sha) return null;
+  return head.sha;
+}
+
+export function decide(
+  pr,
+  reviews,
+  allRuns,
+  commits,
+  now,
+  pendingMinutes = PENDING_MINUTES,
+  sharedWith = [],
+) {
   const head = pr.head.sha;
   const runs = allRuns.filter((r) => r.app?.slug === CODERABBIT_APP);
   const [exempt, why] = dependabotOnly(pr, commits);
   let who = why;
-  if (exempt)
+  if (exempt && sharedWith.length > 0) who = `${who}, but ${notExemptBecauseShared(sharedWith)}`;
+  else if (exempt)
     return ['success', "Dependabot's PR: exempt, it merges on Dewi's word (ADR 0051)", who];
   const finished = runs.filter(countedAsReviewed);
   if (finished.length > 0) {

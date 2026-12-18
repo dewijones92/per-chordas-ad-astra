@@ -32,7 +32,8 @@ morning; the traps below were found there.
 4. **The `AI review` commit status is required by the "Protect main" ruleset**, beside the gate and `pr-quality`
    (ADR 0051 decision 2). The job "Set the AI review status" (`.github/workflows/ai-review.yml`, running
    `tools/ai-review-gate.mjs`) posts it on the pull request's head commit as success, pending or failure. It runs
-   when a pull request is opened or pushed to, when a review is submitted, when CodeRabbit's own check run is created
+   when a pull request is opened, edited (so a retarget is judged against the new base) or pushed to, when a
+   review is submitted, when CodeRabbit's own check run is created
    or completes, and by hand (`gh workflow run ai-review.yml -f pr=<n>`, the number written plainly). The rules, since
    18 Dec 2026 the same as Totum's (its ADR 248):
    - **Success** when CodeRabbit's check run on the head (app `coderabbitai`) concluded `success` with "Review
@@ -42,11 +43,28 @@ morning; the traps below were found there.
    - A `skipped` or rate-limited (`neutral`) run never counts, whatever its text.
    - **Pending** while a CodeRabbit run is unfinished, but only for its first 30 minutes (from `started_at`); an older
      one is taken as abandoned, so it cannot hold the pull request for ever. Then dispatch the job by hand.
-   - Dependabot's pull requests pass only when Dependabot wrote every commit on them and every commit was read (the
-     commit list stops at 250): CodeRabbit skips them by author, and they merge on Dewi's word anyway.
+   - Dependabot's pull requests pass only when Dependabot wrote every commit on them, every commit was read (the
+     commit list stops at 250) and the commits read end at the head: CodeRabbit skips them by author, and they merge
+     on Dewi's word anyway.
    - A pull request whose every changed file matches a `!` entry in `path_filters` (the lock file, the piano samples)
      passes, because CodeRabbit skips it with "No files to review" and posts nothing to wait for. Those entries are
-     read from `.coderabbit.yaml` at the base commit, so a pull request cannot widen them to excuse itself.
+     read from `.coderabbit.yaml` at the base commit, so a pull request cannot widen them to excuse itself. A renamed
+     file must be excluded under both its new and its previous path.
+   - **Neither exemption holds while another open pull request has the same head commit**: the status belongs to the
+     commit, so an exemption judged on one pull request's diff would turn the other green too. Such a pull request
+     needs a real CodeRabbit review. The open pull requests on the head are listed again just before an exemption's
+     success is posted, and the exemption is withdrawn if one has appeared.
+   - **Pending first.** Every run posts pending ("Judging whether CodeRabbit has reviewed <sha>") on the head before
+     judging: before any read when the event names the head (a pull request or review event, or a CodeRabbit check
+     run that lists the pull request from this repository), otherwise just after the pull request is read. A run that
+     then fails part-way, or hits an API error, leaves pending, never an earlier success. If posting pending itself
+     fails, the job fails and the previous status stays. A fork gets no pending, as it gets no verdict. If the pull
+     request has left the head the event named, the open pull requests still on that head are judged again.
+   - **Judged again when it moved.** The pull request is read again just before the verdict is posted; if its head or
+     base moved meanwhile, nothing is posted for what was read and it is judged again, up to three attempts. A base
+     can move without any event this workflow hears, so this retry is what settles it. One still moving after three
+     attempts keeps its pending until `gh workflow run ai-review.yml -f pr=<n>`.
+   - Reviews are read to the last page, so a full review after more than 1000 others still counts.
 
    History: the first version (18 Dec 2026 morning) was a job named `AI review` that counted any `coderabbitai[bot]`
    review on the head. On this ADR's own pull request (#18) CodeRabbit's second review hit the free review limit, and
@@ -78,12 +96,27 @@ morning; the traps below were found there.
   runs with `statuses: write`, so anyone who can push a branch here could post the status themselves (as they could
   have edited the old job to pass). Only Dewi and Claude push here.
 - **Each pull request is judged on its own, as in Totum, but a commit status belongs to the commit.** Two open pull
-  requests with the same head commit therefore share one `AI review` status, and the last one judged sets it: a review
-  or path-filter exemption one earns can show on the other, and one's failure can hide the other's success. Avoid it by
-  never opening two pull requests on one head commit (a stacked pull request has its own head). Deciding once per head
-  was tried on #19 (8b88587) and reverted: CodeRabbit's review of it found more corners than the case is worth here
-  (more than 30 pull requests on a commit, a head already on `main`, parallel runs for the two pull requests, an open
-  fork pull request on the head blocking the status).
+  requests with the same head commit therefore share one `AI review` status, and the last one judged sets it: a
+  review one earns shows on the other (the same commit was reviewed), and one's failure can hide the other's success.
+  Exemptions no longer cross over: since 18 Dec 2026 neither the Dependabot nor the path-filter exemption is granted
+  while another open pull request shares the head (decision 4). Still, avoid opening two pull requests on one head
+  commit (a stacked pull request has its own head). Deciding once per head was tried on #19 (8b88587) and reverted:
+  CodeRabbit's review of it found more corners than the case is worth here (more than 30 pull requests on a commit, a
+  head already on `main`, parallel runs for the two pull requests, an open fork pull request on the head blocking the
+  status).
+- **Accepted residual races** (the same as Totum's ADR 248 and the AR repo's ADR 0006; a per-PR check run that would
+  close them was not adopted for a one-owner repository):
+  - A posted status has no expiry and names no base. A retarget re-runs the gate through `edited`, but a later change
+    to the base branch's `path_filters` does not re-judge pull requests already exempted under the old ones: such a
+    change is itself a reviewed pull request, and a dispatch re-judges any pull request.
+  - A second pull request opened on a head that already shows an exemption's success shows that success until its own
+    gate run, seconds later, posts pending and then failure for both.
+  - Runs for different pull requests on the same commit are not serialised. The re-check of the other pull requests
+    just before posting leaves only the moment between that read and the post, and the other's own run then posts
+    after it. A pull request retargeted and retargeted back within one run's reads could be judged on the in-between
+    diff, but each retarget queues a run for the same pull request behind this one, and the last judges the final
+    state. When a CodeRabbit check names no pull request, its run is grouped by commit rather than by number, so it
+    can overlap the pull request's own run; the next event, or a dispatch, re-judges it.
 - A Dependabot run's token is read-only unless the workflow's `permissions` widen it; this one asks for
   `statuses: write`. If a Dependabot pull request ever shows no `AI review` status, dispatch the job for it by hand.
 - If CodeRabbit is down or its free tier changes, nothing merges until the `AI review` check is taken out of the
