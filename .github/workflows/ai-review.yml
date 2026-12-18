@@ -1,0 +1,47 @@
+name: AI review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  pull_request_review:
+    types: [submitted]
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  ai-review:
+    name: AI review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: CodeRabbit has reviewed the latest commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          if [ "$AUTHOR" = "dependabot[bot]" ]; then
+            echo "dewidebug ai review skipped: author=$AUTHOR (Dependabot updates merge on Dewi's word, ADR 0051)"
+            exit 0
+          fi
+          reviews=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --paginate \
+            --jq "[.[] | select(.user.login == \"coderabbitai[bot]\" and .commit_id == \"$HEAD\")] | length" \
+            | awk '{ total += $1 } END { print total + 0 }')
+          completed=$(gh api "repos/$REPO/commits/$HEAD/check-runs?check_name=CodeRabbit&per_page=100" \
+            --jq '[.check_runs[] | select(.app.slug == "coderabbitai" and .conclusion == "success" and ((.output.summary // "") | contains("Review completed")))] | length')
+          echo "dewidebug ai review pr=$PR head=$HEAD reviews_on_head=$reviews completed_runs_on_head=$completed"
+          if [ "$reviews" -gt 0 ] || [ "$completed" -gt 0 ]; then
+            echo "CodeRabbit has reviewed $HEAD."
+            exit 0
+          fi
+          echo "::error::CodeRabbit has not reviewed $HEAD yet. Comment '@coderabbitai review' on the pull request; this check runs again when its review arrives, or re-run this job once its CodeRabbit check says Review completed."
+          exit 1

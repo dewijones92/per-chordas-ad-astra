@@ -58,6 +58,7 @@ updated: 2026-12-17
 | [0049](0049-turn-by-bars.md)                                | Turn by bars: the metronome's bar count turns the PDF page, bars set per page             | accepted           |
 | [0050](0050-other-hand.md)                                  | Other hand: a picked note or its chord moved to the other hand, kept per piece            | accepted           |
 | [0051](0051-changes-reach-main-through-pull-requests.md)    | Changes reach main through pull requests; a ruleset, the gate and pr-quality guard it     | accepted           |
+| [0052](0052-coderabbit-reviews-every-pull-request.md)       | CodeRabbit reviews every pull request; a required AI review check waits for it            | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

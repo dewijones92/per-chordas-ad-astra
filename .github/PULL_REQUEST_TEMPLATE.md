@@ -19,3 +19,4 @@
 - [ ] A changed screen was looked at (screenshot attached or described)
 - [ ] The same change was checked in its siblings: Score, Both and Notes views; library and piece page; both people
 - [ ] No new code comments; the why is in the commits, this description and the ADRs
+- [ ] CodeRabbit reviewed the latest commit, and every comment was fixed or answered, then resolved

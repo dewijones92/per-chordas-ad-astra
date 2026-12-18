@@ -45,6 +45,7 @@ reversal).
 | Turn by bars            | Bars per PDF page saved on the piece one by one; with the metronome running, 📖 Turn by bars (per piece and person) turns the page on its last beat    | [0049](docs/adr/0049-turn-by-bars.md)                             |
 | Other hand              | Pick a note, then Other hand moves it, or its whole chord, to the other hand; saved per piece in hands.json, the split re-run around it                | [0050](docs/adr/0050-other-hand.md)                               |
 | Pull requests           | Every change reaches `main` as a pull request; a ruleset protects `main` (required checks: the gate and `pr-quality`); Claude rebase-merges on green   | [0051](docs/adr/0051-changes-reach-main-through-pull-requests.md) |
+| AI review               | CodeRabbit reviews every pull request (asked for with `@coderabbitai review`); a required `AI review` check waits for its review of the latest commit  | [0052](docs/adr/0052-coderabbit-reviews-every-pull-request.md)    |
 | People                  | The gate's email says who; resume state, play-along settings, practice log and best speeds per person; `OWNER_PERSON` keeps old data the owner's       | [0019](docs/adr/0019-people-behind-the-gate.md)                   |
 | Look                    | Bold and playful, light theme only: white background, indigo/coral/sun/teal, sticker-style buttons                                                     | Dewi's choice                                                     |
 | Devices                 | Laptop/desktop first (mouse and trackpad drawing, keyboard shortcuts)                                                                                  | Dewi's choice                                                     |
@@ -117,10 +118,12 @@ reversal).
   2. **Each feature ships on its own**, so Dewi can try it on the Pi straight away: on its own branch, tests (a bug
      fix's test seen red first), docs and ADRs in the same commit, `pnpm quick` (plus the changed flow's e2e spec), a
      look at the changed screen, then push the branch **only when its exit code is 0** (`e=$?; [ $e -eq 0 ] && git push
--u origin HEAD`) and open a pull request filled in from the template (ADR 0051). When `Gate (lint, types, unit,
-e2e)` and `pr-quality` are green, rebase-merge it (`gh pr merge --rebase --delete-branch`); the merge deploys, so
-     watch CI on `main` until the Pi reports the new sha healthy. No review or soak per feature; do not hold features
-     back waiting for one.
+-u origin HEAD`) and open a pull request filled in from the template (ADR 0051). Comment `@coderabbitai review` on
+     it, and again after each push; read every CodeRabbit comment in full, fix what holds up, reply to the rest with
+     the reason, and resolve each thread (ADR 0052). When `Gate (lint, types, unit, e2e)`, `pr-quality` and
+     `AI review` are green and every thread is resolved, rebase-merge it (`gh pr merge --rebase --delete-branch`); the
+     merge deploys, so watch CI on `main` until the Pi reports the new sha healthy. No other review or soak per
+     feature; do not hold features back waiting for one.
   3. **The batch ends with a soak, an Opus review and Haiku sweeps, in parallel.** The sweeps: one checks each
      change for consistency across every view and way in (Score, Both, Notes; library and piece page; both people),
      one looks for use cases the batch missed; a sweep's finding is a hypothesis to check against the code. The soak: three separate `pnpm e2e` runs
@@ -168,8 +171,8 @@ With no `DATA_REMOTE` it keeps a local-only git repo (dev mode).
 ## Deployment
 
 - **Nothing is pushed straight to `main`** (ADR 0051): the "Protect main" ruleset refuses direct pushes,
-  force-pushes and deletion, and a pull request merges only with `Gate (lint, types, unit, e2e)` and `pr-quality`
-  green and every review thread resolved. On a pull request CI runs the gate only.
+  force-pushes and deletion, and a pull request merges only with `Gate (lint, types, unit, e2e)`, `pr-quality` and
+  `AI review` (ADR 0052) green and every review thread resolved. On a pull request CI runs the gate only.
 - Every merge to `main`: gate → amd64 and arm64 images on native runners → one manifest at
   `ghcr.io/dewijones92/per-chordas-ad-astra:{sha-xxxxxxx,v0.1.N,latest}` → deploy job (only when the
   repo variable `DEPLOY_ENABLED` is `true`).
