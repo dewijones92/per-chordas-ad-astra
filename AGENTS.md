@@ -28,5 +28,7 @@ Markdown link.
 
 Through a pull request, never a direct push ([ADR 0051](docs/adr/0051-changes-reach-main-through-pull-requests.md)).
 Work on a branch, run `pnpm quick` (plus a changed flow's e2e spec), push the branch, and open a pull request
-from [the template](.github/PULL_REQUEST_TEMPLATE.md). It merges when `Gate (lint, types, unit, e2e)` and
-`pr-quality` are green; the merge deploys.
+from [the template](.github/PULL_REQUEST_TEMPLATE.md). Comment `@coderabbitai review` on it (and again after each
+push), then deal with every CodeRabbit comment: fix what holds up, reply to the rest, resolve the thread
+([ADR 0052](docs/adr/0052-coderabbit-reviews-every-pull-request.md)). It merges when `Gate (lint, types, unit, e2e)`,
+`pr-quality` and `AI review` are green and every thread is resolved; the merge deploys.

@@ -2,7 +2,7 @@
 title: Changes reach main through pull requests, gated by CI and a protected branch
 status: accepted
 date: 2026-12-17
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # 0051 · Changes reach main through pull requests
@@ -33,7 +33,8 @@ here, with these choices:
 2. **`main` is protected by a ruleset named "Protect main"**, the same rules as the AR repo: no deletion, no
    force-push, changes only through a pull request with every review thread resolved, and two required checks:
    `Gate (lint, types, unit, e2e)` from `ci.yml` and `pr-quality`. No approving review is required, because Dewi is the
-   only person who could give one and GitHub does not let an author approve their own pull request.
+   only person who could give one and GitHub does not let an author approve their own pull request. A third required
+   check, `AI review`, was added on 18 Dec 2026: it waits for CodeRabbit's review of the latest commit (ADR 0052).
 3. **Claude merges once the checks are green, with a rebase merge.** Each feature still reaches the Pi on its own,
    without waiting for Dewi. A rebase keeps the "tests (red)" commit and its fix as separate commits on `main`, which
    a squash would fold into one. Dewi can merge or close any pull request himself.
