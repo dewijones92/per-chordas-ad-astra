@@ -56,6 +56,10 @@ eslint; these tests are its check. The script runs end to end against a fake `gh
   moved to, one that keeps moving stays pending and the log gives the dispatch command; a stale event re-judges the
   open PR it marked pending; a full review after more than 1000 others is found; an `edited` event reads the config
   at the current base; the workflow listens to `edited`
+- from CodeRabbit's review of #20 (written to fail against 8553f25; not run locally, but the same two tests in Totum's
+  Python gate were seen red first): a stale event puts pending on the PR's
+  current head before it looks for peers on the old head, so a failed lookup cannot leave an earlier success there;
+  a peer judged on another PR's run is posted failure, never its path-filter exemption
 
 ### `apps/server/test/git.test.ts`
 

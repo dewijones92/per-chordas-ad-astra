@@ -827,6 +827,44 @@ describe('the gate script guards against shared heads and races', () => {
     ]);
   });
 
+  it('puts pending on the current head before looking for peers on the head a stale event named', () => {
+    const routes = {
+      ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
+      [`repos/${REPO}/commits/${HEAD}/pulls`]: 'fail',
+    };
+    const { code, judging, verdicts } = runGate({
+      routes,
+      yqJson: CONFIG_JSON,
+      event: pullEvent(),
+    });
+    expect(code).toBe(1);
+    expect(verdicts).toEqual([]);
+    expect(judging.map((p) => p.path)).toEqual([
+      `repos/${REPO}/statuses/${HEAD}`,
+      `repos/${REPO}/statuses/${OLDER}`,
+    ]);
+  });
+
+  it("never posts an exemption for a peer judged on another PR's run", () => {
+    const routes = {
+      ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
+      [`repos/${REPO}/commits/${HEAD}/pulls`]: [onHead(12)],
+      [`repos/${REPO}/pulls/12`]: pr({ number: 12 }),
+      [`repos/${REPO}/pulls/12/reviews`]: [],
+      [`repos/${REPO}/pulls/12/files`]: entries('pnpm-lock.yaml'),
+      [`repos/${REPO}/commits/${HEAD}/check-runs`]: { check_runs: [] },
+    };
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON, event: pullEvent() });
+    expect(verdicts.map((p) => [p.path, p.state])).toEqual([
+      [`repos/${REPO}/statuses/${OLDER}`, 'success'],
+      [`repos/${REPO}/statuses/${HEAD}`, 'failure'],
+    ]);
+    expect(stdout).toContain(
+      "PR #12 is judged on another PR's run, so its exemption is not posted",
+    );
+    expect(stdout).toContain('gh workflow run ai-review.yml -f pr=12');
+  });
+
   it('finds a full review after more than a thousand others', () => {
     const chat = Array.from({ length: 100 }, () => review(OLDER));
     const routes = routesFor();

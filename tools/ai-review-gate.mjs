@@ -115,12 +115,14 @@ function baseExclusions(repo, base) {
   ];
 }
 
-function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead) {
+function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead, recovering) {
   if (hintedHead) postJudging(repo, hintedHead, context, targetUrl);
   const pr = ghApi(`repos/${repo}/pulls/${String(number)}`);
   const head = pr.head.sha;
   const headRepo = pr.head.repo?.full_name ?? '(deleted)';
   const author = pr.user?.login ?? '';
+  if (pr.state === 'open' && head !== hintedHead && headRepo === repo)
+    postJudging(repo, head, context, targetUrl);
   let stranded = [];
   if (hintedHead && (head !== hintedHead || pr.state !== 'open')) {
     stranded = othersOnHead(repo, number, hintedHead);
@@ -132,7 +134,6 @@ function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead) {
     log(`PR #${String(number)} is ${String(pr.state)}; no status set`);
     return { settled: true, stranded };
   }
-  if (head !== hintedHead && headRepo === repo) postJudging(repo, head, context, targetUrl);
   const base = pr.base.sha;
   const reviews = ghPages(`repos/${repo}/pulls/${String(number)}/reviews`, null);
   const checks =
@@ -197,7 +198,12 @@ function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead) {
     );
     return { settled: false, stranded };
   }
-  if (exempted) {
+  if (exempted && recovering) {
+    [state, description, reason] = unexempted;
+    log(
+      `PR #${String(number)} is judged on another PR's run, so its exemption is not posted: ${context}=${state} instead (${reason}); its own runs post the exemption, or gh workflow run ai-review.yml -f pr=${String(number)}`,
+    );
+  } else if (exempted) {
     const peers = othersOnHead(repo, number, head);
     if (peers.length > 0) {
       [state, description, reason] = unexempted;
@@ -210,11 +216,19 @@ function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead) {
   return { settled: true, stranded };
 }
 
-function judgeUntilSettled(repo, number, context, targetUrl, pendingMinutes, hintedHead = null) {
+function judgeUntilSettled(
+  repo,
+  number,
+  context,
+  targetUrl,
+  pendingMinutes,
+  hintedHead = null,
+  recovering = false,
+) {
   const stranded = [];
   for (let attempt = 1; attempt <= JUDGE_ATTEMPTS; attempt++) {
     const hint = attempt === 1 ? hintedHead : null;
-    const result = judge(repo, number, context, targetUrl, pendingMinutes, hint);
+    const result = judge(repo, number, context, targetUrl, pendingMinutes, hint, recovering);
     for (const other of result.stranded) if (!stranded.includes(other)) stranded.push(other);
     if (result.settled) return stranded;
     if (attempt < JUDGE_ATTEMPTS)
@@ -266,16 +280,25 @@ function main() {
     const queue = numbers.map((number) => ({
       number,
       hint: eventHead(eventName, event, repo, number),
+      recovering: false,
     }));
     const judged = new Set(numbers);
     while (queue.length > 0) {
-      const { number, hint } = queue.shift();
+      const { number, hint, recovering } = queue.shift();
       try {
-        const stranded = judgeUntilSettled(repo, number, context, targetUrl, pendingMinutes, hint);
+        const stranded = judgeUntilSettled(
+          repo,
+          number,
+          context,
+          targetUrl,
+          pendingMinutes,
+          hint,
+          recovering,
+        );
         for (const other of stranded) {
           if (judged.has(other)) continue;
           judged.add(other);
-          queue.push({ number: other, hint: null });
+          queue.push({ number: other, hint: null, recovering: true });
         }
       } catch (error) {
         if (!(error instanceof ApiFailed)) throw error;
