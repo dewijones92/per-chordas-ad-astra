@@ -60,6 +60,10 @@ eslint; these tests are its check. The script runs end to end against a fake `gh
   Python gate were seen red first): a stale event puts pending on the PR's
   current head before it looks for peers on the old head, so a failed lookup cannot leave an earlier success there;
   a peer judged on another PR's run is posted failure, never its path-filter exemption
+- from CodeRabbit's review of Totum's copy (totum #74; red first in CI on the tests-only commit, run against main's
+  gate): an exemption's success is posted over, for both exemptions, when a peer appears as it is posted; a PR whose
+  last attempt moves it to a new head leaves that head pending; a PR that leaves the event's head on a later attempt
+  still has the peers there judged
 
 ### `apps/server/test/git.test.ts`
 

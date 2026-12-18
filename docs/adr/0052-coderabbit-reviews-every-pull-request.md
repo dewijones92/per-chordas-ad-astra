@@ -53,7 +53,9 @@ morning; the traps below were found there.
    - **Neither exemption holds while another open pull request has the same head commit**: the status belongs to the
      commit, so an exemption judged on one pull request's diff would turn the other green too. Such a pull request
      needs a real CodeRabbit review. The open pull requests on the head are listed again just before an exemption's
-     success is posted, and the exemption is withdrawn if one has appeared.
+     success is posted, and the exemption is withdrawn if one has appeared. They are listed once more just after it is
+     posted, and the unexempted verdict is posted over the success if one has appeared, so another pull request's
+     failure posted in between is not overwritten (CodeRabbit on totum #74).
    - **Pending first.** Every run posts pending ("Judging whether CodeRabbit has reviewed <sha>") on the head before
      judging: before any read when the event names the head (a pull request or review event, or a CodeRabbit check
      run that lists the pull request from this repository), otherwise just after the pull request is read. A run that
@@ -64,11 +66,13 @@ morning; the traps below were found there.
      success there), and then the open pull requests still on the event's head are judged again. That judgement runs
      on another pull request's job, so it never posts an exemption, only a review's success, pending or failure: a
      peer that retargets after its final read could otherwise get a stale exemption over its own run's failure. Its
-     own runs, or a dispatch, post the exemption.
+     own runs, or a dispatch, post the exemption. Every attempt keeps the event's head, so a pull request that leaves
+     it after its first read still has those peers judged (CodeRabbit on totum #74).
    - **Judged again when it moved.** The pull request is read again just before the verdict is posted; if its head or
-     base moved meanwhile, nothing is posted for what was read and it is judged again, up to three attempts. A base
-     can move without any event this workflow hears, so this retry is what settles it. One still moving after three
-     attempts keeps its pending until `gh workflow run ai-review.yml -f pr=<n>`.
+     base moved meanwhile, nothing is posted for what was read, the head it moved to gets pending, and it is judged
+     again, up to three attempts. A base can move without any event this workflow hears, so this retry is what settles
+     it. One still moving after three attempts keeps its pending on the head it moved to (CodeRabbit on totum #74: the
+     last attempt left that head with no status) until `gh workflow run ai-review.yml -f pr=<n>`.
    - Reviews are read to the last page, so a full review after more than 1000 others still counts.
 
    History: the first version (18 Dec 2026 morning) was a job named `AI review` that counted any `coderabbitai[bot]`
@@ -117,16 +121,22 @@ morning; the traps below were found there.
   - A second pull request opened on a head that already shows an exemption's success shows that success until its own
     gate run, seconds later, posts pending and then failure for both.
   - Runs for different pull requests on the same commit are not serialised. The re-check of the other pull requests
-    just before posting leaves only the moment between that read and the post, and the other's own run then posts
-    after it. A pull request retargeted and retargeted back within one run's reads could be judged on the in-between
-    diff, but each retarget queues a run for the same pull request behind this one, and the last judges the final
-    state. When a CodeRabbit check names no pull request, its run is grouped by commit rather than by number, so it
-    can overlap the pull request's own run; the next event, or a dispatch, re-judges it.
+    just after an exemption's success is posted leaves only one that appears after that read, and its own run then
+    posts after it; if that re-check's read fails, the run fails with the success still up. A pull request
+    retargeted and retargeted back within one run's reads could be judged on the in-between diff, but each retarget
+    queues a run for the same pull request behind this one, and the last judges the final state. When a CodeRabbit
+    check names no pull request, its run is grouped by commit rather than by number, so it can overlap the pull
+    request's own run; the next event, or a dispatch, re-judges it.
   - Recovering the other pull requests on a head this run marked pending is fail-closed, not complete (CodeRabbit on
-    #20). Such a pull request stays pending when the initiating pull request moves between its first and final reads,
-    when a later read fails before it is queued, or when it was already judged in this run and another pull request's
-    stale head then marks it pending again. It is never left with a wrong success, and
-    `gh workflow run ai-review.yml -f pr=<n>` for that pull request settles it.
+    #20). Such a pull request stays pending when a later read fails before it is queued, or when it was already judged
+    in this run and another pull request's stale head then marks it pending again. It is never left with a wrong
+    success, and `gh workflow run ai-review.yml -f pr=<n>` for that pull request settles it.
+  - Recovery judges a pull request at its current head, not the event's head it was found on, so one that has moved
+    on and already had an exemption's success posted on its new head by its own run can be set to pending and then
+    failure there (CodeRabbit on totum #74). This fails closed; its next event, or a dispatch, restores the exemption.
+  - Closing the last other open pull request on a head does not re-judge the one left on it, so a pull request refused
+    an exemption only because the head was shared stays at failure until its next event or a dispatch (CodeRabbit on
+    totum #74). This fails closed.
 - A Dependabot run's token is read-only unless the workflow's `permissions` widen it; this one asks for
   `statuses: write`. If a Dependabot pull request ever shows no `AI review` status, dispatch the job for it by hand.
 - If CodeRabbit is down or its free tier changes, nothing merges until the `AI review` check is taken out of the

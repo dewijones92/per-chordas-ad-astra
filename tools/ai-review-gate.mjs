@@ -196,6 +196,9 @@ function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead, rec
     log(
       `PR #${String(number)} moved while it was judged (head ${short(head)} -> ${short(headNow)}, base ${short(base)} -> ${short(baseNow)}), so what was read may mix revisions: ${context}=${state} is not posted and ${short(head)} keeps its pending`,
     );
+    const headRepoNow = again.head.repo?.full_name ?? '(deleted)';
+    if (again.state === 'open' && headNow !== head && headRepoNow === repo)
+      postJudging(repo, headNow, context, targetUrl);
     return { settled: false, stranded };
   }
   if (exempted && recovering) {
@@ -213,6 +216,16 @@ function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead, rec
     }
   }
   postStatus(repo, head, state, context, description, targetUrl);
+  if (exempted && !recovering && state === 'success') {
+    const late = othersOnHead(repo, number, head);
+    if (late.length > 0) {
+      [state, description, reason] = unexempted;
+      log(
+        `PR #${String(number)}: open PR(s) ${JSON.stringify(late)} reached head ${short(head)} as its exemption was posted, so ${context}=${state} is posted over it (${reason})`,
+      );
+      postStatus(repo, head, state, context, description, targetUrl);
+    }
+  }
   return { settled: true, stranded };
 }
 
@@ -227,8 +240,7 @@ function judgeUntilSettled(
 ) {
   const stranded = [];
   for (let attempt = 1; attempt <= JUDGE_ATTEMPTS; attempt++) {
-    const hint = attempt === 1 ? hintedHead : null;
-    const result = judge(repo, number, context, targetUrl, pendingMinutes, hint, recovering);
+    const result = judge(repo, number, context, targetUrl, pendingMinutes, hintedHead, recovering);
     for (const other of result.stranded) if (!stranded.includes(other)) stranded.push(other);
     if (result.settled) return stranded;
     if (attempt < JUDGE_ATTEMPTS)
