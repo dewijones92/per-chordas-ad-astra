@@ -59,7 +59,12 @@ morning; the traps below were found there.
      run that lists the pull request from this repository), otherwise just after the pull request is read. A run that
      then fails part-way, or hits an API error, leaves pending, never an earlier success. If posting pending itself
      fails, the job fails and the previous status stays. A fork gets no pending, as it gets no verdict. If the pull
-     request has left the head the event named, the open pull requests still on that head are judged again.
+     request has left the head the event named, its current head gets pending straight after the pull request is
+     read, before anything else (CodeRabbit's finding on #20: a failed peer lookup first could leave an earlier
+     success there), and then the open pull requests still on the event's head are judged again. That judgement runs
+     on another pull request's job, so it never posts an exemption, only a review's success, pending or failure: a
+     peer that retargets after its final read could otherwise get a stale exemption over its own run's failure. Its
+     own runs, or a dispatch, post the exemption.
    - **Judged again when it moved.** The pull request is read again just before the verdict is posted; if its head or
      base moved meanwhile, nothing is posted for what was read and it is judged again, up to three attempts. A base
      can move without any event this workflow hears, so this retry is what settles it. One still moving after three
@@ -117,6 +122,11 @@ morning; the traps below were found there.
     diff, but each retarget queues a run for the same pull request behind this one, and the last judges the final
     state. When a CodeRabbit check names no pull request, its run is grouped by commit rather than by number, so it
     can overlap the pull request's own run; the next event, or a dispatch, re-judges it.
+  - Recovering the other pull requests on a head this run marked pending is fail-closed, not complete (CodeRabbit on
+    #20). Such a pull request stays pending when the initiating pull request moves between its first and final reads,
+    when a later read fails before it is queued, or when it was already judged in this run and another pull request's
+    stale head then marks it pending again. It is never left with a wrong success, and
+    `gh workflow run ai-review.yml -f pr=<n>` for that pull request settles it.
 - A Dependabot run's token is read-only unless the workflow's `permissions` widen it; this one asks for
   `statuses: write`. If a Dependabot pull request ever shows no `AI review` status, dispatch the job for it by hand.
 - If CodeRabbit is down or its free tier changes, nothing merges until the `AI review` check is taken out of the
