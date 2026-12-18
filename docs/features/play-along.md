@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Play-along
@@ -239,8 +239,12 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   at once on Enter or when you leave it, pulled into its range, and on its own once typing has paused for 0.7 s if
   it is already in range, so typing 50 never plays at 5% on the way. Until 17 Dec 2026 it applied only on Enter or
   leaving: Dewi typed a 0.5 step while a 1% speed-up was playing, went back to the instrument, and the box showed 0.5
-  while every pass still stepped by 1% ("it ignores my 0.5% and just does a 1% increment"). The arrow keys step from
-  the number on screen, not the last applied one. Speed, the
+  while every pass still stepped by 1% ("it ignores my 0.5% and just does a 1% increment"). Once a typed number has
+  applied, a change from elsewhere (a loop pass speeding up, the slider, `[` / `]`) shows in the box at once, even
+  while the cursor is still in it; a number still being typed is kept and applies after the pause. Until 18 Dec 2026
+  the box went on showing the typed number until it was left: Dewi typed a speed, went back to the instrument with the
+  cursor still in the box, and it stayed on that number while each pass sped up ("I refresh the page then it's
+  fine"). The arrow keys step from the number on screen, not the last applied one. Speed, the
   speed-up step and stop, the loop and the switch are remembered per file, on every device.
   **✅ Only after a clean pass** (the clean-pass gate, 4 Dec 2026, [ADR 0032](../adr/0032-pass-records-and-wrap-plan.md))
   appears beside the speed-up field once **📈 Speed up each loop** is ticked, greyed out until **🎮 Rhythm** or **✋ Self-check** is on (it

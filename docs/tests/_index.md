@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-17
+updated: 2026-12-18
 ---
 
 # Tests
@@ -654,7 +654,7 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 
 - a MuseScore 4 file plays as falling notes, transposes (saved to the remote with its commit message; the capo hint shows only once 🙋 I play on is 🎸 Guitar, and stays after a reload), loops by dragging across the bar strip, and after a reload keeps the key, loop, speed and hidden/muted parts
 - speed up each loop goes 50% → 52.5% → 55.1% (each pass 5% faster than the last)
-- speed reaches 5%, moves half a percent by − / + and `[` / `]`, takes a typed 50, and a 5% speed-up stops at its 55% target, the hint `→ 52.5%` gives way to `✅ At your target: 55%` (`playalong-ramp-done`, with its hover text) and both are remembered after a reload
+- speed reaches 5%, moves half a percent by − / + and `[` / `]`, takes a typed 50, and a 5% speed-up stops at its 55% target, the speed box showing 52.5% while it still has the cursor from a 50 typed during play (red before 18 Dec 2026: it stayed on 50), the hint `→ 52.5%` gives way to `✅ At your target: 55%` (`playalong-ramp-done`, with its hover text) and both are remembered after a reload
 - the ➕ points toggle beside the step (✖️ % of current is the default) adds fixed points instead, 50% → 51% → 52% with the hint `→ 51%` and then `✅ At your target: 52%`, and the choice is remembered after a reload
 - a speed-up step typed while a 1% ➕ points speed-up is playing counts with no Enter and the box still focused: the hint
   reads the current speed + 0.5 and the speed reaches a half percent (red before 17 Dec 2026: the box showed 0.5 and
@@ -1405,7 +1405,9 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   typing pauses for `PERCENT_INPUT_SETTLE_MS` with no Enter or blur; 5 then 50 without a pause applies only 50; a
   partial 0 below the range waits; Enter and leaving the box apply at once, pulled into the range; an emptied box and
   Escape keep the last value; the arrow keys step from the number on screen (red before 17 Dec 2026: only Enter or
-  leaving applied, and an arrow stepped from the last applied value).
+  leaving applied, and an arrow stepped from the last applied value); after a typed number has applied, a change from
+  elsewhere shows in the box while it still has the cursor, and leaving the box then applies nothing; a number still
+  being typed survives a change from elsewhere and applies (red before 18 Dec 2026: the box kept the typed number).
 - `apps/server/test/data-repo.test.ts` ('setlist membership one at a time'), `http.test.ts`, `apps/web/test/client.test.ts`,
   `static-backend.test.ts`, `setlist-membership.test.tsx`, `e2e/piece-saves.spec.ts` (`docs/features/library.md`, ADR
   0041): adding a piece to a setlist appends it and keeps what another device added, removing takes only that piece,

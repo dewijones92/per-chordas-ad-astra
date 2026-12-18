@@ -1,33 +1,45 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PERCENT_INPUT_SETTLE_MS, PercentInput } from '../src/ui/PercentInput.tsx';
+import { PercentInput } from '../src/ui/PercentInput.tsx';
+import { PERCENT_INPUT_SETTLE_MS } from '../src/ui/percent-input-settle.ts';
 
 function Harness({
   onChange,
   start,
   min = 0.005,
   max = 0.2,
+  outside = start,
 }: {
   onChange: (value: number) => void;
   start: number;
   min?: number;
   max?: number;
+  outside?: number;
 }) {
   const [value, setValue] = useState(start);
   return (
-    <PercentInput
-      value={value}
-      min={min}
-      max={max}
-      step={0.005}
-      label="box"
-      testId="box"
-      onChange={(next) => {
-        setValue(next);
-        onChange(next);
-      }}
-    />
+    <>
+      <PercentInput
+        value={value}
+        min={min}
+        max={max}
+        step={0.005}
+        label="box"
+        testId="box"
+        onChange={(next) => {
+          setValue(next);
+          onChange(next);
+        }}
+      />
+      <button
+        type="button"
+        data-testid="outside"
+        onClick={() => {
+          setValue(outside);
+        }}
+      />
+    </>
   );
 }
 
@@ -136,6 +148,35 @@ describe('PercentInput', () => {
 
     expect(onChange).not.toHaveBeenCalled();
     expect(input().value).toBe('1');
+  });
+
+  it('shows a change made elsewhere, such as the loop speeding up, after a typed number has applied', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} start={0.8} min={0.05} max={2} outside={0.905} />);
+
+    type('90');
+    pause();
+    expect(input().value).toBe('90');
+    fireEvent.click(screen.getByTestId('outside'));
+
+    expect(input().value).toBe('90.5');
+    fireEvent.blur(input());
+    pause();
+    expect(onChange.mock.calls).toEqual([[0.9]]);
+    expect(input().value).toBe('90.5');
+  });
+
+  it('keeps a number still being typed when the speed changes elsewhere, then applies it', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} start={0.8} min={0.05} max={2} outside={0.805} />);
+
+    type('90');
+    fireEvent.click(screen.getByTestId('outside'));
+    expect(input().value).toBe('90');
+    pause();
+
+    expect(onChange.mock.calls).toEqual([[0.9]]);
+    expect(input().value).toBe('90');
   });
 
   it('steps from the number on screen with the arrow keys', () => {

@@ -1,8 +1,7 @@
 import { speedPercent } from '@pcaa/shared';
 import { useEffect, useRef, useState } from 'react';
 import { units } from '../strings.ts';
-
-export const PERCENT_INPUT_SETTLE_MS = 700;
+import { PERCENT_INPUT_SETTLE_MS } from './percent-input-settle.ts';
 
 export function PercentInput({
   value,
@@ -23,7 +22,12 @@ export function PercentInput({
   disabled?: boolean;
   onChange: (value: number) => void;
 }) {
-  const [text, setText] = useState<string | null>(null);
+  const [draft, setDraft] = useState<{ text: string; base: number; pending: boolean } | null>(null);
+  const live =
+    draft !== null && (draft.pending || Math.abs(value - draft.base) <= step / 2 + 1e-9)
+      ? draft
+      : null;
+  const text = live?.text ?? null;
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -48,8 +52,15 @@ export function PercentInput({
   };
   const commit = () => {
     cancelPending();
+    if (draft !== null && text === null) {
+      console.info('dewidebug percent input kept a change made elsewhere', {
+        testId,
+        typed: draft.text,
+        shown: value,
+      });
+    }
+    setDraft(null);
     if (text === null) return;
-    setText(null);
     const typed = parse(text);
     if (typed === null) {
       console.info('dewidebug percent input ignored', { testId, text });
@@ -58,10 +69,10 @@ export function PercentInput({
     apply(typed);
   };
   const typing = (raw: string) => {
-    setText(raw);
     cancelPending();
     const typed = parse(raw);
     const settles = typed !== null && inRange(typed);
+    setDraft({ text: raw, base: value, pending: settles });
     console.info('dewidebug percent input typing', {
       testId,
       text: raw,
@@ -72,6 +83,7 @@ export function PercentInput({
     pending.current = setTimeout(() => {
       pending.current = null;
       console.info('dewidebug percent input settled while typing', { testId, applied: typed });
+      setDraft((d) => d && { ...d, base: typed, pending: false });
       onChange(typed);
     }, PERCENT_INPUT_SETTLE_MS);
   };
@@ -102,12 +114,12 @@ export function PercentInput({
           else if (e.key === 'Escape') {
             e.preventDefault();
             cancelPending();
-            setText(null);
+            setDraft(null);
           } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             const shown = (text === null ? null : parse(text)) ?? value;
             cancelPending();
-            setText(null);
+            setDraft(null);
             apply(shown + (e.key === 'ArrowUp' ? step : -step));
           }
         }}

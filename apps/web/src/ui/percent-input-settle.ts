@@ -1,0 +1,1 @@
+export const PERCENT_INPUT_SETTLE_MS = 700;
