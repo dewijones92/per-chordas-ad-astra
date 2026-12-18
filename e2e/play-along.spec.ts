@@ -21,6 +21,7 @@ import {
   watchVoices,
 } from './support/helpers.ts';
 import { strings, tips, units } from '../apps/web/src/strings.ts';
+import { PERCENT_INPUT_SETTLE_MS } from '../apps/web/src/ui/percent-input-settle.ts';
 
 const waltzMscz = () => ({
   name: 'Fixture Waltz.mscz',
@@ -177,7 +178,12 @@ test('speed goes down to 5% in half-percent steps, takes a typed speed, and spee
   await expect(page.getByTestId('playalong-ramp-next')).toHaveText('→ 52.5%');
   await page.getByTestId('playalong-countin').uncheck();
   await page.getByTestId('playalong-play').click();
+  await speed.fill('5');
+  await speed.fill('50');
+  await page.waitForTimeout(PERCENT_INPUT_SETTLE_MS + 100);
+  await expect(speed).toBeFocused();
   await expect(speed).toHaveValue('52.5', { timeout: 10_000 });
+  await expect(speed).toBeFocused();
   await expect(speed).toHaveValue('55', { timeout: 10_000 });
   await expect(page.getByTestId('playalong-ramp-next')).toHaveCount(0);
   await expect(page.getByTestId('playalong-ramp-done')).toHaveText(strings.playAlong.rampDone(55));
