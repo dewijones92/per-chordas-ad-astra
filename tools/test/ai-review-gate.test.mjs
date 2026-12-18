@@ -757,6 +757,22 @@ describe('the gate script guards against shared heads and races', () => {
     expect(stdout).toContain('the exemption is withdrawn');
   });
 
+  it('posts over an exemption when a peer reaches the head as it is posted', () => {
+    const dependabot = routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) });
+    for (const routes of [filtered(), dependabot]) {
+      routes[`repos/${REPO}/commits/${HEAD}/pulls`] = {
+        __sequence__: [[onHead(7)], [onHead(7)], [onHead(7), onHead(9)]],
+      };
+      const { code, verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+      expect(code).toBe(0);
+      expect(verdicts.map((p) => [p.path, p.state])).toEqual([
+        [`repos/${REPO}/statuses/${HEAD}`, 'success'],
+        [`repos/${REPO}/statuses/${HEAD}`, 'failure'],
+      ]);
+      expect(stdout).toContain('open PR(s) [9] reached head aaaaaaa as its exemption was posted');
+    }
+  });
+
   it('refuses the Dependabot exemption while another open PR shares the head', () => {
     const routes = routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) });
     routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [onHead(7), onHead(12)];
@@ -808,6 +824,25 @@ describe('the gate script guards against shared heads and races', () => {
     expect(verdicts).toEqual([]);
     expect(stdout).toContain('PR #7 kept moving for 3 attempts, so its head stays pending');
     expect(stdout).toContain('gh workflow run ai-review.yml -f pr=7');
+  });
+
+  it('leaves pending on the head a PR moved to on its last attempt', () => {
+    const heads = [HEAD, OLDER, 'd'.repeat(40), 'f'.repeat(40)];
+    const reads = [pr({ head: heads[0] })];
+    for (const head of heads.slice(1, -1)) reads.push(pr({ head }), pr({ head }));
+    reads.push(pr({ head: heads.at(-1) }));
+    const routes = {
+      ...routesFor(),
+      ...Object.fromEntries(
+        heads.map((h) => [`repos/${REPO}/commits/${h}/check-runs`, { check_runs: [] }]),
+      ),
+      [`repos/${REPO}/pulls/7`]: { __sequence__: reads },
+    };
+    const { code, verdicts, judging, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(code).toBe(0);
+    expect(verdicts).toEqual([]);
+    expect(judging.map((p) => p.path)).toContain(`repos/${REPO}/statuses/${heads.at(-1)}`);
+    expect(stdout).toContain('PR #7 kept moving for 3 attempts');
   });
 
   it('judges again the open PR still on a head that a stale event marked pending', () => {
@@ -863,6 +898,24 @@ describe('the gate script guards against shared heads and races', () => {
       "PR #12 is judged on another PR's run, so its exemption is not posted",
     );
     expect(stdout).toContain('gh workflow run ai-review.yml -f pr=12');
+  });
+
+  it("judges the peers on the event's head when the PR leaves it on a later attempt", () => {
+    const routes = {
+      ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
+      [`repos/${REPO}/pulls/7`]: { __sequence__: [pr(), pr({ head: OLDER })] },
+      [`repos/${REPO}/commits/${HEAD}/pulls`]: [onHead(7, OLDER), onHead(12)],
+      [`repos/${REPO}/pulls/12`]: pr({ number: 12 }),
+      [`repos/${REPO}/pulls/12/reviews`]: [review(HEAD)],
+      [`repos/${REPO}/commits/${HEAD}/check-runs`]: { check_runs: [] },
+    };
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON, event: pullEvent() });
+    expect(stdout).toContain('attempt 2 of 3');
+    expect(stdout).toContain('open PR(s) [12] on aaaaaaa are judged again');
+    expect(verdicts.map((p) => [p.path, p.state])).toEqual([
+      [`repos/${REPO}/statuses/${OLDER}`, 'success'],
+      [`repos/${REPO}/statuses/${HEAD}`, 'success'],
+    ]);
   });
 
   it('finds a full review after more than a thousand others', () => {
