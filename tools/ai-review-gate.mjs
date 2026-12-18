@@ -17,6 +17,8 @@ import {
   short,
 } from './ai-review-gate-lib.mjs';
 
+const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
+
 class ApiFailed extends Error {}
 
 function log(message) {
@@ -30,6 +32,7 @@ function run(command, args, input) {
       out: execFileSync(command, args, {
         encoding: 'utf8',
         input,
+        maxBuffer: MAX_OUTPUT_BYTES,
         stdio: ['pipe', 'pipe', 'pipe'],
       }),
     };
@@ -176,7 +179,24 @@ function main() {
         `CodeRabbit check run on ${short(found.lookupHead)} names no PR; by its head commit: open PRs ${JSON.stringify(numbers)}`,
       );
     }
-    for (const number of numbers) judge(repo, number, context, targetUrl, pendingMinutes);
+    const failed = [];
+    for (const number of numbers) {
+      try {
+        judge(repo, number, context, targetUrl, pendingMinutes);
+      } catch (error) {
+        if (!(error instanceof ApiFailed)) throw error;
+        log(
+          `PR #${String(number)}: an API call failed, so its status may be missing or stale: ${error.message}`,
+        );
+        failed.push(number);
+      }
+    }
+    if (failed.length > 0) {
+      log(
+        `${String(failed.length)} of ${String(numbers.length)} PR(s) not judged (${failed.map((n) => `#${String(n)}`).join(', ')}); dispatch each again once the API answers`,
+      );
+      return 1;
+    }
   } catch (error) {
     if (error instanceof BadInput) {
       log(error.message);
