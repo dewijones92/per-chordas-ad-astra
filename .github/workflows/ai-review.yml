@@ -27,10 +27,30 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          BASE: ${{ github.event.pull_request.base.sha }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
+          set -f
           if [ "$AUTHOR" = "dependabot[bot]" ]; then
             echo "dewidebug ai review skipped: author=$AUTHOR (Dependabot updates merge on Dewi's word, ADR 0051)"
+            exit 0
+          fi
+          config=$(gh api "repos/$REPO/contents/.coderabbit.yaml?ref=$BASE" --jq .content 2>/dev/null | base64 -d || true)
+          ignored=$(printf '%s\n' "$config" | yq -r '.reviews.path_filters[] | select(test("^!")) | sub("^!"; "")' 2>/dev/null || true)
+          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename')
+          reviewable=0
+          while IFS= read -r file; do
+            [ -z "$file" ] && continue
+            skip=no
+            while IFS= read -r pattern; do
+              [ -z "$pattern" ] && continue
+              if [[ $file == $pattern || $file == ${pattern#'**/'} ]]; then skip=yes; fi
+            done <<< "$ignored"
+            [ "$skip" = no ] && reviewable=$((reviewable + 1))
+          done <<< "$files"
+          echo "dewidebug ai review files=$(printf '%s\n' "$files" | grep -c .) reviewable=$reviewable ignored_patterns=$(printf '%s\n' "$ignored" | grep -c .)"
+          if [ "$reviewable" -eq 0 ]; then
+            echo "Every changed file is one CodeRabbit is told to skip (path_filters on the base branch), so there is nothing for it to review."
             exit 0
           fi
           reviews=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --paginate \

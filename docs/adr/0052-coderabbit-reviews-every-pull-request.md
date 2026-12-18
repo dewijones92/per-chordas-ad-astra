@@ -35,6 +35,10 @@ morning; the traps below were found there.
    `coderabbitai[bot]` on that commit, or CodeRabbit's own check run on it saying "Review completed". When CodeRabbit
    finds nothing it may post no review, so then the job is re-run once its check run says "Review completed".
    Dependabot's pull requests pass it at once: CodeRabbit skips them by author, and they merge on Dewi's word anyway.
+   So does a pull request whose every changed file matches a `!` entry in `path_filters` (the lock file, the piano
+   samples), because CodeRabbit skips it with "No files to review" and posts nothing to wait for; the job reads those
+   entries from `.coderabbit.yaml` on the base branch, so a pull request cannot widen them to excuse itself
+   (CodeRabbit's review of this ADR's own pull request found the gap).
 5. **CodeRabbit's own `CodeRabbit` check is not required.** When it does not review, that check concludes "skipped",
    and GitHub counts a skipped required check as passed, so it would gate nothing.
 6. **Every CodeRabbit comment is dealt with before the merge.** Its inline comments are review threads, and the
