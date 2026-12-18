@@ -380,6 +380,39 @@ describe('the gate script posts the AI review status', () => {
     expect(posts[0]).toMatchObject({ state: 'failure' });
   });
 
+  it('reads an API answer bigger than 1 MiB, such as a large PR file list with its patches', () => {
+    const routes = routesFor({ files: ['pnpm-lock.yaml'] });
+    routes[`repos/${REPO}/pulls/7/files`] = [
+      { filename: 'pnpm-lock.yaml', patch: 'x'.repeat(2 * 1024 * 1024) },
+    ];
+    const { code, posts } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(code).toBe(0);
+    expect(posts[0]).toMatchObject({ state: 'success' });
+  });
+
+  it('still judges the other PRs a check run names when one of them fails, then fails the job', () => {
+    const other = { ...pr({ head: OLDER }), number: 8 };
+    const routes = {
+      ...routesFor({ reviews: [review(HEAD)] }),
+      [`repos/${REPO}/pulls/8`]: other,
+      [`repos/${REPO}/pulls/8/reviews`]: [review(OLDER)],
+      [`repos/${REPO}/commits/${OLDER}/check-runs`]: { check_runs: [] },
+    };
+    delete routes[`repos/${REPO}/pulls/7/reviews`];
+    const { code, posts, stdout } = runGate({
+      routes,
+      eventName: 'check_run',
+      event: {
+        action: 'completed',
+        check_run: { ...check(), pull_requests: [{ number: 7 }, { number: 8 }] },
+      },
+    });
+    expect(code).toBe(1);
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ path: `repos/${REPO}/statuses/${OLDER}`, state: 'success' });
+    expect(stdout).toContain('PR #7');
+  });
+
   it('reads commits only for a Dependabot PR', () => {
     const { calls } = runGate({ routes: routesFor({ reviews: [review(HEAD)] }) });
     expect(calls.some((c) => c.some((a) => a.includes('/commits?')))).toBe(false);

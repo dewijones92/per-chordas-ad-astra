@@ -74,6 +74,13 @@ morning; the traps below were found there.
   reached" and the status stays failed until a later `@coderabbitai review` is answered.
 - A pull request from a fork gets no status at all, because its token cannot post one, so it cannot merge until the
   ruleset is relaxed for it.
+- The gate is a process guard, not a security boundary: on `pull_request` the pull request's own copy of the script
+  runs with `statuses: write`, so anyone who can push a branch here could post the status themselves (as they could
+  have edited the old job to pass). Only Dewi and Claude push here. Two open pull requests with the same head commit
+  share one status, so a path-filter exemption for one would show on the other; stacked pull requests rarely share a
+  head.
+- A Dependabot run's token is read-only unless the workflow's `permissions` widen it; this one asks for
+  `statuses: write`. If a Dependabot pull request ever shows no `AI review` status, dispatch the job for it by hand.
 - If CodeRabbit is down or its free tier changes, nothing merges until the `AI review` check is taken out of the
   ruleset; that is a `gh api` call on `repos/dewijones92/per-chordas-ad-astra/rulesets`, recorded here.
 - The repository being public is now load-bearing: made private, the free tier gives only summaries and the check

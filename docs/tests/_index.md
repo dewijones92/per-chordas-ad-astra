@@ -43,6 +43,9 @@ eslint; these tests are its check. The script runs end to end against a fake `gh
   them by head commit, and another app's is ignored; a dispatch number must be written plainly
 - the status is posted on the head with the ruleset's context, at most 140 characters; none for a fork or a closed PR;
   a failed API call or refused post fails the job; the workflow's job is named apart from the status it posts
+- an API answer over 1 MiB (a large PR's file list with patches) is read, not dropped (red first: Node's default
+  buffer, found by CodeRabbit on PR 19)
+- when a check run names several PRs and one fails, the others are still judged and the job then fails (red first)
 
 ### `apps/server/test/git.test.ts`
 
