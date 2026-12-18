@@ -5,63 +5,39 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   pull_request_review:
     types: [submitted]
+  check_run:
+    types: [created, completed]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: 'Pull request number to set the AI review status on'
+        required: true
 
 permissions:
   contents: read
   pull-requests: read
   checks: read
+  statuses: write
 
-concurrency:
-  group: ai-review-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+env:
+  COMMIT_STATUS_CONTEXT: AI review
 
 jobs:
-  ai-review:
-    name: AI review
+  gate:
+    name: Set the AI review status
+    if: github.event_name != 'check_run' || github.event.check_run.app.slug == 'coderabbitai'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    concurrency:
+      group: ai-review-${{ github.event.pull_request.number || github.event.inputs.pr || github.event.check_run.pull_requests[0].number || github.event.check_run.head_sha || github.run_id }}
+      cancel-in-progress: false
     steps:
-      - name: CodeRabbit has reviewed the latest commit
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - name: Has CodeRabbit reviewed the head commit?
         env:
           GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: |
-          set -f
-          if [ "$AUTHOR" = "dependabot[bot]" ]; then
-            echo "dewidebug ai review skipped: author=$AUTHOR (Dependabot updates merge on Dewi's word, ADR 0051)"
-            exit 0
-          fi
-          config=$(gh api "repos/$REPO/contents/.coderabbit.yaml?ref=$BASE" --jq .content 2>/dev/null | base64 -d || true)
-          ignored=$(printf '%s\n' "$config" | yq -r '.reviews.path_filters[] | select(test("^!")) | sub("^!"; "")' 2>/dev/null || true)
-          files=$(gh api "repos/$REPO/pulls/$PR/files?per_page=100" --paginate --jq '.[].filename')
-          reviewable=0
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            skip=no
-            while IFS= read -r pattern; do
-              [ -z "$pattern" ] && continue
-              if [[ $file == $pattern || $file == ${pattern#'**/'} ]]; then skip=yes; fi
-            done <<< "$ignored"
-            [ "$skip" = no ] && reviewable=$((reviewable + 1))
-          done <<< "$files"
-          echo "dewidebug ai review files=$(printf '%s\n' "$files" | grep -c .) reviewable=$reviewable ignored_patterns=$(printf '%s\n' "$ignored" | grep -c .)"
-          if [ "$reviewable" -eq 0 ]; then
-            echo "Every changed file is one CodeRabbit is told to skip (path_filters on the base branch), so there is nothing for it to review."
-            exit 0
-          fi
-          reviews=$(gh api "repos/$REPO/pulls/$PR/reviews?per_page=100" --paginate \
-            --jq "[.[] | select(.user.login == \"coderabbitai[bot]\" and .commit_id == \"$HEAD\")] | length" \
-            | awk '{ total += $1 } END { print total + 0 }')
-          completed=$(gh api "repos/$REPO/commits/$HEAD/check-runs?check_name=CodeRabbit&per_page=100" \
-            --jq '[.check_runs[] | select(.app.slug == "coderabbitai" and .conclusion == "success" and ((.output.summary // "") | contains("Review completed")))] | length')
-          echo "dewidebug ai review pr=$PR head=$HEAD reviews_on_head=$reviews completed_runs_on_head=$completed"
-          if [ "$reviews" -gt 0 ] || [ "$completed" -gt 0 ]; then
-            echo "CodeRabbit has reviewed $HEAD."
-            exit 0
-          fi
-          echo "::error::CodeRabbit has not reviewed $HEAD yet. Comment '@coderabbitai review' on the pull request; this check runs again when its review arrives, or re-run this job once its CodeRabbit check says Review completed."
-          exit 1
+          PR_NUMBER: ${{ github.event.inputs.pr }}
+        run: node tools/ai-review-gate.mjs

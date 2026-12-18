@@ -25,6 +25,25 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
 
 Each heading is a suite; each bullet is something it covers.
 
+### `tools/test/ai-review-gate.test.mjs`
+
+The `AI review` commit status (ADR 0052), as the `tools` Vitest project. `tools/` sits outside the coverage gate and
+eslint; these tests are its check. The script runs end to end against a fake `gh` and `yq` on `PATH`.
+
+- a full CodeRabbit review on the head passes; a CodeRabbit chat reply stamped with the head does not (red first: it
+  passed under the old rule, as on PR 18), nor a review of an older commit or by someone else
+- CodeRabbit's check run passes only when it concluded `success` saying "Review completed"; a skipped or rate-limited
+  run, or one from another app, never does
+- an unfinished run is pending for its first 30 minutes (from `started_at`, else `created_at`), then failed as
+  abandoned; one of unknown age fails; the limit can be set
+- Dependabot is exempt only when it wrote every commit and all were read
+- the path filters: only `!` entries, read at the base commit; minimatch-style globs; a PR of only filtered files
+  passes, a mixed, empty or 1000-file one does not; no config at the base filters nothing
+- events: pull request and review events judge their PR; a CodeRabbit check run judges the PRs it names, or finds
+  them by head commit, and another app's is ignored; a dispatch number must be written plainly
+- the status is posted on the head with the ruleset's context, at most 140 characters; none for a fork or a closed PR;
+  a failed API call or refused post fails the job; the workflow's job is named apart from the status it posts
+
 ### `apps/server/test/git.test.ts`
 
 - a fake `git` that takes 0.6 s: an ordinary command is cut off at a 200 ms exec timeout, a push is not, and a push timeout can be set on its own (red first)

@@ -29,16 +29,32 @@ morning; the traps below were found there.
    step: it grants a third party access to the repository and needs his authenticator code.
 3. **A repository with fewer than 10 stars gets no automatic reviews**, so every review is asked for: Claude comments
    `@coderabbitai review` on each pull request it opens and again after each push. The review takes a few minutes.
-4. **The `AI review` check (`.github/workflows/ai-review.yml`) is required by the "Protect main" ruleset**, beside the
-   gate and `pr-quality` (ADR 0051 decision 2). It runs when a pull request is opened or pushed to and when a review is
-   submitted, and passes only when CodeRabbit has reviewed the pull request's latest commit: a review by
-   `coderabbitai[bot]` on that commit, or CodeRabbit's own check run on it saying "Review completed". When CodeRabbit
-   finds nothing it may post no review, so then the job is re-run once its check run says "Review completed".
-   Dependabot's pull requests pass it at once: CodeRabbit skips them by author, and they merge on Dewi's word anyway.
-   So does a pull request whose every changed file matches a `!` entry in `path_filters` (the lock file, the piano
-   samples), because CodeRabbit skips it with "No files to review" and posts nothing to wait for; the job reads those
-   entries from `.coderabbit.yaml` on the base branch, so a pull request cannot widen them to excuse itself
-   (CodeRabbit's review of this ADR's own pull request found the gap).
+4. **The `AI review` commit status is required by the "Protect main" ruleset**, beside the gate and `pr-quality`
+   (ADR 0051 decision 2). The job "Set the AI review status" (`.github/workflows/ai-review.yml`, running
+   `tools/ai-review-gate.mjs`) posts it on the pull request's head commit as success, pending or failure. It runs
+   when a pull request is opened or pushed to, when a review is submitted, when CodeRabbit's own check run is created
+   or completes, and by hand (`gh workflow run ai-review.yml -f pr=<n>`, the number written plainly). The rules, since
+   18 Dec 2026 the same as Totum's (its ADR 248):
+   - **Success** when CodeRabbit's check run on the head (app `coderabbitai`) concluded `success` with "Review
+     completed" in its summary, or a `coderabbitai[bot]` review on the head carries both of CodeRabbit's full-review
+     markers (`<!-- actionable-findings-layout:v1 -->` and "## Review comments"). A chat reply in a thread is also a
+     review stamped with the head, so without the markers it does not count.
+   - A `skipped` or rate-limited (`neutral`) run never counts, whatever its text.
+   - **Pending** while a CodeRabbit run is unfinished, but only for its first 30 minutes (from `started_at`); an older
+     one is taken as abandoned, so it cannot hold the pull request for ever. Then dispatch the job by hand.
+   - Dependabot's pull requests pass only when Dependabot wrote every commit on them and every commit was read (the
+     commit list stops at 250): CodeRabbit skips them by author, and they merge on Dewi's word anyway.
+   - A pull request whose every changed file matches a `!` entry in `path_filters` (the lock file, the piano samples)
+     passes, because CodeRabbit skips it with "No files to review" and posts nothing to wait for. Those entries are
+     read from `.coderabbit.yaml` at the base commit, so a pull request cannot widen them to excuse itself.
+
+   History: the first version (18 Dec 2026 morning) was a job named `AI review` that counted any `coderabbitai[bot]`
+   review on the head. On this ADR's own pull request (#18) CodeRabbit's second review hit the free review limit, and
+   the job still went green on its thread reply, so the fix commit merged without a full review. Totum's gate, built
+   the same day, had the stricter rules above; this repo took them, as a commit status so a check-run event can set it.
+   CodeRabbit's review of #18 also found that a pull request touching only filtered files could never pass, now fixed.
+   `reviews.auto_review.base_branches: ['.*']` lets CodeRabbit review a pull request stacked on another branch.
+
 5. **CodeRabbit's own `CodeRabbit` check is not required.** When it does not review, that check concludes "skipped",
    and GitHub counts a skipped required check as passed, so it would gate nothing.
 6. **Every CodeRabbit comment is dealt with before the merge.** Its inline comments are review threads, and the
@@ -54,6 +70,10 @@ morning; the traps below were found there.
   rarely adds to the wait. Answering its comments is new work on every pull request.
 - A pull request can no longer merge on green CI alone: Claude's merge (ADR 0051 decision 3) now also needs the review
   of the latest commit and every thread resolved.
+- The free tier limits how many reviews run in a while; a review asked for past the limit is skipped with "Review limit
+  reached" and the status stays failed until a later `@coderabbitai review` is answered.
+- A pull request from a fork gets no status at all, because its token cannot post one, so it cannot merge until the
+  ruleset is relaxed for it.
 - If CodeRabbit is down or its free tier changes, nothing merges until the `AI review` check is taken out of the
   ruleset; that is a `gh api` call on `repos/dewijones92/per-chordas-ad-astra/rulesets`, recorded here.
 - The repository being public is now load-bearing: made private, the free tier gives only summaries and the check
