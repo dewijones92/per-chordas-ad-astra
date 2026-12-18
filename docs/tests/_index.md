@@ -46,6 +46,9 @@ eslint; these tests are its check. The script runs end to end against a fake `gh
 - an API answer over 1 MiB (a large PR's file list with patches) is read, not dropped (red first: Node's default
   buffer, found by CodeRabbit on PR 19)
 - when a check run names several PRs and one fails, the others are still judged and the job then fails (red first)
+- one status per head commit: PRs sharing a head get the best of their results in either order, a single PR's run
+  weighs the other open PRs on its head, and nothing is posted when one of them cannot be judged (red first, found
+  by CodeRabbit on PR 19)
 
 ### `apps/server/test/git.test.ts`
 

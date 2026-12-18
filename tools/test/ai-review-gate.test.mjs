@@ -334,6 +334,9 @@ function routesFor({
     [`repos/${REPO}/commits/${pull.head.sha}/check-runs`]: { check_runs: runs },
     [`repos/${REPO}/pulls/7/commits`]: [commitBy('dependabot[bot]')],
     [`repos/${REPO}/pulls/7/files`]: files.map((filename) => ({ filename })),
+    [`repos/${REPO}/commits/${pull.head.sha}/pulls`]: [
+      { number: 7, state: 'open', head: { sha: pull.head.sha } },
+    ],
     ...(config
       ? { [`repos/${REPO}/contents/.coderabbit.yaml?ref=${BASE}`]: { content: 'cmV2aWV3czoge30K' } }
       : {}),
@@ -397,6 +400,9 @@ describe('the gate script posts the AI review status', () => {
       [`repos/${REPO}/pulls/8`]: other,
       [`repos/${REPO}/pulls/8/reviews`]: [review(OLDER)],
       [`repos/${REPO}/commits/${OLDER}/check-runs`]: { check_runs: [] },
+      [`repos/${REPO}/commits/${OLDER}/pulls`]: [
+        { number: 8, state: 'open', head: { sha: OLDER } },
+      ],
     };
     delete routes[`repos/${REPO}/pulls/7/reviews`];
     const { code, posts, stdout } = runGate({
@@ -411,6 +417,59 @@ describe('the gate script posts the AI review status', () => {
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ path: `repos/${REPO}/statuses/${OLDER}`, state: 'success' });
     expect(stdout).toContain('PR #7');
+  });
+
+  function sharedHead() {
+    return {
+      ...routesFor({ reviews: [review(HEAD)] }),
+      [`repos/${REPO}/pulls/8`]: { ...pr(), number: 8 },
+      [`repos/${REPO}/pulls/8/reviews`]: [],
+      [`repos/${REPO}/pulls/8/files`]: [{ filename: 'apps/web/src/b.ts' }],
+      [`repos/${REPO}/commits/${HEAD}/pulls`]: [
+        { number: 7, state: 'open', head: { sha: HEAD } },
+        { number: 8, state: 'open', head: { sha: HEAD } },
+      ],
+    };
+  }
+
+  it('posts one status per head commit, the same whatever order the PRs on it are named in', () => {
+    for (const order of [
+      [7, 8],
+      [8, 7],
+    ]) {
+      const { code, posts, stdout } = runGate({
+        routes: sharedHead(),
+        yqJson: CONFIG_JSON,
+        eventName: 'check_run',
+        event: {
+          action: 'completed',
+          check_run: { ...check(), pull_requests: order.map((number) => ({ number })) },
+        },
+      });
+      expect(code).toBe(0);
+      expect(posts).toHaveLength(1);
+      expect(posts[0]).toMatchObject({ path: `repos/${REPO}/statuses/${HEAD}`, state: 'success' });
+      expect(stdout).toContain('#7=success, #8=failure');
+    }
+  });
+
+  it('weighs the other open PRs on the head when one PR is judged', () => {
+    const { posts } = runGate({
+      routes: sharedHead(),
+      yqJson: CONFIG_JSON,
+      event: { action: 'synchronize', pull_request: { number: 8 } },
+    });
+    expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({ state: 'success' });
+  });
+
+  it('posts nothing on a head when one of its open PRs could not be judged', () => {
+    const routes = sharedHead();
+    delete routes[`repos/${REPO}/pulls/8/reviews`];
+    const { code, posts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(code).toBe(1);
+    expect(posts).toEqual([]);
+    expect(stdout).toContain('not every open PR on it could be judged');
   });
 
   it('reads commits only for a Dependabot PR', () => {
@@ -439,8 +498,8 @@ describe('the gate script posts the AI review status', () => {
     const routes = {
       ...routesFor({ runs: [check()] }),
       [`repos/${REPO}/commits/${HEAD}/pulls`]: [
-        { number: 7, state: 'open' },
-        { number: 8, state: 'closed' },
+        { number: 7, state: 'open', head: { sha: HEAD } },
+        { number: 8, state: 'closed', head: { sha: HEAD } },
       ],
     };
     const { posts } = runGate({

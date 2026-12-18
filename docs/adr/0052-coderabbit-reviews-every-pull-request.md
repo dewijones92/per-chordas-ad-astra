@@ -47,6 +47,11 @@ morning; the traps below were found there.
    - A pull request whose every changed file matches a `!` entry in `path_filters` (the lock file, the piano samples)
      passes, because CodeRabbit skips it with "No files to review" and posts nothing to wait for. Those entries are
      read from `.coderabbit.yaml` at the base commit, so a pull request cannot widen them to excuse itself.
+   - **One status per head commit.** A commit status belongs to the commit, not the pull request, so whenever the gate
+     judges a head it judges every open pull request on that head and posts the best result (success, then pending,
+     then failure), whatever order they were named in. If any of them cannot be judged, nothing is posted. Here
+     Totum's rules were extended: CodeRabbit's review of #19 found the status otherwise depended on which pull request
+     was judged last.
 
    History: the first version (18 Dec 2026 morning) was a job named `AI review` that counted any `coderabbitai[bot]`
    review on the head. On this ADR's own pull request (#18) CodeRabbit's second review hit the free review limit, and
@@ -77,8 +82,8 @@ morning; the traps below were found there.
 - The gate is a process guard, not a security boundary: on `pull_request` the pull request's own copy of the script
   runs with `statuses: write`, so anyone who can push a branch here could post the status themselves (as they could
   have edited the old job to pass). Only Dewi and Claude push here. Two open pull requests with the same head commit
-  share one status, so a path-filter exemption for one would show on the other; stacked pull requests rarely share a
-  head.
+  share one status (decision 4), so a review or path-filter exemption that one of them earns passes the other too;
+  stacked pull requests rarely share a head.
 - A Dependabot run's token is read-only unless the workflow's `permissions` widen it; this one asks for
   `statuses: write`. If a Dependabot pull request ever shows no `AI review` status, dispatch the job for it by hand.
 - If CodeRabbit is down or its free tier changes, nothing merges until the `AI review` check is taken out of the
