@@ -46,6 +46,16 @@ eslint; these tests are its check. The script runs end to end against a fake `gh
 - an API answer over 1 MiB (a large PR's file list with patches) is read, not dropped (red first: Node's default
   buffer, found by CodeRabbit on PR 19)
 - when a check run names several PRs and one fails, the others are still judged and the job then fails (red first)
+- since 18 Dec 2026, the protections ported from the AR repo's gate (red first against the old script, 17 of them):
+  pending goes up before any read when a pull request event or a CodeRabbit check run names the head, and none for a
+  fork; every verdict follows a pending; an API error after pending went up leaves pending where a path-filter
+  exemption would have been green; neither exemption holds while another open PR shares the head (closed and
+  other-head PRs do not count), and both are withdrawn when one reaches the head before posting; Dependabot commits
+  must end at the head (red first in the old lib); no other bot is exempt; a rename into an excluded path needs a
+  review, one between excluded paths does not; a PR whose head or base moved while judged is judged again where it
+  moved to, one that keeps moving stays pending and the log gives the dispatch command; a stale event re-judges the
+  open PR it marked pending; a full review after more than 1000 others is found; an `edited` event reads the config
+  at the current base; the workflow listens to `edited`
 
 ### `apps/server/test/git.test.ts`
 

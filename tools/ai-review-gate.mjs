@@ -5,14 +5,19 @@ import {
   CODERABBIT_CHECK,
   CONFIG,
   DEPENDABOT_LOGIN,
+  JUDGE_ATTEMPTS,
+  JUDGING,
   MAX_DESCRIPTION,
   MAX_PAGES,
   PAGE,
   PENDING_MINUTES,
   byCodeRabbit,
   decide,
+  eventHead,
   exclusionsFrom,
+  notExemptBecauseShared,
   nothingToReview,
+  peersOnHead,
   prNumbersFromEvent,
   short,
 } from './ai-review-gate-lib.mjs';
@@ -57,15 +62,37 @@ function ghApi(path, { method = 'GET', fields = [], missingOk = false } = {}) {
   }
 }
 
-function ghPages(path) {
+function ghPages(path, maxPages = MAX_PAGES) {
   const items = [];
-  for (let page = 1; page <= MAX_PAGES; page++) {
+  for (let page = 1; maxPages === null || page <= maxPages; page++) {
     const joiner = path.includes('?') ? '&' : '?';
     const batch = ghApi(`${path}${joiner}per_page=${String(PAGE)}&page=${String(page)}`) ?? [];
     items.push(...batch);
     if (batch.length < PAGE) break;
   }
   return items;
+}
+
+function othersOnHead(repo, number, head) {
+  return peersOnHead(ghPages(`repos/${repo}/commits/${head}/pulls`), number, head);
+}
+
+function postStatus(repo, head, state, context, description, targetUrl) {
+  const shown = description.slice(0, MAX_DESCRIPTION);
+  ghApi(`repos/${repo}/statuses/${head}`, {
+    method: 'POST',
+    fields: [
+      `state=${state}`,
+      `context=${context}`,
+      `description=${shown}`,
+      `target_url=${targetUrl}`,
+    ],
+  });
+  log(`posted ${context}=${state} on ${short(head)}: ${shown}`);
+}
+
+function postJudging(repo, head, context, targetUrl) {
+  postStatus(repo, head, 'pending', context, `${JUDGING} ${short(head)}`, targetUrl);
 }
 
 function baseExclusions(repo, base) {
@@ -88,40 +115,68 @@ function baseExclusions(repo, base) {
   ];
 }
 
-function judge(repo, number, context, targetUrl, pendingMinutes) {
+function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead) {
+  if (hintedHead) postJudging(repo, hintedHead, context, targetUrl);
   const pr = ghApi(`repos/${repo}/pulls/${String(number)}`);
   const head = pr.head.sha;
   const headRepo = pr.head.repo?.full_name ?? '(deleted)';
   const author = pr.user?.login ?? '';
+  let stranded = [];
+  if (hintedHead && (head !== hintedHead || pr.state !== 'open')) {
+    stranded = othersOnHead(repo, number, hintedHead);
+    log(
+      `PR #${String(number)} is no longer open at ${short(hintedHead)} (head ${short(head)}, ${String(pr.state)}), which this run marked pending; open PR(s) ${JSON.stringify(stranded)} on ${short(hintedHead)} are judged again`,
+    );
+  }
   if (pr.state !== 'open') {
     log(`PR #${String(number)} is ${String(pr.state)}; no status set`);
-    return;
+    return { settled: true, stranded };
   }
-  const reviews = ghPages(`repos/${repo}/pulls/${String(number)}/reviews`);
+  if (head !== hintedHead && headRepo === repo) postJudging(repo, head, context, targetUrl);
+  const base = pr.base.sha;
+  const reviews = ghPages(`repos/${repo}/pulls/${String(number)}/reviews`, null);
   const checks =
     ghApi(
       `repos/${repo}/commits/${head}/check-runs?check_name=${CODERABBIT_CHECK}&per_page=${String(PAGE)}`,
     ) ?? {};
   const runs = checks.check_runs ?? [];
-  const commits =
-    author === DEPENDABOT_LOGIN ? ghPages(`repos/${repo}/pulls/${String(number)}/commits`) : [];
-  let [state, description, reason] = decide(pr, reviews, runs, commits, new Date(), pendingMinutes);
+  let commits = [];
+  let shared = null;
+  if (author === DEPENDABOT_LOGIN) {
+    commits = ghPages(`repos/${repo}/pulls/${String(number)}/commits`);
+    shared = othersOnHead(repo, number, head);
+  }
+  const now = new Date();
+  let [state, description, reason] = decide(
+    pr,
+    reviews,
+    runs,
+    commits,
+    now,
+    pendingMinutes,
+    shared ?? [],
+  );
+  const unexempted = decide(pr, reviews, runs, [], now, pendingMinutes);
+  let exempted = state === 'success' && unexempted[0] !== 'success';
   if (state === 'failure') {
-    const [exclusions, source] = baseExclusions(repo, pr.base.sha);
-    const files = ghPages(`repos/${repo}/pulls/${String(number)}/files`).map(
-      (f) => f.filename ?? '',
-    );
+    const [exclusions, source] = baseExclusions(repo, base);
+    const files = ghPages(`repos/${repo}/pulls/${String(number)}/files`);
     const [skipped, why] = nothingToReview(files, exclusions, source);
     log(
       `PR #${String(number)} files against CodeRabbit's path filters: nothing-to-review=${String(skipped)} (${why})`,
     );
     if (skipped) {
-      state = 'success';
-      reason = `${why}; CodeRabbit says 'No files to review' for such a PR`;
-      description = `Nothing for CodeRabbit to review in ${short(head)}: every changed file is filtered out`;
+      shared ??= othersOnHead(repo, number, head);
+      if (shared.length > 0) {
+        reason = `${reason}; every changed file is filtered out, but ${notExemptBecauseShared(shared)}`;
+      } else {
+        state = 'success';
+        reason = `${why}; CodeRabbit says 'No files to review' for such a PR`;
+        description = `Nothing for CodeRabbit to review in ${short(head)}: every changed file is filtered out`;
+        exempted = true;
+      }
     }
   }
-  description = description.slice(0, MAX_DESCRIPTION);
   const theirs = byCodeRabbit(reviews);
   const onCommits = [...new Set(theirs.map((r) => short(r.commit_id)))].sort().join(', ');
   log(
@@ -131,18 +186,46 @@ function judge(repo, number, context, targetUrl, pendingMinutes) {
     log(
       `PR #${String(number)} comes from a fork (${headRepo}): this run's token cannot post statuses, so ${context} is not set and the PR cannot pass until Dewi relaxes the ruleset (ADR 0052)`,
     );
-    return;
+    return { settled: true, stranded };
   }
-  ghApi(`repos/${repo}/statuses/${head}`, {
-    method: 'POST',
-    fields: [
-      `state=${state}`,
-      `context=${context}`,
-      `description=${description}`,
-      `target_url=${targetUrl}`,
-    ],
-  });
-  log(`posted ${context}=${state} on ${short(head)}: ${description}`);
+  const again = ghApi(`repos/${repo}/pulls/${String(number)}`);
+  const headNow = again.head.sha;
+  const baseNow = again.base.sha;
+  if (headNow !== head || baseNow !== base) {
+    log(
+      `PR #${String(number)} moved while it was judged (head ${short(head)} -> ${short(headNow)}, base ${short(base)} -> ${short(baseNow)}), so what was read may mix revisions: ${context}=${state} is not posted and ${short(head)} keeps its pending`,
+    );
+    return { settled: false, stranded };
+  }
+  if (exempted) {
+    const peers = othersOnHead(repo, number, head);
+    if (peers.length > 0) {
+      [state, description, reason] = unexempted;
+      log(
+        `PR #${String(number)}: open PR(s) ${JSON.stringify(peers)} reached head ${short(head)} while it was judged, so the exemption is withdrawn and ${context}=${state} is posted instead (${reason})`,
+      );
+    }
+  }
+  postStatus(repo, head, state, context, description, targetUrl);
+  return { settled: true, stranded };
+}
+
+function judgeUntilSettled(repo, number, context, targetUrl, pendingMinutes, hintedHead = null) {
+  const stranded = [];
+  for (let attempt = 1; attempt <= JUDGE_ATTEMPTS; attempt++) {
+    const hint = attempt === 1 ? hintedHead : null;
+    const result = judge(repo, number, context, targetUrl, pendingMinutes, hint);
+    for (const other of result.stranded) if (!stranded.includes(other)) stranded.push(other);
+    if (result.settled) return stranded;
+    if (attempt < JUDGE_ATTEMPTS)
+      log(
+        `PR #${String(number)}: judging again, attempt ${String(attempt + 1)} of ${String(JUDGE_ATTEMPTS)}`,
+      );
+  }
+  log(
+    `PR #${String(number)} kept moving for ${String(JUDGE_ATTEMPTS)} attempts, so its head stays pending: re-judge it with gh workflow run ai-review.yml -f pr=${String(number)}`,
+  );
+  return stranded;
 }
 
 function main() {
@@ -180,20 +263,31 @@ function main() {
       );
     }
     const failed = [];
-    for (const number of numbers) {
+    const queue = numbers.map((number) => ({
+      number,
+      hint: eventHead(eventName, event, repo, number),
+    }));
+    const judged = new Set(numbers);
+    while (queue.length > 0) {
+      const { number, hint } = queue.shift();
       try {
-        judge(repo, number, context, targetUrl, pendingMinutes);
+        const stranded = judgeUntilSettled(repo, number, context, targetUrl, pendingMinutes, hint);
+        for (const other of stranded) {
+          if (judged.has(other)) continue;
+          judged.add(other);
+          queue.push({ number: other, hint: null });
+        }
       } catch (error) {
         if (!(error instanceof ApiFailed)) throw error;
         log(
-          `PR #${String(number)}: an API call failed, so its status may be missing or stale: ${error.message}`,
+          `PR #${String(number)}: an API call failed, so its status is left pending (or missing, if posting pending failed): ${error.message}`,
         );
         failed.push(number);
       }
     }
     if (failed.length > 0) {
       log(
-        `${String(failed.length)} of ${String(numbers.length)} PR(s) not judged (${failed.map((n) => `#${String(n)}`).join(', ')}); dispatch each again once the API answers`,
+        `${String(failed.length)} of ${String(judged.size)} PR(s) not judged (${failed.map((n) => `#${String(n)}`).join(', ')}); dispatch each again once the API answers`,
       );
       return 1;
     }
@@ -203,7 +297,9 @@ function main() {
       return 2;
     }
     if (error instanceof ApiFailed) {
-      log(`an API call failed, so the status may be missing or stale: ${error.message}`);
+      log(
+        `an API call failed, so the status is left pending (or missing, if posting pending failed): ${error.message}`,
+      );
       return 1;
     }
     throw error;

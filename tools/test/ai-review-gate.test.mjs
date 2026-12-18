@@ -7,9 +7,11 @@ import { describe, expect, it } from 'vitest';
 import {
   BadInput,
   decide,
+  eventHead,
   excludedBy,
   exclusionsFrom,
   nothingToReview,
+  peersOnHead,
   prNumbersFromEvent,
 } from '../ai-review-gate-lib.mjs';
 
@@ -20,7 +22,9 @@ const REPO = 'owner/repo';
 const HEAD = 'a'.repeat(40);
 const OLDER = 'b'.repeat(40);
 const BASE = 'c'.repeat(40);
+const NEW_BASE = 'e'.repeat(40);
 const CONTEXT = 'AI review';
+const JUDGING = 'Judging whether CodeRabbit has reviewed';
 const NOW = new Date('2026-12-18T10:00:00Z');
 
 const FULL_REVIEW =
@@ -35,15 +39,25 @@ function pr({
   headRepo = REPO,
   state = 'open',
   commits,
+  base = BASE,
+  number = 7,
 } = {}) {
   return {
-    number: 7,
+    number,
     state,
     user: { login: author },
     head: { sha: head, repo: headRepo ? { full_name: headRepo } : null },
-    base: { sha: BASE },
+    base: { sha: base },
     ...(commits === undefined ? {} : { commits }),
   };
+}
+
+function onHead(number, head = HEAD, state = 'open') {
+  return { number, state, head: { sha: head } };
+}
+
+function entries(...names) {
+  return names.map((filename) => ({ filename }));
 }
 
 function review(
@@ -78,12 +92,19 @@ function check({
   };
 }
 
-function commitBy(login) {
-  return { sha: 'd'.repeat(40), author: login ? { login } : null };
+function commitBy(login, sha = HEAD) {
+  return { sha, author: login ? { login } : null };
 }
 
-function judged({ pull = pr(), reviews = [], runs = [], commits = [], pendingMinutes } = {}) {
-  return decide(pull, reviews, runs, commits, NOW, pendingMinutes);
+function judged({
+  pull = pr(),
+  reviews = [],
+  runs = [],
+  commits = [],
+  pendingMinutes,
+  sharedWith,
+} = {}) {
+  return decide(pull, reviews, runs, commits, NOW, pendingMinutes, sharedWith);
 }
 
 describe('the AI review gate decides from CodeRabbit evidence on the head commit', () => {
@@ -175,6 +196,69 @@ describe('the AI review gate decides from CodeRabbit evidence on the head commit
     expect(whyUnread).toContain('cannot be checked');
     expect(judged({ pull: pr({ author: 'dependabot[bot]', commits: 0 }) })[0]).toBe('failure');
   });
+
+  it('does not exempt Dependabot commits that end somewhere other than the head', () => {
+    const [state, , why] = judged({
+      pull: pr({ author: 'dependabot[bot]', commits: 2 }),
+      commits: [commitBy('dependabot[bot]'), commitBy('dependabot[bot]', OLDER)],
+    });
+    expect(state).toBe('failure');
+    expect(why).toContain('the commits read end at bbbbbbb, not the head aaaaaaa');
+  });
+
+  it('does not exempt a Dependabot PR sharing its head with another open PR', () => {
+    const pull = pr({ author: 'dependabot[bot]', commits: 1 });
+    const commits = [commitBy('dependabot[bot]')];
+    const [state, , why] = judged({ pull, commits, sharedWith: [12] });
+    expect(state).toBe('failure');
+    expect(why).toContain('but open PR(s) [12] share this head commit');
+    expect(judged({ pull, commits, sharedWith: [12], reviews: [review(HEAD)] })[0]).toBe('success');
+  });
+
+  it('exempts no other bot', () => {
+    const [state, , why] = judged({
+      pull: pr({ author: 'renovate[bot]', commits: 1 }),
+      commits: [commitBy('renovate[bot]')],
+    });
+    expect(state).toBe('failure');
+    expect(why).toContain('author=renovate[bot];');
+  });
+});
+
+describe('shared heads and the head an event names', () => {
+  it('counts as peers only the other open PRs whose head is this commit', () => {
+    const found = [onHead(7), onHead(12), onHead(9), onHead(3, HEAD, 'closed'), onHead(5, OLDER)];
+    expect(peersOnHead(found, 7, HEAD)).toEqual([9, 12]);
+  });
+
+  it("takes the head from a pull request event on this repo's open PR, and from no other", () => {
+    const event = (pull) => ({
+      pull_request: {
+        number: 7,
+        state: 'open',
+        head: { sha: HEAD, repo: { full_name: REPO } },
+        ...pull,
+      },
+    });
+    expect(eventHead('pull_request', event({}), REPO, 7)).toBe(HEAD);
+    expect(eventHead('pull_request_review', event({}), REPO, 7)).toBe(HEAD);
+    expect(eventHead('pull_request', event({ state: 'closed' }), REPO, 7)).toBeNull();
+    expect(eventHead('pull_request', event({ number: 8 }), REPO, 7)).toBeNull();
+    const fork = event({ head: { sha: HEAD, repo: { full_name: 'someone/fork' } } });
+    expect(eventHead('pull_request', fork, REPO, 7)).toBeNull();
+    expect(eventHead('workflow_dispatch', {}, REPO, 7)).toBeNull();
+  });
+
+  it('takes the head from a check run only for a PR it lists from this repo', () => {
+    const listed = (url) => ({
+      check_run: { pull_requests: [{ number: 7, head: { sha: HEAD, repo: { url } } }] },
+    });
+    const ours = listed(`https://api.github.com/repos/${REPO}`);
+    expect(eventHead('check_run', ours, REPO, 7)).toBe(HEAD);
+    expect(eventHead('check_run', ours, REPO, 8)).toBeNull();
+    const theirs = listed('https://api.github.com/repos/someone/fork');
+    expect(eventHead('check_run', theirs, REPO, 7)).toBeNull();
+  });
 });
 
 describe('path filters', () => {
@@ -200,10 +284,38 @@ describe('path filters', () => {
   });
 
   it('passes a PR whose every file is filtered out, and no other', () => {
-    expect(nothingToReview(['pnpm-lock.yaml'], real, 'src')[0]).toBe(true);
-    expect(nothingToReview(['pnpm-lock.yaml', 'apps/web/src/a.ts'], real, 'src')[0]).toBe(false);
+    expect(nothingToReview(entries('pnpm-lock.yaml'), real, 'src')[0]).toBe(true);
+    expect(nothingToReview(entries('pnpm-lock.yaml', 'apps/web/src/a.ts'), real, 'src')[0]).toBe(
+      false,
+    );
     expect(nothingToReview([], real, 'src')[0]).toBe(false);
-    expect(nothingToReview(Array(1000).fill('pnpm-lock.yaml'), real, 'src')[0]).toBe(false);
+    expect(nothingToReview(entries(...Array(1000).fill('pnpm-lock.yaml')), real, 'src')[0]).toBe(
+      false,
+    );
+  });
+
+  it('needs a review for a file moved from a reviewed path into an excluded one', () => {
+    const moved = [
+      {
+        filename: 'apps/web/public/piano/metronome.ts',
+        previous_filename: 'apps/web/src/metronome.ts',
+      },
+    ];
+    const [skipped, why] = nothingToReview(moved, real, 'src');
+    expect(skipped).toBe(false);
+    expect(why).toContain(
+      "1 of 2 changed path(s) left to review, first 'apps/web/src/metronome.ts' (1 rename(s)",
+    );
+  });
+
+  it('still filters out a rename between excluded paths', () => {
+    const moved = [
+      {
+        filename: 'apps/web/public/piano/C5.mp3',
+        previous_filename: 'apps/web/public/piano/C4.mp3',
+      },
+    ];
+    expect(nothingToReview(moved, real, 'src')[0]).toBe(true);
   });
 });
 
@@ -259,7 +371,21 @@ if (method === 'POST') {
   process.exit(0);
 }
 if (!(key in routes)) { process.stderr.write('HTTP 404: Not Found (' + key + ')\\n'); process.exit(1); }
-process.stdout.write(JSON.stringify(routes[key]));
+let answer = routes[key];
+if (answer && answer.__sequence__) {
+  const countsFile = path.join(here, 'counts.json');
+  const counts = fs.existsSync(countsFile) ? JSON.parse(fs.readFileSync(countsFile, 'utf8')) : {};
+  const seen = counts[key] ?? 0;
+  counts[key] = seen + 1;
+  fs.writeFileSync(countsFile, JSON.stringify(counts));
+  answer = answer.__sequence__[Math.min(seen, answer.__sequence__.length - 1)];
+}
+if (answer && answer.__pages__) {
+  const page = Number(new URLSearchParams(target.split('?')[1] ?? '').get('page') ?? '1');
+  answer = answer.__pages__[page - 1] ?? [];
+}
+if (answer === 'fail') { process.stderr.write('HTTP 502: Bad Gateway (' + key + ')\\n'); process.exit(1); }
+process.stdout.write(JSON.stringify(answer));
 `,
   );
   writeFileSync(
@@ -318,7 +444,9 @@ function runGate({ routes, yqJson, eventName = 'pull_request', event, env = {} }
         c.flatMap((a, i) => (c[i - 1] === '-f' ? [a.split(/=(.*)/s).slice(0, 2)] : [])),
       ),
     }));
-  return { code, stdout, calls, posts };
+  const judging = posts.filter((p) => p.description.startsWith(JUDGING));
+  const verdicts = posts.filter((p) => !p.description.startsWith(JUDGING));
+  return { code, stdout, calls, posts, judging, verdicts };
 }
 
 function routesFor({
@@ -332,11 +460,23 @@ function routesFor({
     [`repos/${REPO}/pulls/7`]: pull,
     [`repos/${REPO}/pulls/7/reviews`]: reviews,
     [`repos/${REPO}/commits/${pull.head.sha}/check-runs`]: { check_runs: runs },
-    [`repos/${REPO}/pulls/7/commits`]: [commitBy('dependabot[bot]')],
-    [`repos/${REPO}/pulls/7/files`]: files.map((filename) => ({ filename })),
+    [`repos/${REPO}/commits/${pull.head.sha}/pulls`]: [onHead(7, pull.head.sha)],
+    [`repos/${REPO}/pulls/7/commits`]: [commitBy('dependabot[bot]', pull.head.sha)],
+    [`repos/${REPO}/pulls/7/files`]: entries(...files),
     ...(config
-      ? { [`repos/${REPO}/contents/.coderabbit.yaml?ref=${BASE}`]: { content: 'cmV2aWV3czoge30K' } }
+      ? {
+          [`repos/${REPO}/contents/.coderabbit.yaml?ref=${pull.base.sha}`]: {
+            content: 'cmV2aWV3czoge30K',
+          },
+        }
       : {}),
+  };
+}
+
+function pullEvent(action = 'synchronize', head = HEAD) {
+  return {
+    action,
+    pull_request: { number: 7, state: 'open', head: { sha: head, repo: { full_name: REPO } } },
   };
 }
 
@@ -346,38 +486,43 @@ describe('the gate script posts the AI review status', () => {
   it('posts success on the head with the context the ruleset requires', () => {
     const { code, posts } = runGate({ routes: routesFor({ reviews: [review(HEAD)] }) });
     expect(code).toBe(0);
-    expect(posts).toHaveLength(1);
+    expect(posts).toHaveLength(2);
     expect(posts[0]).toMatchObject({
+      path: `repos/${REPO}/statuses/${HEAD}`,
+      state: 'pending',
+      description: `${JUDGING} aaaaaaa`,
+    });
+    expect(posts[1]).toMatchObject({
       path: `repos/${REPO}/statuses/${HEAD}`,
       state: 'success',
       context: CONTEXT,
       target_url: `https://github.com/${REPO}/actions/runs/99`,
     });
-    expect(posts[0].description.length).toBeLessThanOrEqual(140);
+    expect(posts[1].description.length).toBeLessThanOrEqual(140);
   });
 
   it('posts failure saying what to do when nothing counts', () => {
-    const { posts } = runGate({ routes: routesFor(), yqJson: CONFIG_JSON });
-    expect(posts[0]).toMatchObject({ state: 'failure' });
-    expect(posts[0].description).toContain('@coderabbitai review');
+    const { verdicts } = runGate({ routes: routesFor(), yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
+    expect(verdicts[0].description).toContain('@coderabbitai review');
   });
 
   it("passes a PR whose every file is filtered by the BASE commit's config", () => {
-    const { posts, calls } = runGate({
+    const { verdicts, calls } = runGate({
       routes: routesFor({ files: ['pnpm-lock.yaml'] }),
       yqJson: CONFIG_JSON,
     });
-    expect(posts[0]).toMatchObject({ state: 'success' });
+    expect(verdicts[0]).toMatchObject({ state: 'success' });
     expect(
       calls.some((c) => c.includes(`repos/${REPO}/contents/.coderabbit.yaml?ref=${BASE}`)),
     ).toBe(true);
   });
 
   it('filters nothing when the base has no config', () => {
-    const { posts } = runGate({
+    const { verdicts } = runGate({
       routes: routesFor({ files: ['pnpm-lock.yaml'], config: false }),
     });
-    expect(posts[0]).toMatchObject({ state: 'failure' });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
   });
 
   it('reads an API answer bigger than 1 MiB, such as a large PR file list with its patches', () => {
@@ -385,9 +530,9 @@ describe('the gate script posts the AI review status', () => {
     routes[`repos/${REPO}/pulls/7/files`] = [
       { filename: 'pnpm-lock.yaml', patch: 'x'.repeat(2 * 1024 * 1024) },
     ];
-    const { code, posts } = runGate({ routes, yqJson: CONFIG_JSON });
+    const { code, verdicts } = runGate({ routes, yqJson: CONFIG_JSON });
     expect(code).toBe(0);
-    expect(posts[0]).toMatchObject({ state: 'success' });
+    expect(verdicts[0]).toMatchObject({ state: 'success' });
   });
 
   it('still judges the other PRs a check run names when one of them fails, then fails the job', () => {
@@ -399,7 +544,7 @@ describe('the gate script posts the AI review status', () => {
       [`repos/${REPO}/commits/${OLDER}/check-runs`]: { check_runs: [] },
     };
     delete routes[`repos/${REPO}/pulls/7/reviews`];
-    const { code, posts, stdout } = runGate({
+    const { code, verdicts, judging, stdout } = runGate({
       routes,
       eventName: 'check_run',
       event: {
@@ -408,9 +553,13 @@ describe('the gate script posts the AI review status', () => {
       },
     });
     expect(code).toBe(1);
-    expect(posts).toHaveLength(1);
-    expect(posts[0]).toMatchObject({ path: `repos/${REPO}/statuses/${OLDER}`, state: 'success' });
-    expect(stdout).toContain('PR #7');
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]).toMatchObject({
+      path: `repos/${REPO}/statuses/${OLDER}`,
+      state: 'success',
+    });
+    expect(judging.map((p) => p.path)).toContain(`repos/${REPO}/statuses/${HEAD}`);
+    expect(stdout).toContain('PR #7: an API call failed, so its status is left pending');
   });
 
   it('reads commits only for a Dependabot PR', () => {
@@ -419,7 +568,7 @@ describe('the gate script posts the AI review status', () => {
     const dependabot = runGate({
       routes: routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) }),
     });
-    expect(dependabot.posts[0]).toMatchObject({ state: 'success' });
+    expect(dependabot.verdicts[0]).toMatchObject({ state: 'success' });
   });
 
   it('judges the PR a CodeRabbit check run names, giving a real pending when it is created', () => {
@@ -427,12 +576,12 @@ describe('the gate script posts the AI review status', () => {
       ...check({ status: 'in_progress', conclusion: null }),
       started_at: new Date().toISOString(),
     };
-    const { posts } = runGate({
+    const { verdicts } = runGate({
       routes: routesFor({ runs: [running] }),
       eventName: 'check_run',
       event: { action: 'created', check_run: { ...running, pull_requests: [{ number: 7 }] } },
     });
-    expect(posts[0]).toMatchObject({ state: 'pending' });
+    expect(verdicts[0]).toMatchObject({ state: 'pending' });
   });
 
   it('finds the PRs by head commit when a CodeRabbit check run names none', () => {
@@ -443,13 +592,13 @@ describe('the gate script posts the AI review status', () => {
         { number: 8, state: 'closed' },
       ],
     };
-    const { posts } = runGate({
+    const { verdicts } = runGate({
       routes,
       eventName: 'check_run',
       event: { action: 'completed', check_run: { ...check(), head_sha: HEAD, pull_requests: [] } },
     });
-    expect(posts).toHaveLength(1);
-    expect(posts[0]).toMatchObject({ state: 'success' });
+    expect(verdicts).toHaveLength(1);
+    expect(verdicts[0]).toMatchObject({ state: 'success' });
   });
 
   it('stops a dispatch whose number is not written plainly before reading or posting anything', () => {
@@ -464,13 +613,13 @@ describe('the gate script posts the AI review status', () => {
   });
 
   it('judges the PR a dispatch names', () => {
-    const { posts } = runGate({
+    const { verdicts } = runGate({
       routes: routesFor({ reviews: [review(HEAD)] }),
       eventName: 'workflow_dispatch',
       event: {},
       env: { PR_NUMBER: '7' },
     });
-    expect(posts[0]).toMatchObject({ state: 'success' });
+    expect(verdicts[0]).toMatchObject({ state: 'success' });
   });
 
   it('posts nothing for a fork or a closed PR, and says why', () => {
@@ -509,6 +658,194 @@ describe('the gate script posts the AI review status', () => {
     expect(workflow).toContain('name: Set the AI review status');
     expect(workflow).not.toMatch(/^ +name: AI review$/m);
     expect(workflow).toContain('statuses: write');
+    expect(workflow).toContain('types: [opened, edited, synchronize, reopened, ready_for_review]');
     expect(workflow).toContain('types: [created, completed]');
+  });
+});
+
+describe('the gate script guards against shared heads and races', () => {
+  const filtered = () => routesFor({ files: ['pnpm-lock.yaml'] });
+
+  it('puts pending up before any read when the event names the head', () => {
+    const { calls, posts, verdicts } = runGate({
+      routes: routesFor({ reviews: [review(HEAD)] }),
+      event: pullEvent(),
+    });
+    expect(calls[0]).toContain('POST');
+    expect(calls[0]).toContain(`repos/${REPO}/statuses/${HEAD}`);
+    expect(posts.map((p) => p.state)).toEqual(['pending', 'success']);
+    expect(verdicts).toHaveLength(1);
+  });
+
+  it('puts pending up before any read for a CodeRabbit check run that names the PR', () => {
+    const listed = {
+      number: 7,
+      head: { sha: HEAD, repo: { url: `https://api.github.com/repos/${REPO}` } },
+    };
+    const { calls, verdicts } = runGate({
+      routes: routesFor({ runs: [check()] }),
+      eventName: 'check_run',
+      event: { action: 'completed', check_run: { ...check(), pull_requests: [listed] } },
+    });
+    expect(calls[0]).toContain('POST');
+    expect(verdicts[0]).toMatchObject({ state: 'success' });
+  });
+
+  it('posts no pending for a fork', () => {
+    const event = pullEvent();
+    event.pull_request.head.repo.full_name = 'someone/fork';
+    const { posts } = runGate({
+      routes: routesFor({ pull: pr({ headRepo: 'someone/fork' }), reviews: [review(HEAD)] }),
+      event,
+    });
+    expect(posts).toEqual([]);
+  });
+
+  it('leaves pending when an API call fails after pending went up, where an exemption would have been green', () => {
+    const routes = filtered();
+    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = 'fail';
+    const { code, posts, stdout } = runGate({ routes, yqJson: CONFIG_JSON, event: pullEvent() });
+    expect(code).toBe(1);
+    expect(posts.map((p) => p.state)).toEqual(['pending']);
+    expect(stdout).toContain('so its status is left pending');
+  });
+
+  it('refuses the path-filter exemption while another open PR shares the head', () => {
+    const routes = filtered();
+    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [
+      onHead(7),
+      onHead(9),
+      onHead(3, HEAD, 'closed'),
+      onHead(5, OLDER),
+    ];
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
+    expect(verdicts[0].description).toContain('@coderabbitai review');
+    expect(stdout).toContain(
+      'every changed file is filtered out, but open PR(s) [9] share this head',
+    );
+  });
+
+  it('keeps the path-filter exemption when the only other PRs are closed or on another head', () => {
+    const routes = filtered();
+    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [
+      onHead(7),
+      onHead(3, HEAD, 'closed'),
+      onHead(5, OLDER),
+    ];
+    const { verdicts } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'success' });
+  });
+
+  it('withdraws a path-filter exemption when a peer reaches the head while it is judged', () => {
+    const routes = filtered();
+    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = {
+      __sequence__: [[onHead(7)], [onHead(7), onHead(9)]],
+    };
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
+    expect(stdout).toContain('open PR(s) [9] reached head aaaaaaa while it was judged');
+  });
+
+  it('withdraws a Dependabot exemption when a peer reaches the head while it is judged', () => {
+    const routes = routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) });
+    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = {
+      __sequence__: [[onHead(7)], [onHead(7), onHead(9)]],
+    };
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
+    expect(stdout).toContain('the exemption is withdrawn');
+  });
+
+  it('refuses the Dependabot exemption while another open PR shares the head', () => {
+    const routes = routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) });
+    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [onHead(7), onHead(12)];
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
+    expect(stdout).toContain('but open PR(s) [12] share this head commit');
+  });
+
+  it('judges a PR again where it moved to when its head or base moved while it was judged', () => {
+    for (const moved of [pr({ head: OLDER }), pr({ base: NEW_BASE })]) {
+      const routes = {
+        ...routesFor({ pull: moved, reviews: [review(moved.head.sha)] }),
+        ...Object.fromEntries(
+          Object.entries(routesFor({ reviews: [review(moved.head.sha)] })).filter(
+            ([k]) => !k.endsWith('/pulls/7') && !k.endsWith('/reviews'),
+          ),
+        ),
+        [`repos/${REPO}/pulls/7`]: { __sequence__: [pr(), moved, moved, moved] },
+      };
+      const { verdicts, judging, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+      expect(stdout).toContain('moved while it was judged');
+      expect(stdout).toContain('attempt 2 of 3');
+      expect(verdicts).toHaveLength(1);
+      expect(verdicts[0]).toMatchObject({
+        path: `repos/${REPO}/statuses/${moved.head.sha}`,
+        state: 'success',
+      });
+      expect(judging.map((p) => p.path)).toContain(`repos/${REPO}/statuses/${HEAD}`);
+    }
+  });
+
+  it('leaves a PR that keeps moving at pending and says how to judge it again', () => {
+    const routes = {
+      ...routesFor({ pull: pr({ head: OLDER }) }),
+      ...routesFor(),
+      [`repos/${REPO}/pulls/7`]: {
+        __sequence__: [
+          pr(),
+          pr({ head: OLDER }),
+          pr({ head: OLDER }),
+          pr(),
+          pr(),
+          pr({ head: OLDER }),
+        ],
+      },
+    };
+    const { code, verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(code).toBe(0);
+    expect(verdicts).toEqual([]);
+    expect(stdout).toContain('PR #7 kept moving for 3 attempts, so its head stays pending');
+    expect(stdout).toContain('gh workflow run ai-review.yml -f pr=7');
+  });
+
+  it('judges again the open PR still on a head that a stale event marked pending', () => {
+    const peer = pr({ number: 12 });
+    const routes = {
+      ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
+      [`repos/${REPO}/commits/${HEAD}/pulls`]: [onHead(12)],
+      [`repos/${REPO}/pulls/12`]: peer,
+      [`repos/${REPO}/pulls/12/reviews`]: [review(HEAD)],
+      [`repos/${REPO}/commits/${HEAD}/check-runs`]: { check_runs: [] },
+    };
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON, event: pullEvent() });
+    expect(stdout).toContain('open PR(s) [12] on aaaaaaa are judged again');
+    expect(verdicts.map((p) => [p.path, p.state])).toEqual([
+      [`repos/${REPO}/statuses/${OLDER}`, 'success'],
+      [`repos/${REPO}/statuses/${HEAD}`, 'success'],
+    ]);
+  });
+
+  it('finds a full review after more than a thousand others', () => {
+    const chat = Array.from({ length: 100 }, () => review(OLDER));
+    const routes = routesFor();
+    routes[`repos/${REPO}/pulls/7/reviews`] = {
+      __pages__: [...Array.from({ length: 11 }, () => chat), [review(HEAD)]],
+    };
+    const { verdicts, calls } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'success' });
+    expect(calls.filter((c) => c.some((a) => a.includes('/reviews?')))).toHaveLength(12);
+  });
+
+  it('judges an edited PR against its current base', () => {
+    const { calls } = runGate({
+      routes: routesFor({ pull: pr({ base: NEW_BASE }) }),
+      yqJson: CONFIG_JSON,
+      event: pullEvent('edited'),
+    });
+    expect(
+      calls.some((c) => c.includes(`repos/${REPO}/contents/.coderabbit.yaml?ref=${NEW_BASE}`)),
+    ).toBe(true);
   });
 });
