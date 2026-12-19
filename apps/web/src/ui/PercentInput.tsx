@@ -83,7 +83,7 @@ export function PercentInput({
     pending.current = setTimeout(() => {
       pending.current = null;
       console.info('dewidebug percent input settled while typing', { testId, applied: typed });
-      setDraft((d) => d && { ...d, base: typed, pending: false });
+      setDraft(null);
       onChange(typed);
     }, PERCENT_INPUT_SETTLE_MS);
   };
