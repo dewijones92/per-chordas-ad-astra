@@ -166,6 +166,22 @@ describe('PercentInput', () => {
     expect(input().value).toBe('90.5');
   });
 
+  it('does not resurrect a settled typed number when the speed moves away and back near it', () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Harness onChange={onChange} start={0.8} min={0.05} max={2} outside={0.905} />,
+    );
+
+    type('90');
+    pause();
+    fireEvent.click(screen.getByTestId('outside'));
+    expect(input().value).toBe('90.5');
+    rerender(<Harness onChange={onChange} start={0.8} min={0.05} max={2} outside={0.901} />);
+    fireEvent.click(screen.getByTestId('outside'));
+
+    expect(input().value).toBe('90.1');
+  });
+
   it('keeps a number still being typed when the speed changes elsewhere, then applies it', () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} start={0.8} min={0.05} max={2} outside={0.805} />);

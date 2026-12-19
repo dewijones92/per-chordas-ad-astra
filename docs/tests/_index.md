@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-18
+updated: 2026-12-19
 ---
 
 # Tests
@@ -1447,7 +1447,9 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
   Escape keep the last value; the arrow keys step from the number on screen (red before 17 Dec 2026: only Enter or
   leaving applied, and an arrow stepped from the last applied value); after a typed number has applied, a change from
   elsewhere shows in the box while it still has the cursor, and leaving the box then applies nothing; a number still
-  being typed survives a change from elsewhere and applies (red before 18 Dec 2026: the box kept the typed number).
+  being typed survives a change from elsewhere and applies (red before 18 Dec 2026: the box kept the typed number);
+  a settled typed number does not come back when the value moves away and back near it (red before 19 Dec 2026: it
+  showed the typed 90 again at 90.1%).
 - `apps/server/test/data-repo.test.ts` ('setlist membership one at a time'), `http.test.ts`, `apps/web/test/client.test.ts`,
   `static-backend.test.ts`, `setlist-membership.test.tsx`, `e2e/piece-saves.spec.ts` (`docs/features/library.md`, ADR
   0041): adding a piece to a setlist appends it and keeps what another device added, removing takes only that piece,
