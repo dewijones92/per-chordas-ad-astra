@@ -10,12 +10,14 @@ function Harness({
   min = 0.005,
   max = 0.2,
   outside = start,
+  step = 0.005,
 }: {
   onChange: (value: number) => void;
   start: number;
   min?: number;
   max?: number;
   outside?: number;
+  step?: number | 'any';
 }) {
   const [value, setValue] = useState(start);
   return (
@@ -24,7 +26,7 @@ function Harness({
         value={value}
         min={min}
         max={max}
-        step={0.005}
+        step={step}
         label="box"
         testId="box"
         onChange={(next) => {
@@ -193,6 +195,23 @@ describe('PercentInput', () => {
 
     expect(onChange.mock.calls).toEqual([[0.9]]);
     expect(input().value).toBe('90');
+  });
+
+  it('takes any typed step when the step is any, and shows it as typed', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} start={0.005} min={0.00001} step="any" />);
+
+    type('0.25');
+    pause();
+
+    expect(onChange.mock.calls).toEqual([[0.0025]]);
+    expect(input().value).toBe('0.25');
+
+    type('0.05');
+    pause();
+
+    expect(onChange.mock.calls).toEqual([[0.0025], [0.0005]]);
+    expect(input().value).toBe('0.05');
   });
 
   it('steps from the number on screen with the arrow keys', () => {

@@ -1,4 +1,4 @@
-import { speedPercent } from '@pcaa/shared';
+import { speedPercent, speedPercentExact } from '@pcaa/shared';
 import { useEffect, useRef, useState } from 'react';
 import { units } from '../strings.ts';
 import { PERCENT_INPUT_SETTLE_MS } from './percent-input-settle.ts';
@@ -16,18 +16,21 @@ export function PercentInput({
   value: number;
   min: number;
   max: number;
-  step: number;
+  step: number | 'any';
   label: string;
   testId: string;
   disabled?: boolean;
   onChange: (value: number) => void;
 }) {
   const [draft, setDraft] = useState<{ text: string; base: number; pending: boolean } | null>(null);
+  const stepSize = step === 'any' ? null : step;
   const live =
-    draft !== null && (draft.pending || Math.abs(value - draft.base) <= step / 2 + 1e-9)
+    draft !== null && (draft.pending || Math.abs(value - draft.base) <= (stepSize ?? 0) / 2 + 1e-9)
       ? draft
       : null;
   const text = live?.text ?? null;
+  const display = (shown: number): string =>
+    stepSize === null ? String(speedPercentExact(shown)) : String(speedPercent(shown));
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -94,8 +97,8 @@ export function PercentInput({
         type="number"
         min={min * 100}
         max={max * 100}
-        step={step * 100}
-        value={text ?? String(speedPercent(value))}
+        step={stepSize === null ? 'any' : stepSize * 100}
+        value={text ?? display(value)}
         aria-label={label}
         data-testid={testId}
         disabled={disabled}
@@ -117,10 +120,12 @@ export function PercentInput({
             setDraft(null);
           } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
-            const shown = (text === null ? null : parse(text)) ?? value;
+            const current = (text === null ? null : parse(text)) ?? value;
+            const places = (text ?? display(value)).split('.')[1]?.length ?? 0;
+            const by = stepSize ?? 10 ** -(places + 2);
             cancelPending();
             setDraft(null);
-            apply(shown + (e.key === 'ArrowUp' ? step : -step));
+            apply(current + (e.key === 'ArrowUp' ? by : -by));
           }
         }}
       />

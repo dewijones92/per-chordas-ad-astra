@@ -68,6 +68,14 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.safeParse({ ...older, rampMode: 'points' }).success).toBe(false);
   });
 
+  it('keeps a speed-up step under half a percent, down to a thousandth of a percent', () => {
+    for (const rampStep of [0.001, 0.0025, 0.0005, 0.0175, 0.00001]) {
+      expect(PlayAlongPrefs.parse({ ...older, rampStep }).rampStep).toBe(rampStep);
+    }
+    expect(PlayAlongPrefs.safeParse({ ...older, rampStep: 0 }).success).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, rampStep: -0.001 }).success).toBe(false);
+  });
+
   it('read from before the clean-pass gate as off, 90%, one in a row and hold, and keep what was chosen', () => {
     expect(PlayAlongPrefs.parse(older)).toMatchObject({
       cleanGate: false,

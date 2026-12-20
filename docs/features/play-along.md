@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Play-along
@@ -220,7 +220,7 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   the drag, and letting go turns the loop on. Click a bar on either to jump to it, Shift+click on the strip to
   stretch the loop (to whole bars). The keyboard starts to
   the right of the bar edge, so the lowest notes can still be clicked for fingering; dragging the notes themselves
-  still scrolls. **Speed up each loop** plays each pass faster than the one before by a chosen step (0.5–20, 5 to start with),
+  still scrolls. **Speed up each loop** plays each pass faster than the one before by a chosen step (0.001–20, 5 to start with),
   until a chosen speed (100% to start with), both typed in beside the switch, with a live next-pass speed hint (`→ 10.1%`) right next to them. Once the speed has reached the target the hint gives
   way to `✅ At your target: 100%` in the same place (8 Dec 2026, `playalong-ramp-done`; it names the target, and like
   the hint it is replaced by the clean-pass verdict and hidden while shuffling). The transport logs
@@ -228,7 +228,10 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   A toggle beside the step picks how the step is added (Dewi, 4 Dec 2026: "60% → 61% → 62% rather than 60% → 63% → 66.15%"):
   **✖️ % of current** (the default, and what everyone had before) plays each pass that percent faster than the last, exactly (the speed box rounds it to a tenth), so 60% with a step of 5 goes 63% then 66.15%;
   **➕ points** adds the same number of percentage points every pass, so 60% with a step of 1 goes 61% then 62%.
-  Both stop at the target and never slow a pass down; the hint, the hover text and the speed the loop plays all follow the choice,
+  The step can be any typed number from 0.001: 0.25 counts as 0.25 (20 Dec 2026: Dewi asked for a step under 0.5 and three
+  things each forced half a percent — the preferences' minimum, the shared % box's step and a rounding call where the box
+  applies — so the box now takes any step, shows it as typed, and the hint shows the exact next speed: 46.5% with a 0.25
+  ➕ points step reads `→ 46.75%`). Both stop at the target and never slow a pass down; the hint, the hover text and the speed the loop plays all follow the choice,
   which is remembered per file with the step and stop (`rampMode` in the play-along preferences; older preferences read as % of current). Until 10 Nov 2026 it added the step as
   points on the speed dial, so "1%" at 15% speed played about 7% faster; Dewi read it as "1% faster", and it now
   means that; the change happens exactly at the loop point, so no note is cut. The next pass's speed is decided about 0.15 s before the loop point; a pause, seek, transpose, parts change or new loop in that moment cancels it and the speed goes back to the pass that was ending, so the next Play steps once, not twice (8 Dec 2026: the speed box showed the old speed while the music went on at the new one, and the following pass stepped again). A speed you type or drag in that moment wins. **🔁 Loop** switches the loop off

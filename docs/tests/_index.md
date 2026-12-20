@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-19
+updated: 2026-12-20
 ---
 
 # Tests
@@ -696,6 +696,7 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - speed up each loop goes 50% → 52.5% → 55.1% (each pass 5% faster than the last)
 - speed reaches 5%, moves half a percent by − / + and `[` / `]`, takes a typed 50, and a 5% speed-up stops at its 55% target, the speed box showing 52.5% while it still has the cursor from a 50 typed during play (red before 18 Dec 2026: it stayed on 50), the hint `→ 52.5%` gives way to `✅ At your target: 55%` (`playalong-ramp-done`, with its hover text) and both are remembered after a reload
 - the ➕ points toggle beside the step (✖️ % of current is the default) adds fixed points instead, 50% → 51% → 52% with the hint `→ 51%` and then `✅ At your target: 52%`, and the choice is remembered after a reload
+- a speed-up step under half a percent is taken as typed: 0.25 at 46.5% in ➕ points mode reads the hint `→ 46.75%`, the box keeps showing 0.25, and still does after a reload (red first: the preferences' minimum, the shared % box's step and a rounding call each forced 0.5)
 - a speed-up step typed while a 1% ➕ points speed-up is playing counts with no Enter and the box still focused: the hint
   reads the current speed + 0.5 and the speed reaches a half percent (red before 17 Dec 2026: the box showed 0.5 and
   the hint `→ 55%`, still stepping by 1%)
