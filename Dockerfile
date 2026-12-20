@@ -9,7 +9,11 @@ COPY packages/shared/package.json packages/shared/
 COPY packages/fixtures/package.json packages/fixtures/
 RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store pnpm install --frozen-lockfile
 COPY . .
-RUN pnpm --filter @pcaa/server --filter @pcaa/web build
+ARG APP_VERSION=dev
+ARG COMMIT_SHA=
+ARG BUILD_DATE=
+RUN VITE_COMMIT_SHA="${COMMIT_SHA:-${APP_VERSION##*+}}" VITE_BUILD_DATE="${BUILD_DATE}" \
+    pnpm --filter @pcaa/server --filter @pcaa/web build
 
 FROM node:24-alpine AS runtime
 RUN apk add --no-cache git openssh-client tini
