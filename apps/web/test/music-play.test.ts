@@ -747,6 +747,7 @@ describe('notation follow-along', () => {
   });
 
   it('computes the next-pass hint in fixed mode as the speed plus the step', () => {
+    expect(rampNextPercent(0.465, { step: 0.0025, target: 0.5, mode: 'fixed' })).toBe(46.75);
     expect(rampNextPercent(0.6, { step: 0.01, target: 1, mode: 'fixed' })).toBe(61);
     expect(rampNextPercent(0.5, { step: 0.05, target: 0.52, mode: 'fixed' })).toBe(52);
     expect(rampNextPercent(0.52, { step: 0.05, target: 0.52, mode: 'fixed' })).toBeNull();

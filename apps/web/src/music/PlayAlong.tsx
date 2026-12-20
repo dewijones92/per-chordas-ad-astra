@@ -34,6 +34,7 @@ import {
   SHUFFLE_MIN_PASSES,
   SOLE_USER,
   speedPercent,
+  speedPercentExact,
   stepSpeed,
   stepLookAhead,
   withBest,
@@ -2697,7 +2698,7 @@ export function PlayAlong({
             shuffling
               ? tips.playAlong.shuffleHoldsRamp
               : tips.playAlong.ramp(
-                  speedPercent(prefs.rampStep),
+                  speedPercentExact(prefs.rampStep),
                   speedPercent(prefs.rampTarget),
                   prefs.rampMode,
                 )
@@ -2725,11 +2726,11 @@ export function PlayAlong({
                   value={prefs.rampStep}
                   min={RAMP_MIN_STEP}
                   max={RAMP_MAX_STEP}
-                  step={PLAY_ALONG_SPEED_STEP}
+                  step="any"
                   label={tips.playAlong.rampStep[prefs.rampMode]}
                   testId="playalong-ramp-step"
                   onChange={(rampStep) => {
-                    updatePrefs((p) => ({ ...p, rampStep: roundSpeed(rampStep) }));
+                    updatePrefs((p) => ({ ...p, rampStep }));
                   }}
                 />
               </span>

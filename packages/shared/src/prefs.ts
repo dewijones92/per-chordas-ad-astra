@@ -121,7 +121,7 @@ export const PLAY_ALONG_MAX_SPEED = 2;
 export const PLAY_ALONG_SPEED_STEP = 0.005;
 export const RAMP_STEP = 0.05;
 export const RAMP_TARGET = 1;
-export const RAMP_MIN_STEP = 0.005;
+export const RAMP_MIN_STEP = 0.00001;
 export const RAMP_MAX_STEP = 0.2;
 export const RAMP_MODES = ['relative', 'fixed'] as const;
 export const RampMode = z.enum(RAMP_MODES);
@@ -187,6 +187,10 @@ export function stepSpeed(speed: number, direction: 1 | -1): number {
 
 export function speedPercent(speed: number): number {
   return Math.round(speed * 1000) / 10;
+}
+
+export function speedPercentExact(speed: number): number {
+  return Math.round(speed * 100_000_000) / 1_000_000;
 }
 
 export const PLAY_MODES = ['off', 'wait', 'rhythm', 'selfcheck'] as const;

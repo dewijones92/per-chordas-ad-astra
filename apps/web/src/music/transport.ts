@@ -1,7 +1,7 @@
 import {
   PLAY_ALONG_MAX_SPEED,
   PLAY_ALONG_MIN_SPEED,
-  speedPercent,
+  speedPercentExact,
   type RampMode,
 } from '@pcaa/shared';
 export interface Timed {
@@ -84,7 +84,7 @@ export function rampNextPercent(speed: number, ramp: Ramp): number | null {
   if (rampAtTarget(speed, ramp)) return null;
   const next = nextPassSpeed(speed, ramp);
   if (next <= speed + 1e-9) return null;
-  return speedPercent(next);
+  return speedPercentExact(next);
 }
 export function clampSpeed(speed: number): number {
   return Math.min(PLAY_ALONG_MAX_SPEED, Math.max(PLAY_ALONG_MIN_SPEED, speed));
