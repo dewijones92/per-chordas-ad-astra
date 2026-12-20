@@ -548,6 +548,9 @@ export const strings = {
     savedOnPi: '🥧 Saved on Pi',
     placeNotSynced: '📍 Place not synced',
   },
+  build: {
+    dev: '🛠️ Local build',
+  },
   noteValues: {
     auto: '✨ Auto',
   },
@@ -1087,6 +1090,12 @@ export const tips = {
       `Committing to GitHub shortly (${String(pending)} change(s) pending).`,
     placeNotSynced: (why: string) =>
       `Your place (where you were, your zoom and your looper) is kept in this browser but could not be sent to the server, so another device will not see it yet: ${why}. It is sent again with the next change.`,
+  },
+  build: {
+    version: (sha: string, date: string) =>
+      date === ''
+        ? `Build ${sha}. Each letter of its short hash is coloured by a fixed palette, so a photo of this badge names the build.`
+        : `Build ${sha}, built ${date}. Each letter of its short hash is coloured by a fixed palette, so a photo of this badge names the build.`,
   },
   stamps: {
     '1': 'Finger 1',
