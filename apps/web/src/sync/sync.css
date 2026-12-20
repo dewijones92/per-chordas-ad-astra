@@ -71,7 +71,7 @@
   display: inline-flex;
   align-items: center;
   flex: none;
-  gap: 2px;
+  gap: 0;
 }
 
 .build-chip {

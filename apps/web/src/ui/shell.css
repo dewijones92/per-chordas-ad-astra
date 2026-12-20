@@ -7,7 +7,7 @@
 .topbar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 8px 12px;
   border-bottom: 2px solid var(--ink);
   background: var(--bg);
