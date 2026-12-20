@@ -1291,6 +1291,11 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - Status pill errors per kind of save (`apps/web/test/saves-per-label.test.ts`, `sync.test.ts` 'saves tracker'): a failed
   'practice log' save must still be reported after a 'metronome' save succeeds (red before the fix: any success cleared
   the error); with two failures outstanding the newest is shown and each clears only on its own label's success.
+- Build badge (`apps/web/test/build-info.test.ts`, `build-badge.test.tsx`) (`docs/features/sync.md`, ADR 0053): the
+  palette covers exactly the sixteen hex characters, each with its own background and only ever a black or white
+  character on it; a sha is accepted only as 7–40 hex characters and shortened to seven; with no sha injected the
+  badge reads `🛠️ Local build`, and with one it renders seven chips in order, each in its palette colour, with the
+  full sha in the tooltip.
 
 - PDF hard spots (`packages/shared/test/hard-spots.test.ts`, `apps/server/test/data-repo.test.ts` 'DataRepo hard spots',
   `http.test.ts`, `apps/web/test/hard-spots.test.ts`, `practise-today.test.ts`, `static-backend.test.ts`,
