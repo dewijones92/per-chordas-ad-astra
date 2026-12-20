@@ -14,12 +14,13 @@ describe('BuildBadge', () => {
   });
 
   it('renders each hash character as a chip in its palette colour', async () => {
-    vi.stubEnv('VITE_COMMIT_SHA', `afc7810${'0'.repeat(33)}`);
+    const injectedSha = `afc7810${'0'.repeat(33)}`;
+    vi.stubEnv('VITE_COMMIT_SHA', injectedSha);
     vi.resetModules();
     const { BuildBadge } = await import('../src/sync/BuildBadge.tsx');
     render(<BuildBadge />);
     const badge = screen.getByTestId('build-badge');
-    expect(badge.getAttribute('title')).toContain('afc7810');
+    expect(badge.getAttribute('title')).toContain(injectedSha);
     const chips = badge.querySelectorAll('.build-chip');
     expect(chips).toHaveLength(7);
     expect([...chips].map((chip) => chip.textContent)).toEqual(['a', 'f', 'c', '7', '8', '1', '0']);
