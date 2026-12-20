@@ -255,7 +255,7 @@ test('speed up each loop can add fixed points instead of a share of the current 
 test('speed up each loop takes a step under half a percent as typed, and remembers it', async ({
   page,
 }) => {
-  await createPiece(page, 'Fine Ramp', { pdf: false });
+  const id = await createPiece(page, 'Fine Ramp', { pdf: false });
   await page.getByTestId('upload-music').setInputFiles(waltzMscz());
   await expect(page.getByTestId('playalong-canvas')).toBeVisible();
   const speed = page.getByTestId('playalong-speed');
@@ -279,6 +279,13 @@ test('speed up each loop takes a step under half a percent as typed, and remembe
   await page.getByTestId('playalong-ramp-target').fill('50');
   await page.getByTestId('playalong-ramp-target').press('Enter');
   await expect(page.getByTestId('playalong-ramp-next')).toHaveText(units.nextPass(46.75));
+
+  await expect
+    .poll(async () => (await heldPlayAlong(page, id))?.rampStep, {
+      timeout: 15_000,
+      message: 'waiting for the server to hold the fine ramp step',
+    })
+    .toBe(0.0025);
 
   await page.reload();
   await expect(page.getByTestId('playalong-ramp-step')).toHaveValue('0.25');
@@ -1219,12 +1226,25 @@ async function saveOneBarBit(page: Page, index: number, name: string): Promise<v
 async function heldPlayAlong(
   page: Page,
   pieceId: string,
-): Promise<{ shufflePasses?: number; grow?: boolean; ramp?: boolean; compact?: boolean } | null> {
+): Promise<{
+  shufflePasses?: number;
+  grow?: boolean;
+  ramp?: boolean;
+  compact?: boolean;
+  rampStep?: number;
+} | null> {
   const res = await page.request.get('/api/resume');
   const state = (await res.json()) as {
     playAlong?: Record<
       string,
-      { shufflePasses?: number; grow?: boolean; ramp?: boolean; compact?: boolean } | undefined
+      | {
+          shufflePasses?: number;
+          grow?: boolean;
+          ramp?: boolean;
+          compact?: boolean;
+          rampStep?: number;
+        }
+      | undefined
     >;
   };
   return state.playAlong?.[`${pieceId}/fixture-waltz.mscz`] ?? null;

@@ -746,6 +746,11 @@ describe('notation follow-along', () => {
     expect(rampNextPercent(0.8, { step: 0.05, target: 0.55, mode: 'relative' })).toBeNull();
   });
 
+  it('still advances on the smallest relative step the box now takes', () => {
+    expect(nextPassSpeed(0.465, { step: 0.00001, target: 0.5, mode: 'relative' })).toBe(0.4650047);
+    expect(rampNextPercent(0.465, { step: 0.00001, target: 0.5, mode: 'relative' })).toBe(46.50047);
+  });
+
   it('computes the next-pass hint in fixed mode as the speed plus the step', () => {
     expect(rampNextPercent(0.465, { step: 0.0025, target: 0.5, mode: 'fixed' })).toBe(46.75);
     expect(rampNextPercent(0.6, { step: 0.01, target: 1, mode: 'fixed' })).toBe(61);

@@ -87,7 +87,7 @@ export function PercentInput({
       pending.current = null;
       console.info('dewidebug percent input settled while typing', { testId, applied: typed });
       setDraft(null);
-      onChange(typed);
+      apply(typed);
     }, PERCENT_INPUT_SETTLE_MS);
   };
   return (
@@ -121,8 +121,7 @@ export function PercentInput({
           } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault();
             const current = (text === null ? null : parse(text)) ?? value;
-            const places = (text ?? display(value)).split('.')[1]?.length ?? 0;
-            const by = stepSize ?? 10 ** -(places + 2);
+            const by = stepSize ?? 10 ** -4;
             cancelPending();
             setDraft(null);
             apply(current + (e.key === 'ArrowUp' ? by : -by));

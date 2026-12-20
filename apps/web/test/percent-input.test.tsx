@@ -212,6 +212,42 @@ describe('PercentInput', () => {
 
     expect(onChange.mock.calls).toEqual([[0.0025], [0.0005]]);
     expect(input().value).toBe('0.05');
+
+    type('0.1234567');
+    pause();
+
+    expect(onChange.mock.calls).toEqual([[0.0025], [0.0005], [0.001234567]]);
+    expect(input().value).toBe('0.1234567');
+  });
+
+  it('clamps a settled number to the range, like Enter and blur do', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} start={0.05} />);
+
+    type('20.00000001');
+    pause();
+
+    expect(onChange.mock.calls).toEqual([[0.2]]);
+    expect(input().value).toBe('20');
+
+    type('0.4999999999');
+    pause();
+
+    expect(onChange.mock.calls).toEqual([[0.2], [0.005]]);
+    expect(input().value).toBe('0.5');
+  });
+
+  it('steps by a fixed hundredth of a point with the arrow keys when the step is any', () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} start={0.0499} min={0.00001} step="any" />);
+
+    expect(input().value).toBe('4.99');
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    expect(onChange.mock.calls).toEqual([[0.05]]);
+    expect(input().value).toBe('5');
+    fireEvent.keyDown(input(), { key: 'ArrowUp' });
+    expect(onChange.mock.calls).toEqual([[0.05], [0.050100000000000006]]);
+    expect(input().value).toBe('5.01');
   });
 
   it('steps from the number on screen with the arrow keys', () => {

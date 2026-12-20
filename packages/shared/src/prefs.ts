@@ -190,7 +190,7 @@ export function speedPercent(speed: number): number {
 }
 
 export function speedPercentExact(speed: number): number {
-  return Math.round(speed * 100_000_000) / 1_000_000;
+  return Math.round(speed * 1_000_000_000_000) / 10_000_000_000;
 }
 
 export const PLAY_MODES = ['off', 'wait', 'rhythm', 'selfcheck'] as const;
