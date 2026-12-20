@@ -21,6 +21,7 @@ import {
   shouldResumeTo,
 } from './resume/resume.ts';
 import { staticStorage } from './storage/static-backend.ts';
+import { BuildBadge } from './sync/BuildBadge.tsx';
 import { SyncPill } from './sync/SyncPill.tsx';
 import { ToolsPage } from './ui/ToolsPage.tsx';
 import './ui/shell.css';
@@ -154,6 +155,7 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
             <KeysHelp />
             <MiniMetronome />
             <SyncPill />
+            <BuildBadge />
           </header>
           <main className="content" key={storageVersion}>
             {!ready && <p className="muted boot">{strings.nav.finding}</p>}
