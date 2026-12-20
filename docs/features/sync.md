@@ -1,7 +1,7 @@
 ---
 title: GitHub sync, Google Drive storage and the status pill
 status: shipped
-updated: 2026-12-17
+updated: 2026-12-20
 ---
 
 # Sync
@@ -61,6 +61,16 @@ The pill in the header:
 | Not committed                  | on the Pi's disk but git could not commit (a stale lock, or conflicting edits left by a rebase); retried with backoff, error in the tooltip |
 | Not saved / Server unreachable | the browser could not reach the server; the change is not safe                                                                              |
 | Place not synced               | your place is kept in this browser but could not be sent to the server (reason in the tooltip); sent again with the next change             |
+
+**Beside the pill, the header names the build** (20 Dec 2026, [ADR 0053](../adr/0053-build-hash-colour-coded-in-the-header.md)).
+The deployed build's short commit hash (7 characters) sits next to the pill as one chip per character, each
+character on its own fixed colour from the `HASH_COLOURS` palette in `apps/web/src/sync/build-info.ts`, the
+character itself in black or white on top. Dewi shows the app by photographing the screen, and the colours name
+the build even when the tiny letters blur: read the seven colours against ADR 0053's table and the short hash
+gives the commit. The full sha and build date are in the badge's tooltip. The sha is injected at build time:
+the Vite config takes it from the git checkout it is building (every CI and local build), and the Pi's Docker
+image, which has no `.git`, takes it from the `APP_VERSION` build arg CI already passes. A build with neither
+shows `🛠️ Local build` instead.
 
 **A resume push that fails is no longer silent** (11 Dec 2026). The place the app remembers (where you were, zoom, the
 looper and the timer, ADR 0010) is pushed to the server in the background, and a failure there was only a console line.

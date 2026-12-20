@@ -49,12 +49,17 @@ out from the colours in the photo even when the letters themselves are unreadabl
    | e    | Grey    | #808080 | #000000 |
    | f    | Pink    | #fabed4 | #000000 |
 
-3. **The hash is injected at build time, never fetched.** CI passes `github.sha` as `VITE_COMMIT_SHA`
-   (and the head commit's timestamp as `VITE_BUILD_DATE`) to the GitHub Pages build, and as the
-   `COMMIT_SHA` / `BUILD_DATE` build args to the Docker image, whose build stage exposes them to Vite
-   the same way. A build with no sha injected (a local `pnpm dev`) shows `🛠️ Local build` instead of
-   chips. A value that is not a 7–40 character hex string is ignored, so a misconfigured build falls
-   back to the local-build label rather than printing nonsense.
+3. **The hash is injected at build time, never fetched.** `apps/web/vite.config.ts` fills
+   `VITE_COMMIT_SHA` (and `VITE_BUILD_DATE`, the commit's date) from the git checkout it is building —
+   every CI build and local build runs in one — unless the environment already sets them. The Docker
+   image has no `.git` (`.dockerignore` leaves it out), so its build stage takes the sha from the
+   `APP_VERSION` build arg CI already passes (`0.1.<run>+<full sha>`), or from an explicit
+   `COMMIT_SHA` arg when one is given. A build with neither (a container built by hand with no arg)
+   shows `🛠️ Local build` instead of chips. A value that is not a 7–40 character hex string is
+   ignored, so a misconfigured build falls back to the local-build label rather than printing
+   nonsense. No workflow file changes were needed: the GitHub App used by Muse has no Workflows
+   permission, so the injection deliberately lives in the Vite config and the Dockerfile, which it
+   can change.
 4. **No legend in the UI.** The mapping lives in `HASH_COLOURS` and in this ADR; a legend beside the
    badge would clutter the header for a reader who is almost always Muse, reading the photo against
    this table.
