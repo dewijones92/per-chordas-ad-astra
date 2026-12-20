@@ -57,7 +57,7 @@ export interface PassAhead {
 }
 
 export const START_LEAD_SECONDS = 0.06;
-const PASS_SPEED_GRAIN = 100_000;
+const PASS_SPEED_GRAIN = 10_000_000;
 const SAME_LOOP_EPSILON = 1e-9;
 const MAX_PENDING_WRAPS = 16;
 
