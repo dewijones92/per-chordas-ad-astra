@@ -1,14 +1,14 @@
 ---
 title: Metronome
 status: shipped
-updated: 2026-12-12
+updated: 2026-12-20
 ---
 
 # Metronome
 
-- 20–400 bpm, 1–12 beats, subdivisions (♩ ♫ triplets ♬), accent on beat 1, tap tempo (averages the last
+- 20–400 bpm, 1–12 beats, subdivisions (♩ ♫ triplets ♬ 32), accent on beat 1, tap tempo (averages the last
   4 intervals, resets after 2 s).
-- **🔊 Click / 🥁 Drums.** The Sound choice swaps the click for a synthesised drum beat; the ♩ ♫ 3 ♬ buttons keep
+- **🔊 Click / 🥁 Drums.** The Sound choice swaps the click for a synthesised drum beat; the ♩ ♫ 3 ♬ 32 buttons keep
   working for both (with drums they set how busy the hi-hat is). Six grooves ([ADR 0022](../adr/0022-drum-beats.md)):
   🎸 Rock/pop, 🌙 Ballad, 💃 Waltz (3), 🌊 6/8 (six eighth-note beats), 🎷 Swing/shuffle (swung ride at eighths,
   shuffled at triplets) and 🌴 Bossa nova. Picking a groove sets the beats per bar to its own meter; changing the

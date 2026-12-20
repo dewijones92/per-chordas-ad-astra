@@ -41,8 +41,8 @@ export interface PerfClick {
   beatSeconds: number;
 }
 
-const SIMPLE_GRID = [0, 3, 4, 6, 8, 9] as const;
-const COMPOUND_GRID = [0, 2, 4, 6, 8, 10] as const;
+const SIMPLE_GRID = [0, 1.5, 3, 4, 4.5, 6, 7.5, 8, 9, 10.5] as const;
+const COMPOUND_GRID = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] as const;
 
 export interface Performance {
   title: string;

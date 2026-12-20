@@ -131,7 +131,7 @@ eslint; these tests are its check. The script runs end to end against a fake `gh
 ### `apps/web/test/drums.test.ts`
 
 - every groove at every subdivision bar by bar (kick, snare, side stick, hat, ride, swing and shuffle placement), accent, picking a groove sets the beats and a longer or shorter bar cycles the groove, swung rides exact an hour in, the trainer with drums, settings written before drums parse with defaults (and a bad groove falls back), the play-along's groove per meter and 6/8 in eighths, the side-stick count-in, and every drum voice schedules a source that starts and stops (fake audio context)
-- the play-along plays the same groove at every hits-per-beat level: the rock kick on the and of 3 and 6/8's last-eighth open hat at one a beat, only hats added as the level goes up (1–4 a beat in four; 1, 3 or 6 a dotted beat in 6/8, plus its open hat), clicks only between the beats above one a beat, Auto adds hits as the speed drops so no gap passes 0.6 s, a hit between the beats lands later at a slower speed (all three timing checks red with the offset ignored), and a stored Half-beats reads as eighths
+- the play-along plays the same groove at every hits-per-beat level: the rock kick on the and of 3 and 6/8's last-eighth open hat at one a beat, only hats added as the level goes up (1–4 a beat in four, 8 thirty-seconds too; 1, 3 or 6 a dotted beat in 6/8, 12 thirty-seconds too, plus its open hat), clicks only between the beats above one a beat, Auto adds hits as the speed drops so no gap passes 0.6 s, a hit between the beats lands later at a slower speed (all three timing checks red with the offset ignored), and a stored Half-beats reads as eighths
 
 ### `apps/web/test/wait-for-me.test.ts`
 

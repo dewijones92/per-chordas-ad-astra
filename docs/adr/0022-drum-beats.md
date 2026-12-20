@@ -2,7 +2,7 @@
 title: Drum beats instead of the click, in the metronome and the play-along
 status: accepted
 date: 2026-11-04
-updated: 2026-11-07
+updated: 2026-12-20
 ---
 
 # 0022 · Drum beats instead of the click, in the metronome and the play-along
@@ -84,3 +84,13 @@ how it related to the piece: it does not; the play-along's groove comes from the
 A pickup bar used to take its groove from its own length, so Gran Vals's one-beat pickup played a Rock/pop downbeat
 and the new groove name said 🎸 Rock/pop until bar 2 (seen on the Pi, 7 Nov 2026). A first bar shorter than the
 next is now counted as that bar's last beats: the pickup is beat 3 of the waltz, unaccented (red first).
+
+## Update, 20 Dec 2026: thirty-second notes
+
+Dewi: "Per Beat drum click whatever thing is maximum 16th notes. Can we do maximum 32 instead — add a 32
+option." `Subdivision` gains 8, so the shared note buttons (metronome panel and 🎶 Per beat alike) offer **32**
+thirty-seconds: eight a simple beat, twelve a dotted beat. The performance's click grid gains the extra places
+(the odd thirty-seconds sit half a twelfth into a simple beat; a dotted beat is laid out whole twelfths), and in
+6/8 the drums take each eighth in four. ✨ Auto still tops out at ♬: its job is filling silence at slow speeds,
+and thirty-seconds are a deliberate choice, never an automatic one. The groove's own hits keep their place at
+the new level, as at every other: only the hats multiply.

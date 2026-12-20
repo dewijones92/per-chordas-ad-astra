@@ -10,7 +10,7 @@ type GridClick = Pick<PerfClick, 'at' | 'beat' | 'compound' | 'groove' | 'kind' 
 
 export function hitsPerBeat(level: Subdivision, compound: boolean): number {
   if (!compound) return level;
-  return level === 1 ? 1 : level === 4 ? 6 : 3;
+  return level === 1 ? 1 : level === 4 ? 6 : level === 8 ? 12 : 3;
 }
 
 function stepOf(level: Subdivision, compound: boolean): number {
@@ -50,9 +50,9 @@ export function clickIsHeard(click: GridClick, level: Subdivision, drums: boolea
 function slotOf(click: GridClick, level: Subdivision): DrumSlot {
   if (click.groove === 'sixeight') {
     const beat = click.beat * 3 + Math.floor(click.at / EIGHTH);
-    return level === 4
-      ? { beat, sub: (click.at % EIGHTH) / 2, subdivision: 2 }
-      : { beat, sub: 0, subdivision: 1 };
+    if (level === 4) return { beat, sub: (click.at % EIGHTH) / 2, subdivision: 2 };
+    if (level === 8) return { beat, sub: click.at % EIGHTH, subdivision: 4 };
+    return { beat, sub: 0, subdivision: 1 };
   }
   if (!onGrid(click, level)) return { beat: click.beat, sub: 0, subdivision: 1 };
   const step = stepOf(level, click.compound);

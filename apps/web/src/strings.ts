@@ -1118,6 +1118,7 @@ export const tips = {
     eighth: 'Eighth notes',
     triplet: 'Triplets',
     sixteenth: 'Sixteenth notes',
+    thirtySecond: 'Thirty-second notes',
     sound: 'What the beat sounds like',
     sounds: {
       click: 'A plain click on every tick',

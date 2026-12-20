@@ -6,6 +6,7 @@ const NOTE_VALUES: { value: Subdivision; label: string; title: string }[] = [
   { value: 2, label: '♫', title: tips.metronome.eighth },
   { value: 3, label: '3', title: tips.metronome.triplet },
   { value: 4, label: '♬', title: tips.metronome.sixteenth },
+  { value: 8, label: '32', title: tips.metronome.thirtySecond },
 ];
 
 export function NoteValues({
