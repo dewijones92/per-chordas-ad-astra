@@ -3,7 +3,13 @@ import { z } from 'zod';
 export const MIN_BPM = 20;
 export const MAX_BPM = 400;
 
-export const Subdivision = z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]);
+export const Subdivision = z.union([
+  z.literal(1),
+  z.literal(2),
+  z.literal(3),
+  z.literal(4),
+  z.literal(8),
+]);
 export type Subdivision = z.infer<typeof Subdivision>;
 export const PerBeat = z.union([z.literal('auto'), Subdivision]);
 export type PerBeat = z.infer<typeof PerBeat>;

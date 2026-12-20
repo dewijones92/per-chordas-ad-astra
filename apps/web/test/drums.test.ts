@@ -89,6 +89,12 @@ describe('which drum hits land on which tick', () => {
       ...['K+h', 'h', 'K+h', 'h'],
       ...['S+h', 'h', 'h', 'h'],
     ]);
+    expect(bar('rock', 8)).toEqual([
+      ...['K+h', 'h', 'h', 'h', 'h', 'h', 'h', 'h'],
+      ...['S+h', 'h', 'h', 'h', 'h', 'h', 'h', 'h'],
+      ...['K+h', 'h', 'h', 'h', 'K+h', 'h', 'h', 'h'],
+      ...['S+h', 'h', 'h', 'h', 'h', 'h', 'h', 'h'],
+    ]);
   });
 
   it('ballad: kick on 1 and a soft kick on the and of 3, side stick on 2 and 4', () => {
@@ -357,6 +363,7 @@ describe('the play-along drums at every number of hits per beat', () => {
       const base = heard(score, 1).filter((h) => !h.endsWith(' hat'));
       for (const level of LEVELS)
         expect(heard(score, level).filter((h) => !h.endsWith(' hat'))).toEqual(base);
+      expect(heard(score, 8).filter((h) => !h.endsWith(' hat'))).toEqual(base);
     }
   });
 
@@ -366,6 +373,10 @@ describe('the play-along drums at every number of hits per beat', () => {
     expect(LEVELS.map((l) => hats(rock, l))).toEqual([4, 8, 12, 16]);
     expect(LEVELS.map((l) => hats(jig, l))).toEqual([3, 6, 6, 12]);
     expect(LEVELS.map((l) => hitsPerBeat(l, true))).toEqual([1, 3, 3, 6]);
+    expect(hats(rock, 8)).toBe(32);
+    expect(hats(jig, 8)).toBe(24);
+    expect(hitsPerBeat(8, false)).toBe(8);
+    expect(hitsPerBeat(8, true)).toBe(12);
   });
 
   it('clicks only on the beat at one a beat, and between them at more', () => {
@@ -374,6 +385,7 @@ describe('the play-along drums at every number of hits per beat', () => {
         clickIsHeard(c, level, false),
       ).length;
     expect(LEVELS.map(clicks)).toEqual([4, 8, 12, 16]);
+    expect(clicks(8)).toBe(32);
   });
 
   it('on Auto adds hits as you slow down, so the gap between them stays short', () => {

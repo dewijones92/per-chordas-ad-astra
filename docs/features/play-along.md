@@ -321,7 +321,7 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   Click puts a metronome click on
   every beat while it plays, accented on the first. Compound time counts dotted beats (6/8 in two). With Click or
   Drums on, **🎶 Per beat** sets how many clicks or hi-hat hits fall in each beat, with the metronome's own note
-  buttons (♩ one, ♫ eighths, 3 triplets, ♬ sixteenths; in 6/8 ♫ is three a dotted beat and ♬ six) plus **✨ Auto**
+  buttons (♩ one, ♫ eighths, 3 triplets, ♬ sixteenths, 32 thirty-seconds; in 6/8 ♫ is three a dotted beat, ♬ six and 32 twelve) plus **✨ Auto**
   (the default), which adds hits as you slow down so they are never more than about 0.6 s apart: one a beat at full
   speed, eighths around half speed, sixteenths slower still (Dewi, 7 Nov 2026: "so when I slow the piece down there
   is less silence between each hit"). It is remembered per file; a ticked 🎶 Half-beats from before reads as ♫. The
