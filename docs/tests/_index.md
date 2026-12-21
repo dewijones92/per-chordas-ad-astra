@@ -64,6 +64,12 @@ eslint; these tests are its check. The script runs end to end against a fake `gh
   gate): an exemption's success is posted over, for both exemptions, when a peer appears as it is posted; a PR whose
   last attempt moves it to a new head leaves that head pending; a PR that leaves the event's head on a later attempt
   still has the peers there judged
+- from CodeRabbit's second review of totum #74 (red first in CI: the two listing tests on the tests-only commit
+  against main's gate, the rest on the next commit with only the listing fixed): an open peer is found by listing
+  open PRs when the head is already on the default branch, and after 1000 other open PRs; the peers on the event's
+  head are judged when only an attempt's last read sees the PR leave it; a failed post-over, or a failed check after
+  an exemption's success, fails the job with an `::error::` saying the success is still up, not "left pending". The
+  fake `gh` can now fail a later POST to a path, or one step of a sequence
 
 ### `apps/server/test/git.test.ts`
 

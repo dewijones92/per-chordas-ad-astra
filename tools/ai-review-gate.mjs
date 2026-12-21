@@ -26,6 +26,8 @@ const MAX_OUTPUT_BYTES = 256 * 1024 * 1024;
 
 class ApiFailed extends Error {}
 
+class ExemptionNotWithdrawn extends Error {}
+
 function log(message) {
   console.info(`dewidebug ai-review: ${message}`);
 }
@@ -199,6 +201,12 @@ function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead, rec
     const headRepoNow = again.head.repo?.full_name ?? '(deleted)';
     if (again.state === 'open' && headNow !== head && headRepoNow === repo)
       postJudging(repo, headNow, context, targetUrl);
+    if (hintedHead && head === hintedHead && (headNow !== hintedHead || again.state !== 'open')) {
+      stranded = othersOnHead(repo, number, hintedHead);
+      log(
+        `PR #${String(number)} left ${short(hintedHead)} by its final read (head ${short(headNow)}, ${String(again.state)}), which this run marked pending; open PR(s) ${JSON.stringify(stranded)} on ${short(hintedHead)} are judged again`,
+      );
+    }
     return { settled: false, stranded };
   }
   if (exempted && recovering) {
@@ -217,13 +225,24 @@ function judge(repo, number, context, targetUrl, pendingMinutes, hintedHead, rec
   }
   postStatus(repo, head, state, context, description, targetUrl);
   if (exempted && !recovering && state === 'success') {
-    const late = othersOnHead(repo, number, head);
-    if (late.length > 0) {
-      [state, description, reason] = unexempted;
-      log(
-        `PR #${String(number)}: open PR(s) ${JSON.stringify(late)} reached head ${short(head)} as its exemption was posted, so ${context}=${state} is posted over it (${reason})`,
+    let late = null;
+    try {
+      late = othersOnHead(repo, number, head);
+      if (late.length > 0) {
+        [state, description, reason] = unexempted;
+        log(
+          `PR #${String(number)}: open PR(s) ${JSON.stringify(late)} reached head ${short(head)} as its exemption was posted, so ${context}=${state} is posted over it (${reason})`,
+        );
+        postStatus(repo, head, state, context, description, targetUrl);
+      }
+    } catch (error) {
+      if (!(error instanceof ApiFailed)) throw error;
+      const step = late?.length
+        ? `withdrawing it for open PR(s) ${JSON.stringify(late)}`
+        : 'listing the open PRs on that head afterwards';
+      throw new ExemptionNotWithdrawn(
+        `PR #${String(number)}'s exemption put ${context}=success on ${short(head)}, and ${step} failed, so a PR sharing that head may show success without a review; re-judge each such PR with gh workflow run ai-review.yml -f pr=<n> (${error.message})`,
       );
-      postStatus(repo, head, state, context, description, targetUrl);
     }
   }
   return { settled: true, stranded };
@@ -313,6 +332,12 @@ function main() {
           queue.push({ number: other, hint: null, recovering: true });
         }
       } catch (error) {
+        if (error instanceof ExemptionNotWithdrawn) {
+          log(error.message);
+          console.info(`::error::${error.message}`);
+          failed.push(number);
+          continue;
+        }
         if (!(error instanceof ApiFailed)) throw error;
         log(
           `PR #${String(number)}: an API call failed, so its status is left pending (or missing, if posting pending failed): ${error.message}`,

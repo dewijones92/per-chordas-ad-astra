@@ -2,7 +2,7 @@
 title: CodeRabbit reviews every pull request, and an AI review check gates the merge
 status: accepted
 date: 2026-12-18
-updated: 2026-12-18
+updated: 2026-12-21
 ---
 
 # 0052 · CodeRabbit reviews every pull request
@@ -52,14 +52,19 @@ morning; the traps below were found there.
      file must be excluded under both its new and its previous path.
    - **Neither exemption holds while another open pull request has the same head commit**: the status belongs to the
      commit, so an exemption judged on one pull request's diff would turn the other green too. Such a pull request
-     needs a real CodeRabbit review. The open pull requests on the head are listed again just before an exemption's
-     success is posted, and the exemption is withdrawn if one has appeared. They are listed once more just after it is
-     posted, and the unexempted verdict is posted over the success if one has appeared, so another pull request's
-     failure posted in between is not overwritten (CodeRabbit on totum #74).
+     needs a real CodeRabbit review. The open pull requests on the head are every open pull request
+     (`pulls?state=open`, read to the last page) with the same head commit and another number;
+     `commits/<sha>/pulls` is not used, because it leaves open pull requests out once the commit is on the default
+     branch (CodeRabbit on totum #74). They are listed again just before an exemption's success is posted, and the
+     exemption is withdrawn if one has appeared. They are listed once more just after it is posted, and the unexempted
+     verdict is posted over the success if one has appeared, so another pull request's failure posted in between is
+     not overwritten (CodeRabbit on totum #74). If that last listing or the post over it fails, the success stays up,
+     so the job fails with an `::error::` that says so, never the usual "left pending" message.
    - **Pending first.** Every run posts pending ("Judging whether CodeRabbit has reviewed <sha>") on the head before
      judging: before any read when the event names the head (a pull request or review event, or a CodeRabbit check
      run that lists the pull request from this repository), otherwise just after the pull request is read. A run that
-     then fails part-way, or hits an API error, leaves pending, never an earlier success. If posting pending itself
+     then fails part-way, or hits an API error, leaves pending, never an earlier success, except for a failure after
+     an exemption's success is posted (above). If posting pending itself
      fails, the job fails and the previous status stays. A fork gets no pending, as it gets no verdict. If the pull
      request has left the head the event named, its current head gets pending straight after the pull request is
      read, before anything else (CodeRabbit's finding on #20: a failed peer lookup first could leave an earlier
@@ -67,7 +72,9 @@ morning; the traps below were found there.
      on another pull request's job, so it never posts an exemption, only a review's success, pending or failure: a
      peer that retargets after its final read could otherwise get a stale exemption over its own run's failure. Its
      own runs, or a dispatch, post the exemption. Every attempt keeps the event's head, so a pull request that leaves
-     it after its first read still has those peers judged (CodeRabbit on totum #74).
+     it after its first read still has those peers judged, and when only an attempt's final read sees it leave (or
+     close), the peers still there are collected then, so the last attempt cannot strand them (CodeRabbit on totum
+     #74).
    - **Judged again when it moved.** The pull request is read again just before the verdict is posted; if its head or
      base moved meanwhile, nothing is posted for what was read, the head it moved to gets pending, and it is judged
      again, up to three attempts. A base can move without any event this workflow hears, so this retry is what settles
@@ -120,13 +127,16 @@ morning; the traps below were found there.
     change is itself a reviewed pull request, and a dispatch re-judges any pull request.
   - A second pull request opened on a head that already shows an exemption's success shows that success until its own
     gate run, seconds later, posts pending and then failure for both.
-  - Runs for different pull requests on the same commit are not serialised. The re-check of the other pull requests
-    just after an exemption's success is posted leaves only one that appears after that read, and its own run then
-    posts after it; if that re-check's read fails, the run fails with the success still up. A pull request
-    retargeted and retargeted back within one run's reads could be judged on the in-between diff, but each retarget
-    queues a run for the same pull request behind this one, and the last judges the final state. When a CodeRabbit
-    check names no pull request, its run is grouped by commit rather than by number, so it can overlap the pull
-    request's own run; the next event, or a dispatch, re-judges it.
+  - Runs for different pull requests on the same commit are not serialised, and the commit status API has no
+    compare-and-set, so another pull request's own non-green verdict posted between this run's last check and its
+    exemption's success is overwritten by that success. The check just after the post then finds that pull request
+    and posts the unexempted verdict over the success, but one the open list does not show yet, or a failed check or
+    post there (which fails the job with an `::error::`), leaves the success up until that pull request's next event
+    or a dispatch; one that merges in that gap merged unreviewed (CodeRabbit on totum #74, accepted: closing it needs
+    compare-and-set or a per-PR check run). A pull request retargeted and retargeted back within one run's reads
+    could be judged on the in-between diff, but each retarget queues a run for the same pull request behind this one,
+    and the last judges the final state. When a CodeRabbit check names no pull request, its run is grouped by commit
+    rather than by number, so it can overlap the pull request's own run; the next event, or a dispatch, re-judges it.
   - Recovering the other pull requests on a head this run marked pending is fail-closed, not complete (CodeRabbit on
     #20). Such a pull request stays pending when a later read fails before it is queued, or when it was already judged
     in this run and another pull request's stale head then marks it pending again. It is never left with a wrong
