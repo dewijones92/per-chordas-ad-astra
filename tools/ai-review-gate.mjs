@@ -74,7 +74,7 @@ function ghPages(path, maxPages = MAX_PAGES) {
 }
 
 function othersOnHead(repo, number, head) {
-  return peersOnHead(ghPages(`repos/${repo}/commits/${head}/pulls`), number, head);
+  return peersOnHead(ghPages(`repos/${repo}/pulls?state=open`, null), number, head);
 }
 
 function postStatus(repo, head, state, context, description, targetUrl) {
