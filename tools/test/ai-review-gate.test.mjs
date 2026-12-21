@@ -365,21 +365,24 @@ const method = args[args.indexOf('-X') + 1];
 const target = args[args.indexOf('-X') + 2];
 const routes = JSON.parse(fs.readFileSync(path.join(here, 'routes.json'), 'utf8'));
 const key = target in routes ? target : target.split('?')[0];
+function inSequence(name, answer) {
+  const countsFile = path.join(here, 'counts.json');
+  const counts = fs.existsSync(countsFile) ? JSON.parse(fs.readFileSync(countsFile, 'utf8')) : {};
+  const seen = counts[name] ?? 0;
+  counts[name] = seen + 1;
+  fs.writeFileSync(countsFile, JSON.stringify(counts));
+  return answer.__sequence__[Math.min(seen, answer.__sequence__.length - 1)];
+}
 if (method === 'POST') {
-  if (routes['POST ' + key] === 'fail') { process.stderr.write('HTTP 403: Resource not accessible by integration\\n'); process.exit(1); }
+  let rule = routes['POST ' + key];
+  if (rule && rule.__sequence__) rule = inSequence('POST ' + key, rule);
+  if (rule === 'fail') { process.stderr.write('HTTP 403: Resource not accessible by integration\\n'); process.exit(1); }
   process.stdout.write('{}');
   process.exit(0);
 }
 if (!(key in routes)) { process.stderr.write('HTTP 404: Not Found (' + key + ')\\n'); process.exit(1); }
 let answer = routes[key];
-if (answer && answer.__sequence__) {
-  const countsFile = path.join(here, 'counts.json');
-  const counts = fs.existsSync(countsFile) ? JSON.parse(fs.readFileSync(countsFile, 'utf8')) : {};
-  const seen = counts[key] ?? 0;
-  counts[key] = seen + 1;
-  fs.writeFileSync(countsFile, JSON.stringify(counts));
-  answer = answer.__sequence__[Math.min(seen, answer.__sequence__.length - 1)];
-}
+if (answer && answer.__sequence__) answer = inSequence(key, answer);
 if (answer && answer.__pages__) {
   const page = Number(new URLSearchParams(target.split('?')[1] ?? '').get('page') ?? '1');
   answer = answer.__pages__[page - 1] ?? [];
@@ -461,6 +464,7 @@ function routesFor({
     [`repos/${REPO}/pulls/7/reviews`]: reviews,
     [`repos/${REPO}/commits/${pull.head.sha}/check-runs`]: { check_runs: runs },
     [`repos/${REPO}/commits/${pull.head.sha}/pulls`]: [onHead(7, pull.head.sha)],
+    [`repos/${REPO}/pulls`]: [onHead(7, pull.head.sha)],
     [`repos/${REPO}/pulls/7/commits`]: [commitBy('dependabot[bot]', pull.head.sha)],
     [`repos/${REPO}/pulls/7/files`]: entries(...files),
     ...(config
@@ -666,6 +670,17 @@ describe('the gate script posts the AI review status', () => {
 describe('the gate script guards against shared heads and races', () => {
   const filtered = () => routesFor({ files: ['pnpm-lock.yaml'] });
 
+  function expectExemptionLeftUp(peers, posts, said) {
+    const routes = filtered();
+    routes[`repos/${REPO}/pulls`] = peers;
+    routes[`POST repos/${REPO}/statuses/${HEAD}`] = posts;
+    const { code, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(code).toBe(1);
+    expect(stdout).toContain(`exemption put AI review=success on aaaaaaa, and ${said}`);
+    expect(stdout).toContain("::error::PR #7's exemption put AI review=success");
+    expect(stdout).not.toContain('left pending');
+  }
+
   it('puts pending up before any read when the event names the head', () => {
     const { calls, posts, verdicts } = runGate({
       routes: routesFor({ reviews: [review(HEAD)] }),
@@ -703,7 +718,7 @@ describe('the gate script guards against shared heads and races', () => {
 
   it('leaves pending when an API call fails after pending went up, where an exemption would have been green', () => {
     const routes = filtered();
-    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = 'fail';
+    routes[`repos/${REPO}/pulls`] = 'fail';
     const { code, posts, stdout } = runGate({ routes, yqJson: CONFIG_JSON, event: pullEvent() });
     expect(code).toBe(1);
     expect(posts.map((p) => p.state)).toEqual(['pending']);
@@ -712,7 +727,7 @@ describe('the gate script guards against shared heads and races', () => {
 
   it('refuses the path-filter exemption while another open PR shares the head', () => {
     const routes = filtered();
-    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [
+    routes[`repos/${REPO}/pulls`] = [
       onHead(7),
       onHead(9),
       onHead(3, HEAD, 'closed'),
@@ -728,18 +743,14 @@ describe('the gate script guards against shared heads and races', () => {
 
   it('keeps the path-filter exemption when the only other PRs are closed or on another head', () => {
     const routes = filtered();
-    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [
-      onHead(7),
-      onHead(3, HEAD, 'closed'),
-      onHead(5, OLDER),
-    ];
+    routes[`repos/${REPO}/pulls`] = [onHead(7), onHead(3, HEAD, 'closed'), onHead(5, OLDER)];
     const { verdicts } = runGate({ routes, yqJson: CONFIG_JSON });
     expect(verdicts[0]).toMatchObject({ state: 'success' });
   });
 
   it('withdraws a path-filter exemption when a peer reaches the head while it is judged', () => {
     const routes = filtered();
-    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = {
+    routes[`repos/${REPO}/pulls`] = {
       __sequence__: [[onHead(7)], [onHead(7), onHead(9)]],
     };
     const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
@@ -749,7 +760,7 @@ describe('the gate script guards against shared heads and races', () => {
 
   it('withdraws a Dependabot exemption when a peer reaches the head while it is judged', () => {
     const routes = routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) });
-    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = {
+    routes[`repos/${REPO}/pulls`] = {
       __sequence__: [[onHead(7)], [onHead(7), onHead(9)]],
     };
     const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
@@ -760,7 +771,7 @@ describe('the gate script guards against shared heads and races', () => {
   it('posts over an exemption when a peer reaches the head as it is posted', () => {
     const dependabot = routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) });
     for (const routes of [filtered(), dependabot]) {
-      routes[`repos/${REPO}/commits/${HEAD}/pulls`] = {
+      routes[`repos/${REPO}/pulls`] = {
         __sequence__: [[onHead(7)], [onHead(7)], [onHead(7), onHead(9)]],
       };
       const { code, verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
@@ -773,9 +784,45 @@ describe('the gate script guards against shared heads and races', () => {
     }
   });
 
+  it('fails the job, saying the success is still up, when withdrawing an exemption fails', () => {
+    expectExemptionLeftUp(
+      { __sequence__: [[onHead(7)], [onHead(7)], [onHead(7), onHead(9)]] },
+      { __sequence__: ['ok', 'ok', 'fail'] },
+      'withdrawing it for open PR(s) [9] failed',
+    );
+  });
+
+  it('fails the job, saying the success is still up, when the peer check after it fails', () => {
+    expectExemptionLeftUp(
+      { __sequence__: [[onHead(7)], [onHead(7)], 'fail'] },
+      'ok',
+      'listing the open PRs on that head afterwards failed',
+    );
+  });
+
+  it('finds an open peer on a head that is already on the default branch', () => {
+    const routes = filtered();
+    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [onHead(3, HEAD, 'closed')];
+    routes[`repos/${REPO}/pulls`] = [onHead(7), onHead(12)];
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
+    expect(stdout).toContain('open PR(s) [12] share this head');
+  });
+
+  it('finds a peer listed after a thousand other open PRs', () => {
+    const pages = [];
+    for (let page = 0; page < 10; page++)
+      pages.push(Array.from({ length: 100 }, (_, i) => onHead(100 + 100 * page + i, OLDER)));
+    const routes = filtered();
+    routes[`repos/${REPO}/pulls`] = { __pages__: [...pages, [onHead(7), onHead(12)]] };
+    const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
+    expect(verdicts[0]).toMatchObject({ state: 'failure' });
+    expect(stdout).toContain('open PR(s) [12] share this head');
+  });
+
   it('refuses the Dependabot exemption while another open PR shares the head', () => {
     const routes = routesFor({ pull: pr({ author: 'dependabot[bot]', commits: 1 }) });
-    routes[`repos/${REPO}/commits/${HEAD}/pulls`] = [onHead(7), onHead(12)];
+    routes[`repos/${REPO}/pulls`] = [onHead(7), onHead(12)];
     const { verdicts, stdout } = runGate({ routes, yqJson: CONFIG_JSON });
     expect(verdicts[0]).toMatchObject({ state: 'failure' });
     expect(stdout).toContain('but open PR(s) [12] share this head commit');
@@ -849,7 +896,7 @@ describe('the gate script guards against shared heads and races', () => {
     const peer = pr({ number: 12 });
     const routes = {
       ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
-      [`repos/${REPO}/commits/${HEAD}/pulls`]: [onHead(12)],
+      [`repos/${REPO}/pulls`]: [onHead(12)],
       [`repos/${REPO}/pulls/12`]: peer,
       [`repos/${REPO}/pulls/12/reviews`]: [review(HEAD)],
       [`repos/${REPO}/commits/${HEAD}/check-runs`]: { check_runs: [] },
@@ -865,7 +912,7 @@ describe('the gate script guards against shared heads and races', () => {
   it('puts pending on the current head before looking for peers on the head a stale event named', () => {
     const routes = {
       ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
-      [`repos/${REPO}/commits/${HEAD}/pulls`]: 'fail',
+      [`repos/${REPO}/pulls`]: 'fail',
     };
     const { code, judging, verdicts } = runGate({
       routes,
@@ -883,7 +930,7 @@ describe('the gate script guards against shared heads and races', () => {
   it("never posts an exemption for a peer judged on another PR's run", () => {
     const routes = {
       ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
-      [`repos/${REPO}/commits/${HEAD}/pulls`]: [onHead(12)],
+      [`repos/${REPO}/pulls`]: [onHead(12)],
       [`repos/${REPO}/pulls/12`]: pr({ number: 12 }),
       [`repos/${REPO}/pulls/12/reviews`]: [],
       [`repos/${REPO}/pulls/12/files`]: entries('pnpm-lock.yaml'),
@@ -900,11 +947,36 @@ describe('the gate script guards against shared heads and races', () => {
     expect(stdout).toContain('gh workflow run ai-review.yml -f pr=12');
   });
 
+  it('judges the peers on the event head when only the last reread sees the PR leave it', () => {
+    const movedBase = pr({ base: NEW_BASE });
+    const routes = {
+      ...routesFor(),
+      [`repos/${REPO}/pulls/7`]: {
+        __sequence__: [pr(), movedBase, pr(), movedBase, pr(), pr({ head: OLDER })],
+      },
+      [`repos/${REPO}/pulls`]: [onHead(7, OLDER), onHead(12)],
+      [`repos/${REPO}/pulls/12`]: pr({ number: 12 }),
+      [`repos/${REPO}/pulls/12/reviews`]: [review(HEAD)],
+    };
+    const { code, verdicts, judging, stdout } = runGate({
+      routes,
+      yqJson: CONFIG_JSON,
+      event: pullEvent(),
+    });
+    expect(code).toBe(0);
+    expect(stdout).toContain('PR #7 left aaaaaaa by its final read (head bbbbbbb, open)');
+    expect(stdout).toContain('open PR(s) [12] on aaaaaaa are judged again');
+    expect(verdicts.map((p) => [p.path, p.state])).toEqual([
+      [`repos/${REPO}/statuses/${HEAD}`, 'success'],
+    ]);
+    expect(judging.map((p) => p.path)).toContain(`repos/${REPO}/statuses/${OLDER}`);
+  });
+
   it("judges the peers on the event's head when the PR leaves it on a later attempt", () => {
     const routes = {
       ...routesFor({ pull: pr({ head: OLDER }), reviews: [review(OLDER)] }),
       [`repos/${REPO}/pulls/7`]: { __sequence__: [pr(), pr({ head: OLDER })] },
-      [`repos/${REPO}/commits/${HEAD}/pulls`]: [onHead(7, OLDER), onHead(12)],
+      [`repos/${REPO}/pulls`]: [onHead(7, OLDER), onHead(12)],
       [`repos/${REPO}/pulls/12`]: pr({ number: 12 }),
       [`repos/${REPO}/pulls/12/reviews`]: [review(HEAD)],
       [`repos/${REPO}/commits/${HEAD}/check-runs`]: { check_runs: [] },
