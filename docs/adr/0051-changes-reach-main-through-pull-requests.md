@@ -37,21 +37,19 @@ here, with these choices:
    check, `AI review`, was added on 18 Dec 2026: it needs a review of the latest commit (ADR 0052). Since 23 Dec 2026 the
    title check comes from the shared rules too and is called `pr-quality / pr-quality`, and open threads block only when a
    person started them.
-3. **Claude merges once the checks are green, with a rebase merge.** Each feature still reaches the Pi on its own,
+3. **Claude merges once the checks are green, with a rebase merge.** Each pull request reaches the Pi on its own,
    without waiting for Dewi. A rebase keeps the "tests (red)" commit and its fix as separate commits on `main`, which
    a squash would fold into one. Dewi can merge or close any pull request himself.
 4. **Merging deploys, exactly as a push did.** `ci.yml` is unchanged: on a pull request it runs only the gate; the
    image, Pages and Pi deploy jobs still run only for `main`.
-5. **`pr-quality` checks only what the gate cannot see: the pull request's own words.** A title that is a Conventional
-   Commit (since 23 Dec 2026; before that, at least 10 characters) and a description of at least 40 characters of its own, not counting headings, HTML comments, code
-   blocks or checklist lines, so an untouched template fails. It runs on `edited` too, so fixing the description
-   re-runs it without re-running the gate. It comes from the
-   shared rules (ADR 0052).
+5. **`pr-quality` checks what the gate cannot see**: the pull request's own words, and every tracked file. Since 23 Dec 2026
+   it comes from the shared rules (ADR 0052), whose README says what it checks. It runs on `edited` too, so fixing the
+   description re-runs it without re-running the gate.
 6. **The AR repo's file checks moved into preflight, so they run before a push as well as in CI.** `tools/preflight.mjs`
    now also fails on a tracked or untracked file over 5 MB, on a secret, key or local environment file by name
    (`.env`, `.env.*` except `.env.example`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `id_rsa` and
-   its kin), and on a relative Markdown link to a path that does not exist (links in code are skipped). The AR repo's
-   YAML check is not copied: `prettier --check` already parses every YAML file and fails on one that does not parse.
+   its kin), and on a relative Markdown link to a path that does not exist (links in code are skipped). The shared
+   `pr-quality` makes the same checks in CI. Preflight keeps them so that they fail before a push.
 7. **Dependabot opens update pull requests** for npm packages and GitHub Actions, weekly on Monday at 08:00 London
    time, at most five each; npm minor and patch updates are grouped into one pull request. TypeScript gets patch
    updates only, because it is pinned to 6.0.x (typescript-eslint supports `<6.1`). `@types/node` gets no major
