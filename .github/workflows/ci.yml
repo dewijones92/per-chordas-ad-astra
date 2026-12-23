@@ -33,7 +33,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test:coverage --reporter=default --reporter=junit --outputFile.junit=reports/unit/junit.xml
+      - run: pnpm test:coverage --reporter=default --reporter=github-actions --reporter=junit --outputFile.junit=reports/unit/junit.xml
       - run: pnpm build
       - name: Verify static web build
         env:
