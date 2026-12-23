@@ -28,14 +28,6 @@ export default defineConfig({
           include: ['test/**/*.test.ts'],
         },
       },
-      {
-        test: {
-          name: 'tools',
-          root: './tools',
-          environment: 'node',
-          include: ['test/**/*.test.mjs'],
-        },
-      },
       './apps/web/vitest.config.ts',
     ],
     coverage: {

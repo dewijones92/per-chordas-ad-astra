@@ -2,8 +2,8 @@
 
 Entry point for anyone, human or agent, working on per-chordas-ad-astra. Start here.
 
-1. **[`CLAUDE.md`](CLAUDE.md)**: the binding project context. Decisions, the quality bar, architecture,
-   commands, deployment and the gotchas already paid for. Read it first.
+1. **[`CLAUDE.md`](CLAUDE.md)**: the rules of this repo, its commands, deployment and the gotchas already paid
+   for. Read it first.
 2. **[`docs/`](docs/README.md)**: living documentation with YAML frontmatter.
    - [`docs/spec.md`](docs/spec.md): what the app is, and the behaviours that must never break.
    - [`docs/architecture.md`](docs/architecture.md): how the pieces fit, and where each fact lives.
@@ -26,9 +26,5 @@ Markdown link.
 
 ## How a change reaches main
 
-Through a pull request, never a direct push ([ADR 0051](docs/adr/0051-changes-reach-main-through-pull-requests.md)).
-Work on a branch, run `pnpm quick` (plus a changed flow's e2e spec), push the branch, and open a pull request
-from [the template](.github/PULL_REQUEST_TEMPLATE.md). Comment `@coderabbitai review` on it (and again after each
-push), then deal with every CodeRabbit comment: fix what holds up, reply to the rest, resolve the thread
-([ADR 0052](docs/adr/0052-coderabbit-reviews-every-pull-request.md)). It merges when `Gate (lint, types, unit, e2e)`,
-`pr-quality` and `AI review` are green and every thread is resolved; the merge deploys.
+Through a reviewed pull request, the same way as in all of Dewi's repositories:
+[how we work](https://github.com/dewijones92/semel-scriptum-ubique-valet/blob/main/working-rules.md). The merge deploys.
