@@ -25,8 +25,9 @@ works.
   e2e tests read labels from the same file.
 - **Text wraps; nothing truncates.** No `text-overflow: ellipsis`; a row grows to fit its title.
 - **The look:** bold and playful, light theme only, sticker-style buttons. Laptop first: mouse, trackpad and keyboard.
-- **`apps/drive-auth` holds the Google client secret.** It never logs or returns a secret or a token, stores nothing, and
-  answers only the app's own origin.
+- **`apps/drive-auth` holds the Google client secret.** It never logs a secret or a token, never returns the client secret
+  or an unsealed refresh token, stores nothing, and answers only the app's own origin. The app gets a short-lived access token
+  and the sealed key.
 - **Logs** are pino JSON on the server and `console.info('dewidebug …')` in the browser.
 - **Before a push** run `pnpm quick`, and the changed flow's own e2e file. Push only when the exit code is 0.
 - **The soak** at the end of a batch is three separate `pnpm e2e` runs. Not `--repeat-each`: it shares one data repo, so a third
