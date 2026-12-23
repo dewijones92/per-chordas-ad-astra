@@ -28,7 +28,9 @@ export default defineConfig({
   timeout: 45_000,
   globalTimeout: process.env['CI'] ? 20 * 60_000 : 0,
   expect: { timeout: 10_000 },
-  reporter: process.env['CI'] ? [['list'], ['html', { open: 'never' }]] : 'list',
+  reporter: process.env['CI']
+    ? [['list'], ['html', { open: 'never' }], ['junit', { outputFile: 'reports/e2e/junit.xml' }]]
+    : 'list',
   use: {
     baseURL: `http://127.0.0.1:${String(port)}`,
     trace: 'retain-on-failure',

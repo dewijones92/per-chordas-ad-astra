@@ -1151,7 +1151,7 @@ test('ringing tails let go of the keys after the strike while the notes still ri
 
 test('grow the loop starts with one bar of the loop you set and adds one after every pass until the whole loop plays', async ({
   page,
-}, testInfo) => {
+}) => {
   await createPiece(page, 'Grow Study', { pdf: false });
   await page.getByTestId('upload-music').setInputFiles(waltzMscz());
   await expect(page.getByTestId('playalong-canvas')).toBeVisible();
@@ -1173,9 +1173,9 @@ test('grow the loop starts with one bar of the loop you set and adds one after e
   await expect(now).toHaveAttribute('data-whole', 'false');
   await expect(now).toHaveText(strings.playAlong.growNow(1, 3, units.growBars(3)));
   await page.getByTestId('playalong-bars').screenshot({
-    path: testInfo.outputPath('grow-strip-first-bar.png'),
+    path: 'evidence/grow-strip-first-bar.png',
   });
-  await page.screenshot({ path: testInfo.outputPath('grow-ticked-page.png') });
+  await page.screenshot({ path: 'evidence/grow-ticked-page.png' });
 
   await page.getByTestId('playalong-play').click();
   await expect(now).toHaveAttribute('data-bars', '2', { timeout: 10_000 });
@@ -1185,7 +1185,7 @@ test('grow the loop starts with one bar of the loop you set and adds one after e
   await expect(now).toHaveAttribute('data-whole', 'true');
   await expect(now).toHaveText(strings.playAlong.growWhole);
   await page.getByTestId('playalong-bars').screenshot({
-    path: testInfo.outputPath('grow-strip-whole.png'),
+    path: 'evidence/grow-strip-whole.png',
   });
   await page.getByTestId('playalong-play').click();
 

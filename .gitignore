@@ -6,6 +6,8 @@ dist-static-auth/
 coverage/
 playwright-report/
 test-results/
+/reports/
+/evidence/
 e2e/.tmp/
 .DS_Store
 *.log

@@ -16,6 +16,11 @@ job after 32, so a hang fails the step and uploads the Playwright report; on 4 D
 11 Dec 2026, when the suite (167 tests) took 12.1 minutes and one retry pushed two runs past it with 8 tests unrun;
 keep about 5 minutes above the slowest green run.
 
+**Evidence for a pull request** (ADR 0052). CI keeps the results of every unit and e2e test, and every picture in `evidence/`,
+so a claim under "📸 Evidence" can point at a test by a part of its name, or at a picture by its id. For a new picture, add
+`await page.screenshot({ path: 'evidence/<id>.png' })` to a test that already has the screen open. The id is small letters,
+digits and dashes. The repo is public, so a picture holds only test data.
+
 **Exempt from the unit coverage gate, covered by e2e instead** (listed in `vitest.config.ts`): React
 components (`*.tsx`), the Web Audio metronome engine, the microphone hook and its shared pitch stream (`pitch-stream.ts`, whose pure helpers are unit tested), the `MediaRecorder` wrapper for Record myself (`mic-recording.ts`, covered by `record-myself.spec.ts`), the Play-along sample player, the annotation autosave hook,
 the pdf.js loader, the sync polling hook, and the server's `main.ts`/`log.ts` wiring. These are thin
@@ -683,7 +688,7 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 - 💃 Waltz names the groove beside 🥁 Drums.
 - the count-in can be a number of beats, holds the falling notes at the loop start for its clicks each time a loop goes round, and is remembered
 - with speed up each loop on too, the second and third passes still wait at the loop start for their count-ins and the speed box reads the coming pass's 57.9% (red on the transport before 804367c, which dropped every other count-in) (both count-in tests measure in audio time: the canvas carries `data-clock` beside `data-position`, and the count-in log gives when it starts; on CI the audio clock ran ahead of the wall clock and wall-clock waits failed both)
-- grow the loop: with a three-bar loop set and no judged mode, ticking 🌱 Grow the loop shows the two choices and the readout at one bar, playing widens it to two and then the whole loop (`data-bars` 1, 2, 3 and `data-whole`, and the readout text `🌱 1 of 3 bars` then `🌱 2 of 3 bars`; the waltz's third bar is a repeat of bar 1, so the bar numbers alone do not tell the steps apart), the strip shows the span in the full loop colour over the goal in the pale one (screenshots in the test output), the controls disappear when unticked, and the saved preference is waited for at the end
+- grow the loop: with a three-bar loop set and no judged mode, ticking 🌱 Grow the loop shows the two choices and the readout at one bar, playing widens it to two and then the whole loop (`data-bars` 1, 2, 3 and `data-whole`, and the readout text `🌱 1 of 3 bars` then `🌱 2 of 3 bars`; the waltz's third bar is a repeat of bar 1, so the bar numbers alone do not tell the steps apart), the strip shows the span in the full loop colour over the goal in the pale one (pictures `grow-strip-first-bar`, `grow-ticked-page` and `grow-strip-whole` in `evidence/`), the controls disappear when unticked, and the saved preference is waited for at the end
 - 🔀 Shuffle: with two one-bar hard bits saved (the button is absent with none and greyed with its tip at one), shuffling at 1 pass each and speed up each loop ticked at 50% greys the ramp, shows `data-bit` and `data-pass` and the loop text for the first bit, keeps the line on the play bar in Fewer controls with a ⏹️ Stop shuffle button there (absent before shuffling and in the full view; pressing it in Fewer controls ends the shuffle and leaves the loop on the bit that was playing), moves to the other bit and back at the wrap while the speed stays 50%, stays on when paused, and turns off when a hard bit is chosen or the loop is cleared
 - ticking 🌱 Grow the loop turns shuffle off and shuffling turns grow off, and a reload starts with shuffle off
 - each test waits for the server to hold the speed, ramp, passes, compact and grow it changed
