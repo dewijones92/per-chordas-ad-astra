@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 
 # Tests
@@ -24,46 +24,6 @@ adapters over browser or process APIs; their logic lives in pure modules that ar
 ## Unit and integration (Vitest)
 
 Each heading is a suite; each bullet is something it covers.
-
-### `tools/test/ai-review-gate.test.mjs`
-
-The `AI review` commit status (ADR 0052), as the `tools` Vitest project. `tools/` sits outside the coverage gate and
-eslint; these tests are its check. The script runs end to end against a fake `gh` and `yq` on `PATH`.
-
-- a full CodeRabbit review on the head passes; a CodeRabbit chat reply stamped with the head does not (red first: it
-  passed under the old rule, as on PR 18), nor a review of an older commit or by someone else
-- CodeRabbit's check run passes only when it concluded `success` saying "Review completed"; a skipped or rate-limited
-  run, or one from another app, never does
-- an unfinished run is pending for its first 30 minutes (from `started_at`, else `created_at`), then failed as
-  abandoned; one of unknown age fails; the limit can be set
-- Dependabot is exempt only when it wrote every commit and all were read
-- the path filters: only `!` entries, read at the base commit; minimatch-style globs; a PR of only filtered files
-  passes, a mixed, empty or 1000-file one does not; no config at the base filters nothing
-- events: pull request and review events judge their PR; a CodeRabbit check run judges the PRs it names, or finds
-  them by head commit, and another app's is ignored; a dispatch number must be written plainly
-- the status is posted on the head with the ruleset's context, at most 140 characters; none for a fork or a closed PR;
-  a failed API call or refused post fails the job; the workflow's job is named apart from the status it posts
-- an API answer over 1 MiB (a large PR's file list with patches) is read, not dropped (red first: Node's default
-  buffer, found by CodeRabbit on PR 19)
-- when a check run names several PRs and one fails, the others are still judged and the job then fails (red first)
-- since 18 Dec 2026, the protections ported from the AR repo's gate (red first against the old script, 17 of them):
-  pending goes up before any read when a pull request event or a CodeRabbit check run names the head, and none for a
-  fork; every verdict follows a pending; an API error after pending went up leaves pending where a path-filter
-  exemption would have been green; neither exemption holds while another open PR shares the head (closed and
-  other-head PRs do not count), and both are withdrawn when one reaches the head before posting; Dependabot commits
-  must end at the head (red first in the old lib); no other bot is exempt; a rename into an excluded path needs a
-  review, one between excluded paths does not; a PR whose head or base moved while judged is judged again where it
-  moved to, one that keeps moving stays pending and the log gives the dispatch command; a stale event re-judges the
-  open PR it marked pending; a full review after more than 1000 others is found; an `edited` event reads the config
-  at the current base; the workflow listens to `edited`
-- from CodeRabbit's review of #20 (written to fail against 8553f25; not run locally, but the same two tests in Totum's
-  Python gate were seen red first): a stale event puts pending on the PR's
-  current head before it looks for peers on the old head, so a failed lookup cannot leave an earlier success there;
-  a peer judged on another PR's run is posted failure, never its path-filter exemption
-- from CodeRabbit's review of Totum's copy (totum #74; red first in CI on the tests-only commit, run against main's
-  gate): an exemption's success is posted over, for both exemptions, when a peer appears as it is posted; a PR whose
-  last attempt moves it to a new head leaves that head pending; a PR that leaves the event's head on a later attempt
-  still has the peers there judged
 
 ### `apps/server/test/git.test.ts`
 

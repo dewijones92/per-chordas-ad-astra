@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-12-20
+updated: 2026-12-23
 ---
 
 # ADRs
@@ -58,7 +58,7 @@ updated: 2026-12-20
 | [0049](0049-turn-by-bars.md)                                | Turn by bars: the metronome's bar count turns the PDF page, bars set per page              | accepted           |
 | [0050](0050-other-hand.md)                                  | Other hand: a picked note or its chord moved to the other hand, kept per piece             | accepted           |
 | [0051](0051-changes-reach-main-through-pull-requests.md)    | Changes reach main through pull requests; a ruleset, the gate and pr-quality guard it      | accepted           |
-| [0052](0052-coderabbit-reviews-every-pull-request.md)       | CodeRabbit reviews every pull request; a required AI review check waits for it             | accepted           |
+| [0052](0052-coderabbit-reviews-every-pull-request.md)       | An agent reviews every pull request, by the rules all of Dewi's repositories share         | accepted           |
 | [0053](0053-build-hash-colour-coded-in-the-header.md)       | The header names the build: its short hash colour-coded per character, readable in a photo | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
