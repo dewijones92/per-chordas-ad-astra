@@ -25,6 +25,18 @@ const pageAtTop = (page: Page) =>
     return distance(nearest) < 40 ? Number(nearest.dataset['page']) : null;
   });
 
+const pagesInTopRow = (page: Page) =>
+  scroller(page).evaluate((el) => {
+    const view = el.getBoundingClientRect();
+    return [...el.querySelectorAll<HTMLElement>('.page')]
+      .filter((p) => {
+        const box = p.getBoundingClientRect();
+        const atTop = Math.abs(box.top - view.top) < 40;
+        return atTop && box.left >= view.left && box.right <= view.right;
+      })
+      .map((p) => Number(p.dataset['page']));
+  });
+
 const savedLayout = async (page: Page) => {
   const resume = (await (await page.request.get('/api/resume')).json()) as {
     viewMode: { mode: string } | null;
@@ -133,15 +145,15 @@ test('in the Two layout the same two pages stay on screen', async ({ page }) => 
     await expect(scroller(page)).toHaveAttribute('data-mode', 'spread');
     await expect.poll(() => savedLayout(page)).toBe('spread');
     await page.keyboard.press('ArrowRight');
-    await expect.poll(() => pageAtTop(page)).toBe(3);
+    await expect.poll(() => pagesInTopRow(page)).toEqual([3, 4]);
     const width = async () => (await boxOf(page, '.page[data-page="3"]'))?.width ?? 0;
     const before = await width();
     await page.keyboard.press('\\');
     await expect.poll(width).toBeGreaterThan(before + 20);
-    await expect.poll(() => pageAtTop(page)).toBe(3);
+    await expect.poll(() => pagesInTopRow(page)).toEqual([3, 4]);
     await page.keyboard.press('\\');
     await expect.poll(width).toBeCloseTo(before, 0);
-    await expect.poll(() => pageAtTop(page)).toBe(3);
+    await expect.poll(() => pagesInTopRow(page)).toEqual([3, 4]);
 
     page.once('dialog', (d) => void d.accept('Coda'));
     await page.getByTestId('add-bookmark').click();
@@ -150,11 +162,11 @@ test('in the Two layout the same two pages stay on screen', async ({ page }) => 
       .getByRole('button', { name: 'Coda', exact: true });
     await expect(bookmark).toBeVisible();
     await page.keyboard.press('ArrowLeft');
-    await expect.poll(() => pageAtTop(page)).toBe(1);
+    await expect.poll(() => pagesInTopRow(page)).toEqual([1, 2]);
     await bookmark.click();
     await page.keyboard.press('\\');
     await expect.poll(width).toBeGreaterThan(before + 20);
-    await expect.poll(() => pageAtTop(page)).toBe(3);
+    await expect.poll(() => pagesInTopRow(page)).toEqual([3, 4]);
     await page.keyboard.press('\\');
   } finally {
     await page.reload();
