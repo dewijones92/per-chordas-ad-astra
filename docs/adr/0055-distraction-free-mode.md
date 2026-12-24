@@ -29,7 +29,7 @@ and moves the reader's place.
    buttons on a page or on the stave (🔄 Turn, the bars box, the stave's zoom). The stave, the bar strip, the falling notes
    and the keyboard are the music and always stay.
 3. **They hide 2.5 seconds after the mouse rests** and return when it has moved 4 pixels, so a mouse that shakes on the desk
-   while someone plays does nothing. They stay while the pointer is over them, the keyboard is in them, or a menu, a dialog or
+   while someone plays does nothing. They stay while the mouse is over them, the keyboard is in them, or a menu, a dialog or
    a list is open. Tab brings them back, so they can be reached without a mouse. A button that was only clicked
    loses focus when they hide, so focus is never on something invisible. A click on the music does not bring them up, or they would appear
    under the pointer in the middle of the click. A touch does.
@@ -48,8 +48,10 @@ and moves the reader's place.
    Other browsers keep Esc for themselves, so there it always leaves.
 8. **It does not survive a reload**, and leaving the piece ends it. A browser gives full screen only after a click or a key, so a
    remembered mode would come back half on. Moving to the next item of a timed session keeps it. No setting is stored.
-9. **The score records its place just before a resize**, not only 300 ms after a scroll. Before, a page turn followed at once by a
-   resize went back to the page before. A place read while the pages are being laid out again is ignored.
+9. **A page turn that is still moving counts as done when the score is resized.** The place is normally noted 300 ms after a
+   scroll, so a turn followed at once by a resize went back to the page before. The turn now carries the place it is going to. The
+   place is not measured at the resize itself: by then the Two layout has put the old pages on new rows. A place read while
+   the pages are being laid out again is ignored.
 
 ## Consequences
 

@@ -139,18 +139,19 @@ describe('the controls in distraction-free mode', () => {
     expect(shown()).toBe(true);
   });
 
-  it('stay while the pointer is over them, once it has been used', () => {
-    const query = document.querySelector.bind(document);
-    vi.spyOn(document, 'querySelector').mockImplementation(((selector: string) =>
-      selector.endsWith(':hover')
-        ? byId('play')
-        : query(selector)) as typeof document.querySelector);
+  it('stay while the pointer is over them, but not after a tap with a finger', () => {
+    vi.spyOn(document, 'querySelector').mockImplementation((selector: string) =>
+      selector.endsWith(':hover') ? byId('play') : document.querySelectorAll(selector).item(0),
+    );
     rest();
     expect(shown()).toBe(false);
     pointer('pointermove', byId('play'), 400, 20);
     rest();
     rest();
     expect(shown()).toBe(true);
+    pointer('pointerdown', byId('play'), 400, 20, 1, 'touch');
+    rest();
+    expect(shown()).toBe(false);
   });
 
   it('come back on Tab and stay while the keyboard is in them', () => {

@@ -9,6 +9,10 @@ import './distraction-free.css';
 const isOn = (): boolean => distractionFree.getState().on;
 const noticesSlot = (): HTMLElement | null => distractionFree.getState().notices;
 
+const holdNotices = (slot: HTMLElement | null): void => {
+  distractionFree.setNotices(slot);
+};
+
 export function useDistractionFree(): boolean {
   return useSyncExternalStore(distractionFree.subscribe, isOn);
 }
@@ -67,7 +71,7 @@ export function DistractionFreeNotices({ children }: { children?: ReactNode }) {
   if (!useDistractionFree()) return null;
   return (
     <div
-      ref={distractionFree.setNotices}
+      ref={holdNotices}
       className="distraction-free-notices"
       data-testid="distraction-free-notices"
     >
