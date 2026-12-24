@@ -160,6 +160,35 @@ describe('notes a guitar cannot play', () => {
     expect(neckCounts(plan)).toEqual({ given: 0, guessed: 2, cut: 1, off: 0 });
   });
 
+  it('keeps a long note on its place when the same place is struck again', () => {
+    const long = note(40, 0, 4);
+    const short = note(40, 1, 2);
+    const plan = planOf([long, short]);
+    expect(places(plan, [long, short])).toEqual(['6:0', '6:0']);
+    expect(neckAt(plan, [long, short], 1.5)).toEqual({
+      lit: [{ string: 0, fret: 0, given: false, note: short }],
+      off: [],
+    });
+    expect(neckAt(plan, [long], 3)).toEqual({
+      lit: [{ string: 0, fret: 0, given: false, note: long }],
+      off: [],
+    });
+    expect(neckCounts(plan)).toEqual({ given: 0, guessed: 2, cut: 0, off: 0 });
+  });
+
+  it('names a long note cut short after its place was struck again', () => {
+    const long = note(40, 0, 4);
+    const again = [note(40, 1, 2), note(40, 2, 3)];
+    const next = note(41, 3, 4);
+    const plan = planOf([long, ...again, next]);
+    expect(places(plan, [long, ...again, next])).toEqual(['6:0', '6:0', '6:0', '6:1']);
+    expect(neckAt(plan, [long], 2.99).lit.map((s) => s.fret)).toEqual([0]);
+    const after = neckAt(plan, [long, next], 3.5);
+    expect(after.lit.map((s) => s.fret)).toEqual([1]);
+    expect(after.off).toEqual([{ note: long, why: 'cut' }]);
+    expect(neckCounts(plan)).toEqual({ given: 0, guessed: 4, cut: 1, off: 0 });
+  });
+
   it('does not call a hair of overlap cut short', () => {
     const notes = [note(88, 0, 1.04), note(86, 1, 2)];
     const plan = planOf(notes);
@@ -207,6 +236,16 @@ describe('positions written in the file', () => {
     const plan = planOf(notes);
     expect(places(plan, notes)).toEqual(['2:5', '6:0']);
     expect(neckAt(plan, notes, 0).lit.map((s) => s.given)).toEqual([false, true]);
+    expect(neckCounts(plan)).toEqual({ given: 1, guessed: 1, cut: 0, off: 0 });
+  });
+
+  it('keep their ring while a note of the app’s choice is struck on the same place', () => {
+    const long = note(40, 0, 4, { string: 6, fret: 0 });
+    const short = note(40, 1, 2);
+    const plan = planOf([long, short]);
+    const { lit } = neckAt(plan, [long, short], 1.5);
+    expect(lit).toEqual([{ string: 0, fret: 0, given: true, note: short }]);
+    expect(neckAt(plan, [long], 3).lit.map((s) => s.given)).toEqual([true]);
     expect(neckCounts(plan)).toEqual({ given: 1, guessed: 1, cut: 0, off: 0 });
   });
 

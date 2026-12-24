@@ -213,6 +213,7 @@ function step(state: State, moment: Moment, shape: Shape, keyUp: (n: PerfNote) =
   });
   const now = placed.map((p) => p.stop);
   const stopped: { held: Held; cut: boolean }[] = [];
+  const struckAgain = new Map<number, Held>();
   let kept: Held[] = [];
   for (const h of state.held) {
     if (h.end <= moment.at + RELEASE_SECONDS) {
@@ -220,8 +221,9 @@ function step(state: State, moment: Moment, shape: Shape, keyUp: (n: PerfNote) =
       continue;
     }
     const rival = now.find((s) => s.string === h.string);
-    if (rival) stopped.push({ held: h, cut: rival.fret !== h.fret });
-    else kept.push(h);
+    if (!rival) kept.push(h);
+    else if (rival.fret === h.fret) struckAgain.set(h.string, h);
+    else stopped.push({ held: h, cut: true });
   }
   if (reachable(now)) {
     while (!reachable([...now, ...kept])) {
@@ -236,6 +238,11 @@ function step(state: State, moment: Moment, shape: Shape, keyUp: (n: PerfNote) =
   const cutCost = stopped
     .filter((s) => s.cut)
     .reduce((sum, s) => sum + Math.min(1, (s.held.end - moment.at) / FULL_CUT_SECONDS), 0);
+  const struck = placed.map(({ stop, notes }): Held => {
+    const before = struckAgain.get(stop.string)?.notes.filter((n) => keyUp(n) > moment.at) ?? [];
+    const ringing = [...before, ...notes];
+    return { ...stop, end: Math.max(...ringing.map(keyUp)), notes: ringing };
+  });
   return {
     cost:
       state.cost +
@@ -244,10 +251,7 @@ function step(state: State, moment: Moment, shape: Shape, keyUp: (n: PerfNote) =
       Math.abs(hand - state.hand) * SHIFT_COST +
       hand * HEIGHT_COST,
     hand,
-    held: [
-      ...kept,
-      ...placed.map((p) => ({ ...p.stop, end: Math.max(...p.notes.map(keyUp)), notes: p.notes })),
-    ],
+    held: [...kept, ...struck],
     stopped,
     shape,
     parent: state,
@@ -373,9 +377,10 @@ export function neckAt(
     const why = plan.off.get(note);
     if (why) off.push({ note, why });
     if (!spot) continue;
-    if (position < spot.until)
-      lit.set(spot.string, { string: spot.string, fret: spot.fret, given: spot.given, note });
-    else if (spot.cut) off.push({ note, why: 'cut' });
+    if (position < spot.until) {
+      const given = spot.given || lit.get(spot.string)?.given === true;
+      lit.set(spot.string, { string: spot.string, fret: spot.fret, given, note });
+    } else if (spot.cut) off.push({ note, why: 'cut' });
   }
   return { lit: [...lit.values()].sort((a, b) => a.string - b.string), off };
 }
