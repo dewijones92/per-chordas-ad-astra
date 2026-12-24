@@ -31,6 +31,7 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
 
 import { NotesEditor } from '../src/piece/DraftFields.tsx';
 import { PiecePage } from '../src/piece/PiecePage.tsx';
+import { staticStorage } from '../src/storage/static-backend.ts';
 import { changedElsewhereStore } from '../src/sync/changed-elsewhere.ts';
 
 const piece = Piece.parse({
@@ -69,6 +70,24 @@ describe('a piece that cannot be found while text typed for it is not saved', ()
     render(<NotesEditor piece={piece} onPatch={vi.fn(() => Promise.resolve())} />);
     expect(screen.getByTestId('piece-notes')).toHaveValue('my notes');
     expect(screen.getByTestId('changed-elsewhere-theirs')).toHaveTextContent('their notes');
+  });
+
+  it('leads back to browser storage when the text was typed there and Google Drive is open', async () => {
+    const snapshot = { ...staticStorage.getSnapshot(), backend: 'drive' as const };
+    vi.spyOn(staticStorage, 'getSnapshot').mockReturnValue(snapshot);
+    const toBrowser = vi.spyOn(staticStorage, 'disconnectDrive').mockReturnValue(undefined);
+    changedElsewhereStore.put({
+      pieceId: 'etude',
+      field: 'notes',
+      mine: 'my notes',
+      theirs: 'their notes',
+      version: versionOf('their notes'),
+      backend: 'local',
+    });
+    render(<PiecePage id="etude" />);
+    fireEvent.click(await screen.findByTestId('changed-elsewhere-to-browser'));
+    expect(toBrowser).toHaveBeenCalledTimes(1);
+    expect(changedElsewhereStore.get('etude', 'notes')).toMatchObject({ mine: 'my notes' });
   });
 
   it('drops the text only when told to, so a deleted piece does not warn for ever', async () => {

@@ -94,10 +94,12 @@ describe('what this tab has not saved because it was changed elsewhere', () => {
 
   it('keeps the entries it can read when one of them is damaged', () => {
     const good = { ...entry, earlier: [] };
-    sessionStorage.setItem(CHANGED_ELSEWHERE_KEY, JSON.stringify([{ field: 'notes' }, good]));
+    const newer = { ...good, field: 'tags', backend: 'drive' };
+    const kept = [{ field: 'notes' }, good, newer];
+    sessionStorage.setItem(CHANGED_ELSEWHERE_KEY, JSON.stringify(kept));
     const store = createChangedElsewhere();
-    expect(store.getSnapshot()).toEqual([good]);
-    store.drop('etude', 'notes');
+    expect(store.getSnapshot()).toEqual([good, newer]);
+    store.forgetPiece('etude');
   });
 
   it('asks before the tab is closed only while something is not settled', () => {

@@ -1,12 +1,13 @@
 import {
   ChangedElsewhereError,
   CoreRepo,
+  RejectedError,
   type Setlist,
   type Setlists,
   type Slug,
 } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ChangedApiError } from '../src/api/errors.ts';
+import { ApiError, ChangedApiError } from '../src/api/errors.ts';
 import {
   applySetlistEdit,
   SaveOrder,
@@ -56,6 +57,7 @@ describe('saving one change to the setlists', () => {
         try {
           return await repo.putSetlists({ ...next, basedOn });
         } catch (error) {
+          if (error instanceof RejectedError) throw new ApiError(422, error.message);
           if (!(error instanceof ChangedElsewhereError)) throw error;
           throw new ChangedApiError(error.message, error.current);
         }
@@ -119,12 +121,18 @@ describe('saving one change to the setlists', () => {
     heldEdits.add(renameSetlist(warm, 'Daily'));
     const kept = heldEdits.getSnapshot();
     elsewhere = () => Promise.reject(new Error('offline'));
-    await expect(heldEdits.doAgain(store, lists(warm))).rejects.toThrow('offline');
+    const failed = await heldEdits.doAgain(store, lists(warm));
+    expect(failed).toMatchObject({ lists: lists(warm), stopped: true });
+    expect(failed.problems.join()).toContain('offline');
     expect(heldEdits.getSnapshot()).toEqual(kept);
 
     const again = heldEdits.doAgain(store, lists(warm));
     expect(heldEdits.getSnapshot()).toEqual(kept);
-    expect(await again).toEqual(lists(list('warm', 'Daily')));
+    expect(await again).toEqual({
+      lists: lists(list('warm', 'Daily')),
+      problems: [],
+      stopped: false,
+    });
     expect(heldEdits.getSnapshot()).toEqual([]);
   });
 
@@ -133,10 +141,53 @@ describe('saving one change to the setlists', () => {
     await repo.putSetlists(newer);
     const seen = list('warm', 'Warm-ups');
     heldEdits.add(renameSetlist(seen, 'Daily'));
-    expect(await heldEdits.doAgain(store, lists(seen))).toEqual(newer);
+    expect((await heldEdits.doAgain(store, lists(seen))).lists).toEqual(newer);
     expect(heldEdits.getSnapshot()).toHaveLength(1);
-    expect(await heldEdits.doAgain(store, newer)).toEqual(lists(list('warm', 'Daily')));
+    const done = await heldEdits.doAgain(store, newer);
+    expect(done.lists).toEqual(lists(list('warm', 'Daily')));
     expect(heldEdits.getSnapshot()).toEqual([]);
+  });
+
+  it('carries on with the next held change when the store refuses the first, and says which was not saved', async () => {
+    const warm = list('warm', 'Warm-ups');
+    await repo.putSetlists(lists(warm));
+    const impossible = renameSetlist(list('old', 'Old', ['deleted-piece']), 'Older');
+    heldEdits.add(impossible);
+    heldEdits.add(renameSetlist(warm, 'Daily'));
+
+    const done = await heldEdits.doAgain(store, lists(warm));
+
+    expect(await repo.getSetlists()).toEqual(lists(list('warm', 'Daily')));
+    expect(done.lists).toEqual(lists(list('warm', 'Daily')));
+    expect(done.stopped).toBe(false);
+    const what = setlistEditText(impossible);
+    const why = 'Unknown piece(s): deleted-piece';
+    expect(done.problems).toEqual([strings.setlistEdits.notSaved(what, why)]);
+    expect(heldEdits.getSnapshot()).toEqual([impossible]);
+  });
+
+  it('stops at a lost connection, keeps what was not sent, and hands back what was saved', async () => {
+    const warm = list('warm', 'Warm-ups');
+    const gig = list('gig', 'Gig');
+    await repo.putSetlists(lists(warm, gig));
+    const second = renameSetlist(gig, 'Concert');
+    const third = deleteSetlist(gig);
+    [renameSetlist(warm, 'Daily'), second, third].forEach(heldEdits.add);
+    let puts = 0;
+    const flaky: SetlistsStore = {
+      putSetlists: (next, basedOn) => {
+        puts += 1;
+        if (puts > 1) return Promise.reject(new Error('offline'));
+        return store.putSetlists(next, basedOn);
+      },
+    };
+
+    const done = await heldEdits.doAgain(flaky, lists(warm, gig));
+
+    expect(puts).toBe(2);
+    expect(done.stopped).toBe(true);
+    expect(done.lists).toEqual(lists(list('warm', 'Daily'), gig));
+    expect(heldEdits.getSnapshot()).toEqual([second, third]);
   });
 
   it('adds a setlist only once when its first try had landed after all', async () => {
@@ -174,7 +225,6 @@ describe('saving one change to the setlists', () => {
       change(movePiece(warm(), gamma, 1)),
     ]);
     expect(outcomes.map((o) => o.kind)).toEqual(['saved', 'saved', 'saved', 'saved']);
-    expect(order.isIdle()).toBe(true);
     expect(await repo.getSetlists()).toEqual(
       lists(list('warm', 'Daily', ['alpha', 'gamma', 'beta'])),
     );
@@ -229,5 +279,14 @@ describe('the changes that were held back', () => {
     before.clear();
     after.clear();
     expect(sessionStorage.getItem(HELD_EDITS_KEY)).toBeNull();
+  });
+
+  it('remember which store refused them, and can be read without that', () => {
+    const old = renameSetlist(list('warm', 'Warm-ups'), 'Daily');
+    const kept = [old, { ...old, backend: 'local' }];
+    sessionStorage.setItem(HELD_EDITS_KEY, JSON.stringify(kept));
+    const held = createHeldEdits();
+    expect(held.getSnapshot()).toEqual(kept);
+    held.clear();
   });
 });

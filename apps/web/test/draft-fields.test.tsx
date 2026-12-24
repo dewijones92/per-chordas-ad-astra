@@ -222,7 +222,28 @@ describe('the piece page draft fields when the piece was changed elsewhere', () 
     expect(changedElsewhereStore.get(piece.id, 'notes')).toMatchObject({
       mine: 'my notes',
       theirs: 'their notes',
+      backend: 'local',
     });
+  });
+
+  it('saves the other version when it is chosen on a page that opened with something else', async () => {
+    changedElsewhereStore.put({
+      pieceId: piece.id,
+      field: 'notes',
+      mine: 'my notes',
+      theirs: 'their notes',
+      version: versionOf('their notes'),
+      backend: 'local',
+    });
+    const onPatch = vi.fn<PatchMock>().mockResolvedValue(undefined);
+    render(<NotesEditor piece={piece} onPatch={onPatch} />);
+
+    await press('changed-elsewhere-take');
+    expect(box('piece-notes')).toHaveValue('their notes');
+    expect(onPatch).toHaveBeenCalledExactlyOnceWith(
+      { notes: 'their notes', basedOn: { notes: [versionOf('their notes')] } },
+      false,
+    );
   });
 
   const refuseLater = () => {
