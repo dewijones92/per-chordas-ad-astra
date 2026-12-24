@@ -2,7 +2,7 @@
 title: One item at a time: a change to one setlist entry or one loop is sent as that change
 status: accepted
 date: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-24
 ---
 
 # 0041 · One item at a time
@@ -28,7 +28,9 @@ track's whole loop list.
 2. **Creating, renaming, deleting and reordering setlists stay whole-document saves** (`PUT /api/setlists`). They are
    about the setlists themselves, not one membership, and the library is the only screen that does them. Reordering is
    the one that could drop another device's change; it is left as it was, and is the next thing to give a per-item route
-   if it ever bites.
+   if it ever bites. **Since 24 Dec 2026** (ADR [0057](0057-a-stale-save-is-refused.md)) such a save names the version it
+   started from, is refused when the stored setlists are newer, and is then redone on the newest ones, so it no longer
+   drops another device's change.
 3. **One helper for every screen that changes a membership.** `useSetlistMembership` (`apps/web/src/setlists`) is used
    by the piece page's tick and the library card's remove. It shows the change at once, shows `⏳ Adding to “Warm-ups”…`,
    then `✅`, or on a refusal puts back only that one change (a removal goes back where it was) and shows `❌` with the

@@ -61,6 +61,7 @@ The pill in the header:
 | Not committed                  | on the Pi's disk but git could not commit (a stale lock, or conflicting edits left by a rebase); retried with backoff, error in the tooltip |
 | Not saved / Server unreachable | the browser could not reach the server; the change is not safe                                                                              |
 | Place not synced               | your place is kept in this browser but could not be sent to the server (reason in the tooltip); sent again with the next change             |
+| Changed elsewhere              | something typed here was also changed in another tab or on another device and is not saved yet; click to choose                             |
 
 **Beside the pill, the header names the build** (20 Dec 2026, [ADR 0053](../adr/0053-build-hash-colour-coded-in-the-header.md)).
 The deployed build's short commit hash (7 characters) sits next to the pill as one chip per character, each
@@ -100,6 +101,15 @@ the ordinary pause, leaving the page (or hiding it) still sends the pending edit
 when a save works. The piece page's `patchPiece` rejects after it has logged and reloaded; the callers that do not
 need the result (rename, pin, transpose) go through `stablePatch`, which swallows it because the pill already shows it.
 
+**A save from an out-of-date tab is refused, not taken** (24 Dec 2026, [ADR 0057](../adr/0057-a-stale-save-is-refused.md)).
+Notes, tags, the target tempo and the setlists are saved with the version they started from (`basedOn`, a fingerprint of
+the content). When the store holds something else, it writes nothing and answers `409` with what it holds. The field keeps
+what was typed, stops saving, and shows the other version under it with ✅ Keep mine, 📥 Use the other one and, for notes,
+➕ Keep both. The pill reads `⚠️ Changed elsewhere` until that is settled, also in distraction-free mode. The unsaved text
+stays in the tab's session storage, so it is still there after a reload. The same check runs on the server, in the browser
+store (where tabs also take turns through a lock) and on Google Drive, where a gap of under a second remains between
+the read and the write. A tab opened before this change sends no version and is taken as before.
+
 If a save lands while a push is being rebased over a newer GitHub copy of the same file, git cannot always put the save
 back; the pill shows `Not committed` with the conflicting files in its tooltip, nothing more is committed (so conflict
 markers never reach the data repo), and the edit waits in `git stash` on the Pi until someone resolves the files, runs
@@ -118,7 +128,8 @@ of waiting for the next save (8 Dec 2026; the push cleared the timer before).
 `/healthz` (open, no data) returns the version and the same sync status, for the deploy check.
 Server logs (`dewidebug sync …`) record every commit, push, retry and recovery.
 
-Files: `apps/server/src/store/sync-engine.ts`, `apps/web/src/sync/*`.
+Files: `apps/server/src/store/sync-engine.ts`, `apps/web/src/sync/*`; for stale saves `packages/shared/src/versions.ts`,
+`apps/web/src/piece/draft-guard.ts`, `ChangedElsewhere.tsx` beside it and `apps/web/src/storage/browser-gate.ts`.
 Tests: `apps/server/test/sync-engine.test.ts` (real bare remote: batching, outage then retry, rebase over
 remote edits, crash recovery, local mode, an autostash conflict and its recovery, a hand-made stash, the startup conflict
 message, a failed commit still retried when the push in the same flush succeeds), every e2e that reads the remote.

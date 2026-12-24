@@ -1,6 +1,6 @@
 ---
 title: What per-chordas-ad-astra is
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # Spec
@@ -28,7 +28,8 @@ own Google Drive ([ADR 0031](adr/0031-static-hosting-and-google-drive-storage.md
    so. In the static build every change is written straight to the browser's storage or Google Drive and awaited, and
    a failed save stays in the pill until that kind of save succeeds. Two devices writing at once must not lose each
    other's data (drawings, loops, hard bits and the practice log are saved as changes or per item, not as whole
-   documents).
+   documents; notes, tags, the target tempo and the setlists are refused when they started from an older version, and
+   the person chooses what to keep, [ADR 0057](adr/0057-a-stale-save-is-refused.md)).
 2. **The original PDF and music files are never modified.** Drawings and transpositions live beside them.
 3. **Drawings stay where they were drawn** at any zoom, layout or screen size.
 4. **The metronome keeps time.** Sample-accurate scheduling, no drift over an hour (unit tested).
