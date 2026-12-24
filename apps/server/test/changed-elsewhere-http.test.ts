@@ -135,7 +135,7 @@ describe('a save that started from an older version, over HTTP', () => {
     const answers = await Promise.all([save('left'), save('right')]);
 
     expect(answers.map((a) => a.status).sort()).toEqual([200, 409]);
-    const kept = answers[0]?.status === 200 ? 'left' : 'right';
+    const kept = answers[0].status === 200 ? 'left' : 'right';
     expect((await stored(id)).notes).toBe(kept);
   });
 
