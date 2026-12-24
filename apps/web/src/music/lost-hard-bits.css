@@ -1,0 +1,33 @@
+.lost-hard-bit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 4px 2px 10px;
+  border: 2px dashed var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--coral-wash);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.lost-hard-bit-notice {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 10px 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--coral-wash);
+  box-shadow: var(--pop);
+  font-weight: 700;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  transform: translateX(-50%);
+}
