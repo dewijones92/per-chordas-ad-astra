@@ -21,6 +21,16 @@ export class RejectedError extends Error {
   }
 }
 
+export class ChangedElsewhereError extends Error {
+  constructor(
+    what: string,
+    readonly current: Record<string, unknown>,
+  ) {
+    super(`${what} changed since this copy was opened`);
+    this.name = 'ChangedElsewhereError';
+  }
+}
+
 export type UploadSource = Blob | ReadableStream<Uint8Array> | Uint8Array;
 
 export interface UploadRules {

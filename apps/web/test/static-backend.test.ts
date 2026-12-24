@@ -1,7 +1,8 @@
-import { BookmarkMark, emptyResume } from '@pcaa/shared';
+import { BookmarkMark, emptyResume, versionOf } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '../src/api/errors.ts';
+import { ApiError, ChangedApiError } from '../src/api/errors.ts';
 import { createStaticApi, staticStorage } from '../src/storage/static-backend.ts';
+import { saves } from '../src/sync/saves.ts';
 
 const SIMPLE_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="3.1"><part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list><part id="P1"><measure number="1"><note><pitch><step>C</step><octave>4</octave></pitch><duration>4</duration></note></measure></part></score-partwise>`;
@@ -33,6 +34,28 @@ describe('static backend', () => {
     const left = await api.deleteBookmark(created.id, 'a');
     expect(left.bookmarks.map((b) => b.id)).toEqual(['b']);
     expect((await api.getPiece(created.id)).bookmarks.map((b) => b.id)).toEqual(['b']);
+  });
+
+  it('refuses a save made from an older version, hands over the stored one, and does not call it a failed save', async () => {
+    const api = createStaticApi();
+    const { id } = await api.createPiece({ title: 'Two tabs' });
+    await staticStorage.getRepo().updatePiece(id, { notes: 'from the other tab' });
+
+    const stale = api.patchPiece(id, { notes: 'mine', basedOn: { notes: [versionOf('')] } });
+    await expect(stale).rejects.toBeInstanceOf(ChangedApiError);
+    await expect(stale).rejects.toMatchObject({
+      status: 409,
+      current: { notes: 'from the other tab' },
+    });
+    expect(saves.getSnapshot().lastError).toBeNull();
+    expect((await api.getPiece(id)).notes).toBe('from the other tab');
+
+    const gig = { setlists: [{ id: 'gig', name: 'Gig', pieceIds: [id] }] };
+    await staticStorage.getRepo().putSetlists(gig);
+    await expect(
+      api.putSetlists({ setlists: [] }, [versionOf({ setlists: [] })]),
+    ).rejects.toMatchObject({ current: gig });
+    expect(await api.putSetlists({ setlists: [] }, [versionOf(gig)])).toEqual({ setlists: [] });
   });
 
   it('saves the bars of one page at a time, clears them, and forgets them with the score', async () => {

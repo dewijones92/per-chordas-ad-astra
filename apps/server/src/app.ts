@@ -24,6 +24,7 @@ import type { Logger } from './log.ts';
 import { PERSON_HEADER, personOf, pieceFor, type Person } from './person.ts';
 import type { ResumeStore } from './store/resume-store.ts';
 import {
+  ChangedElsewhereError,
   InvalidDataError,
   NotFoundError,
   RejectedError,
@@ -115,6 +116,9 @@ export function createApp(deps: AppDeps): Hono {
     }
     if (error instanceof RejectedError) return c.json({ error: error.message }, 422);
     if (error instanceof NotFoundError) return c.json({ error: error.message }, 404);
+    if (error instanceof ChangedElsewhereError) {
+      return c.json({ error: error.message, current: error.current }, 409);
+    }
     if (error instanceof UpstreamError) {
       log.warn({ err: error, path: c.req.path }, 'dewidebug http upstream site failed');
       return c.json({ error: error.message }, 502);

@@ -46,10 +46,12 @@ import {
   PdfImportRequest,
   Piece,
   PieceDraft,
+  PIECE_DRAFTS,
   PiecePatch,
   PracticeSession,
   SetlistPieceAdd,
   Setlists,
+  SetlistsSave,
   Slug,
   type FileFingering,
   type FileHandMoves,
@@ -60,6 +62,7 @@ import {
   type MusicRef,
   type NewPracticeSession,
   type NoteHand,
+  type PieceDraftField,
   type PieceSource,
   type ScoreRef,
   type TrackRef,
@@ -67,7 +70,9 @@ import {
 import { safeFileName, uniqueSlug } from '../slug.ts';
 import { applySourceEdit, formatStars } from '../source.ts';
 import { bitKey, isWarmUp, type TodayFacts, type TodayPiece, type TodaySpot } from '../today.ts';
+import { changedElsewhere, type BasedOn } from '../versions.ts';
 import {
+  ChangedElsewhereError,
   FRESH,
   NOOP_CHANGES,
   NotFoundError,
@@ -375,9 +380,10 @@ export class CoreRepo {
   }
 
   async updatePiece(id: Slug, input: unknown): Promise<Piece> {
-    const patch = PiecePatch.parse(input);
+    const { basedOn, ...patch } = PiecePatch.parse(input);
     return this.locked(`piece:${id}`, async () => {
       const current = await this.getPiece(id, FRESH);
+      this.refuseStaleDrafts(current, patch, basedOn ?? {});
       for (const [key, list] of [
         ['scores', patch.scores],
         ['tracks', patch.tracks],
@@ -463,6 +469,33 @@ export class CoreRepo {
       );
       return next;
     });
+  }
+
+  private refuseStaleDrafts(
+    current: Piece,
+    patch: { [F in PieceDraftField]?: Piece[F] | undefined },
+    basedOn: { [F in PieceDraftField]?: BasedOn | undefined },
+  ): void {
+    const sent = PIECE_DRAFTS.filter((field) => patch[field] !== undefined);
+    const unversioned = sent.filter((field) => basedOn[field] === undefined);
+    if (unversioned.length > 0) {
+      this.log.info(
+        { id: current.id, fields: unversioned },
+        'dewidebug repo piece save came without a version; the last save wins',
+      );
+    }
+    const stale = sent.filter((field) =>
+      changedElsewhere(current[field], patch[field], basedOn[field]),
+    );
+    if (stale.length === 0) return;
+    this.log.info(
+      { id: current.id, fields: stale },
+      'dewidebug repo piece save refused: it started from an older version',
+    );
+    throw new ChangedElsewhereError(
+      quote(current.title),
+      Object.fromEntries(stale.map((field) => [field, current[field]])),
+    );
   }
 
   private async touch(piece: Piece, reason: string): Promise<void> {
@@ -1337,8 +1370,23 @@ export class CoreRepo {
   }
 
   async putSetlists(input: unknown): Promise<Setlists> {
-    const next = Setlists.parse(input);
+    const { basedOn, ...next } = SetlistsSave.parse(input);
     return this.locked('setlists', async () => {
+      if (basedOn === undefined) {
+        this.log.info(
+          { setlists: next.setlists.length },
+          'dewidebug repo setlists save came without a version; the last save wins',
+        );
+      } else {
+        const current = await this.getSetlists(FRESH);
+        if (changedElsewhere(current, next, basedOn)) {
+          this.log.info(
+            { stored: current.setlists.length, sent: next.setlists.length },
+            'dewidebug repo setlists save refused: it started from an older version',
+          );
+          throw new ChangedElsewhereError('The setlists', { ...current });
+        }
+      }
       const ids = await this.listPieceIds();
       this.log.debug({ setlists: next.setlists.length }, 'dewidebug repo setlists validated');
       const missing = next.setlists.flatMap((s) => s.pieceIds).filter((p) => !ids.has(p));

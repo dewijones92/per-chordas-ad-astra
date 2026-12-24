@@ -1,4 +1,4 @@
-import { CoreRepo } from '@pcaa/shared';
+import { CoreRepo, versionOf } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
 import { readRemovalFacts } from '../src/piece/file-removal.ts';
 import { GoogleDriveFileStore } from '../src/storage/drive-store.ts';
@@ -267,5 +267,25 @@ describe('a save over Google Drive that started from an older version', () => {
 
     laptop.store.clearCache();
     expect(await laptop.repo.getSetlists()).toEqual(newer);
+  });
+
+  it('compares with what Drive holds now, not with this device’s cached copy', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Etude' });
+    await phone.repo.getPiece(piece.id);
+    await laptop.repo.updatePiece(piece.id, { notes: 'from the laptop' });
+
+    await expect(
+      phone.repo.updatePiece(piece.id, {
+        notes: 'from the phone',
+        basedOn: { notes: [versionOf('')] },
+      }),
+    ).rejects.toMatchObject({ current: { notes: 'from the laptop' } });
+
+    const saved = await phone.repo.updatePiece(piece.id, {
+      notes: 'both',
+      basedOn: { notes: [versionOf('from the laptop')] },
+    });
+    expect(saved.notes).toBe('both');
   });
 });
