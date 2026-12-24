@@ -63,7 +63,7 @@ describe('saving one change to the setlists', () => {
     };
   });
   afterEach(() => {
-    heldEdits.takeAll();
+    heldEdits.clear();
     vi.restoreAllMocks();
   });
 
@@ -111,6 +111,40 @@ describe('saving one change to the setlists', () => {
     expect((await saveSetlistEdit(store, move, lists(seen))).kind).toBe('held');
     const again = await saveSetlistEdit(store, move, newer);
     expect(again.lists).toEqual(lists(list('warm', 'Warm-ups', ['beta', 'alpha', 'gamma'])));
+  });
+
+  it('keeps a held change on the list until its save is answered, also when that save fails', async () => {
+    const warm = list('warm', 'Warm-ups');
+    await repo.putSetlists(lists(warm));
+    heldEdits.add(renameSetlist(warm, 'Daily'));
+    const kept = heldEdits.getSnapshot();
+    elsewhere = () => Promise.reject(new Error('offline'));
+    await expect(heldEdits.doAgain(store, lists(warm))).rejects.toThrow('offline');
+    expect(heldEdits.getSnapshot()).toEqual(kept);
+
+    const again = heldEdits.doAgain(store, lists(warm));
+    expect(heldEdits.getSnapshot()).toEqual(kept);
+    expect(await again).toEqual(lists(list('warm', 'Daily')));
+    expect(heldEdits.getSnapshot()).toEqual([]);
+  });
+
+  it('keeps a held change when its setlist was changed elsewhere once more, and hands back the newest', async () => {
+    const newer = lists(list('warm', 'Theirs'));
+    await repo.putSetlists(newer);
+    const seen = list('warm', 'Warm-ups');
+    heldEdits.add(renameSetlist(seen, 'Daily'));
+    expect(await heldEdits.doAgain(store, lists(seen))).toEqual(newer);
+    expect(heldEdits.getSnapshot()).toHaveLength(1);
+    expect(await heldEdits.doAgain(store, newer)).toEqual(lists(list('warm', 'Daily')));
+    expect(heldEdits.getSnapshot()).toEqual([]);
+  });
+
+  it('adds a setlist only once when its first try had landed after all', async () => {
+    const gig = list('gig', 'Gig');
+    const landed = lists(gig, list('warm', 'Warm-ups'));
+    await repo.putSetlists(landed);
+    const outcome = await saveSetlistEdit(store, addSetlist(gig), lists());
+    expect(outcome).toEqual({ kind: 'saved', lists: landed });
   });
 
   it('brings a setlist back that was deleted elsewhere when its rename is asked for again', async () => {
@@ -162,7 +196,7 @@ describe('the changes that were held back', () => {
     const edit = deleteSetlist(list('warm', 'Warm-ups'));
     heldEdits.add(edit);
     expect(heldEdits.getSnapshot()).toEqual([edit]);
-    expect(heldEdits.takeAll()).toEqual([edit]);
+    heldEdits.clear();
     expect(heldEdits.getSnapshot()).toEqual([]);
     expect(listener).toHaveBeenCalledTimes(2);
     stop();
@@ -192,8 +226,8 @@ describe('the changes that were held back', () => {
     const done = kept.slice(0, 3).reduce((now, edit) => applySetlistEdit(edit, now), lists(warm));
     expect(done).toEqual(lists(list('warm', 'Daily', ['beta', 'alpha']), list('gig', 'Gig')));
 
-    before.takeAll();
-    after.takeAll();
+    before.clear();
+    after.clear();
     expect(sessionStorage.getItem(HELD_EDITS_KEY)).toBeNull();
   });
 });

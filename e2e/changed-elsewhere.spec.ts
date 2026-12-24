@@ -160,7 +160,9 @@ test('two library tabs keep each other’s setlists, and a change to the same se
   const failed = page.waitForEvent('requestfailed', (r) => r.method() === 'PUT');
   await page.getByTestId('setlists-held-again').click();
   await failed;
+  await expect(page.getByTestId('setlists-held-again')).toBeEnabled();
   await expect(held(page)).toContainText(strings.setlistEdits.rename('Warm-ups', 'Morning'));
+  await expect(page.getByRole('button', { name: /^Daily/ })).toBeVisible();
   await page.unroute('**/api/setlists');
 
   await page.getByTestId('setlists-held-again').click();
