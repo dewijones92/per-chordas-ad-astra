@@ -458,22 +458,26 @@ Each heading is a suite; each bullet is something it covers.
   and not on the cached copy. `static-backend.test.ts`: the browser store refuses the same way, and the pill does not call it a
   failed save. `browser-gate.test.ts`: a second tab waits until the first has checked and written
 - `apps/web/test/own-versions.test.ts`: which versions a tab names as its own, with answers out of order; a version that was
-  settled on is not taken for stored when a save of the tab had landed before
+  settled on is not taken for stored when a save of the tab had landed before, or when the page opened with something else
 - `apps/web/test/draft-fields.test.tsx`: each field keeps what was typed, shows the other version and sends nothing until a
   choice; Keep mine, Use the other one and Keep both; typing on, leaving the piece and coming back; a refusal that comes after the
   piece was left; no warning when its own later save is the one stored. For each field, a refusal that arrives after the piece was
   reopened puts the typed text in the new box, and keeps both when something newer was typed there; Keep both keeps all three
 - `apps/web/test/piece-missing.test.tsx`: a 404 keeps the unsaved text, shows it and lets it be thrown away; the box has it once
-  the piece opens
+  the piece opens; text typed in browser storage leads back there when Drive is open
 - `apps/web/test/sync-pill.test.tsx`: Reconnect Drive (or Connecting) comes before `Changed elsewhere` while Drive is signed out,
   also in distraction-free mode, and the buttons that save a choice are off and say why. `static-drive-connect.test.ts`: staying on
-  the page instead of signing in does not leave it on Connecting
+  the page instead of signing in does not leave it on Connecting. Work that the browser's own store refused can be settled while
+  Drive is signed out, and not while it is connecting or expired; a held change that cannot be saved is named
 - `apps/web/test/changed-elsewhere.test.ts`: the unsaved text survives a reload of the tab, and closing asks first only while
   something is not settled; newer text in the box and the refused text are both kept and can be swapped; a damaged entry does not
   drop the others
 - `apps/web/test/setlist-edits.test.ts`: another tab's new setlist is kept; a rename, delete or move of a setlist changed
   elsewhere is held back and can be done again; quick changes in one tab raise no alarm; the held list survives a reload,
-  and a change stays on it until its save is answered; adding a setlist again does not double it
+  and a change stays on it until its save is answered; adding a setlist again does not double it; a refused change does not
+  block the next one, and a lost connection stops the run and keeps the rest
+- `apps/web/test/use-setlist-edits.test.ts`: a change made while Do it again is saving is not held; after a failure the page shows
+  what the store last confirmed, also when loading again fails
 
 ### `apps/web/test/place-hard-bits.test.ts` (ADR 0057)
 

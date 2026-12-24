@@ -105,10 +105,11 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   renaming, deleting and reordering are each redone on the newest setlists, so they keep what another tab or device
   saved to the others. If the same setlist was changed elsewhere, the newest version is shown and the sidebar lists what was
   not saved, with 🔁 Do it again and 👍 Leave it (24 Dec 2026, ADR [0057](../adr/0057-a-stale-save-is-refused.md)). That list
-  survives a reload of the tab, and a change leaves it only when its save was taken.
+  survives a reload of the tab, and a change leaves it only when its save was taken. One that the store refuses for good (a piece
+  on it was deleted) stays with `❌ Still not saved` and the reason, and the others are still done.
 
 Files: `apps/web/src/library/*` (`sort.ts` is the pure sort/stats/pick module, `today.ts` the pure Practise-today ranking, `TodaySection.tsx` the list), `GET /api/today` and `DataRepo.getTodayFacts`, `rememberOpened` and
-`lastOpenedAt` in `apps/web/src/resume/resume.ts`, `DataRepo.createPiece/updatePiece/deletePiece/putSetlists/addToSetlist/removeFromSetlist`, `apps/web/src/setlists/membership.ts`, `edits.ts` and `held-edits.ts`.
+`lastOpenedAt` in `apps/web/src/resume/resume.ts`, `DataRepo.createPiece/updatePiece/deletePiece/putSetlists/addToSetlist/removeFromSetlist`, `apps/web/src/setlists/membership.ts`, `edits.ts`, `held-edits.ts` and `use-setlist-edits.ts`.
 The timed session: `apps/web/src/practice/timed-session.ts` (the pure machine), `TimedSession.tsx` (provider and cards),
 `session-bridge.ts` (what Play-along tells it), `playChime` in `apps/web/src/metronome/click.ts`, `sessionMinutes` in
 `packages/shared/src/resume.ts`, `sessionRounds` beside it (`roundOf`, `halfMinutes` and the `rounds` argument of
