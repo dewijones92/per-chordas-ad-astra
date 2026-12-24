@@ -7,13 +7,17 @@ import './changed-elsewhere.css';
 export function ChangedElsewhere({
   field,
   theirs,
+  earlier,
   both,
+  onPutBack,
   onKeepMine,
   onTake,
 }: {
   field: PieceDraftField;
   theirs: string;
+  earlier: readonly string[];
   both: string | null;
+  onPutBack: (typed: string) => void;
   onKeepMine: () => void;
   onTake: (next: string) => void;
 }) {
@@ -35,6 +39,25 @@ export function ChangedElsewhere({
       <p className="changed-elsewhere-theirs" data-testid="changed-elsewhere-theirs">
         {theirs === '' ? words.nothing : theirs}
       </p>
+      {earlier.map((typed) => (
+        <div key={typed} className="changed-elsewhere-earlier">
+          <p className="changed-elsewhere-label">{words.earlier}</p>
+          <p className="changed-elsewhere-theirs" data-testid="changed-elsewhere-earlier">
+            {typed === '' ? words.nothing : typed}
+          </p>
+          <button
+            type="button"
+            className="btn small ghost"
+            title={tips.changedElsewhere.putBack}
+            data-testid="changed-elsewhere-put-back"
+            onClick={() => {
+              onPutBack(typed);
+            }}
+          >
+            {words.putBack}
+          </button>
+        </div>
+      ))}
       <div className="row">
         <button
           type="button"

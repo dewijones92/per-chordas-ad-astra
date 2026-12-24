@@ -9,6 +9,7 @@ export class OwnVersions {
   private readonly unanswered: Sent[] = [];
   private lastId = 0;
   private confirmedId = 0;
+  private isCertain = true;
 
   constructor(private confirmed: string) {}
 
@@ -18,7 +19,7 @@ export class OwnVersions {
   }
 
   isStored(version: string): boolean {
-    return this.unanswered.length === 0 && this.confirmed === version;
+    return this.isCertain && this.unanswered.length === 0 && this.confirmed === version;
   }
 
   sending(version: string): number {
@@ -31,6 +32,7 @@ export class OwnVersions {
     if (id <= this.confirmedId) return;
     this.confirmedId = id;
     this.confirmed = version;
+    this.isCertain = true;
     this.forgetUpTo(id);
   }
 
@@ -43,6 +45,7 @@ export class OwnVersions {
   }
 
   startFrom(version: string): void {
+    this.isCertain = this.confirmedId === 0 || this.confirmed === version;
     this.confirmedId = this.lastId;
     this.confirmed = version;
     this.unanswered.length = 0;

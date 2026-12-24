@@ -1,7 +1,7 @@
 import { MAX_BPM, MIN_BPM, parseTags, type Piece, type PiecePatch } from '@pcaa/shared';
 import { useState } from 'react';
 import { z } from 'zod';
-import { useUnsettled, type Unsettled } from '../sync/changed-elsewhere.ts';
+import { changedElsewhereStore, useUnsettled, type Unsettled } from '../sync/changed-elsewhere.ts';
 import { DRAFT_PAUSE_MS, useDraft } from '../ui/use-draft.ts';
 import { strings, tips } from '../strings.ts';
 import { bothNotes } from './both-notes.ts';
@@ -53,7 +53,7 @@ function useGuardedDraft<T>({ piece, onPatch }: FieldProps, rules: DraftRules<T>
     useUnsettled().find((u) => u.pieceId === piece.id && u.field === rules.field) ?? null;
   const [guard] = useState(() => new DraftGuard(piece, rules));
   const [invalid, setInvalid] = useState(false);
-  const [text, setText, failed] = useDraft(
+  const [draft, setDraft, failed] = useDraft(
     guard.startText,
     async (value, keepalive) => {
       const parsed = rules.parse(value);
@@ -63,10 +63,11 @@ function useGuardedDraft<T>({ piece, onPatch }: FieldProps, rules: DraftRules<T>
     DRAFT_PAUSE_MS,
     unsettled !== null,
   );
+  const text = unsettled?.mine ?? draft;
   const change = (next: string) => {
     setInvalid(false);
     guard.typed(next);
-    setText(next);
+    setDraft(next);
   };
   const settle = (entry: Unsettled, next: string) => {
     console.info('dewidebug changed elsewhere settled', {
@@ -93,11 +94,16 @@ function DraftNotSaved({ failed }: { failed: boolean }) {
 function Settle({ draft }: { draft: ReturnType<typeof useGuardedDraft> }) {
   const { unsettled, text, settle } = draft;
   if (!unsettled) return null;
+  const earlier = unsettled.earlier.filter((typed) => typed !== text);
   return (
     <ChangedElsewhere
       field={unsettled.field}
       theirs={unsettled.theirs}
-      both={unsettled.field === 'notes' ? bothNotes(unsettled.theirs, text) : null}
+      earlier={earlier}
+      both={unsettled.field === 'notes' ? bothNotes(unsettled.theirs, ...earlier, text) : null}
+      onPutBack={(typed) => {
+        changedElsewhereStore.swapMine(unsettled.pieceId, unsettled.field, typed);
+      }}
       onKeepMine={() => {
         settle(unsettled, text);
       }}
