@@ -9,12 +9,14 @@ export function HeldEdits({
   onDoAgain,
 }: {
   ready: boolean;
-  onDoAgain: () => Promise<void>;
+  onDoAgain: () => Promise<readonly string[]>;
 }) {
   const held = useSyncExternalStore(heldEdits.subscribe, heldEdits.getSnapshot);
   const isDriveFirst = useDriveFirst();
   const [sending, setSending] = useState(false);
+  const [problems, setProblems] = useState<readonly string[]>([]);
   if (held.length === 0) return null;
+  const waiting = held.filter((edit) => isDriveFirst(edit));
   return (
     <div className="setlists-held" role="alert" data-testid="setlists-held">
       <p>{strings.setlistEdits.held}</p>
@@ -23,17 +25,23 @@ export function HeldEdits({
           <li key={`${String(i)} ${edit.kind}`}>{setlistEditText(edit)}</li>
         ))}
       </ul>
-      {isDriveFirst && <p data-testid="drive-first">{strings.storage.driveFirst}</p>}
+      {problems.map((problem) => (
+        <p key={problem} className="error" data-testid="setlists-held-problem">
+          {problem}
+        </p>
+      ))}
+      {waiting.length > 0 && <p data-testid="drive-first">{strings.storage.driveFirst}</p>}
       <div className="row">
         <button
           type="button"
           className="btn small sun"
           title={tips.setlistEdits.doAgain}
           data-testid="setlists-held-again"
-          disabled={!ready || sending || isDriveFirst}
+          disabled={!ready || sending || waiting.length === held.length}
           onClick={() => {
             setSending(true);
-            void onDoAgain().then(() => {
+            void onDoAgain().then((left) => {
+              setProblems(left);
               setSending(false);
             });
           }}
@@ -46,7 +54,10 @@ export function HeldEdits({
           title={tips.setlistEdits.leave}
           data-testid="setlists-held-leave"
           disabled={sending}
-          onClick={heldEdits.clear}
+          onClick={() => {
+            setProblems([]);
+            heldEdits.clear();
+          }}
         >
           {strings.setlistEdits.leave}
         </button>

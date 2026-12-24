@@ -11,7 +11,6 @@ import {
   type Piece,
   type SortChoice,
   type Setlist,
-  type Setlists,
 } from '@pcaa/shared';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
@@ -23,14 +22,8 @@ import {
   rememberLibrarySort,
   savedLibrarySort,
 } from '../resume/resume.ts';
-import {
-  applySetlistEdit,
-  SaveOrder,
-  saveSetlistEdit,
-  type SetlistEdit,
-} from '../setlists/edits.ts';
-import { heldEdits } from '../setlists/held-edits.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
+import { useSetlistEdits } from '../setlists/use-setlist-edits.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { FindScore } from './FindScore.tsx';
 import { HeldEdits } from './HeldEdits.tsx';
@@ -397,8 +390,8 @@ function ContinueRow({ items, now }: { items: { piece: Piece; at: number }[]; no
 export function LibraryPage() {
   const pieces = useAsync(() => api.listPieces(), 'pieces');
   const setlists = useAsync(() => api.getSetlists(), 'setlists');
-  const [order] = useState(() => new SaveOrder());
-  const membership = useSetlistMembership(setlists, order.run);
+  const { inOrder, saveEdit, doHeldAgain } = useSetlistEdits(setlists);
+  const membership = useSetlistMembership(setlists, inOrder);
   const sessions = useAsync(() => api.listSessions(), 'sessions');
   const [query, setQuery] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -435,31 +428,6 @@ export function LibraryPage() {
   const lists = setlists.data?.setlists ?? [];
   const active = lists.find((s) => s.id === setlistId) ?? null;
   const membershipText = membershipStatusText(membership.status);
-  const saveEdit = (edit: SetlistEdit) => {
-    const seen: Setlists = { setlists: lists };
-    const saving = order.run(() => saveSetlistEdit(api, edit, seen));
-    saving.then(
-      (outcome) => {
-        if (outcome.kind === 'held') heldEdits.add(edit);
-        if (order.isIdle()) setlists.setData(() => outcome.lists);
-      },
-      () => {
-        setlists.reload();
-      },
-    );
-    setlists.setData(() => applySetlistEdit(edit, seen));
-  };
-  const doHeldAgain = async (): Promise<void> => {
-    try {
-      const newest = await order.run(() => heldEdits.doAgain(api, { setlists: lists }));
-      if (order.isIdle()) setlists.setData(() => newest);
-    } catch (error) {
-      console.info('dewidebug held setlist change not saved; it stays on the list', {
-        error: String(error),
-      });
-      setlists.reload();
-    }
-  };
 
   const index = useMemo(() => (pieces.data ? buildPieceIndex(pieces.data) : null), [pieces.data]);
   const tagList = useMemo(() => (pieces.data ? allTags(pieces.data) : []), [pieces.data]);
