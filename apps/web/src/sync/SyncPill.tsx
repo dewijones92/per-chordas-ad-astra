@@ -3,7 +3,7 @@ import { useLocation } from 'wouter';
 import { api, IS_STATIC_MODE } from '../api/client.ts';
 import { CHANGED_PANEL, showPanel } from '../piece/show-panel.ts';
 import { heldEdits } from '../setlists/held-edits.ts';
-import { staticStorage } from '../storage/static-backend.ts';
+import { staticStorage, type StaticStorageSnapshot } from '../storage/static-backend.ts';
 import { strings, tips } from '../strings.ts';
 import { useUnsettled } from './changed-elsewhere.ts';
 import { describeSync, isTrouble } from './describe.ts';
@@ -46,12 +46,16 @@ function ServerSyncPill({ testId, onlyTrouble }: PillProps) {
   );
 }
 
+function isDriveSignedOut(snap: StaticStorageSnapshot, authExpired: boolean): boolean {
+  if (snap.authExpired || authExpired) return true;
+  return snap.backend === 'local' && snap.rememberedAccount !== null;
+}
+
 function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
   const local = useSaves();
   const snap = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
 
-  const signedOut =
-    snap.authExpired || local.authExpired || (snap.backend === 'local' && snap.rememberedAccount);
+  const signedOut = isDriveSignedOut(snap, local.authExpired);
   const failed = snap.error !== null || local.lastError !== null;
   if (onlyTrouble && !isTrouble(signedOut ? 'auth' : failed ? 'error' : 'pi', local.placeError))
     return null;
@@ -210,7 +214,10 @@ function ChangedElsewherePill({ testId, where }: { testId: string; where: string
 export function SyncPill({ testId = 'sync-pill', onlyTrouble = false }: Partial<PillProps> = {}) {
   const where = useWhereToSettle();
   const { authExpired } = useSaves();
-  if (where !== null && !authExpired) return <ChangedElsewherePill testId={testId} where={where} />;
+  const drive = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
+  const isDriveFirst = IS_STATIC_MODE && (drive.connecting || isDriveSignedOut(drive, false));
+  if (where !== null && !authExpired && !isDriveFirst)
+    return <ChangedElsewherePill testId={testId} where={where} />;
   return IS_STATIC_MODE ? (
     <StaticStoragePill testId={testId} onlyTrouble={onlyTrouble} />
   ) : (
