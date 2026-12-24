@@ -812,6 +812,11 @@ answer arrives.
 - a loop to the end of the track keeps looping
 - the looper's 🔁 Loop switch turns looping off without losing the loop and is remembered across reloads
 
+### `changed-elsewhere.spec.ts`
+
+Two tabs on one piece: notes typed in the tab that is out of date are refused with 409, the newer notes stay stored, and
+the refused ones stay in the box they were typed in.
+
 ### `distraction-free.spec.ts`
 
 - distraction-free mode (24 Dec 2026, ADR 0055): by the button in the Score view, with Playwright's own full screen: the score frame fills the window, page 2 stays at the top, the controls show on a mouse move and hide by themselves with the frame and the page in exactly the same box, Tab brings them back with focus in the toolbar, Esc leaves, and `\` turns it on and off; a page turn followed at once by `\` lands on the new page

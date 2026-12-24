@@ -1,7 +1,7 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeMusicXml, PIANO_WALTZ } from '@pcaa/fixtures';
-import type { NewPracticeSession, Piece } from '@pcaa/shared';
+import type { HardBits, NewPracticeSession, Piece } from '@pcaa/shared';
 
 const addSessionMock = vi.fn((session: NewPracticeSession, _keepalive?: boolean) =>
   Promise.resolve({ id: 'sess-1', ...session }),
@@ -162,9 +162,10 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
   useSpaceForMetronome: vi.fn(),
 }));
 
+import { api } from '../src/api/client.ts';
 import { PiecePage } from '../src/piece/PiecePage.tsx';
 
-describe('PiecePage play-along practice logging across view switches', () => {
+describe('PiecePage with Play-along', () => {
   afterEach(() => {
     addSessionMock.mockClear();
     localStorage.clear();
@@ -290,5 +291,21 @@ describe('PiecePage play-along practice logging across view switches', () => {
       pieceId: 'waltz',
       durationSec: 130,
     });
+  });
+
+  it('loops the bars a hard bit names when its saved place now points at others', async () => {
+    const moved: HardBits = {
+      files: {
+        'waltz.musicxml': [
+          { id: 'b1', name: 'Last bar', from: 1, to: 1, fromBar: 3, toBar: 3, bestSpeed: 0.6 },
+        ],
+      },
+    };
+    vi.mocked(api.getHardBits).mockResolvedValueOnce(moved);
+    const { getByTestId, findByRole } = await openWaltz();
+
+    fireEvent.click(await findByRole('button', { name: 'Last bar' }));
+
+    expect(getByTestId('playalong-loop')).toHaveTextContent('Bars 3–3');
   });
 });
