@@ -79,7 +79,7 @@ export class DistractionFree {
   private inFullScreen = false;
   private timer: number | undefined;
   private wokenAt: { x: number; y: number } | null = null;
-  private pointerUsed = false;
+  private hovering = false;
   private drawing = false;
   private focusByKeys = false;
   private lastHold: string | null = null;
@@ -110,7 +110,7 @@ export class DistractionFree {
     if (this.state.on) return;
     console.info('dewidebug distraction-free on', { why });
     this.wokenAt = null;
-    this.pointerUsed = false;
+    this.hovering = false;
     this.drawing = false;
     this.focusByKeys = false;
     this.inFullScreen = this.screen.active();
@@ -201,7 +201,7 @@ export class DistractionFree {
   private heldBy(): string | null {
     if (document.querySelector(POPUPS)) return 'a menu or dialog is open';
     if (listIsOpen()) return 'a list is open';
-    if (this.pointerUsed && document.querySelector(`${CONTROLS}:hover`))
+    if (this.hovering && document.querySelector(`${CONTROLS}:hover`))
       return 'the pointer is over them';
     const focused = document.activeElement;
     if (focused?.closest(CONTROLS) && (this.focusByKeys || typesInto(focused)))
@@ -233,13 +233,13 @@ export class DistractionFree {
       this.drawing = false;
     }
     this.wokenAt = { x: e.clientX, y: e.clientY };
-    this.pointerUsed = true;
+    this.hovering = e.pointerType !== 'touch';
     this.wake('the pointer moved');
   };
 
   private readonly onPress = (e: PointerEvent): void => {
     this.focusByKeys = false;
-    this.pointerUsed = true;
+    this.hovering = e.pointerType !== 'touch';
     this.wokenAt = { x: e.clientX, y: e.clientY };
     if (closestTo(e.target, DRAWABLE)) {
       this.drawing = true;

@@ -25,6 +25,13 @@ const pageAtTop = (page: Page) =>
     return distance(nearest) < 12 ? Number(nearest.dataset['page']) : null;
   });
 
+const savedLayout = async (page: Page) => {
+  const resume = (await (await page.request.get('/api/resume')).json()) as {
+    viewMode: { mode: string } | null;
+  };
+  return resume.viewMode?.mode;
+};
+
 const boxOf = (page: Page, selector: string) => page.locator(selector).boundingBox();
 
 async function moveMouse(page: Page, x: number, y: number): Promise<void> {
@@ -102,6 +109,27 @@ test('the score fills the screen, its controls come and go over it, and the page
   await page.keyboard.press('\\');
   await expect(page.locator('.topbar')).toBeVisible();
   await expect.poll(() => pageAtTop(page)).toBe(3);
+});
+
+test('in the Two layout the same two pages stay on screen', async ({ page }) => {
+  await fakeFullScreen(page, 'granted');
+  await createPiece(page, 'Quiet Duet', { pages: 6 });
+  await expect(page.locator('.page canvas').first()).toBeVisible();
+  await page.locator('[data-view="spread"]').click();
+  await expect(scroller(page)).toHaveAttribute('data-mode', 'spread');
+  await expect.poll(() => savedLayout(page)).toBe('spread');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => pageAtTop(page)).toBe(3);
+  const width = async () => (await boxOf(page, '.page[data-page="3"]'))?.width ?? 0;
+  const before = await width();
+  await page.keyboard.press('\\');
+  await expect.poll(width).toBeGreaterThan(before + 20);
+  await expect.poll(() => pageAtTop(page)).toBe(3);
+  await page.keyboard.press('\\');
+  await expect.poll(width).toBeCloseTo(before, 0);
+  await expect.poll(() => pageAtTop(page)).toBe(3);
+  await page.locator('[data-view="page"]').click();
+  await expect.poll(() => savedLayout(page)).toBe('page');
 });
 
 test('Both and Notes keep the falling notes while they play, and a running take stays in sight', async ({
