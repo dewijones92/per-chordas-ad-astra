@@ -1,4 +1,5 @@
 import {
+  ChangedElsewhereError,
   chooseImportFiles,
   COMMONS_NAME,
   commonsSearchUrl,
@@ -27,6 +28,7 @@ import {
   unzipLibrary,
   writeJsonToStore,
   type AnnotationChanges,
+  type BasedOn,
   type BookmarkMark,
   type ColdTry,
   type FileName,
@@ -51,10 +53,11 @@ import {
   type StoredEntry,
   type SyncStatus,
 } from '@pcaa/shared';
-import { ApiError, AuthExpiredError } from '../api/errors.ts';
+import { ApiError, AuthExpiredError, ChangedApiError } from '../api/errors.ts';
 import type { RemovalReads } from '../piece/file-removal.ts';
 import { strings, tips } from '../strings.ts';
 import { saves } from '../sync/saves.ts';
+import { browserGate } from './browser-gate.ts';
 import {
   copyMissingToDrive,
   CopyToDriveError,
@@ -133,6 +136,8 @@ function wrapRepoError(error: unknown): never {
   if (error instanceof AuthExpiredError || error instanceof ApiError) throw error;
   if (error instanceof NotFoundError) throw new ApiError(404, error.message);
   if (error instanceof RejectedError) throw new ApiError(400, error.message);
+  if (error instanceof ChangedElsewhereError)
+    throw new ChangedApiError(error.message, error.current);
   throw error instanceof Error ? error : new Error(String(error));
 }
 
@@ -179,6 +184,7 @@ function createdAtOf(pieceJson: string | null): string | null {
 
 export class StaticStorageManager {
   private readonly localStore = createBrowserLocalStore();
+  private readonly localGate = browserGate();
   private driveStore: GoogleDriveFileStore | null = null;
   private activeStore: FileStore;
   private repo: CoreRepo;
@@ -583,7 +589,11 @@ export class StaticStorageManager {
   }
 
   private makeRepo(store: FileStore): CoreRepo {
-    return new CoreRepo({ store, log: browserLogger() });
+    return new CoreRepo({
+      store,
+      log: browserLogger(),
+      ...(store === this.localStore ? { gate: this.localGate } : {}),
+    });
   }
 
   private revokeBlobUrls(): void {
@@ -856,8 +866,8 @@ export function createStaticApi() {
     putHands: (id: string, file: string, change: HandMoveChange) =>
       tracked('hand moves', () => runRepo((r) => r.putHands(id as Slug, file as FileName, change))),
     getSetlists: () => runRepo((r) => r.getSetlists()),
-    putSetlists: (setlists: Setlists) =>
-      tracked('setlists', () => runRepo((r) => r.putSetlists(setlists))),
+    putSetlists: (setlists: Setlists, basedOn?: BasedOn) =>
+      tracked('setlists', () => runRepo((r) => r.putSetlists({ ...setlists, basedOn }))),
     addToSetlist: (setlist: string, pieceId: string) =>
       tracked('setlists', () => runRepo((r) => r.addToSetlist(setlist, { pieceId }))),
     removeFromSetlist: (setlist: string, pieceId: string) =>

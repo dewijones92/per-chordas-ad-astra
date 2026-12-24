@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ChangedApiError } from '../src/api/errors.ts';
 import { saves } from '../src/sync/saves.ts';
 
 describe('the saves tracker with several kinds of save', () => {
@@ -17,5 +18,13 @@ describe('the saves tracker with several kinds of save', () => {
     await saves.track('metronome', Promise.resolve(1));
 
     expect(saves.getSnapshot().lastError).toBe('Could not save practice log: offline');
+  });
+
+  it('does not call a save that was changed elsewhere a failed one', async () => {
+    await saves.track('practice log', Promise.resolve(1));
+    const refused = new ChangedApiError('Etude changed', { notes: 'theirs' });
+    await expect(saves.track('piece', Promise.reject(refused))).rejects.toBe(refused);
+
+    expect(saves.getSnapshot()).toMatchObject({ lastError: null, inFlight: 0 });
   });
 });

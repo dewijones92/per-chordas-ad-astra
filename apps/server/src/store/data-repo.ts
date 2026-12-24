@@ -1,6 +1,7 @@
 import { appendFile, mkdir, open, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import {
+  ChangedElsewhereError,
   changedPages,
   CoreRepo,
   describeHardBits,
@@ -178,6 +179,7 @@ export class DataRepo extends CoreRepo {
 }
 
 export {
+  ChangedElsewhereError,
   changedPages,
   describeHardBits,
   describeMetronomeChange,

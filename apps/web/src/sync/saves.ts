@@ -1,3 +1,5 @@
+import { ChangedApiError } from '../api/errors.ts';
+
 type Listener = () => void;
 
 export interface SavesSnapshot {
@@ -71,9 +73,11 @@ function createSaves() {
         return value;
       } catch (error) {
         const authExpired = error instanceof Error && error.name === 'AuthExpiredError';
+        const changedElsewhere = error instanceof ChangedApiError;
         const message = error instanceof Error ? error.message : String(error);
-        console.info('dewidebug save failed', { label, message, authExpired });
-        if (!authExpired) {
+        console.info('dewidebug save failed', { label, message, authExpired, changedElsewhere });
+        if (changedElsewhere) failed.delete(label);
+        else if (!authExpired) {
           failed.delete(label);
           failed.set(label, `Could not save ${label}: ${message}`);
         }

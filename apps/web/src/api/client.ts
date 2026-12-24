@@ -14,6 +14,7 @@ import {
   Fingering,
   HandMoves,
   HardBits,
+  type BasedOn,
   type ColdTry,
   type FingerChange,
   type HandMoveChange,
@@ -33,6 +34,7 @@ import {
   type NewPracticeSession,
   type PieceDraft,
   type PiecePatch,
+  type SetlistsSave,
   type AnnotationChanges,
 } from '@pcaa/shared';
 import { useEffect, useState } from 'react';
@@ -40,7 +42,7 @@ import { z } from 'zod';
 import type { RemovalReads } from '../piece/file-removal.ts';
 import { createStaticApi, freshRemovalReads } from '../storage/static-backend.ts';
 import { saves } from '../sync/saves.ts';
-import { ApiError, AuthExpiredError } from './errors.ts';
+import { ApiError, AuthExpiredError, ChangedApiError } from './errors.ts';
 
 export { ApiError, AuthExpiredError };
 
@@ -69,12 +71,17 @@ export function checkAuthResponse(path: string, res: Response): void {
   }
 }
 
-const ErrorBody = z.object({ error: z.string() });
+const ErrorBody = z.object({
+  error: z.string(),
+  current: z.record(z.string(), z.unknown()).optional(),
+});
 
 async function failure(path: string, res: Response): Promise<ApiError> {
   const parsed = ErrorBody.safeParse(await res.json().catch(() => null));
   const message = parsed.success ? parsed.data.error : `${String(res.status)} ${res.statusText}`;
   console.info('dewidebug api error', { path, status: res.status, message });
+  if (res.status === 409 && parsed.data?.current)
+    return new ChangedApiError(message, parsed.data.current);
   return new ApiError(res.status, message);
 }
 
@@ -108,6 +115,9 @@ function upload(file: File): RequestInit {
     body: file,
   };
 }
+
+const withBasedOn = (setlists: Setlists, basedOn: BasedOn | undefined): SetlistsSave =>
+  basedOn === undefined ? setlists : { ...setlists, basedOn };
 
 function tracked<T>(label: string, promise: Promise<T>): Promise<T> {
   return saves.track(label, promise);
@@ -292,8 +302,11 @@ const httpApi = {
       request(`/api/pieces/${enc(id)}/hands/${enc(file)}`, FileHandMoves, jsonInit('PUT', change)),
     ),
   getSetlists: () => request('/api/setlists', Setlists),
-  putSetlists: (setlists: Setlists) =>
-    tracked('setlists', request('/api/setlists', Setlists, jsonInit('PUT', setlists))),
+  putSetlists: (setlists: Setlists, basedOn?: BasedOn) =>
+    tracked(
+      'setlists',
+      request('/api/setlists', Setlists, jsonInit('PUT', withBasedOn(setlists, basedOn))),
+    ),
   addToSetlist: (setlist: string, pieceId: string) =>
     tracked(
       'setlists',

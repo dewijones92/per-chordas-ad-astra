@@ -8,6 +8,16 @@ export class ApiError extends Error {
   }
 }
 
+export class ChangedApiError extends ApiError {
+  constructor(
+    message: string,
+    readonly current: Record<string, unknown>,
+  ) {
+    super(409, message);
+    this.name = 'ChangedApiError';
+  }
+}
+
 export class AuthExpiredError extends Error {
   constructor(message = 'Sign-in expired') {
     super(message);

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AUDIO_EXTENSIONS, MUSIC_EXTENSIONS, SCORE_EXTENSIONS } from './files.ts';
 import { PLAY_ALONG_MAX_SPEED, PLAY_ALONG_MIN_SPEED } from './prefs.ts';
+import { BasedOn } from './versions.ts';
 
 export const SCHEMA_VERSION = 1;
 
@@ -8,6 +9,7 @@ export const MAX_SCORE_BYTES = 50 * 1024 * 1024;
 export const MAX_TRACK_BYTES = 50 * 1024 * 1024;
 export const MAX_MUSIC_BYTES = 20 * 1024 * 1024;
 export const MAX_TRANSPOSE = 24;
+export const MAX_NOTES = 20_000;
 
 const isoTimestamp = z.iso.datetime();
 
@@ -132,7 +134,7 @@ export const Piece = z.object({
   title: z.string().trim().min(1).max(200),
   artist: z.string().trim().max(200).default(''),
   tags: z.array(z.string().trim().min(1).max(40)).max(30).default([]),
-  notes: z.string().max(20_000).default(''),
+  notes: z.string().max(MAX_NOTES).default(''),
   targetBpm: Bpm.nullable().default(null),
   scores: z.array(ScoreRef).default([]),
   tracks: z.array(TrackRef).default([]),
@@ -165,12 +167,16 @@ export type TransposeFile = z.infer<typeof TransposeFile>;
 export const FileSourceEdit = z.object({ file: FileName, source: SourceEdit.nullable() });
 export type FileSourceEdit = z.infer<typeof FileSourceEdit>;
 
+export const PIECE_DRAFTS = ['notes', 'tags', 'targetBpm'] as const;
+export type PieceDraftField = (typeof PIECE_DRAFTS)[number];
+
 export const PiecePatch = z
   .object({
+    basedOn: z.object({ notes: BasedOn, tags: BasedOn, targetBpm: BasedOn }).partial().strict(),
     title: z.string().trim().min(1).max(200),
     artist: z.string().trim().max(200),
     tags: z.array(z.string().trim().min(1).max(40)).max(30),
-    notes: z.string().max(20_000),
+    notes: z.string().max(MAX_NOTES),
     targetBpm: Bpm.nullable(),
     scores: z.array(ScoreRef),
     tracks: z.array(TrackRef),
@@ -427,6 +433,9 @@ export type Setlist = z.infer<typeof Setlist>;
 
 export const Setlists = z.object({ setlists: z.array(Setlist) });
 export type Setlists = z.infer<typeof Setlists>;
+
+export const SetlistsSave = Setlists.extend({ basedOn: BasedOn.optional() });
+export type SetlistsSave = z.infer<typeof SetlistsSave>;
 
 export const SetlistPieceAdd = z.object({ pieceId: Slug }).strict();
 export type SetlistPieceAdd = z.infer<typeof SetlistPieceAdd>;

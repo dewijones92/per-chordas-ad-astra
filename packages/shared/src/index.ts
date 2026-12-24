@@ -1,3 +1,4 @@
+export * from './versions.ts';
 export * from './schemas.ts';
 export * from './sync.ts';
 export * from './slug.ts';
