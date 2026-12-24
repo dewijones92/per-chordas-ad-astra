@@ -23,6 +23,7 @@ import {
 import { staticStorage } from './storage/static-backend.ts';
 import { BuildBadge } from './sync/BuildBadge.tsx';
 import { SyncPill } from './sync/SyncPill.tsx';
+import { DistractionFreeEndsOffPiece } from './ui/DistractionFree.tsx';
 import { ToolsPage } from './ui/ToolsPage.tsx';
 import './ui/shell.css';
 import { names, strings, tips } from './strings.ts';
@@ -182,6 +183,7 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
             )}
           </main>
           <SessionFloat />
+          <DistractionFreeEndsOffPiece />
         </div>
       </TimedSessionProvider>
     </MetronomeProvider>

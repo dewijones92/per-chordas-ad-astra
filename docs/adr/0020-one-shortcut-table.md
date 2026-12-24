@@ -2,7 +2,7 @@
 title: One shortcut table; Space plays whatever is on screen
 status: accepted
 date: 2026-11-04
-updated: 2026-12-08
+updated: 2026-12-24
 ---
 
 # 0020 · One shortcut table; Space plays whatever is on screen
@@ -64,3 +64,10 @@ otherwise it is ignored and logged.
 Added `Q` (`recordTake`: arm or disarm ⏺️ Record, ADR 0033) to the table and the ⌨️ Keys help. `Q` is neither a
 computer-piano key (`KeyQ` is unmapped) nor a drawing tool key, and `shortcuts.test.ts` checks both. It does nothing
 while Wait for me is on, where recording is not offered.
+
+## Update, 24 Dec 2026: `\` is distraction-free, and Escape is in the table
+
+Added `\` (`distractionFree`, [ADR 0055](0055-distraction-free-mode.md)) and `Escape` (`leaveDistractionFree`) to the table and
+the ⌨️ Keys help. `\` is not a computer-piano key, a drawing tool key or a finger key, and `shortcuts.test.ts` checks all
+three. Escape only leaves the mode, and only when nothing else used it: the handler is always the last one on the window.
+A finger pick reads Escape first, through `fingerKeyOf`.

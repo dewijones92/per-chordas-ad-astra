@@ -19,6 +19,7 @@ import { pickGroove } from '../drums/grooves.ts';
 import { strings, tips, units } from '../strings.ts';
 import { Choice } from '../ui/Choice.tsx';
 import { CountInput } from '../ui/CountInput.tsx';
+import { DistractionFreeNotice } from '../ui/DistractionFree.tsx';
 import { NoteValues } from '../ui/NoteValues.tsx';
 
 export function MetronomePanel({ compact = false }: { compact?: boolean }) {
@@ -81,6 +82,11 @@ export function MetronomePanel({ compact = false }: { compact?: boolean }) {
         </button>
       </div>
       <StartError why={m.startError} testId="metronome-start-error" />
+      {m.startError !== null && (
+        <DistractionFreeNotice testId="distraction-free-metronome-error">
+          <span className="error">{strings.metronome.startFailed(m.startError)}</span>
+        </DistractionFreeNotice>
+      )}
 
       <input
         type="range"

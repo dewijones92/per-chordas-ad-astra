@@ -88,6 +88,12 @@ Each heading is a suite; each bullet is something it covers.
 
 - git-friendly JSON, path containment
 
+### `apps/web/test/distraction-free.test.tsx`
+
+- the controls of distraction-free mode: shown at first, hidden after a rest, back on a move of 4 pixels but not on a shake, held by the pointer, the keyboard, a box being typed in and an open menu, focus let go when they hide, away during and between strokes, not under a clicking mouse, back for a touch
+- full screen: ended by the browser, closed by the app, refused, granted too late, missing
+- the button, `\` and Esc, a text box that keeps them, an Esc handler added later that wins, a notice only while the mode is on
+
 ### `apps/web/test/metronome.test.ts`
 
 - spacing, accents, subdivisions, no drift over an hour, trainer, tap tempo
@@ -793,6 +799,14 @@ answer arrives.
 - a note typed just before leaving is saved
 - a loop to the end of the track keeps looping
 - the looper's 🔁 Loop switch turns looping off without losing the loop and is remembered across reloads
+
+### `distraction-free.spec.ts`
+
+- distraction-free mode (24 Dec 2026, ADR 0055): by the button in the Score view, with Playwright's own full screen: the score frame fills the window, page 2 stays at the top, the controls show on a mouse move and hide by themselves with the frame and the page in exactly the same box, Tab brings them back with focus in the toolbar, Esc leaves, and `\` turns it on and off; a page turn followed at once by `\` lands on the new page
+- in the Both view with the music playing slowly: the play bar is in the column, the notes keep falling and keep their box as the controls come and go, `⏺️ N notes` of a running take stays in sight, Notes can be chosen inside the mode, and the browser leaving full screen ends it
+- Esc lets go of a picked note, closes the loop menu and cancels a text before it leaves the mode; the controls stay under the pointer and while a menu is open; a stroke hides them at once and only the window's edge brings them back
+- full screen refused: the mode still works; a drawing save that fails shows the save status and the "not saved" strip while the controls are hidden, and both go once it is saved; a reload starts with the mode off, and leaving the piece ends it
+- full screen is a stand-in in the last three (`fakeFullScreen`). Not covered: a real browser's own Esc and its long press, which no test can send
 
 ### `score-focus.spec.ts`
 

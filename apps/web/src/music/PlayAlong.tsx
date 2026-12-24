@@ -65,6 +65,7 @@ import { api } from '../api/client.ts';
 import { NoteOverlaySaves } from './note-overlay-saves.ts';
 import { DrawingStatus, DrawingStatusSlot } from '../annotate/DrawingStatus.tsx';
 import { Toolbar } from '../annotate/Toolbar.tsx';
+import { DistractionFreeNotice } from '../ui/DistractionFree.tsx';
 import { fingerKeyOf, shortcutOf } from '../ui/shortcuts.ts';
 import { useAnnotations } from '../annotate/use-annotations.ts';
 import {
@@ -710,6 +711,7 @@ export function PlayAlong({
   controlsSlot = null,
   onCompactChange,
   scoreBeside = false,
+  distractionFree = false,
 }: {
   pieceId: string;
   music: MusicRef;
@@ -721,6 +723,7 @@ export function PlayAlong({
   controlsSlot?: HTMLElement | null;
   onCompactChange?: (compact: boolean) => void;
   scoreBeside?: boolean;
+  distractionFree?: boolean;
 }) {
   const loaded = usePerformance(pieceId, music.file);
   const basePerf = loaded.data?.perf;
@@ -965,7 +968,8 @@ export function PlayAlong({
     ],
   );
   const readout = useRef<HTMLSpanElement>(null);
-  const barDocked = prefs.compact && controlsSlot !== null;
+  const folded = prefs.compact || distractionFree;
+  const barDocked = folded && controlsSlot !== null;
   useEffect(() => {
     onCompactChange?.(barDocked);
     return () => onCompactChange?.(false);
@@ -1973,13 +1977,17 @@ export function PlayAlong({
 
   const toggleCompact = useCallback(
     (source: string) => {
+      if (distractionFree) {
+        console.info('dewidebug play-along controls stay folded in distraction-free', { source });
+        return;
+      }
       updatePrefs((p) => {
         const compact = !p.compact;
         console.info('dewidebug play-along controls', { compact, source });
         return { ...p, compact };
       });
     },
-    [updatePrefs],
+    [updatePrefs, distractionFree],
   );
 
   const setSpeed = useCallback(
@@ -2421,8 +2429,8 @@ export function PlayAlong({
           {growReadout}
         </span>
       )}
-      {prefs.compact && shuffleLine}
-      {prefs.compact && shuffling && (
+      {folded && shuffleLine}
+      {folded && shuffling && (
         <button
           type="button"
           className="btn small ghost"
@@ -2864,19 +2872,21 @@ export function PlayAlong({
             />
           </span>
         )}
-        {prefs.compact && loopControls}
-        <button
-          type="button"
-          className="btn small ghost"
-          aria-pressed={prefs.compact}
-          title={tips.playAlong.compact}
-          data-testid="playalong-compact"
-          onClick={() => {
-            toggleCompact('button');
-          }}
-        >
-          {prefs.compact ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
-        </button>
+        {folded && loopControls}
+        {!distractionFree && (
+          <button
+            type="button"
+            className="btn small ghost"
+            aria-pressed={prefs.compact}
+            title={tips.playAlong.compact}
+            data-testid="playalong-compact"
+            onClick={() => {
+              toggleCompact('button');
+            }}
+          >
+            {prefs.compact ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
+          </button>
+        )}
       </div>
       {playMode !== 'off' ? (
         <WaitForMeBar
@@ -2919,7 +2929,7 @@ export function PlayAlong({
 
   return (
     <section
-      className={`playalong${drawMode ? ' is-drawing' : ''}${prefs.compact ? ' is-compact' : ''}`}
+      className={`playalong${drawMode ? ' is-drawing' : ''}${folded ? ' is-compact' : ''}`}
       aria-label={tips.playAlong.panel}
       data-testid="playalong"
       onPointerDownCapture={() => {
@@ -2928,8 +2938,13 @@ export function PlayAlong({
       }}
     >
       {barDocked ? createPortal(playBar, controlsSlot) : playBar}
+      {recording && (
+        <DistractionFreeNotice testId="distraction-free-take">
+          {strings.playAlong.recording(notesSoFar)}
+        </DistractionFreeNotice>
+      )}
       <div className="playalong-bar playalong-settings" data-testid="playalong-loop-row">
-        {!prefs.compact && loopControls}
+        {!folded && loopControls}
         <label className="playalong-field" title={tips.playAlong.countIn}>
           <input
             type="checkbox"
@@ -3298,7 +3313,7 @@ export function PlayAlong({
             {strings.playAlong.variationNoBest}
           </span>
         )}
-        {!prefs.compact && shuffleLine}
+        {!folded && shuffleLine}
       </div>
       <div className="playalong-bar playalong-settings" data-testid="playalong-piece-row">
         <span className="playalong-field" data-testid="playalong-transpose">
@@ -3682,7 +3697,7 @@ export function PlayAlong({
         )}
       </div>
       {drawMode && (
-        <>
+        <div className="distraction-free-top">
           <Toolbar
             {...(activeSurface === 'falling' ? fallingDrawing : drawing).toolbar}
             zoom={notationZoom}
@@ -3713,7 +3728,7 @@ export function PlayAlong({
               reload={fallingMarks.reload}
             />
           </DrawingStatusSlot>
-        </>
+        </div>
       )}
       {notationXml && loaded.data && (
         <>

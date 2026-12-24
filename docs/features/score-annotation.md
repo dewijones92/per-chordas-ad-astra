@@ -1,7 +1,7 @@
 ---
 title: Score viewer and annotation
 status: shipped
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Score viewer and annotation
@@ -19,7 +19,11 @@ thought we did a button that removed all the vertical waste ... I can't do it on
 pieces?"), hides the app's top menu and the piece's title bar as it does in Notes and Both, so a fitted page grows
 taller; ⬅️ Library, the view switch and the save status move to the top of the right-hand column. It follows you
 between devices, and 🔽 More controls brings the bars back. In Notes and Both the play-along's own Fewer controls
-does this instead. Zoom −/+, or on the piece page `Ctrl` `+`/`−`/`0` and `Ctrl`+scroll or a trackpad pinch, which zoom the score instead of the whole browser (40–250%); each score keeps its own zoom, on every device (ADR 0013). `→`/`PageDown` and `←`/`PageUp` turn pages; inside a page taller
+does this instead. **🧘 Distraction-free** (`\`, 24 Dec 2026, [ADR 0055](../adr/0055-distraction-free-mode.md)), in the piece's title bar or at the
+top of the right-hand column, shows only the music, full screen. The toolbar, the bookmark bar and the right-hand column float over
+the score when the mouse moves or Tab is pressed, and hide 2.5 seconds after it rests, without moving the page. While you draw they stay away until
+the pointer leaves the page or nears the window's edge. A failed save, a lost connection and a running recording stay in sight.
+**🚪 Show everything**, `\` or Esc leaves; a reload always starts with it off. Zoom −/+, or on the piece page `Ctrl` `+`/`−`/`0` and `Ctrl`+scroll or a trackpad pinch, which zoom the score instead of the whole browser (40–250%); each score keeps its own zoom, on every device (ADR 0013). `→`/`PageDown` and `←`/`PageUp` turn pages; inside a page taller
 than the screen they scroll by 85% of the screen first.
 
 **📖 Turn by bars** (12 Dec 2026, ADR [0049](../adr/0049-turn-by-bars.md)). With the metronome running, the page can turn

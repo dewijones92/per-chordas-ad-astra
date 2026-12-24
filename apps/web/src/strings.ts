@@ -121,6 +121,8 @@ export const strings = {
     bars: '⏮️ , and .: previous or next bar',
     loop: '🔁 I and N: loop from here / to here; B: loop on or off',
     compact: '🔼 C: fewer or more controls',
+    distractionFree:
+      '🧘 \\ (backslash): distraction-free, just the music full screen; press it again or Esc to leave',
     take: '⏺️ Q: record a take on or off (not in Wait for me)',
     selfCheck: '✋ ; (semicolon): in Self-check, mark the pass playing now as wrong',
     piano:
@@ -132,6 +134,10 @@ export const strings = {
     zoom: '🔍 Ctrl + and Ctrl −, or Ctrl + scroll: zoom',
     tools: '✏️ V P H E T L A R O S: drawing tools, while drawing',
     undo: '↩️ Ctrl+Z and Ctrl+Y: undo and redo a drawing',
+  },
+  distractionFree: {
+    enter: '🧘 Distraction-free',
+    leave: '🚪 Show everything',
   },
   newPiece: {
     title: '✨ New piece',
@@ -829,6 +835,10 @@ export const tips = {
   },
   keys: {
     help: 'Every keyboard shortcut. Keys never fire while you type in a text box; Space still plays after you click a tick box, slider or button',
+  },
+  distractionFree: {
+    button:
+      'Distraction-free: only the music, full screen. The controls come back when the mouse moves or Tab is pressed (backslash turns it on and off, Esc leaves)',
   },
   common: {
     help: (what: string) => `Explain: ${what}`,

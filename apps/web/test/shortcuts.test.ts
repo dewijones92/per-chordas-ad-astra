@@ -105,6 +105,26 @@ describe('the shortcut table', () => {
     expect(fingerKeyOf(press(';', document.body))).toBeNull();
   });
 
+  it('maps the backslash to distraction-free and Escape to leaving it, unless a box is being typed in', () => {
+    expect(shortcutOf(press('\\', document.body))).toBe('distractionFree');
+    expect(shortcutOf(press('Escape', document.body))).toBe('leaveDistractionFree');
+    for (const key of ['\\', 'Escape']) {
+      expect(shortcutOf(press(key, input('text')))).toBeNull();
+      expect(shortcutOf(press(key, input('number')))).toBeNull();
+      expect(shortcutOf(press(key, document.createElement('select')))).toBeNull();
+      expect(shortcutOf(press(key, document.body, { ctrlKey: true }))).toBeNull();
+    }
+  });
+
+  it('keeps the backslash off the piano letters, the drawing tools and the finger keys', () => {
+    expect(Object.keys(TOOL_KEYS)).not.toContain('\\');
+    for (const code of ['Backslash', 'IntlBackslash']) {
+      expect(computerKeyPitch(code, 60)).toBeNull();
+      expect(octaveShiftOf(code)).toBeNull();
+    }
+    expect(fingerKeyOf(press('\\', document.body))).toBeNull();
+  });
+
   it('never clashes with any drawing tool key', () => {
     for (const key of Object.keys(TOOL_KEYS)) {
       expect(shortcutOf(press(key, document.body))).toBeNull();

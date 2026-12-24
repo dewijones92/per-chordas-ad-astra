@@ -316,7 +316,7 @@ export function Notation({
       style={height === null ? undefined : { height: `${String(height)}px`, maxHeight: 'none' }}
     >
       {!drawing && (
-        <span className="notation-zoom" title={tips.notation.zoom}>
+        <span className="notation-zoom distraction-free-part" title={tips.notation.zoom}>
           <ZoomControl zoom={zoom} onZoom={onZoom} testId="notation-zoom-level" />
         </span>
       )}
