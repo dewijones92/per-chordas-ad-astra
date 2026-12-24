@@ -91,7 +91,7 @@ keyboard from above, like the bird's-eye piano videos.
 - **More room**: drag the bar under the stave (or focus it and use ↑ ↓) to give the stave or the falling notes more
   height; double-click it to go back to automatic. The settings sit in fixed rows under the play bar (10 Nov 2026, Dewi: "screen a bit all over the place",
   with the speed-up "a mile away from the speed"): 🔁 the loop with its count-in, click and drums; 📌 hard bits; 🎵 the
-  key, what it plays on, the file check and export; 👀 what is shown (notation, names, fingering, hands, chords,
+  key, what it plays on, the file check and export; 👀 what is shown (notation, names, fingering, hands or fretboard, chords,
   tails, all 88 keys); then the hands and parts. Speed up each loop sits on the play bar right after the speed.
   Before, one wrapping row put each control wherever the window's width left it. **🔼 Fewer controls** folds away the settings rows and (9 Nov 2026,
   Dewi: "the vertical space on the left should just be taken up by the bird's eye view") moves the play bar (play,
@@ -109,7 +109,7 @@ keyboard from above, like the bird's-eye piano videos.
 - **🧘 Distraction-free** (`\`, 24 Dec 2026, [ADR 0055](../adr/0055-distraction-free-mode.md)): only the stave, the bar strip, the
   falling notes and the keyboard, full screen, in Both and Notes alike. It uses the Fewer controls layout without saving it,
   so the play bar is in the right-hand column, which floats over the notes when the mouse moves and hides when it rests.
-  Every key still works while it is hidden. `⏺️ 3 notes` stays in the top right corner while a take is being recorded.
+  The 🎸 Fretboard stays in sight if it is on. Every key still works while it is hidden. `⏺️ 3 notes` stays in the top right corner while a take is being recorded.
   To draw on the stave or the notes, start ✏️ Draw before turning it on.
 - **Together lines** (Dewi, 7 Nov 2026: "when the hands are far apart I can't see if they align in time"): where
   notes in different hands (or parts) start at the same moment, a dark dotted line joins them across the gap, at the
@@ -155,6 +155,14 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   play fades until its next note. The fingers are exactly the numbers on the falling notes (yours in red, the
   file's, then the 🤖 suggestion, which is still used for the hands when its grey numbers are switched off). The
   notes land on the fingertips and nothing is drawn above the keys ([ADR 0029](../adr/0029-hands-over-the-keyboard.md)).
+- **🎸 Fretboard** (24 Dec 2026, on to start with, remembered per file, only when 🙋 I play on is 🎸 Guitar): a guitar neck
+  under the keyboard with a dot on each sounding note, in its part's colour and with its name, at the pitch you hear. A
+  red ring is a string and fret written in the file; a grey dashed ring is the app's own choice, one note per string and
+  within reach of one hand. A line above the neck counts both. When you transpose up by 1 to 9 the capo is drawn at the
+  fret the capo hint names and the shapes stay as written. A note this guitar cannot play is named beside the neck while
+  it sounds (`⬇️ C2 is too low`, `⬆️ C7 is too high`, `🚫 G4 is out of reach`), and so is one cut short because its string is needed.
+  Hidden parts are left off and muted ones stay, as on the keyboard. The tuning is the one the file names, otherwise standard.
+  It is hidden in Draw mode ([ADR 0056](../adr/0056-guitar-fretboard.md)).
 - **✂️ Thin octaves** (by hand only, on to start with): where the tune is written in octaves, as guitar music
   often is, the lower copy is left out (not drawn, not played, not on the grand staff), so in Gran Vals bars 18–21
   the right hand plays the tune and the left hand bass then chords instead of the right hand stretching an octave

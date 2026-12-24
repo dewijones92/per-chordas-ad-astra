@@ -519,6 +519,17 @@ Each heading is a suite; each bullet is something it covers.
 - the keys start right of the bar edge, the edge finds the bar under the pointer (and nothing on the notes or keys), and each bar on screen reports its height
 - a dotted line joins a left- and a right-hand note struck together, once per moment, and none for a hand just after the other, a chord in one hand or a hidden hand
 - chord names are a fixed 16 px at every look-ahead, drawn where the chord starts, never one on top of another, and gone once they reach the keys
+- the notes handed to the fretboard are the ones whose keys are lit, and none for a note concealed by From memory
+
+### `apps/web/test/fretboard.test.ts`
+
+- where a note goes when the file does not say: open strings open, the usual C, E and F shapes with one note per string, near the hand rather than back at the nut, off the string of a ringing bass, two parts on the same note in one place
+- what one hand can hold: four frets of reach, four fingers, a barre with no open string under it
+- notes that do not fit are named, never lost: too low, above fret 24, a seventh note, a ten-note chord, two notes that need the same string, a ringing note cut short (but not for a 40 ms overlap)
+- string, fret and tuning read from MuseScore 2.06, 3.02 and 4.50 and MusicXML; the file's place wins over the guess, and is not used when it would sound another note; the first part on show that names a tuning decides
+- the sounding pitch: guitar music written an octave up, the same shapes behind a capo, new places at −1, and every place of a piano piece at −3, 0 and +5 gives the right pitch on its own string within reach
+- the drawing: thinnest string on top, a red ring for the file and a grey one for a guess, the notes that do not fit in words
+- the neck gets the last frame at once and then each new one
 
 ### `apps/web/test/file-check.test.ts`
 
@@ -900,6 +911,7 @@ answer arrives.
 
 - play-along preferences from before chord names read as off and keep their other fields
 - from before the hands read as showing them, and off stays off
+- from before the fretboard read as showing it, off stays off, and a value that is not yes or no is refused
 - from before the fixed speed-up step read as a share of the current speed, and fixed stays fixed
 - from before the clean-pass gate read as off, 90%, one in a row and hold, with what was chosen kept and out-of-range values refused
 - from before grow the loop read as off, one bar and from the start, with what was chosen kept and an unknown step or direction refused
@@ -909,6 +921,12 @@ answer arrives.
 
 - in a scale the right finger is down over the right key at the start of bars 1, 2 and 3 (finger 1 on C, finger 1 on F after the thumb goes under, finger 4 on B) with the fingertips in order and the left hand mirrored
 - 🖐️ Show hands is on to start with, has hover text, shows both hands with the pressing finger over the key of the first note, can be unticked (no hands), is remembered after a reload, and is not offered when you play on guitar
+
+### `fretboard.spec.ts`
+
+- 🎸 Fretboard is on for a guitar file with its hover text; bar 1 lights the file's five places in the colour of the keys, bar 2 the app's own six, bar 3 names a note too low and one too high; the counts are above the neck; +2 draws capo 2 with the same shapes, −1 has no capo and new places (four pictures)
+- a muted part stays on the neck and a hidden one leaves it; off is remembered after a reload; a piano piece has no toggle and no neck until 🙋 I play on is 🎸 Guitar
+- at 1366 × 768 in Both, switching the neck off and on leaves the score where it was; with Fewer controls the falling notes keep 200 px and the neck is inside the window; score, notes and neck keep exactly the same boxes while it plays; the neck shows in Notes and in distraction-free mode with the controls hidden (two pictures)
 
 ### `hands-and-chords.spec.ts`
 

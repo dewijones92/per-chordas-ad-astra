@@ -61,6 +61,7 @@ updated: 2026-12-24
 | [0052](0052-coderabbit-reviews-every-pull-request.md)       | An agent reviews every pull request, by the rules all of Dewi's repositories share         | accepted           |
 | [0053](0053-build-hash-colour-coded-in-the-header.md)       | The header names the build: its short hash colour-coded per character, readable in a photo | accepted           |
 | [0055](0055-distraction-free-mode.md)                       | Distraction-free: the existing controls float over the music and hide; Esc leaves          | accepted           |
+| [0056](0056-guitar-fretboard.md)                            | Guitar fretboard: the file's positions in red, the app's own in grey, the capo as hinted   | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as
