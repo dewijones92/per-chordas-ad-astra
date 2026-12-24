@@ -2,13 +2,12 @@ import { useSyncExternalStore } from 'react';
 import { useLocation } from 'wouter';
 import { api, IS_STATIC_MODE } from '../api/client.ts';
 import { CHANGED_PANEL, showPanel } from '../piece/show-panel.ts';
-import { heldEdits } from '../setlists/held-edits.ts';
 import { staticStorage } from '../storage/static-backend.ts';
 import { strings, tips } from '../strings.ts';
-import { useUnsettled } from './changed-elsewhere.ts';
 import { describeSync, isTrouble } from './describe.ts';
 import { isDriveSignedOut, useDriveFirst } from './use-drive-first.ts';
 import { useSaves, useServerSync } from './use-sync.ts';
+import { useWhereToSettle } from './use-where-to-settle.ts';
 import './sync.css';
 
 interface PillProps {
@@ -173,13 +172,6 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
       <span>{strings.storage.localOnly}</span>
     </span>
   );
-}
-
-function useWhereToSettle(): string | null {
-  const unsettled = useUnsettled()[0];
-  const held = useSyncExternalStore(heldEdits.subscribe, heldEdits.getSnapshot);
-  if (unsettled) return `/piece/${unsettled.pieceId}`;
-  return held.length > 0 ? '/' : null;
 }
 
 function ChangedElsewherePill({ testId, where }: { testId: string; where: string }) {
