@@ -590,6 +590,8 @@ Each heading is a spec; each bullet is a flow it covers. A few unit suites also 
 The flows share one data repo, and Practise today shows five items at most, so pieces left by earlier flows can fill it. A
 flow that looks at Practise today calls `onlyTheseInToday` (`e2e/support/helpers.ts`) with its own pieces first: the server's
 real answer, cut down to those pieces. Marking the leftovers "Done for today" instead stops working at midnight.
+A check that an item is _not_ listed opens the library through `untilTodayIsRanked`, because the list is empty until its
+answer arrives.
 
 ### `warm-up.spec.ts`
 

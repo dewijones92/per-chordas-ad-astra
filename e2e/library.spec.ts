@@ -6,8 +6,13 @@ import {
   onlyTheseInToday,
   openLibrary,
   remoteLog,
+  untilTodayIsRanked,
 } from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
+
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
 
 test('creating a piece with a PDF opens its score and commits both to GitHub', async ({ page }) => {
   const id = await createPiece(page, 'Lagrima', { tags: 'classical, learning' });
@@ -221,7 +226,7 @@ test('Practise today suggests a slow hard bit, opens its loop in Play-along, and
   await expect(item).toHaveCount(1);
   await item.getByTestId('today-done').click();
   await expect(item).toHaveCount(0);
-  await page.reload();
+  await untilTodayIsRanked(page, () => page.reload());
   await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible();
   await expect(page.getByTestId('today-item').filter({ hasText: 'Today Waltz' })).toHaveCount(0);
 });
@@ -266,7 +271,7 @@ test('playing a hard bit’s loop notes the try, so Practise today rests it for 
     .toBe(`${id}/tried-waltz.mscz/b1`);
   await page.getByTestId('playalong-play').click();
 
-  await openLibrary(page);
+  await untilTodayIsRanked(page, () => openLibrary(page));
   await expect(page.getByTestId('piece-card').first()).toBeVisible();
   await expect(item).toHaveCount(0);
 });

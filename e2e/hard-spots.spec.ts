@@ -7,6 +7,7 @@ import {
   putMetronome,
   storedMetronome,
   type StoredMetronome,
+  untilTodayIsRanked,
 } from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
@@ -21,6 +22,10 @@ async function bookmarkOnPageThree(page: Page, id: string, file: string): Promis
   await expect(page.getByTestId('plain-bookmark')).toContainText(NAME);
 }
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('a bookmark given a target tempo shows in Practise today, opens the PDF at that spot, and records what I managed', async ({
   page,
 }) => {
@@ -29,7 +34,7 @@ test('a bookmark given a target tempo shows in Practise today, opens the PDF at 
   await bookmarkOnPageThree(page, id, 'spot-etude.pdf');
 
   await onlyTheseInToday(page, [id]);
-  await openLibrary(page);
+  await untilTodayIsRanked(page, () => openLibrary(page));
   await expect(page.getByTestId('today-item').filter({ hasText: 'Spot Etude' })).toHaveCount(0);
 
   await page.goto(`/piece/${id}`);
@@ -72,7 +77,7 @@ test('a bookmark given a target tempo shows in Practise today, opens the PDF at 
   const sessions = await page.request.get(`/api/sessions?pieceId=${id}`);
   expect(await sessions.json()).toEqual([]);
 
-  await openLibrary(page);
+  await untilTodayIsRanked(page, () => openLibrary(page));
   await expect(page.getByTestId('piece-card').first()).toBeVisible();
   await expect(page.getByTestId('today-item').filter({ hasText: 'Spot Etude' })).toHaveCount(0);
 
