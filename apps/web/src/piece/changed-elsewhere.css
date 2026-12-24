@@ -29,6 +29,22 @@
   white-space: pre-wrap;
 }
 
+.changed-elsewhere-earlier {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.changed-elsewhere-earlier .changed-elsewhere-theirs {
+  align-self: stretch;
+}
+
 .changed-elsewhere .btn {
   white-space: normal;
+}
+
+.piece-missing .changed-elsewhere {
+  max-width: 640px;
+  margin: 16px 0;
 }

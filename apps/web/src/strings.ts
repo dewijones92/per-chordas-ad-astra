@@ -632,6 +632,15 @@ export const strings = {
     keepMine: '✅ Keep mine',
     takeTheirs: '📥 Use the other one',
     keepBoth: '➕ Keep both',
+    earlier: '📝 You also typed this here, and it is not saved either:',
+    putBack: '🔄 Put this in the box',
+    kept: '⚠️ This piece could not be opened, and you have work for it that is not saved. If the piece comes back, for example once Google Drive is connected again, open it to choose what to keep. If it was deleted, copy your text from here first.',
+    keptWhat: {
+      notes: '📝 Notes you typed:',
+      tags: '🏷️ Tags you typed:',
+      targetBpm: '🎯 Target tempo you typed:',
+    },
+    throwAway: '🗑️ Throw this away',
   },
   build: {
     dev: '🛠️ Local build',
@@ -1201,6 +1210,8 @@ export const tips = {
     keepMine: 'Save what is in the box above in place of the other version',
     takeTheirs: 'Put the other version in the box and drop what you typed here',
     keepBoth: 'Save the other version with what you typed added below it',
+    putBack: 'Swap this with what is in the box above; nothing is lost',
+    throwAway: 'Drop this text for good; it is not stored anywhere else',
   },
   build: {
     version: (sha: string, date: string) =>
