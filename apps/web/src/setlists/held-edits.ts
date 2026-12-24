@@ -1,5 +1,6 @@
+import type { Setlists } from '@pcaa/shared';
 import { createKeptList } from '../sync/kept-list.ts';
-import { SetlistEdit } from './edits.ts';
+import { saveSetlistEdit, SetlistEdit, type SetlistsStore } from './edits.ts';
 
 export const HELD_EDITS_KEY = 'pcaa.held-setlist-edits.v1';
 
@@ -11,10 +12,18 @@ export function createHeldEdits() {
     add: (edit: SetlistEdit): void => {
       held.change([...held.getSnapshot(), edit]);
     },
-    takeAll: (): readonly SetlistEdit[] => {
-      const taken = held.getSnapshot();
+    clear: (): void => {
       held.change([]);
-      return taken;
+    },
+    doAgain: async (store: SetlistsStore, shown: Setlists): Promise<Setlists> => {
+      let seen = shown;
+      for (const edit of held.getSnapshot()) {
+        const outcome = await saveSetlistEdit(store, edit, seen);
+        seen = outcome.lists;
+        if (outcome.kind === 'held') break;
+        held.change(held.getSnapshot().filter((e) => e !== edit));
+      }
+      return seen;
     },
   };
 }

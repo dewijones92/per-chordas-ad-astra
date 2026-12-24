@@ -56,7 +56,7 @@ function moved(list: Setlist, piece: Slug, delta: number): Setlist {
 export function applySetlistEdit(edit: SetlistEdit, lists: Setlists): Setlists {
   switch (edit.kind) {
     case 'add':
-      return { setlists: [...lists.setlists, edit.list] };
+      return changed(lists, edit.list, (list) => list);
     case 'rename':
       return changed(lists, edit.list, (list) => ({ ...list, name: edit.name }));
     case 'delete':

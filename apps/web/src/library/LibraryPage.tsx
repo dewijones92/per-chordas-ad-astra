@@ -13,7 +13,7 @@ import {
   type Setlist,
   type Setlists,
 } from '@pcaa/shared';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api } from '../api/client.ts';
 import { formatMinutes } from '../practice/timer.ts';
@@ -27,13 +27,13 @@ import {
   applySetlistEdit,
   SaveOrder,
   saveSetlistEdit,
-  setlistEditText,
   type SetlistEdit,
 } from '../setlists/edits.ts';
 import { heldEdits } from '../setlists/held-edits.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { FindScore } from './FindScore.tsx';
+import { HeldEdits } from './HeldEdits.tsx';
 import { allTags, buildPieceIndex, filterPieces } from './search.ts';
 import {
   ago,
@@ -394,52 +394,6 @@ function ContinueRow({ items, now }: { items: { piece: Piece; at: number }[]; no
   );
 }
 
-function HeldEdits({
-  ready,
-  onDoAgain,
-}: {
-  ready: boolean;
-  onDoAgain: (edits: readonly SetlistEdit[]) => void;
-}) {
-  const held = useSyncExternalStore(heldEdits.subscribe, heldEdits.getSnapshot);
-  if (held.length === 0) return null;
-  return (
-    <div className="setlists-held" role="alert" data-testid="setlists-held">
-      <p>{strings.setlistEdits.held}</p>
-      <ul>
-        {held.map((edit, i) => (
-          <li key={`${String(i)} ${edit.kind}`}>{setlistEditText(edit)}</li>
-        ))}
-      </ul>
-      <div className="row">
-        <button
-          type="button"
-          className="btn small sun"
-          title={tips.setlistEdits.doAgain}
-          data-testid="setlists-held-again"
-          disabled={!ready}
-          onClick={() => {
-            onDoAgain(heldEdits.takeAll());
-          }}
-        >
-          {strings.setlistEdits.doAgain}
-        </button>
-        <button
-          type="button"
-          className="btn small ghost"
-          title={tips.setlistEdits.leave}
-          data-testid="setlists-held-leave"
-          onClick={() => {
-            heldEdits.takeAll();
-          }}
-        >
-          {strings.setlistEdits.leave}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 export function LibraryPage() {
   const pieces = useAsync(() => api.listPieces(), 'pieces');
   const setlists = useAsync(() => api.getSetlists(), 'setlists');
@@ -481,25 +435,30 @@ export function LibraryPage() {
   const lists = setlists.data?.setlists ?? [];
   const active = lists.find((s) => s.id === setlistId) ?? null;
   const membershipText = membershipStatusText(membership.status);
-  const saveEdits = (edits: readonly SetlistEdit[], wereHeld = false) => {
-    let shown: Setlists = { setlists: lists };
-    for (const edit of edits) {
-      const seen = shown;
-      shown = applySetlistEdit(edit, seen);
-      const saving = order.run(() => saveSetlistEdit(api, edit, seen));
-      saving.then(
-        (outcome) => {
-          if (outcome.kind === 'held') heldEdits.add(edit);
-          if (order.isIdle()) setlists.setData(() => outcome.lists);
-        },
-        () => {
-          if (wereHeld) heldEdits.add(edit);
-          setlists.reload();
-        },
-      );
+  const saveEdit = (edit: SetlistEdit) => {
+    const seen: Setlists = { setlists: lists };
+    const saving = order.run(() => saveSetlistEdit(api, edit, seen));
+    saving.then(
+      (outcome) => {
+        if (outcome.kind === 'held') heldEdits.add(edit);
+        if (order.isIdle()) setlists.setData(() => outcome.lists);
+      },
+      () => {
+        setlists.reload();
+      },
+    );
+    setlists.setData(() => applySetlistEdit(edit, seen));
+  };
+  const doHeldAgain = async (): Promise<void> => {
+    try {
+      const newest = await order.run(() => heldEdits.doAgain(api, { setlists: lists }));
+      if (order.isIdle()) setlists.setData(() => newest);
+    } catch (error) {
+      console.info('dewidebug held setlist change not saved; it stays on the list', {
+        error: String(error),
+      });
+      setlists.reload();
     }
-    const next = shown;
-    setlists.setData(() => next);
   };
 
   const index = useMemo(() => (pieces.data ? buildPieceIndex(pieces.data) : null), [pieces.data]);
@@ -592,18 +551,13 @@ export function LibraryPage() {
             const name = window.prompt(strings.library.setlistNamePrompt, 'Warm-ups');
             if (!name?.trim()) return;
             const id = newId();
-            saveEdits([{ kind: 'add', list: { id, name: name.trim(), pieceIds: [] } }]);
+            saveEdit({ kind: 'add', list: { id, name: name.trim(), pieceIds: [] } });
             selectSetlist(id);
           }}
         >
           {strings.library.newSetlist}
         </button>
-        <HeldEdits
-          ready={setlists.data !== undefined}
-          onDoAgain={(edits) => {
-            saveEdits(edits, true);
-          }}
-        />
+        <HeldEdits ready={setlists.data !== undefined} onDoAgain={doHeldAgain} />
         {membershipText !== null && (
           <p
             role="status"
@@ -620,7 +574,7 @@ export function LibraryPage() {
               className="btn small ghost"
               onClick={() => {
                 const name = window.prompt(strings.library.renamePrompt, active.name);
-                if (name?.trim()) saveEdits([{ kind: 'rename', list: active, name: name.trim() }]);
+                if (name?.trim()) saveEdit({ kind: 'rename', list: active, name: name.trim() });
               }}
             >
               {strings.library.rename}
@@ -630,7 +584,7 @@ export function LibraryPage() {
               className="btn small ghost"
               onClick={() => {
                 if (!window.confirm(strings.library.deleteConfirm(active.name))) return;
-                saveEdits([{ kind: 'delete', list: active }]);
+                saveEdit({ kind: 'delete', list: active });
                 selectSetlist(null);
               }}
             >
@@ -767,7 +721,7 @@ export function LibraryPage() {
                 active && choice.sort === 'setlist' && !choice.reversed && !searching
                   ? (delta) => {
                       const { id, title } = piece;
-                      saveEdits([{ kind: 'move', list: active, piece: { id, title }, delta }]);
+                      saveEdit({ kind: 'move', list: active, piece: { id, title }, delta });
                     }
                   : null
               }
