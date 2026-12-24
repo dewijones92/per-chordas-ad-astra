@@ -31,16 +31,18 @@ not, and one pitch can be played in up to five places.
    search over the whole piece picks the places that move the hand least, stay low on the neck and let ringing notes ring.
 5. **Nothing is left out silently.** A note that is too low, too high (above fret 24) or out of reach is named beside the neck while it
    sounds, and the line above counts them. When a chord is too big an inner note goes first. A ringing note whose
-   string or finger is needed again is named as cut short from that moment.
+   string or finger is needed again is named as cut short from that moment. Striking the same place again does not cut a
+   longer note there: the place stays lit until the last of them ends, with a red ring while any of them has it from the file.
 6. **The pitch is the one you hear.** For +1 to +9 the capo is drawn at the fret the capo hint names, and the written shapes stay
    behind it, the file's positions included. Any other transposition has no capo, so every place is worked out again and shown as
    the app's choice.
 7. **The tuning is the file's, or standard.** The first part on show that names one decides. Standard comes from the tuner's
    `STANDARD_TUNING`, so there is no second list.
 8. **Nothing moves while it plays.** The neck sits under the keyboard at a fixed height. The number of frets (12 or more) and the
-   space for unplayable notes are decided once for the piece and the key. Turning the neck on takes room only from
-   the falling notes, never from the score. It goes away in Draw mode, and stays in distraction-free mode because it is music, not a
-   control (ADR 0055).
+   space for unplayable notes are decided once for the piece and the key. Turning the neck on takes room from
+   the falling notes, never from the score. If they are already at their smallest because the stave was dragged tall, the
+   stave is drawn shorter while the neck is on. Its saved height stays as it was and comes back with the neck off. The neck
+   goes away in Draw mode, and stays in distraction-free mode because it is music, not a control (ADR 0055).
 
 ## Consequences
 
