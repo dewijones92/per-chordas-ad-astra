@@ -526,6 +526,7 @@ Each heading is a suite; each bullet is something it covers.
 - where a note goes when the file does not say: open strings open, the usual C, E and F shapes with one note per string, near the hand rather than back at the nut, off the string of a ringing bass, two parts on the same note in one place
 - what one hand can hold: four frets of reach, four fingers, a barre with no open string under it
 - notes that do not fit are named, never lost: too low, above fret 24, a seventh note, a ten-note chord, two notes that need the same string, a ringing note cut short (but not for a 40 ms overlap)
+- a long note stays on its place when the same place is struck again (found in review: it vanished, unnamed), is named when a later note on that string cuts it, and keeps the file's red ring while a guess is struck there
 - string, fret and tuning read from MuseScore 2.06, 3.02 and 4.50 and MusicXML; the file's place wins over the guess, and is not used when it would sound another note; the first part on show that names a tuning decides
 - the sounding pitch: guitar music written an octave up, the same shapes behind a capo, new places at −1, and every place of a piano piece at −3, 0 and +5 gives the right pitch on its own string within reach
 - the drawing: thinnest string on top, a red ring for the file and a grey one for a guess, the notes that do not fit in words
@@ -926,7 +927,7 @@ answer arrives.
 
 - 🎸 Fretboard is on for a guitar file with its hover text; bar 1 lights the file's five places in the colour of the keys, bar 2 the app's own six, bar 3 names a note too low and one too high; the counts are above the neck; +2 draws capo 2 with the same shapes, −1 has no capo and new places (four pictures)
 - a muted part stays on the neck and a hidden one leaves it; off is remembered after a reload; a piano piece has no toggle and no neck until 🙋 I play on is 🎸 Guitar
-- at 1366 × 768 in Both, switching the neck off and on leaves the score where it was; with Fewer controls the falling notes keep 200 px and the neck is inside the window; score, notes and neck keep exactly the same boxes while it plays; the neck shows in Notes and in distraction-free mode with the controls hidden (two pictures)
+- at 1366 × 768 in Both, switching the neck off and on leaves the score where it was; with Fewer controls the falling notes keep 200 px and the neck is inside the window; score, notes and neck keep exactly the same boxes while it plays; a stave dragged to its tallest with the neck off gives way when the neck is on, keeps its size while it plays and is as tall as before with the neck off (found in review); the neck shows in Notes and in distraction-free mode with the controls hidden (two pictures)
 
 ### `hands-and-chords.spec.ts`
 
