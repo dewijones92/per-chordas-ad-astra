@@ -23,6 +23,9 @@ vi.mock('../src/storage/static-backend.ts', () => ({
   },
 }));
 
+import { HeldEdits } from '../src/library/HeldEdits.tsx';
+import { ChangedElsewhere } from '../src/piece/ChangedElsewhere.tsx';
+import { heldEdits } from '../src/setlists/held-edits.ts';
 import { changedElsewhereStore } from '../src/sync/changed-elsewhere.ts';
 import { SyncPill } from '../src/sync/SyncPill.tsx';
 
@@ -83,5 +86,61 @@ describe('the sync pill while something typed here is not saved', () => {
     drive.snapshot = { ...signedOut, connecting: true };
     render(<SyncPill />);
     expect(screen.getByTestId('sync-pill')).toHaveTextContent(strings.storage.connecting);
+  });
+});
+
+describe('the choices about unsaved work while Google Drive is signed out', () => {
+  beforeEach(() => {
+    heldEdits.add({ kind: 'delete', list: { id: 'warm', name: 'Warm-ups', pieceIds: [] } });
+  });
+  afterEach(() => {
+    heldEdits.clear();
+  });
+
+  const choices = [
+    'setlists-held-again',
+    'changed-elsewhere-mine',
+    'changed-elsewhere-take',
+    'changed-elsewhere-both',
+  ];
+  const showChoices = () => {
+    const onDoAgain = vi.fn(() => Promise.resolve());
+    render(
+      <>
+        <HeldEdits ready onDoAgain={onDoAgain} />
+        <ChangedElsewhere
+          field="notes"
+          theirs="their notes"
+          earlier={[]}
+          both="both notes"
+          onPutBack={vi.fn()}
+          onKeepMine={vi.fn()}
+          onTake={vi.fn()}
+        />
+      </>,
+    );
+    return onDoAgain;
+  };
+
+  it.each([
+    ['signed out', signedOut],
+    ['connecting', { ...signedOut, connecting: true }],
+  ])('are off, and say why, while Drive is %s', (_state, snapshot) => {
+    drive.snapshot = snapshot;
+    const onDoAgain = showChoices();
+    for (const choice of choices) expect(screen.getByTestId(choice)).toBeDisabled();
+    for (const why of screen.getAllByTestId('drive-first'))
+      expect(why).toHaveTextContent(strings.storage.driveFirst);
+    expect(screen.getAllByTestId('drive-first')).toHaveLength(2);
+    fireEvent.click(screen.getByTestId('setlists-held-again'));
+    expect(onDoAgain).not.toHaveBeenCalled();
+    expect(heldEdits.getSnapshot()).toHaveLength(1);
+  });
+
+  it('are on once Drive is connected', () => {
+    drive.snapshot = connected;
+    showChoices();
+    for (const choice of choices) expect(screen.getByTestId(choice)).toBeEnabled();
+    expect(screen.queryByTestId('drive-first')).toBeNull();
   });
 });

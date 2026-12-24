@@ -2,12 +2,14 @@ import { makePdf } from '@pcaa/fixtures';
 import { CoreRepo, type Slug } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as DriveAuth from '../src/storage/drive-auth.ts';
+import { beginDriveSignIn } from '../src/storage/drive-auth.ts';
 import { GoogleDriveFileStore } from '../src/storage/drive-store.ts';
 import { StaticStorageManager } from '../src/storage/static-backend.ts';
 import { createFakeDriveFetch } from './fake-drive.ts';
 
 vi.mock('../src/storage/drive-auth.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof DriveAuth>()),
+  beginDriveSignIn: vi.fn(),
   requestDriveToken: vi.fn(() => Promise.resolve({ accessToken: 'tok', expiresInSec: 3600 })),
   fetchDriveAccount: vi.fn(() =>
     Promise.resolve({ email: 'pianist@example.com', displayName: 'Pianist' }),
@@ -81,6 +83,13 @@ describe('connecting Google Drive with pieces already in this browser', () => {
 
     await manager.connectDrive();
     expect(manager.getSnapshot().notice).toContain('3 pieces');
+  });
+
+  it('does not say it is connecting when the person stays on the page instead of signing in', async () => {
+    const manager = new StaticStorageManager('client-id', 'https://drive-auth.test');
+    await manager.connectDrive();
+    expect(beginDriveSignIn).toHaveBeenCalledTimes(1);
+    expect(manager.getSnapshot()).toMatchObject({ connecting: false, backend: 'local' });
   });
 
   it('does not bring back a piece deleted from Drive when it reconnects later', async () => {
