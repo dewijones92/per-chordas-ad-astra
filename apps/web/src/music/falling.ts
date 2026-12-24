@@ -234,6 +234,7 @@ function drawChord(ctx: CanvasRenderingContext2D, text: string, baseline: number
 
 export interface FallingDrawn {
   pressed: ReadonlyMap<number, string>;
+  lit: readonly PerfNote[];
   fingers: number;
   suggested: number;
   selected: number;
@@ -672,9 +673,13 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
   }
 
   const pressed = new Map<number, string>();
-  for (const n of soundingAt(perf.notes, position, longest)) {
-    if (view.hidden.has(view.laneOf(n)) || keyUpAt(n, view.tails) <= position) continue;
-    if (view.concealed?.(n)) continue;
+  const lit = soundingAt(perf.notes, position, longest).filter(
+    (n) =>
+      !view.hidden.has(view.laneOf(n)) &&
+      keyUpAt(n, view.tails) > position &&
+      !view.concealed?.(n),
+  );
+  for (const n of lit) {
     const colour = view.colours[view.laneOf(n)];
     if (colour) pressed.set(n.pitch + transpose, colour.fill);
   }
@@ -751,6 +756,7 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
     });
   return {
     pressed,
+    lit,
     fingers,
     suggested: suggestedDrawn,
     selected: selectedDrawn,

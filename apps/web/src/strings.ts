@@ -428,7 +428,7 @@ export const strings = {
     ],
     playOnHelp: [
       '🎹 Piano: no capo hints, and music written for guitar is split between your hands.',
-      '🎸 Guitar: when you transpose, shows the capo fret that keeps the written shapes.',
+      '🎸 Guitar: shows a fretboard with the notes on it, and when you transpose, the capo fret that keeps the written shapes.',
       '✨ Auto: Guitar when a part in the file is named guitar, otherwise Piano.',
     ],
     tails: '🔔 Ringing tails',
@@ -547,6 +547,16 @@ export const strings = {
       none: '▶️ No pass finished yet',
     },
     showHands: '🖐️ Show hands',
+    fretboard: '🎸 Fretboard',
+    neckGiven: (notes: number) => `🔴 ${String(notes)} from the file`,
+    neckGuessed: (notes: number) => `⚪ ${String(notes)} worked out by the app`,
+    neckOff: (notes: number) => `🚫 ${String(notes)} not playable on this neck`,
+    neckCut: (notes: number) => `✂️ ${String(notes)} cut short`,
+    neckLow: (note: string) => `⬇️ ${note} is too low`,
+    neckHigh: (note: string) => `⬆️ ${note} is too high`,
+    neckCrowded: (note: string) => `🚫 ${note} is out of reach`,
+    neckStopped: (note: string) => `✂️ ${note} is cut short`,
+    neckMore: (notes: number) => `➕ ${String(notes)} more`,
     suggestHelp: [
       "🤖 The grey numbers are the app's guess. Click a falling note and press 1 to 5 to put your own there; yours are red and always win over the guess.",
       '🧹 With a note picked, 0, Backspace or Delete takes your number off again, and Enter lets go of the note.',
@@ -971,6 +981,17 @@ export const tips = {
       'The microphone also hears the app’s own piano sound from your speakers: wear headphones, or mute the piano sound',
     showHands:
       'Two see-through hands drawn over the keyboard that glide to each new position, with the finger numbers on the fingertips, and a finger that dips and lights up when it presses; the fingers are the same ones as the numbers on the falling notes',
+    fretboard:
+      'A guitar neck under the keys that shows where each sounding note is played, at the pitch you hear. A red ring is a string and fret written in the file, a grey dashed ring is the app’s own choice. When you transpose up, the capo is drawn where the capo hint says and the shapes stay as written',
+    neck: 'Guitar neck with the notes sounding now, the thinnest string at the top',
+    neckGiven:
+      'Notes with a red ring: the file says which string and fret. A written position is used only when it sounds the note being played',
+    neckGuessed:
+      'Notes with a grey dashed ring: the file does not say where to play them, so the app picked one note per string, within reach of one hand and close to the notes before',
+    neckOff:
+      'Notes you hear that this guitar cannot play here: lower or higher than the neck, or more than one hand can hold at once. Each is named beside the neck while it sounds',
+    neckCut:
+      'Notes that are written to ring on while their string or your hand is needed for a new note. Each is named beside the neck from that moment on',
     suggestName: 'Suggested fingering',
     suggest:
       'Grey finger numbers worked out by the app wherever neither the file nor you has given one; red numbers always win',
@@ -1052,7 +1073,7 @@ export const tips = {
     gapMute: 'How many bars the click is silent',
     drums:
       'A drum beat on every beat while it plays, instead of the click: waltz for three beats, 6/8 for compound time, rock/pop otherwise; the count-in becomes side sticks and a hat',
-    playOn: 'The instrument you play this on; guitar shows capo hints',
+    playOn: 'The instrument you play this on; guitar shows a fretboard and capo hints',
     hands: 'Which hand plays each note',
     handModes: {
       auto: 'Let the app choose',
@@ -1062,7 +1083,7 @@ export const tips = {
     playOnModes: {
       auto: 'Let the app choose from the part names',
       piano: 'You play this on piano',
-      guitar: 'You play this on guitar; shows capo hints',
+      guitar: 'You play this on guitar; shows a fretboard and capo hints',
     },
     handNames: { right: 'right hand', left: 'left hand' },
     handBar: 'Which hand the picked note is in',

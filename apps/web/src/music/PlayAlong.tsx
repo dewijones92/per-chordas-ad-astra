@@ -133,6 +133,8 @@ import {
 import { creditSpan, layoutRibbons, rangeKey, type DrawnRibbon } from './loop-ribbons.ts';
 import { NoteValues } from '../ui/NoteValues.tsx';
 import { FallingMarks, type FallingMarksState } from './FallingMarks.tsx';
+import { FrameFeed, type Frame } from './frame-feed.ts';
+import { Fretboard } from './Fretboard.tsx';
 import { suggestBySide, type HandSide } from './suggest-fingering.ts';
 import { chordLabels, type ChordLabel } from './chords.ts';
 import { applyHandChoice, HAND_CHOICES, handChoiceOf, hasHands } from './hand-choice.ts';
@@ -287,6 +289,7 @@ function FallingCanvas({
   onLoop,
   onSeekBar,
   onEdgeContextMenu,
+  onFrame,
 }: {
   perf: Performance;
   player: PianoPlayer | null;
@@ -326,6 +329,7 @@ function FallingCanvas({
   onLoop: (range: LoopRange) => void;
   onSeekBar: (index: number) => void;
   onEdgeContextMenu: (beat: BeatPoint, x: number, y: number) => void;
+  onFrame: (frame: Frame) => void;
 }) {
   const lastView = useRef<FallingView | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
@@ -448,6 +452,7 @@ function FallingCanvas({
       };
       lastView.current = view;
       const drawn = drawFalling(ctx, view);
+      onFrame({ position, lit: drawn.lit });
       el.dataset['selected'] = String(drawn.selected);
       el.dataset['suggested'] = String(drawn.suggested);
       el.dataset['chords'] = drawn.chords.join(' ');
@@ -519,6 +524,7 @@ function FallingCanvas({
     advanceRhythm,
     activePops,
     ghosts,
+    onFrame,
   ]);
 
   const drag = useRef<{ x: number; y: number; position: number; moved: boolean } | null>(null);
@@ -771,6 +777,7 @@ export function PlayAlong({
     [perf, key],
   );
   const [playing, setPlaying] = useState(false);
+  const [frames] = useState(() => new FrameFeed());
   const [armed, setArmed] = useState(false);
   const [recorder] = useState(() => new TakeRecorder());
   const [taken, setTaken] = useState<{ take: Take; key: string } | null>(null);
@@ -3516,6 +3523,21 @@ export function PlayAlong({
             {strings.playAlong.showHands}
           </label>
         )}
+        {playOn === 'guitar' && (
+          <label className="playalong-field" title={tips.playAlong.fretboard}>
+            <input
+              type="checkbox"
+              checked={prefs.fretboard}
+              data-testid="playalong-fretboard"
+              onChange={(e) => {
+                const fretboard = e.target.checked;
+                console.info('dewidebug fretboard shown', { on: fretboard });
+                updatePrefs((p) => ({ ...p, fretboard }));
+              }}
+            />
+            {strings.playAlong.fretboard}
+          </label>
+        )}
         <label className="playalong-field" title={tips.playAlong.chordNames}>
           <input
             type="checkbox"
@@ -3873,7 +3895,20 @@ export function PlayAlong({
             chooseDrawSurface('falling');
           },
         }}
+        onFrame={frames.emit}
       />
+      {playOn === 'guitar' && prefs.fretboard && lanes && loaded.data && (
+        <Fretboard
+          score={loaded.data.score}
+          perf={perf}
+          lanes={lanes}
+          hiddenLanes={hiddenLanes}
+          colours={colours}
+          transpose={transpose}
+          tails={tails}
+          frames={frames}
+        />
+      )}
       {loopMenu && (
         <LoopContextMenu
           x={loopMenu.x}

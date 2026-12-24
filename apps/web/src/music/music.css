@@ -510,3 +510,36 @@
   background: var(--violet-wash);
   outline: none;
 }
+
+.fretboard {
+  flex: 0 0 auto;
+  border-top: 2px solid var(--ink);
+  background: var(--bg);
+}
+
+.playalong.is-drawing .fretboard {
+  display: none;
+}
+
+.fretboard-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  min-height: 22px;
+  padding: 2px 10px 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.fretboard-neck {
+  position: relative;
+  height: clamp(92px, 13vh, 132px);
+  overflow: hidden;
+}
+
+.fretboard-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+}

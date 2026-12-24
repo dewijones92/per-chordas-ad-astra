@@ -41,6 +41,13 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.parse({ ...older, hands: false }).hands).toBe(false);
   });
 
+  it('read from before the fretboard as showing it, and keep it off when switched off', () => {
+    expect(PlayAlongPrefs.parse(older).fretboard).toBe(true);
+    expect(DEFAULT_PLAY_ALONG.fretboard).toBe(true);
+    expect(PlayAlongPrefs.parse({ ...older, fretboard: false }).fretboard).toBe(false);
+    expect(PlayAlongPrefs.safeParse({ ...older, fretboard: 'yes' }).success).toBe(false);
+  });
+
   it('read from before loop ribbons as showing them, and keep them off when switched off', () => {
     expect(PlayAlongPrefs.parse(older).ribbons).toBe(true);
     expect(DEFAULT_PLAY_ALONG.ribbons).toBe(true);
