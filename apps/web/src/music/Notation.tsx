@@ -311,7 +311,7 @@ export function Notation({
 
   return (
     <div
-      className={`notation-frame${drawing ? ' is-drawing' : ''}`}
+      className={`notation-frame${drawing ? ' is-drawing' : ''}${height === null ? '' : ' is-sized'}`}
       data-testid="notation-frame"
       style={height === null ? undefined : { height: `${String(height)}px`, maxHeight: 'none' }}
     >

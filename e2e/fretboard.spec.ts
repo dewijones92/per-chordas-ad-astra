@@ -146,6 +146,7 @@ test('the fretboard follows hide and mute like the keys, is remembered per piece
 test('while it plays the fretboard changes its notes and nothing on the screen moves, in Both, Notes and distraction-free at laptop size', async ({
   page,
 }) => {
+  test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   await createPiece(page, 'Neck Room');
   await page.getByTestId('upload-music').setInputFiles(xmlFile(GUITAR_NECK_STUDY));
@@ -193,6 +194,49 @@ test('while it plays the fretboard changes its notes and nothing on the screen m
     .poll(async () => (await boxOf(page, '[data-testid="fretboard"]')).width)
     .toBeGreaterThan(before.neck.width + 200);
   await expect.poll(() => places(page)).toEqual(WRITTEN_C);
+
+  const compact = page.getByTestId('playalong-compact');
+  const stave = () => boxOf(page, '[data-testid="notation-frame"]');
+  const switchNeck = async (on: boolean) => {
+    await compact.click();
+    await toggle(page).setChecked(on);
+    await compact.click();
+    await expect(toggle(page)).toBeHidden();
+    await expect(page.getByTestId('fretboard')).toHaveCount(on ? 1 : 0);
+    await settledBox(page);
+  };
+  await switchNeck(false);
+  const handle = await boxOf(page, '[data-testid="playalong-resize"]');
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2, 760, { steps: 6 });
+  await page.mouse.up();
+  await settledBox(page);
+  const tall = (await stave()).height;
+  expect(tall).toBeGreaterThan(500);
+  await switchNeck(true);
+  await expect.poll(() => places(page)).toEqual(WRITTEN_C);
+  const fitted = async () => ({
+    stave: await stave(),
+    notes: await boxOf(page, '[data-testid="playalong-canvas"]'),
+    neck: await boxOf(page, '[data-testid="fretboard"]'),
+  });
+  const still = await fitted();
+  expect(still.stave.height).toBeLessThan(tall - 50);
+  expect(still.stave.height).toBeGreaterThan(200);
+  expect(still.notes.height).toBeGreaterThanOrEqual(159);
+  expect(still.neck.y + still.neck.height).toBeLessThanOrEqual(768.5);
+  await play.click();
+  await expect.poll(() => places(page), { timeout: 20_000 }).toEqual(GUESSED_E);
+  expect(await fitted()).toEqual(still);
+  await play.click();
+  await expect(play).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: tips.playAlong.toStart }).click();
+  await switchNeck(false);
+  expect((await stave()).height).toBe(tall);
+  await switchNeck(true);
+  await page.getByTestId('playalong-resize').dblclick();
+  await expect(page.getByTestId('notation-frame')).not.toHaveAttribute('style', /height/);
 
   await page.mouse.move(300, 600);
   await page.keyboard.press('\\');

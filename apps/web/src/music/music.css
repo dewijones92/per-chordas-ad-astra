@@ -521,6 +521,11 @@
   display: none;
 }
 
+.playalong:has(.fretboard) .notation-frame.is-sized {
+  flex-shrink: 1;
+  min-height: 40px;
+}
+
 .fretboard-legend {
   display: flex;
   flex-wrap: wrap;
