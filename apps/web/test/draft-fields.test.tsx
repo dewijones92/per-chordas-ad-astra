@@ -225,6 +225,101 @@ describe('the piece page draft fields when the piece was changed elsewhere', () 
     });
   });
 
+  const refuseLater = () => {
+    let refuse: (error: Error) => void = () => undefined;
+    const first = new Promise<void>((_resolve, reject) => {
+      refuse = reject;
+    });
+    const onPatch = vi.fn<PatchMock>().mockReturnValueOnce(first).mockResolvedValue(undefined);
+    const arrive = async (current: Record<string, unknown>) => {
+      refuse(refusal(current));
+      await settle(0);
+    };
+    return { onPatch, arrive };
+  };
+
+  it.each(fields)(
+    'the $name field shows what was typed when the refusal arrives after the piece was reopened',
+    async ({ testId, text, patch, theirs, shown, render: mount }) => {
+      const field = Object.keys(patch)[0] ?? '';
+      const { onPatch, arrive } = refuseLater();
+      const { unmount } = mount(onPatch);
+      fireEvent.change(screen.getByTestId(testId), { target: { value: text } });
+      unmount();
+      expect(onPatch).toHaveBeenCalledTimes(1);
+      mount(onPatch);
+      expect(box(testId).value).not.toBe(text);
+
+      await arrive({ [field]: theirs });
+
+      expect(box(testId).value).toBe(text);
+      expect(screen.getByTestId('changed-elsewhere-theirs')).toHaveTextContent(shown);
+      expect(screen.queryByTestId('changed-elsewhere-earlier')).toBeNull();
+
+      await press('changed-elsewhere-mine');
+      expect(box(testId).value).toBe(text);
+      expect(onPatch).toHaveBeenCalledTimes(2);
+      expect(onPatch).toHaveBeenLastCalledWith(
+        { ...patch, basedOn: { [field]: [versionOf(theirs)] } },
+        false,
+      );
+    },
+  );
+
+  it.each(fields)(
+    'the $name field keeps what was typed before and after the piece was reopened',
+    async ({ testId, text, patch, theirs, render: mount }) => {
+      const field = Object.keys(patch)[0] ?? '';
+      const later = field === 'targetBpm' ? '90' : 'typed later';
+      const { onPatch, arrive } = refuseLater();
+      const { unmount } = mount(onPatch);
+      fireEvent.change(screen.getByTestId(testId), { target: { value: text } });
+      unmount();
+      mount(onPatch);
+      fireEvent.change(screen.getByTestId(testId), { target: { value: later } });
+
+      await arrive({ [field]: theirs });
+      await settle(60_000);
+
+      expect(onPatch).toHaveBeenCalledTimes(1);
+      expect(box(testId).value).toBe(later);
+      expect(screen.getByTestId('changed-elsewhere-earlier')).toHaveTextContent(text);
+
+      await press('changed-elsewhere-put-back');
+      expect(box(testId).value).toBe(text);
+      expect(screen.getByTestId('changed-elsewhere-earlier')).toHaveTextContent(later);
+      expect(onPatch).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('keeps all three notes when two were typed here and one elsewhere', async () => {
+    const { onPatch, arrive } = refuseLater();
+    const { unmount } = render(<NotesEditor piece={piece} onPatch={onPatch} />);
+    fireEvent.change(box('piece-notes'), { target: { value: 'my notes' } });
+    unmount();
+    render(<NotesEditor piece={piece} onPatch={onPatch} />);
+    fireEvent.change(box('piece-notes'), { target: { value: 'typed later' } });
+    await arrive({ notes: 'their notes' });
+
+    await press('changed-elsewhere-both');
+    expect(box('piece-notes')).toHaveValue('their notes\n\nmy notes\n\ntyped later');
+    expect(screen.queryByTestId('changed-elsewhere')).toBeNull();
+  });
+
+  it('shows the refused text when what was typed after reopening is already stored', async () => {
+    const { onPatch, arrive } = refuseLater();
+    const { unmount } = render(<NotesEditor piece={piece} onPatch={onPatch} />);
+    fireEvent.change(box('piece-notes'), { target: { value: 'my notes' } });
+    unmount();
+    render(<NotesEditor piece={piece} onPatch={onPatch} />);
+    await type('piece-notes', 'typed later');
+    expect(onPatch).toHaveBeenCalledTimes(2);
+
+    await arrive({ notes: 'typed later' });
+    expect(box('piece-notes')).toHaveValue('my notes');
+    expect(screen.getByTestId('changed-elsewhere-theirs')).toHaveTextContent('typed later');
+  });
+
   it('says nothing when its own later save is the one that is stored', async () => {
     const waiting: { reject: (error: Error) => void }[] = [];
     const onPatch = vi.fn<PatchMock>(

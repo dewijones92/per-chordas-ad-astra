@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CHANGED_ELSEWHERE_KEY,
   createChangedElsewhere,
-  type Unsettled,
+  type Refusal,
 } from '../src/sync/changed-elsewhere.ts';
 
-const entry: Unsettled = {
+const entry: Refusal = {
   pieceId: 'etude',
   field: 'notes',
   mine: 'my notes',
@@ -37,7 +37,11 @@ describe('what this tab has not saved because it was changed elsewhere', () => {
     before.setMine('etude', 'notes', 'my notes, longer');
 
     const after = createChangedElsewhere();
-    expect(after.get('etude', 'notes')).toEqual({ ...entry, mine: 'my notes, longer' });
+    expect(after.get('etude', 'notes')).toEqual({
+      ...entry,
+      mine: 'my notes, longer',
+      earlier: [],
+    });
     before.drop('etude', 'notes');
     after.drop('etude', 'notes');
   });
@@ -54,6 +58,46 @@ describe('what this tab has not saved because it was changed elsewhere', () => {
     store.forgetPiece('etude');
     expect(store.getSnapshot()).toEqual([]);
     expect(sessionStorage.getItem(CHANGED_ELSEWHERE_KEY)).toBeNull();
+  });
+
+  it('keeps both when the box holds newer text than the save that was refused', () => {
+    const store = createChangedElsewhere();
+    store.setMine('etude', 'notes', 'typed later');
+    store.put(entry);
+    expect(store.get('etude', 'notes')).toMatchObject({
+      mine: 'typed later',
+      earlier: ['my notes'],
+    });
+
+    store.swapMine('etude', 'notes', 'my notes');
+    expect(store.get('etude', 'notes')).toMatchObject({
+      mine: 'my notes',
+      earlier: ['typed later'],
+    });
+
+    store.put({ ...entry, theirs: 'newer still' });
+    expect(store.get('etude', 'notes')).toMatchObject({
+      mine: 'my notes',
+      earlier: ['typed later'],
+      theirs: 'newer still',
+    });
+    store.drop('etude', 'notes');
+  });
+
+  it('puts the refused text in the box when the box holds only what is stored', () => {
+    const store = createChangedElsewhere();
+    store.setMine('etude', 'notes', 'their notes');
+    store.put(entry);
+    expect(store.get('etude', 'notes')).toMatchObject({ mine: 'my notes', earlier: [] });
+    store.drop('etude', 'notes');
+  });
+
+  it('keeps the entries it can read when one of them is damaged', () => {
+    const good = { ...entry, earlier: [] };
+    sessionStorage.setItem(CHANGED_ELSEWHERE_KEY, JSON.stringify([{ field: 'notes' }, good]));
+    const store = createChangedElsewhere();
+    expect(store.getSnapshot()).toEqual([good]);
+    store.drop('etude', 'notes');
   });
 
   it('asks before the tab is closed only while something is not settled', () => {

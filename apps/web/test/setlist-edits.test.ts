@@ -8,17 +8,16 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChangedApiError } from '../src/api/errors.ts';
 import {
-  addSetlist,
-  deleteSetlist,
-  movePiece,
-  renameSetlist,
+  applySetlistEdit,
   SaveOrder,
   saveSetlistEdit,
+  setlistEditText,
   type SetlistEdit,
   type SetlistsStore,
 } from '../src/setlists/edits.ts';
-import { heldEdits } from '../src/setlists/held-edits.ts';
+import { createHeldEdits, HELD_EDITS_KEY, heldEdits } from '../src/setlists/held-edits.ts';
 import { MemoryFileStore } from '../src/storage/idb-store.ts';
+import { strings } from '../src/strings.ts';
 
 const list = (id: string, name: string, pieceIds: string[] = []): Setlist => ({
   id,
@@ -26,6 +25,18 @@ const list = (id: string, name: string, pieceIds: string[] = []): Setlist => ({
   pieceIds: pieceIds as Slug[],
 });
 const lists = (...setlists: Setlist[]): Setlists => ({ setlists });
+const addSetlist = (added: Setlist): SetlistEdit => ({ kind: 'add', list: added });
+const renameSetlist = (seen: Setlist, name: string): SetlistEdit => ({
+  kind: 'rename',
+  list: seen,
+  name,
+});
+const deleteSetlist = (seen: Setlist): SetlistEdit => ({ kind: 'delete', list: seen });
+const movePiece = (
+  seen: Setlist,
+  piece: { id: Slug; title: string },
+  delta: number,
+): SetlistEdit => ({ kind: 'move', list: seen, piece, delta });
 
 describe('saving one change to the setlists', () => {
   let repo: CoreRepo;
@@ -117,7 +128,7 @@ describe('saving one change to the setlists', () => {
     await repo.putSetlists(shown);
     const change = (edit: SetlistEdit) => {
       const seen = shown;
-      shown = edit.apply(seen);
+      shown = applySetlistEdit(edit, seen);
       return order.run(() => saveSetlistEdit(store, edit, seen));
     };
     const warm = () => shown.setlists[0] ?? list('none', 'None');
@@ -155,5 +166,34 @@ describe('the changes that were held back', () => {
     expect(heldEdits.getSnapshot()).toEqual([]);
     expect(listener).toHaveBeenCalledTimes(2);
     stop();
+  });
+
+  it('are still there after a reload of the tab, and can be named and done', () => {
+    const warm = list('warm', 'Warm-ups', ['alpha', 'beta']);
+    const beta = { id: 'beta' as Slug, title: 'Beta' };
+    const edits = [
+      addSetlist(list('gig', 'Gig')),
+      renameSetlist(warm, 'Daily'),
+      movePiece(warm, beta, -1),
+      deleteSetlist(warm),
+    ];
+    const before = createHeldEdits();
+    edits.forEach(before.add);
+
+    const after = createHeldEdits();
+    const kept = after.getSnapshot();
+    expect(kept).toEqual(edits);
+    expect(kept.map(setlistEditText)).toEqual([
+      strings.setlistEdits.add('Gig'),
+      strings.setlistEdits.rename('Warm-ups', 'Daily'),
+      strings.setlistEdits.move('Beta', 'Warm-ups'),
+      strings.setlistEdits.remove('Warm-ups'),
+    ]);
+    const done = kept.slice(0, 3).reduce((now, edit) => applySetlistEdit(edit, now), lists(warm));
+    expect(done).toEqual(lists(list('warm', 'Daily', ['beta', 'alpha']), list('gig', 'Gig')));
+
+    before.takeAll();
+    after.takeAll();
+    expect(sessionStorage.getItem(HELD_EDITS_KEY)).toBeNull();
   });
 });
