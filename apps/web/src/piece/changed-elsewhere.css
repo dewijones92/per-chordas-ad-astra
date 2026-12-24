@@ -1,0 +1,34 @@
+.changed-elsewhere {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--coral-wash);
+  font-size: 14px;
+}
+
+.changed-elsewhere p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.changed-elsewhere-what,
+.changed-elsewhere-label {
+  font-weight: 700;
+}
+
+.changed-elsewhere .changed-elsewhere-theirs {
+  max-height: 160px;
+  overflow-y: auto;
+  padding: 6px 10px;
+  border: 2px dashed var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  white-space: pre-wrap;
+}
+
+.changed-elsewhere .btn {
+  white-space: normal;
+}

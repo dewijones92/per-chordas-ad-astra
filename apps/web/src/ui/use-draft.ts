@@ -1,11 +1,13 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 
 const RETRY_CAP_MS = 30_000;
+export const DRAFT_PAUSE_MS = 900;
 
 export function useDraft<T>(
   value: T,
   save: (value: T, keepalive: boolean) => Promise<void>,
-  delayMs = 900,
+  delayMs = DRAFT_PAUSE_MS,
+  held = false,
 ): readonly [T, (next: T) => void, boolean] {
   const [draft, setDraft] = useState(value);
   const [failed, setFailed] = useState(false);
@@ -17,7 +19,7 @@ export function useDraft<T>(
   }, [draft]);
 
   const flush = useEffectEvent((keepalive: boolean) => {
-    if (!pending.current) return;
+    if (held || !pending.current) return;
     pending.current = false;
     Promise.resolve(save(latest.current, keepalive)).then(
       () => {
@@ -37,7 +39,7 @@ export function useDraft<T>(
   });
 
   useEffect(() => {
-    if (!pending.current) return;
+    if (held || !pending.current) return;
     const wait = Math.min(delayMs * 2 ** attempt, RETRY_CAP_MS);
     const timer = window.setTimeout(() => {
       flush(false);
@@ -45,7 +47,7 @@ export function useDraft<T>(
     return () => {
       window.clearTimeout(timer);
     };
-  }, [draft, delayMs, attempt]);
+  }, [draft, delayMs, attempt, held]);
 
   useEffect(() => {
     const onHide = () => {

@@ -10,10 +10,9 @@ import {
   SCORE_ACCEPT,
   type Piece,
   type SortChoice,
-  type Setlist,
   type Setlists,
 } from '@pcaa/shared';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api } from '../api/client.ts';
 import { formatMinutes } from '../practice/timer.ts';
@@ -23,6 +22,16 @@ import {
   rememberLibrarySort,
   savedLibrarySort,
 } from '../resume/resume.ts';
+import {
+  addSetlist,
+  deleteSetlist,
+  movePiece,
+  renameSetlist,
+  SaveOrder,
+  saveSetlistEdit,
+  type SetlistEdit,
+} from '../setlists/edits.ts';
+import { heldEdits } from '../setlists/held-edits.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { FindScore } from './FindScore.tsx';
@@ -386,10 +395,50 @@ function ContinueRow({ items, now }: { items: { piece: Piece; at: number }[]; no
   );
 }
 
+function HeldEdits({ onDoAgain }: { onDoAgain: (edits: readonly SetlistEdit[]) => void }) {
+  const held = useSyncExternalStore(heldEdits.subscribe, heldEdits.getSnapshot);
+  if (held.length === 0) return null;
+  return (
+    <div className="setlists-held" role="alert" data-testid="setlists-held">
+      <p>{strings.setlistEdits.held}</p>
+      <ul>
+        {held.map((edit, i) => (
+          <li key={`${String(i)} ${edit.what}`}>{edit.what}</li>
+        ))}
+      </ul>
+      <div className="row">
+        <button
+          type="button"
+          className="btn small sun"
+          title={tips.setlistEdits.doAgain}
+          data-testid="setlists-held-again"
+          onClick={() => {
+            onDoAgain(heldEdits.takeAll());
+          }}
+        >
+          {strings.setlistEdits.doAgain}
+        </button>
+        <button
+          type="button"
+          className="btn small ghost"
+          title={tips.setlistEdits.leave}
+          data-testid="setlists-held-leave"
+          onClick={() => {
+            heldEdits.takeAll();
+          }}
+        >
+          {strings.setlistEdits.leave}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function LibraryPage() {
   const pieces = useAsync(() => api.listPieces(), 'pieces');
   const setlists = useAsync(() => api.getSetlists(), 'setlists');
-  const membership = useSetlistMembership(setlists);
+  const [order] = useState(() => new SaveOrder());
+  const membership = useSetlistMembership(setlists, order.run);
   const sessions = useAsync(() => api.listSessions(), 'sessions');
   const [query, setQuery] = useState('');
   const [tags, setTags] = useState<string[]>([]);
@@ -426,15 +475,23 @@ export function LibraryPage() {
   const lists = setlists.data?.setlists ?? [];
   const active = lists.find((s) => s.id === setlistId) ?? null;
   const membershipText = membershipStatusText(membership.status);
-  const saveSetlists = (next: Setlists) => {
+  const saveEdits = (edits: readonly SetlistEdit[]) => {
+    let shown: Setlists = { setlists: lists };
+    for (const edit of edits) {
+      const seen = shown;
+      shown = edit.apply(seen);
+      order.run(() => saveSetlistEdit(api, edit, seen)).then(
+        (outcome) => {
+          if (outcome.kind === 'held') heldEdits.add(edit);
+          if (order.isIdle()) setlists.setData(() => outcome.lists);
+        },
+        () => {
+          setlists.reload();
+        },
+      );
+    }
+    const next = shown;
     setlists.setData(() => next);
-    void api.putSetlists(next).catch(() => {
-      setlists.reload();
-    });
-  };
-  const updateActive = (update: (s: Setlist) => Setlist) => {
-    if (!active) return;
-    saveSetlists({ setlists: lists.map((s) => (s.id === active.id ? update(s) : s)) });
   };
 
   const index = useMemo(() => (pieces.data ? buildPieceIndex(pieces.data) : null), [pieces.data]);
@@ -527,12 +584,13 @@ export function LibraryPage() {
             const name = window.prompt(strings.library.setlistNamePrompt, 'Warm-ups');
             if (!name?.trim()) return;
             const id = newId();
-            saveSetlists({ setlists: [...lists, { id, name: name.trim(), pieceIds: [] }] });
+            saveEdits([addSetlist({ id, name: name.trim(), pieceIds: [] })]);
             selectSetlist(id);
           }}
         >
           {strings.library.newSetlist}
         </button>
+        <HeldEdits onDoAgain={saveEdits} />
         {membershipText !== null && (
           <p
             role="status"
@@ -549,7 +607,7 @@ export function LibraryPage() {
               className="btn small ghost"
               onClick={() => {
                 const name = window.prompt(strings.library.renamePrompt, active.name);
-                if (name?.trim()) updateActive((s) => ({ ...s, name: name.trim() }));
+                if (name?.trim()) saveEdits([renameSetlist(active, name.trim())]);
               }}
             >
               {strings.library.rename}
@@ -559,7 +617,7 @@ export function LibraryPage() {
               className="btn small ghost"
               onClick={() => {
                 if (!window.confirm(strings.library.deleteConfirm(active.name))) return;
-                saveSetlists({ setlists: lists.filter((s) => s.id !== active.id) });
+                saveEdits([deleteSetlist(active)]);
                 selectSetlist(null);
               }}
             >
@@ -695,14 +753,7 @@ export function LibraryPage() {
               onMove={
                 active && choice.sort === 'setlist' && !choice.reversed && !searching
                   ? (delta) => {
-                      updateActive((s) => {
-                        const ids = [...s.pieceIds];
-                        const i = ids.indexOf(piece.id);
-                        const j = i + delta;
-                        if (i < 0 || j < 0 || j >= ids.length) return s;
-                        [ids[i], ids[j]] = [ids[j] ?? piece.id, ids[i] ?? piece.id];
-                        return { ...s, pieceIds: ids };
-                      });
+                      saveEdits([movePiece(active, piece, delta)]);
                     }
                   : null
               }

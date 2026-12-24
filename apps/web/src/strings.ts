@@ -605,6 +605,30 @@ export const strings = {
     githubUnreachable: '📡 GitHub unreachable',
     savedOnPi: '🥧 Saved on Pi',
     placeNotSynced: '📍 Place not synced',
+    changedElsewhere: '⚠️ Changed elsewhere',
+  },
+  setlistEdits: {
+    held: '⚠️ This setlist was changed in another tab or on another device, so your change was not saved. You now see the newest version. Not saved:',
+    add: (name: string) => `➕ Add “${name}”`,
+    rename: (from: string, to: string) => `✏️ Rename “${from}” to “${to}”`,
+    remove: (name: string) => `🗑️ Delete “${name}”`,
+    move: (piece: string, name: string) => `🔀 Move ‘${piece}’ in “${name}”`,
+    doAgain: '🔁 Do it again',
+    leave: '👍 Leave it',
+  },
+  changedElsewhere: {
+    what: {
+      notes:
+        '⚠️ These notes were changed in another tab or on another device after you opened them here. What you typed is still in the box above, but it is not saved yet.',
+      tags: '⚠️ These tags were changed in another tab or on another device after you opened them here. What you typed is still in the box above, but it is not saved yet.',
+      targetBpm:
+        '⚠️ This target tempo was changed in another tab or on another device after you opened it here. What you typed is still in the box above, but it is not saved yet.',
+    },
+    theirs: '📄 The other version:',
+    nothing: '🫥 Nothing: it was emptied.',
+    keepMine: '✅ Keep mine',
+    takeTheirs: '📥 Use the other one',
+    keepBoth: '➕ Keep both',
   },
   build: {
     dev: '🛠️ Local build',
@@ -1163,6 +1187,17 @@ export const tips = {
       `Committing to GitHub shortly (${String(pending)} change(s) pending).`,
     placeNotSynced: (why: string) =>
       `Your place (where you were, your zoom and your looper) is kept in this browser but could not be sent to the server, so another device will not see it yet: ${why}. It is sent again with the next change.`,
+    changedElsewhere: (alsoFailing: string) =>
+      `Something you changed here was also changed in another tab or on another device, so yours is not saved yet. Click to choose which one to keep.${alsoFailing === '' ? '' : ` ${alsoFailing}`}`,
+  },
+  setlistEdits: {
+    doAgain: 'Make your change on top of the newest version',
+    leave: 'Keep the newest version as it is and drop your change',
+  },
+  changedElsewhere: {
+    keepMine: 'Save what is in the box above in place of the other version',
+    takeTheirs: 'Put the other version in the box and drop what you typed here',
+    keepBoth: 'Save the other version with what you typed added below it',
   },
   build: {
     version: (sha: string, date: string) =>

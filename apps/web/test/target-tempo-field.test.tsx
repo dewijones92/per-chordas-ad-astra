@@ -1,4 +1,4 @@
-import { Piece } from '@pcaa/shared';
+import { Piece, versionOf } from '@pcaa/shared';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TargetTempoField } from '../src/piece/DraftFields.tsx';
@@ -13,6 +13,7 @@ const piece = Piece.parse({
 });
 
 const DRAFT_PAUSE_MS = 900;
+const from = (bpm: number) => ({ targetBpm: [versionOf(bpm)] });
 
 type PatchMock = (patch: unknown, keepalive?: boolean) => Promise<void>;
 
@@ -61,7 +62,7 @@ describe('the piece target tempo field', () => {
 
     await type('87.6');
 
-    expect(onPatch).toHaveBeenCalledWith({ targetBpm: 88 }, false);
+    expect(onPatch).toHaveBeenCalledWith({ targetBpm: 88, basedOn: from(100) }, false);
     expect(screen.queryByTestId('target-bpm-status')).toBeNull();
   });
 
@@ -71,8 +72,8 @@ describe('the piece target tempo field', () => {
     await type('20');
     await type('400');
 
-    expect(onPatch).toHaveBeenNthCalledWith(1, { targetBpm: 20 }, false);
-    expect(onPatch).toHaveBeenNthCalledWith(2, { targetBpm: 400 }, false);
+    expect(onPatch).toHaveBeenNthCalledWith(1, { targetBpm: 20, basedOn: from(100) }, false);
+    expect(onPatch).toHaveBeenNthCalledWith(2, { targetBpm: 400, basedOn: from(20) }, false);
   });
 
   it('clears the target when the box is emptied', async () => {
@@ -80,7 +81,7 @@ describe('the piece target tempo field', () => {
 
     await type('');
 
-    expect(onPatch).toHaveBeenCalledWith({ targetBpm: null }, false);
+    expect(onPatch).toHaveBeenCalledWith({ targetBpm: null, basedOn: from(100) }, false);
     expect(screen.queryByTestId('target-bpm-status')).toBeNull();
   });
 
@@ -96,6 +97,6 @@ describe('the piece target tempo field', () => {
 
     await type('120');
     expect(screen.queryByTestId('target-bpm-status')).toBeNull();
-    expect(onPatch).toHaveBeenCalledExactlyOnceWith({ targetBpm: 120 }, false);
+    expect(onPatch).toHaveBeenCalledExactlyOnceWith({ targetBpm: 120, basedOn: from(100) }, false);
   });
 });

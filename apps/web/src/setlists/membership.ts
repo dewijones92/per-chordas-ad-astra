@@ -53,7 +53,12 @@ export function withMembership(
   };
 }
 
-export function useSetlistMembership(setlists: AsyncState<Setlists>) {
+const atOnce = <T>(job: () => Promise<T>): Promise<T> => job();
+
+export function useSetlistMembership(
+  setlists: AsyncState<Setlists>,
+  inOrder: <T>(job: () => Promise<T>) => Promise<T> = atOnce,
+) {
   const [status, setStatus] = useState<MembershipStatus>(MEMBERSHIP_IDLE);
   const { data, setData } = setlists;
 
@@ -70,9 +75,9 @@ export function useSetlistMembership(setlists: AsyncState<Setlists>) {
         current ? withMembership(current, setlistId, pieceId, member) : current,
       );
       setStatus({ kind: 'saving', member, setlist: setlistName });
-      const request = member
-        ? api.addToSetlist(setlistId, pieceId)
-        : api.removeFromSetlist(setlistId, pieceId);
+      const request = inOrder(() =>
+        member ? api.addToSetlist(setlistId, pieceId) : api.removeFromSetlist(setlistId, pieceId),
+      );
       request.then(
         () => {
           console.info('dewidebug setlist membership saved', {
@@ -105,7 +110,7 @@ export function useSetlistMembership(setlists: AsyncState<Setlists>) {
         },
       );
     },
-    [data, setData],
+    [data, setData, inOrder],
   );
 
   return { status, change };

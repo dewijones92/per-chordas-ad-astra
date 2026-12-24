@@ -1,0 +1,159 @@
+import {
+  ChangedElsewhereError,
+  CoreRepo,
+  type Setlist,
+  type Setlists,
+  type Slug,
+} from '@pcaa/shared';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ChangedApiError } from '../src/api/errors.ts';
+import {
+  addSetlist,
+  deleteSetlist,
+  movePiece,
+  renameSetlist,
+  SaveOrder,
+  saveSetlistEdit,
+  type SetlistEdit,
+  type SetlistsStore,
+} from '../src/setlists/edits.ts';
+import { heldEdits } from '../src/setlists/held-edits.ts';
+import { MemoryFileStore } from '../src/storage/idb-store.ts';
+
+const list = (id: string, name: string, pieceIds: string[] = []): Setlist => ({
+  id,
+  name,
+  pieceIds: pieceIds as Slug[],
+});
+const lists = (...setlists: Setlist[]): Setlists => ({ setlists });
+
+describe('saving one change to the setlists', () => {
+  let repo: CoreRepo;
+  let elsewhere: (() => Promise<unknown>) | null;
+  let store: SetlistsStore;
+
+  beforeEach(async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    repo = new CoreRepo({ store: new MemoryFileStore() });
+    for (const title of ['Alpha', 'Beta', 'Gamma']) await repo.createPiece({ title });
+    elsewhere = null;
+    store = {
+      putSetlists: async (next, basedOn) => {
+        const meanwhile = elsewhere;
+        elsewhere = null;
+        await meanwhile?.();
+        try {
+          return await repo.putSetlists({ ...next, basedOn });
+        } catch (error) {
+          if (!(error instanceof ChangedElsewhereError)) throw error;
+          throw new ChangedApiError(error.message, error.current);
+        }
+      },
+    };
+  });
+  afterEach(() => {
+    heldEdits.takeAll();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps a setlist another tab made after this one was opened', async () => {
+    const seen = lists();
+    await repo.putSetlists(lists(list('gig', 'Gig')));
+    const outcome = await saveSetlistEdit(store, addSetlist(list('warm', 'Warm-ups')), seen);
+    expect(outcome.kind).toBe('saved');
+    expect(await repo.getSetlists()).toEqual(lists(list('gig', 'Gig'), list('warm', 'Warm-ups')));
+  });
+
+  it('looks again when another tab saves between its look and its save', async () => {
+    const warm = list('warm', 'Warm-ups');
+    await repo.putSetlists(lists(warm));
+    elsewhere = () => repo.putSetlists(lists(warm, list('gig', 'Gig')));
+    const outcome = await saveSetlistEdit(store, renameSetlist(warm, 'Daily'), lists(warm));
+    expect(outcome).toEqual({
+      kind: 'saved',
+      lists: lists(list('warm', 'Daily'), list('gig', 'Gig')),
+    });
+    expect(await repo.getSetlists()).toEqual(outcome.lists);
+  });
+
+  it.each([
+    ['a rename', (seen: Setlist) => renameSetlist(seen, 'Mine')],
+    ['a delete', (seen: Setlist) => deleteSetlist(seen)],
+    ['a move', (seen: Setlist) => movePiece(seen, { id: 'beta' as Slug, title: 'Beta' }, -1)],
+  ])(
+    'holds %s back when that same setlist was changed elsewhere, and writes nothing',
+    async (_name, edit) => {
+      const seen = list('warm', 'Warm-ups', ['alpha', 'beta']);
+      const newer = lists(list('warm', 'Theirs', ['alpha', 'beta', 'gamma']));
+      await repo.putSetlists(newer);
+      const outcome = await saveSetlistEdit(store, edit(seen), lists(seen));
+      expect(outcome).toEqual({ kind: 'held', lists: newer });
+      expect(await repo.getSetlists()).toEqual(newer);
+    },
+  );
+
+  it('does a held change on top of the newest version when asked again', async () => {
+    const seen = list('warm', 'Warm-ups', ['alpha', 'beta']);
+    const newer = lists(list('warm', 'Warm-ups', ['alpha', 'beta', 'gamma']));
+    await repo.putSetlists(newer);
+    const move = movePiece(seen, { id: 'beta' as Slug, title: 'Beta' }, -1);
+    expect((await saveSetlistEdit(store, move, lists(seen))).kind).toBe('held');
+    const again = await saveSetlistEdit(store, move, newer);
+    expect(again.lists).toEqual(lists(list('warm', 'Warm-ups', ['beta', 'alpha', 'gamma'])));
+  });
+
+  it('brings a setlist back that was deleted elsewhere when its rename is asked for again', async () => {
+    const seen = list('warm', 'Warm-ups', ['alpha']);
+    const rename = renameSetlist(seen, 'Daily');
+    expect((await saveSetlistEdit(store, rename, lists(seen))).kind).toBe('held');
+    expect((await saveSetlistEdit(store, rename, lists())).lists).toEqual(
+      lists(list('warm', 'Daily', ['alpha'])),
+    );
+  });
+
+  it('raises no alarm for this tab’s own quick changes to one setlist', async () => {
+    const order = new SaveOrder();
+    let shown = lists(list('warm', 'Warm-ups', ['alpha', 'beta', 'gamma']));
+    await repo.putSetlists(shown);
+    const change = (edit: SetlistEdit) => {
+      const seen = shown;
+      shown = edit.apply(seen);
+      return order.run(() => saveSetlistEdit(store, edit, seen));
+    };
+    const warm = () => shown.setlists[0] ?? list('none', 'None');
+    const gamma = { id: 'gamma' as Slug, title: 'Gamma' };
+    const outcomes = await Promise.all([
+      change(movePiece(warm(), gamma, -1)),
+      change(movePiece(warm(), gamma, -1)),
+      change(renameSetlist(warm(), 'Daily')),
+      change(movePiece(warm(), gamma, 1)),
+    ]);
+    expect(outcomes.map((o) => o.kind)).toEqual(['saved', 'saved', 'saved', 'saved']);
+    expect(order.isIdle()).toBe(true);
+    expect(await repo.getSetlists()).toEqual(
+      lists(list('warm', 'Daily', ['alpha', 'gamma', 'beta'])),
+    );
+  });
+
+  it('passes an ordinary failure on, and the next change still runs', async () => {
+    const order = new SaveOrder();
+    const failing = order.run(() => Promise.reject(new Error('offline')));
+    const next = order.run(() => Promise.resolve('saved'));
+    await expect(failing).rejects.toThrow('offline');
+    expect(await next).toBe('saved');
+  });
+});
+
+describe('the changes that were held back', () => {
+  it('wait until they are done again or dropped', () => {
+    const listener = vi.fn();
+    const stop = heldEdits.subscribe(listener);
+    const edit = deleteSetlist(list('warm', 'Warm-ups'));
+    heldEdits.add(edit);
+    expect(heldEdits.getSnapshot()).toEqual([edit]);
+    expect(heldEdits.takeAll()).toEqual([edit]);
+    expect(heldEdits.getSnapshot()).toEqual([]);
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+  });
+});

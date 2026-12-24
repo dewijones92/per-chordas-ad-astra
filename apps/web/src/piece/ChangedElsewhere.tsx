@@ -1,0 +1,75 @@
+import type { PieceDraftField } from '@pcaa/shared';
+import { useEffect, useRef } from 'react';
+import { strings, tips } from '../strings.ts';
+import { showPanel } from './show-panel.ts';
+import './changed-elsewhere.css';
+
+export function ChangedElsewhere({
+  field,
+  theirs,
+  both,
+  onKeepMine,
+  onTake,
+}: {
+  field: PieceDraftField;
+  theirs: string;
+  both: string | null;
+  onKeepMine: () => void;
+  onTake: (next: string) => void;
+}) {
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (panel.current) showPanel(panel.current);
+  }, []);
+  const words = strings.changedElsewhere;
+  return (
+    <div
+      ref={panel}
+      className="changed-elsewhere"
+      role="alert"
+      data-testid="changed-elsewhere"
+      data-field={field}
+    >
+      <p className="changed-elsewhere-what">{words.what[field]}</p>
+      <p className="changed-elsewhere-label">{words.theirs}</p>
+      <p className="changed-elsewhere-theirs" data-testid="changed-elsewhere-theirs">
+        {theirs === '' ? words.nothing : theirs}
+      </p>
+      <div className="row">
+        <button
+          type="button"
+          className="btn small sun"
+          title={tips.changedElsewhere.keepMine}
+          data-testid="changed-elsewhere-mine"
+          onClick={onKeepMine}
+        >
+          {words.keepMine}
+        </button>
+        <button
+          type="button"
+          className="btn small"
+          title={tips.changedElsewhere.takeTheirs}
+          data-testid="changed-elsewhere-take"
+          onClick={() => {
+            onTake(theirs);
+          }}
+        >
+          {words.takeTheirs}
+        </button>
+        {both !== null && (
+          <button
+            type="button"
+            className="btn small teal"
+            title={tips.changedElsewhere.keepBoth}
+            data-testid="changed-elsewhere-both"
+            onClick={() => {
+              onTake(both);
+            }}
+          >
+            {words.keepBoth}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
