@@ -53,6 +53,23 @@ async function boxOf(page: Page, selector: string) {
   return box;
 }
 
+const placeOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    const scrolled = { x: 0, y: 0 };
+    for (let up = el.parentElement; up; up = up.parentElement) {
+      scrolled.x += up.scrollLeft;
+      scrolled.y += up.scrollTop;
+    }
+    return { x: x + scrolled.x, y: y + scrolled.y, width, height };
+  });
+
+async function expectNeckInWindow(page: Page, windowHeight: number): Promise<void> {
+  const box = await boxOf(page, '[data-testid="fretboard"]');
+  expect(box.y).toBeGreaterThan(0);
+  expect(box.y + box.height).toBeLessThanOrEqual(windowHeight + 0.5);
+}
+
 test('the fretboard lights each sounding note where the file says or where the app puts it, moves with the capo, and names what does not fit', async ({
   page,
 }) => {
@@ -68,22 +85,23 @@ test('the fretboard lights each sounding note where the file says or where the a
   await expect.poll(() => places(page)).toEqual(WRITTEN_C);
   const fills = new Set((await dots(page)).map((d) => d.fill));
   expect(fills).toEqual(new Set(Object.values(await pressedKeys(page))));
+  const board = page.getByTestId('fretboard');
   const legend = page.getByTestId('fretboard-legend');
   await expect(legend).toContainText(strings.playAlong.neckGiven(5));
   await expect(legend).toContainText(strings.playAlong.neckGuessed(8));
   await expect(legend).toContainText(strings.playAlong.neckOff(2));
   await settledBox(page);
-  await page.screenshot({ path: 'evidence/fretboard-from-the-file.png' });
+  await board.screenshot({ path: 'evidence/fretboard-from-the-file.png' });
 
   await next(page);
   await expect.poll(() => places(page)).toEqual(GUESSED_E);
   await expect(neck(page)).toHaveAttribute('data-off', '');
-  await page.screenshot({ path: 'evidence/fretboard-guessed.png' });
+  await board.screenshot({ path: 'evidence/fretboard-guessed.png' });
 
   await next(page);
   await expect.poll(() => places(page)).toEqual(['1:0 guess E']);
   await expect(neck(page)).toHaveAttribute('data-off', '36:low 96:high');
-  await page.screenshot({ path: 'evidence/fretboard-not-playable.png' });
+  await board.screenshot({ path: 'evidence/fretboard-not-playable.png' });
 
   await page.getByRole('button', { name: tips.playAlong.toStart }).click();
   await transposeUp(page);
@@ -94,7 +112,7 @@ test('the fretboard lights each sounding note where the file says or where the a
   await expect
     .poll(() => places(page))
     .toEqual(['5:5 file D', '4:4 file F♯', '3:2 file A', '2:3 file D', '1:2 file F♯']);
-  await page.screenshot({ path: 'evidence/fretboard-capo.png' });
+  await board.screenshot({ path: 'evidence/fretboard-capo.png' });
 
   await transposeDown(page);
   await transposeDown(page);
@@ -104,6 +122,11 @@ test('the fretboard lights each sounding note where the file says or where the a
   await expect
     .poll(() => places(page))
     .toEqual(['6:7 guess B', '5:6 guess D♯', '4:4 guess F♯', '3:4 guess B', '2:4 guess D♯']);
+
+  await page.getByTestId('playalong-compact').click();
+  await expect(page.locator('.topbar')).toBeHidden();
+  await settledBox(page);
+  await expectNeckInWindow(page, 900);
 });
 
 test('the fretboard follows hide and mute like the keys, is remembered per piece, and stays away from a piano player', async ({
@@ -153,13 +176,13 @@ test('while it plays the fretboard changes its notes and nothing on the screen m
   await expect(page.locator('.page canvas').first()).toBeVisible();
   await expect(page.getByTestId('notation-svg')).toBeVisible({ timeout: 30_000 });
   await settledBox(page);
-  const scoreBefore = await boxOf(page, '.score-frame');
+  const scoreBefore = await placeOf(page, '.score-frame');
   await toggle(page).uncheck();
   await expect(page.getByTestId('fretboard')).toHaveCount(0);
-  expect(await boxOf(page, '.score-frame')).toEqual(scoreBefore);
+  expect(await placeOf(page, '.score-frame')).toEqual(scoreBefore);
   await toggle(page).check();
   await expect(neck(page)).toBeVisible();
-  expect(await boxOf(page, '.score-frame')).toEqual(scoreBefore);
+  expect(await placeOf(page, '.score-frame')).toEqual(scoreBefore);
 
   await page.getByTestId('playalong-compact').click();
   await expect(page.locator('.topbar')).toBeHidden();
@@ -174,7 +197,7 @@ test('while it plays the fretboard changes its notes and nothing on the screen m
   const before = await layout();
   expect(before.notes.height).toBeGreaterThanOrEqual(200);
   expect(before.neck.y).toBeGreaterThanOrEqual(before.notes.y + before.notes.height - 1);
-  expect(before.neck.y + before.neck.height).toBeLessThanOrEqual(768);
+  await expectNeckInWindow(page, 768);
 
   const play = page.getByTestId('playalong-play');
   await play.click();
@@ -225,13 +248,14 @@ test('while it plays the fretboard changes its notes and nothing on the screen m
   expect(still.stave.height).toBeLessThan(tall - 50);
   expect(still.stave.height).toBeGreaterThan(200);
   expect(still.notes.height).toBeGreaterThanOrEqual(159);
-  expect(still.neck.y + still.neck.height).toBeLessThanOrEqual(768.5);
+  await expectNeckInWindow(page, 768);
   await play.click();
   await expect.poll(() => places(page), { timeout: 20_000 }).toEqual(GUESSED_E);
   expect(await fitted()).toEqual(still);
   await play.click();
   await expect(play).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: tips.playAlong.toStart }).click();
+  await page.getByTestId('playalong-resize').click();
   await switchNeck(false);
   expect((await stave()).height).toBe(tall);
   await switchNeck(true);
