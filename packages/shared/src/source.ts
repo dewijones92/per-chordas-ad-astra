@@ -101,13 +101,8 @@ export function selfSearchUrl(site: SelfSearchSite, query: string): string {
 }
 
 function sameRating(a: PieceSource['rating'], b: SourceEdit['rating']): boolean {
-  return (
-    a !== null &&
-    b !== null &&
-    a.stars === b.stars &&
-    a.ratings === b.ratings &&
-    a.views === b.views
-  );
+  if (a === null || b === null) return false;
+  return a.stars === b.stars && a.ratings === b.ratings && a.views === b.views;
 }
 
 export function applySourceEdit(

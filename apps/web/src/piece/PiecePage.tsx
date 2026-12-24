@@ -182,7 +182,7 @@ function ScoreArea({
   useTurnByBars(turnRun, {
     enabled: turnOn,
     pageBars,
-    pageCount: opened !== null && opened.url === scoreUrl ? opened.pages.length : 0,
+    pageCount: opened?.url === scoreUrl ? opened.pages.length : 0,
     viewer,
   });
   const savePageBars = async (page: number, bars: number | null): Promise<void> => {

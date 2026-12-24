@@ -19,7 +19,7 @@ export function SpotLadder({
   const metronome = useMetronome();
   const [asked, setAsked] = useState(false);
   const mine = metronome.ladder?.owner === owner ? metronome.ladder : null;
-  const climbing = mine !== null && mine.stoppedAt === null && metronome.running;
+  const climbing = mine?.stoppedAt === null && metronome.running;
   const best = spot.bestBpm ?? 0;
 
   const start = () => {

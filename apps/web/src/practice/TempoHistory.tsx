@@ -146,7 +146,7 @@ function Popover({
           </button>
         </div>
       )}
-      {!loaded.loading && history !== null && history.bests === 0 && (
+      {!loaded.loading && history?.bests === 0 && (
         <p className="muted" data-testid="history-empty">
           {strings.history.empty}
         </p>
