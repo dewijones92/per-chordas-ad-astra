@@ -89,7 +89,7 @@ keyboard from above, like the bird's-eye piano videos.
   placed before names, so a name gives way to a finger and turning names on never hides one; the finger of the
   picked note is always shown (Dewi, 7 Nov 2026: "I can't change finger numbers when the note names are on").
 - **More room**: drag the bar under the stave (or focus it and use ↑ ↓) to give the stave or the falling notes more
-  height; double-click it to go back to automatic. With the 🎸 Fretboard on, a stave dragged tall is drawn shorter so that the
+  height; double-click it to go back to automatic, and a click that does not drag changes nothing. With the 🎸 Fretboard on, a stave dragged tall is drawn shorter so that the
   neck stays in the window; the saved height comes back when the fretboard is off. The settings sit in fixed rows under the play bar (10 Nov 2026, Dewi: "screen a bit all over the place",
   with the speed-up "a mile away from the speed"): 🔁 the loop with its count-in, click and drums; 📌 hard bits; 🎵 the
   key, what it plays on, the file check and export; 👀 what is shown (notation, names, fingering, hands or fretboard, chords,
@@ -163,7 +163,8 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   fret the capo hint names and the shapes stay as written. A note this guitar cannot play is named beside the neck while
   it sounds (`⬇️ C2 is too low`, `⬆️ C7 is too high`, `🚫 G4 is out of reach`), and so is one cut short because its string is needed.
   Hidden parts are left off and muted ones stay, as on the keyboard. The tuning is the one the file names, otherwise standard.
-  It is hidden in Draw mode ([ADR 0056](../adr/0056-guitar-fretboard.md)).
+  With every settings row open the neck is usually below the window: 🔼 Fewer controls or 🧘 Distraction-free makes room for
+  it, and the hover text and ❓ say so. It is hidden in Draw mode ([ADR 0056](../adr/0056-guitar-fretboard.md)).
 - **✂️ Thin octaves** (by hand only, on to start with): where the tune is written in octaves, as guitar music
   often is, the lower copy is left out (not drawn, not played, not on the grand staff), so in Gran Vals bars 18–21
   the right hand plays the tune and the left hand bass then chords instead of the right hand stretching an octave

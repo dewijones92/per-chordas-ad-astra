@@ -53,5 +53,6 @@ not, and one pitch can be played in up to five places.
 - A capo written in the file is not read. Its positions then do not match the pitch, so the app's own are shown.
 - When a MuseScore file has a stave and a linked tab, the tab is skipped as before, and the positions come from the
   stave's notes. MuseScore 1 positions are not read.
-- With every settings row open on a low window the neck can be below the edge. 🔼 Fewer controls makes the room.
+- With every settings row open the neck is below the edge of a laptop window, 1440 × 900 included: the falling notes are already at
+  their smallest there. 🔼 Fewer controls or 🧘 Distraction-free makes the room, and the toggle's hover text and the ❓ help say so.
 - Left-handed necks are not offered.
