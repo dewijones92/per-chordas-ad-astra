@@ -1,6 +1,7 @@
 import type { PieceDraftField } from '@pcaa/shared';
 import { useEffect, useRef } from 'react';
 import { strings, tips } from '../strings.ts';
+import { useDriveFirst } from '../sync/use-drive-first.ts';
 import { showPanel } from './show-panel.ts';
 import './changed-elsewhere.css';
 
@@ -22,6 +23,7 @@ export function ChangedElsewhere({
   onTake: (next: string) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
+  const isDriveFirst = useDriveFirst();
   useEffect(() => {
     if (panel.current) showPanel(panel.current);
   }, []);
@@ -58,12 +60,18 @@ export function ChangedElsewhere({
           </button>
         </div>
       ))}
+      {isDriveFirst && (
+        <p className="changed-elsewhere-label" data-testid="drive-first">
+          {strings.storage.driveFirst}
+        </p>
+      )}
       <div className="row">
         <button
           type="button"
           className="btn small sun"
           title={tips.changedElsewhere.keepMine}
           data-testid="changed-elsewhere-mine"
+          disabled={isDriveFirst}
           onClick={onKeepMine}
         >
           {words.keepMine}
@@ -73,6 +81,7 @@ export function ChangedElsewhere({
           className="btn small"
           title={tips.changedElsewhere.takeTheirs}
           data-testid="changed-elsewhere-take"
+          disabled={isDriveFirst}
           onClick={() => {
             onTake(theirs);
           }}
@@ -85,6 +94,7 @@ export function ChangedElsewhere({
             className="btn small teal"
             title={tips.changedElsewhere.keepBoth}
             data-testid="changed-elsewhere-both"
+            disabled={isDriveFirst}
             onClick={() => {
               onTake(both);
             }}

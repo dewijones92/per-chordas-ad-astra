@@ -3,10 +3,11 @@ import { useLocation } from 'wouter';
 import { api, IS_STATIC_MODE } from '../api/client.ts';
 import { CHANGED_PANEL, showPanel } from '../piece/show-panel.ts';
 import { heldEdits } from '../setlists/held-edits.ts';
-import { staticStorage, type StaticStorageSnapshot } from '../storage/static-backend.ts';
+import { staticStorage } from '../storage/static-backend.ts';
 import { strings, tips } from '../strings.ts';
 import { useUnsettled } from './changed-elsewhere.ts';
 import { describeSync, isTrouble } from './describe.ts';
+import { isDriveSignedOut, useDriveFirst } from './use-drive-first.ts';
 import { useSaves, useServerSync } from './use-sync.ts';
 import './sync.css';
 
@@ -44,11 +45,6 @@ function ServerSyncPill({ testId, onlyTrouble }: PillProps) {
       <span className="visually-hidden">{label.detail}</span>
     </button>
   );
-}
-
-function isDriveSignedOut(snap: StaticStorageSnapshot, authExpired: boolean): boolean {
-  if (snap.authExpired || authExpired) return true;
-  return snap.backend === 'local' && snap.rememberedAccount !== null;
 }
 
 function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
@@ -214,8 +210,7 @@ function ChangedElsewherePill({ testId, where }: { testId: string; where: string
 export function SyncPill({ testId = 'sync-pill', onlyTrouble = false }: Partial<PillProps> = {}) {
   const where = useWhereToSettle();
   const { authExpired } = useSaves();
-  const drive = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
-  const isDriveFirst = IS_STATIC_MODE && (drive.connecting || isDriveSignedOut(drive, false));
+  const isDriveFirst = useDriveFirst();
   if (where !== null && !authExpired && !isDriveFirst)
     return <ChangedElsewherePill testId={testId} where={where} />;
   return IS_STATIC_MODE ? (
