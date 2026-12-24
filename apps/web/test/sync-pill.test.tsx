@@ -1,5 +1,5 @@
 import { versionOf } from '@pcaa/shared';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StaticStorageSnapshot } from '../src/storage/static-backend.ts';
 import { strings } from '../src/strings.ts';
@@ -27,6 +27,7 @@ import { HeldEdits } from '../src/library/HeldEdits.tsx';
 import { ChangedElsewhere } from '../src/piece/ChangedElsewhere.tsx';
 import { heldEdits } from '../src/setlists/held-edits.ts';
 import { changedElsewhereStore } from '../src/sync/changed-elsewhere.ts';
+import type { Backend } from '../src/sync/kept-list.ts';
 import { SyncPill } from '../src/sync/SyncPill.tsx';
 
 const account = { email: 'pianist@example.com', displayName: 'Pianist' };
@@ -82,6 +83,24 @@ describe('the sync pill while something typed here is not saved', () => {
     expect(screen.getByTestId('sync-pill')).toHaveTextContent(strings.storage.reconnectDrive);
   });
 
+  it('leads to the choice while Drive is signed out when the browser’s own store refused the save', () => {
+    changedElsewhereStore.put({
+      pieceId: 'browser-only',
+      field: 'notes',
+      mine: 'my notes',
+      theirs: 'their notes',
+      version: versionOf('their notes'),
+      backend: 'local',
+    });
+    drive.snapshot = signedOut;
+    render(<SyncPill />);
+    expect(screen.getByTestId('sync-pill')).toHaveTextContent(strings.sync.changedElsewhere);
+    act(() => {
+      changedElsewhereStore.forgetPiece('browser-only');
+    });
+    expect(screen.getByTestId('sync-pill')).toHaveTextContent(strings.storage.reconnectDrive);
+  });
+
   it('says that Google Drive is connecting until it is', () => {
     drive.snapshot = { ...signedOut, connecting: true };
     render(<SyncPill />);
@@ -103,8 +122,8 @@ describe('the choices about unsaved work while Google Drive is signed out', () =
     'changed-elsewhere-take',
     'changed-elsewhere-both',
   ];
-  const showChoices = () => {
-    const onDoAgain = vi.fn(() => Promise.resolve());
+  const showChoices = (backend?: Backend) => {
+    const onDoAgain = vi.fn(() => Promise.resolve([]));
     render(
       <>
         <HeldEdits ready onDoAgain={onDoAgain} />
@@ -113,6 +132,7 @@ describe('the choices about unsaved work while Google Drive is signed out', () =
           theirs="their notes"
           earlier={[]}
           both="both notes"
+          backend={backend}
           onPutBack={vi.fn()}
           onKeepMine={vi.fn()}
           onTake={vi.fn()}
@@ -142,5 +162,36 @@ describe('the choices about unsaved work while Google Drive is signed out', () =
     showChoices();
     for (const choice of choices) expect(screen.getByTestId(choice)).toBeEnabled();
     expect(screen.queryByTestId('drive-first')).toBeNull();
+  });
+
+  it('stay on while signed out when the browser’s own store refused the save', () => {
+    heldEdits.clear();
+    heldEdits.add({
+      kind: 'delete',
+      list: { id: 'warm', name: 'Warm-ups', pieceIds: [] },
+      backend: 'local',
+    });
+    drive.snapshot = signedOut;
+    showChoices('local');
+    for (const choice of choices) expect(screen.getByTestId(choice)).toBeEnabled();
+    expect(screen.queryByTestId('drive-first')).toBeNull();
+  });
+
+  it.each([
+    ['the pass for Drive has expired', { ...connected, authExpired: true }],
+    ['Drive is connecting and pieces are being copied there', { ...signedOut, connecting: true }],
+  ])('are off, whichever store refused the save, while %s', (_state, snapshot) => {
+    drive.snapshot = snapshot;
+    showChoices('local');
+    for (const choice of choices) expect(screen.getByTestId(choice)).toBeDisabled();
+  });
+
+  it('say which held change could not be saved after all', async () => {
+    drive.snapshot = connected;
+    const problem = strings.setlistEdits.notSaved('Rename', 'Unknown piece(s): gone');
+    render(<HeldEdits ready onDoAgain={() => Promise.resolve([problem])} />);
+    fireEvent.click(screen.getByTestId('setlists-held-again'));
+    expect(await screen.findByTestId('setlists-held-problem')).toHaveTextContent(problem);
+    expect(screen.getByTestId('setlists-held-again')).toBeEnabled();
   });
 });

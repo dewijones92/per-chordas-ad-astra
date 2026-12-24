@@ -51,6 +51,7 @@ describe('the versions a tab knows to be its own', () => {
 
   it('does not take the settled version for stored when a save of its own had landed before', () => {
     const own = new OwnVersions('opened');
+    own.sending('refused');
     own.startFrom('theirs');
     expect(own.isStored('theirs')).toBe(true);
 
@@ -59,6 +60,16 @@ describe('the versions a tab knows to be its own', () => {
     expect(own.isStored('theirs again')).toBe(false);
     own.landed(own.sending('theirs again'), 'theirs again');
     expect(own.isStored('theirs again')).toBe(true);
+  });
+
+  it('does not take the settled version for stored when it sent nothing itself and opened another', () => {
+    const other = new OwnVersions('opened');
+    other.startFrom('theirs');
+    expect(other.isStored('theirs')).toBe(false);
+
+    const same = new OwnVersions('theirs');
+    same.startFrom('theirs');
+    expect(same.isStored('theirs')).toBe(true);
   });
 
   it('never names more versions than the store takes, and always the last confirmed one', () => {
