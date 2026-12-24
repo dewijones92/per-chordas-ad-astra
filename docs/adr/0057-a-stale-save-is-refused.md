@@ -44,28 +44,37 @@ the place was used.
 6. **For notes, tags and tempo the person chooses.** What was typed stays in the box, nothing more of that field is sent, and
    a panel under the box shows the other version with ✅ Keep mine, 📥 Use the other one and, for notes, ➕ Keep both (the
    other version first, then yours). The unsaved text is kept in the tab's session storage, so it survives leaving the piece
-   and a reload, and closing the tab asks first.
+   and a reload, and closing the tab asks first. A refusal can arrive after the piece was left and opened again: what was typed
+   then goes into the new box. If something newer was typed there meanwhile, the box keeps the newer text and the panel shows the
+   earlier one with 🔄 Put this in the box, which swaps the two. Keep both then keeps all of them.
 7. **Setlist changes are redone by themselves when that is safe.** A create, rename, delete or move is a small change, not a
    document. It is applied to the newest setlists when the setlist it touches is as this tab showed it. If that
    setlist was changed elsewhere, the newest version is shown and the change is listed in the sidebar with 🔁 Do it again and 👍 Leave it.
-   Changes of one page are sent one after another.
+   Changes of one page are sent one after another. The held list is kept in session storage like the text, closing the tab asks first,
+   and a change that is done again and then fails for another reason goes back on the list.
 8. **The warning takes the place of the sync pill** as `⚠️ Changed elsewhere`. A second pill could wrap the top bar and resize the
    score. The pill is also the copy that stays in sight in distraction-free mode (ADR 0055), and a click leads to the
-   choices, which are in the right-hand column or the library's sidebar, never above the score.
+   choices, which are in the right-hand column or the library's sidebar, never above the score. While Google Drive is signed out
+   or connecting, the pill shows that instead: the piece may exist only on Drive, so reconnecting comes first.
 9. **In the browser store, tabs take turns** through the Web Locks API, so no other tab can write between the check and the write. A
    browser without it saves as before.
 
+10. **Only the person drops unsaved text.** A piece that cannot be opened proves nothing: in the browser-only app a piece on Google Drive
+    is "not found" until Drive is connected again. The text is kept, and the page that says the piece could not be opened shows
+    it, to copy, with 🗑️ Throw this away. That also settles a piece that was deleted elsewhere. Deleting the piece here, after
+    the usual question, drops its text too.
+
 ### Hard bits
 
-10. **On use, the numbers of the bars at `from` and `to` are compared with `fromBar` and `toBar`.** When they match, nothing changes. When
+11. **On use, the numbers of the bars at `from` and `to` are compared with `fromBar` and `toBar`.** When they match, nothing changes. When
     they do not, the bars it names are looked for and a `dewidebug` line is written.
-11. **A place is certain** when it starts and ends at bars with those numbers, has the beats the bit uses, and every
+12. **A place is certain** when it starts and ends at bars with those numbers, has the beats the bit uses, and every
     such place of the saved length plays the same written bars; the one nearest the saved place is used. If no place has the saved
     length, a single place of another length will do. Two different written bars with one number (a pickup and bar 1, or numbers
     that start again after a section break) are not certain.
-12. **Without a certain place the bit is not looped.** It is shown as `⚠️` with the bars it names and can be forgotten. Opened from
+13. **Without a certain place the bit is not looped.** It is shown as `⚠️` with the bars it names and can be forgotten. Opened from
     Practise today or a timed session, it switches the loop off and says so in a box that floats over the page.
-13. **Reading never rewrites the file.** The place found is used in memory only.
+14. **Reading never rewrites the file.** The place found is used in memory only.
 
 ## Consequences
 
@@ -77,6 +86,11 @@ the place was used.
   nobody there to see it. The newer version is the one kept.
 - Leaving a piece and coming back before its last save has landed can show the older text; typing over that is refused and shown like
   any other stale edit.
+- Only refused saves are kept like this. A save that fails for another reason (no connection, a piece deleted elsewhere) is tried again
+  while the field is open, and its text is lost if the piece is left before one works. The same goes for a choice just made with
+  Keep mine. A setlist change that fails that way the first time is put back on screen as stored, and the pill says it was not saved.
+- Session storage belongs to one tab. When the browser refuses to write it (full or switched off), the text is kept only until the
+  tab is reloaded or leaves for the Google sign-in page; the browser's own question comes first.
 - If the app is rolled back, a tab still open on this version sends `basedOn` to a server that does not know it. The server answers `400`, the
   field says it is not saved, and a reload mends it.
 - A hard bit is only found to have moved when a number differs. If other bars with the same numbers now sit at the saved place,

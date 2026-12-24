@@ -457,14 +457,21 @@ Each heading is a suite; each bullet is something it covers.
 - `apps/web/test/drive-stale-writes.test.ts`: the same refusals between two devices on Google Drive, decided on a fresh read
   and not on the cached copy. `static-backend.test.ts`: the browser store refuses the same way, and the pill does not call it a
   failed save. `browser-gate.test.ts`: a second tab waits until the first has checked and written
-- `apps/web/test/own-versions.test.ts`: which versions a tab names as its own, with answers out of order
+- `apps/web/test/own-versions.test.ts`: which versions a tab names as its own, with answers out of order; a version that was
+  settled on is not taken for stored when a save of the tab had landed before
 - `apps/web/test/draft-fields.test.tsx`: each field keeps what was typed, shows the other version and sends nothing until a
   choice; Keep mine, Use the other one and Keep both; typing on, leaving the piece and coming back; a refusal that comes after the
-  piece was left; no warning when its own later save is the one stored
+  piece was left; no warning when its own later save is the one stored. For each field, a refusal that arrives after the piece was
+  reopened puts the typed text in the new box, and keeps both when something newer was typed there; Keep both keeps all three
+- `apps/web/test/piece-missing.test.tsx`: a 404 keeps the unsaved text, shows it and lets it be thrown away; the box has it once
+  the piece opens
+- `apps/web/test/sync-pill.test.tsx`: Reconnect Drive (or Connecting) comes before `Changed elsewhere` while Drive is signed out,
+  also in distraction-free mode
 - `apps/web/test/changed-elsewhere.test.ts`: the unsaved text survives a reload of the tab, and closing asks first only while
-  something is not settled
+  something is not settled; newer text in the box and the refused text are both kept and can be swapped; a damaged entry does not
+  drop the others
 - `apps/web/test/setlist-edits.test.ts`: another tab's new setlist is kept; a rename, delete or move of a setlist changed
-  elsewhere is held back and can be done again; quick changes in one tab raise no alarm
+  elsewhere is held back and can be done again; quick changes in one tab raise no alarm; the held list survives a reload
 
 ### `apps/web/test/place-hard-bits.test.ts` (ADR 0057)
 
@@ -848,7 +855,7 @@ answer arrives.
 - in distraction-free mode the warning stays in sight with the controls hidden, the score frame does not move, and a click
   leads to the choices
 - two library tabs: a new setlist and a rename from a stale tab are both kept with no warning, a rename of the same
-  setlist is held back and listed, and 🔁 Do it again does it
+  setlist is held back and listed, survives a reload and a 🔁 Do it again that fails, and 🔁 Do it again then does it
 - the browser-only build in two tabs warns the same way with no server
 
 ### `hard-bit-places.spec.ts`
