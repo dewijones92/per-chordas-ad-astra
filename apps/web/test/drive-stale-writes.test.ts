@@ -1,6 +1,8 @@
 import { CoreRepo } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
+import { readRemovalFacts } from '../src/piece/file-removal.ts';
 import { GoogleDriveFileStore } from '../src/storage/drive-store.ts';
+import { freshRemovalReads } from '../src/storage/static-backend.ts';
 import { createFakeDriveFetch } from './fake-drive.ts';
 
 const MUSIC = new TextEncoder().encode('<?xml version="1.0"?><score-partwise version="3.1"/>');
@@ -187,5 +189,45 @@ describe('CoreRepo over Google Drive decides on what Drive holds now', () => {
     const stored = await laptop.repo.getAnnotations(piece.id, score.file);
     expect(stored.pages['1']).toHaveLength(1);
     expect(stored.turns?.['2']).toBe(90);
+  });
+});
+
+describe('the question before a file is removed, over Google Drive', () => {
+  const text = { id: 'm1', kind: 'text', x: 1, y: 2, text: 'legato', size: 14, colour: '#e63946' };
+
+  it('names what another device saved after this one last read the piece', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Etude' });
+    const score = await laptop.repo.addScore(piece.id, 'etude.pdf', PDF);
+    const music = await laptop.repo.addMusic(piece.id, 'tune.musicxml', MUSIC);
+    await laptop.repo.getAnnotations(piece.id, score.file);
+    await laptop.repo.getFallingDrawings(piece.id, music.file);
+    await laptop.repo.getHardBits(piece.id);
+    await laptop.repo.getFingering(piece.id);
+    await laptop.repo.getHands(piece.id);
+
+    const drawing = { version: 1, put: { '1': [text] }, remove: [] };
+    const note = 's0m1t0p60';
+    await phone.repo.changeAnnotations(piece.id, score.file, drawing);
+    await phone.repo.putBookmark(piece.id, mark('x', score.file));
+    await phone.repo.changeFallingDrawings(piece.id, music.file, drawing);
+    await phone.repo.putFileHardBits(piece.id, music.file, [bit('b1')]);
+    await phone.repo.putFinger(piece.id, music.file, { note, finger: '1', label: 'C4' });
+    await phone.repo.putHands(piece.id, music.file, {
+      notes: [{ note, hand: 'left' }],
+      label: 'C4',
+    });
+
+    const reads = freshRemovalReads((fn) => fn(laptop.repo));
+    expect(await readRemovalFacts(reads, piece.id, score.file)).toMatchObject({
+      drawings: 1,
+      bookmarks: 1,
+    });
+    expect(await readRemovalFacts(reads, piece.id, music.file)).toMatchObject({
+      drawings: 1,
+      hardBits: 1,
+      fingering: 1,
+      hands: 1,
+    });
   });
 });

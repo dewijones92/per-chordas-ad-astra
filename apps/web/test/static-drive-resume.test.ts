@@ -27,6 +27,22 @@ async function onDrive(): Promise<StaticStorageManager> {
 const openedOnDrive = async (): Promise<string[]> =>
   Object.keys((await (await onDrive()).getResume()).opened).sort();
 
+const PIECE_PATH = ['pieces', 'gone', 'piece.json'];
+const OLD = '2026-10-07T12:00:00.000Z';
+
+const pieceJson = (createdAt: string): string =>
+  JSON.stringify({ id: 'gone', title: 'Gone', createdAt, updatedAt: createdAt });
+
+const backup = (places: readonly string[], forgotten: Record<string, number> = {}): Uint8Array =>
+  zipLibrary([
+    { path: PIECE_PATH.join('/'), kind: 'text', text: pieceJson(OLD) },
+    {
+      path: 'resume.json',
+      kind: 'text',
+      text: JSON.stringify({ ...opened(places, 10), forgotten }),
+    },
+  ]);
+
 describe('the place kept on Google Drive, written by two devices', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -96,18 +112,29 @@ describe('the place kept on Google Drive, written by two devices', () => {
     await laptop.forgetPieceResume('gone');
     await laptop.forgetPieceResume('other');
 
-    await laptop.importLibrary(
-      zipLibrary([
-        { path: 'pieces/gone/piece.json', kind: 'text', text: '{"id":"gone","title":"Gone"}' },
-        {
-          path: 'resume.json',
-          kind: 'text',
-          text: JSON.stringify({ ...opened(['gone', 'other'], 10), forgotten: { kept: 99 } }),
-        },
-      ]),
-    );
+    await laptop.importLibrary(backup(['gone', 'other'], { kept: 99 }));
     await laptop.mergeResumeState(opened(['kept'], 20));
 
     expect(await openedOnDrive()).toEqual(['gone', 'kept']);
+  });
+
+  it('gives it back too when an import that stopped halfway is tried again', async () => {
+    const laptop = await onDrive();
+    await laptop.forgetPieceResume('gone');
+    await laptop.getStore().writeText(PIECE_PATH, pieceJson(OLD));
+
+    await laptop.importLibrary(backup(['gone']));
+
+    expect(await openedOnDrive()).toEqual(['gone']);
+  });
+
+  it('keeps the old place out of a new piece with the same name when an older zip is imported', async () => {
+    const laptop = await onDrive();
+    await laptop.forgetPieceResume('gone');
+    await laptop.getStore().writeText(PIECE_PATH, pieceJson('2026-12-20T12:00:00.000Z'));
+
+    await laptop.importLibrary(backup(['gone']));
+
+    expect(await openedOnDrive()).toEqual([]);
   });
 });

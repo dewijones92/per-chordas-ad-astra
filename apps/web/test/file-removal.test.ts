@@ -73,6 +73,7 @@ const piece = Piece.parse({
 });
 
 const reads: RemovalReads = {
+  getPiece: () => Promise.resolve(piece),
   getAnnotations: (_id, file, layer = 'notation') => {
     if (file === 'full.pdf')
       return Promise.resolve(marks({ '1': [stamp('a')], '2': [] }, { '1': 90, '2': 0 }));
@@ -96,7 +97,7 @@ const reads: RemovalReads = {
 const asked = async (file: string, using: RemovalReads = reads): Promise<string> => {
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const facts = await readRemovalFacts(using, piece, file);
+  const facts = await readRemovalFacts(using, piece.id, file);
   vi.restoreAllMocks();
   return strings.piece.removeConfirm(file, facts, true);
 };
