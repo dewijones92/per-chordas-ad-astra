@@ -6,6 +6,7 @@ import {
   onlyTheseInToday,
   openLibrary,
   remoteLog,
+  toneFile,
   untilTodayIsRanked,
 } from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
@@ -306,4 +307,69 @@ test('a file that cannot be removed says why in its row, stays, and can be tried
   await files.getByRole('button', { name: /^Remove / }).click();
   await expect(files.locator('li')).toHaveCount(0);
   await expect(page.getByTestId('file-remove-error')).toHaveCount(0);
+});
+
+test('✕ on a file names what goes with it and nothing it does not have, and a no keeps it all', async ({
+  page,
+}) => {
+  const id = await createPiece(page, 'Leaving Waltz', { pdf: false });
+  await page.getByTestId('upload-music').setInputFiles({
+    name: 'Leaving Waltz.mscz',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(zipScore('waltz.mscx', makeMscx(PIANO_WALTZ, '4.50'))),
+  });
+  await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  await page.getByTestId('upload-track').setInputFiles(toneFile('Leaving Track.wav'));
+
+  const music = 'leaving-waltz.mscz';
+  const track = 'leaving-track.wav';
+  const url = `/api/pieces/${id}`;
+  await expect
+    .poll(async () => {
+      const piece = (await (await page.request.get(url)).json()) as {
+        tracks: { file: string }[];
+      };
+      return piece.tracks.map((t) => t.file);
+    })
+    .toEqual([track]);
+  const saves = [
+    await page.request.put(`${url}/hands/${music}`, {
+      data: { notes: [{ note: 's0m0t0p76', hand: 'left' }], label: 'E5 in bar 1' },
+    }),
+    await page.request.put(`${url}/hard-bits/${music}`, {
+      data: [{ id: 'b1', name: 'Opening', from: 0, to: 0, fromBar: 1, toBar: 1, bestSpeed: 0.3 }],
+    }),
+    await page.request.post(`${url}/loops/${track}`, {
+      data: { id: 'l1', name: 'Intro', startSec: 0, endSec: 2, rate: 1 },
+    }),
+  ];
+  expect(saves.map((r) => r.status())).toEqual([200, 200, 200]);
+
+  await page.getByText(strings.piece.sections.files).click();
+  const files = page.locator('.file-list').last();
+  await expect(files.locator('li')).toHaveCount(2);
+  const press = async (name: string, accept: boolean): Promise<string> => {
+    const asked = page.waitForEvent('dialog').then(async (dialog) => {
+      const question = dialog.message();
+      await (accept ? dialog.accept() : dialog.dismiss());
+      return question;
+    });
+    await files.getByRole('button', { name: `Remove ${name}` }).click();
+    return asked;
+  };
+
+  const aboutMusic = await press('Leaving Waltz', false);
+  expect(aboutMusic).toContain('hand moves');
+  expect(aboutMusic).toContain('1 hard bit');
+  expect(aboutMusic).not.toMatch(/drawing|fingering|loop/);
+  await expect(files.locator('li')).toHaveCount(2);
+  const kept = await page.request.get(`${url}/hands`);
+  expect(await kept.json()).toEqual({ files: { [music]: { s0m0t0p76: 'left' } } });
+
+  const aboutTrack = await press('Leaving Track', true);
+  expect(aboutTrack).toContain('1 saved loop');
+  expect(aboutTrack).not.toMatch(/drawing|hard bit|hand moves/);
+  await expect(files.locator('li')).toHaveCount(1);
+  const loops = await page.request.get(`${url}/loops`);
+  expect(await loops.json()).toEqual({ tracks: {} });
 });
