@@ -1539,8 +1539,21 @@ answer arrives.
   `markResumedTo`/`takeResumedTo` tell a resume redirect from a typed address.
 - `e2e/resume.spec.ts`: after a delete nothing of the piece comes back on the server, even after the browser's push
   delay; a tab that reopens a dead piece through a stale last path lands in the library and the server forgets it. Not
-  covered: the looper's place being re-recorded as its page unmounts (only the timer-based unit test stands in), and
-  a push already in flight from another device when the piece is deleted.
+  covered: the looper's place being re-recorded as its page unmounts (only the timer-based unit test stands in).
+
+**A deleted piece's place cannot be pushed back (24 Dec 2026; ADR 0010, ADR 0031 decision 8), written red first:**
+
+- `packages/shared/test/resume.test.ts` 'a piece the server was told to forget': every kind of place from before the mark
+  is dropped in either merge order and the settings stay; later ones are kept; old loop counts are not added to new
+  ones; no other piece goes with it; the newest of two marks wins.
+- `apps/server/test/http.test.ts`: both people push their old copy after the deletion and again into a new piece with the
+  same name, and nothing comes back; what is done later is kept.
+- `apps/web/test/resume.test.ts`: a browser drops its own old copy when the server's answer carries the mark, and does
+  not keep the mark. `static-backend.test.ts`: the same as the server test in browser storage.
+- `apps/web/test/static-drive-resume.test.ts`: two devices on one Drive fake keep each other's places, a stale one does not
+  bring a deleted piece back, a save and a forget at the same moment lose neither, places that pile up are written once,
+  and a library zip that brings a piece back brings its place back.
+- `e2e/resume.spec.ts`: a second browser that held the old piece's zoom opens a new piece of the same name at 100%.
 
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by
 hand after deploy), the Google gate (checked by response body after deploy), and audio quality.

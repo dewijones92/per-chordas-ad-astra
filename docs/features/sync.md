@@ -1,7 +1,7 @@
 ---
 title: GitHub sync, Google Drive storage and the status pill
 status: shipped
-updated: 2026-12-20
+updated: 2026-12-24
 ---
 
 # Sync
@@ -23,11 +23,11 @@ In static builds every save is written straight to IndexedDB or Drive and awaite
 **Refresh from Drive** button, connecting and disconnecting bump that version, which remounts the app on purpose
 (4 Dec 2026: a tab hide used to do it, which stopped play, dropped undo history and downloaded Drive files again).
 
-Google Drive is a file store several devices can write to at once (ADR 0031, decision 8): writes to one path run one
-at a time, appends (the practice log) re-read the file from Drive just before writing so another device's lines are
-kept, a first write checks once more for a file made elsewhere, and when two files share a name the newest is used.
-Every save that reads a file before changing it (a piece edit, a hard bit, its best speed or cold first try, a
-bookmark's tempo, a drawing, a page turn, loops, fingering, metronome settings) asks Drive for the file's current copy
+Google Drive is a file store several devices can write to at once (ADR 0031, decision 8): writes to one path run one at
+a time, appends (the practice log) re-read the file from Drive just before writing so another device's lines are kept, a
+first write checks once more for a file made elsewhere, and when two files share a name the newest is used. Every save
+that reads a file before changing it (a piece edit, a hard bit, its best speed or cold first try, a bookmark's tempo, a
+drawing, a page turn, loops, fingering, metronome settings, where you left off) asks Drive for the file's current copy
 first, so a device that read it earlier cannot write it back over another device's change (11 Dec 2026: it used to,
 because those reads came from the cache). Everything else a device read stays cached until **Refresh from Drive**.
 

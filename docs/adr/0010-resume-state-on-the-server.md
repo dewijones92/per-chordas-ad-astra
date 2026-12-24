@@ -2,7 +2,7 @@
 title: Keep "where you left off" on the Pi, git-ignored, merged newest-wins across devices
 status: accepted
 date: 2026-10-07
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 0010 · Resume state lives on the server, outside git
@@ -91,10 +91,32 @@ Writing positions into the data repo would mean a commit for every scroll.
      not exist (422 otherwise), so a stale list can never wipe the place of a piece that is there. The alternative, a
      server merge that drops keys of pieces it cannot find, was rejected: it would have to list the pieces on every push,
      and on Google Drive the cached listing can miss a piece another device just made, which would silently drop real
-     places. A key a stale device pushes before it finds out stays until that device opens the dead piece or someone
-     deletes it again; it costs a few bytes and no screen shows it.
+     places.
   4. If the app resumes to a piece that is gone (the last path survived on a device that did not delete it) it opens the
      library, not the error page; an address typed or followed by hand still shows the error page with its link back.
+- **A deleted piece leaves a mark, so its old place cannot be pushed back (24 Dec 2026).** Until now a key a stale device
+  pushed after the deletion simply stayed, on the reasoning that no screen shows it. That was wrong when a new piece takes
+  the same name: it gets the same id, and opened with the old piece's zoom, ribbons, trouble bars, notes to self and
+  position. The decision:
+  1. The state has one more map, `forgotten: { <piece>: at }`. `forgetPieceInResume` prunes the piece and writes the mark;
+     `mergeResume` keeps the newest mark per piece and first drops, from **both** sides, every entry of that piece
+     stamped at or before it. Filtering before the merge matters for loop ribbons, which take the larger count of two
+     copies and would otherwise lend the old piece's count to the new one. What is done after the deletion is stamped
+     later, so a new piece with the same id is remembered as usual.
+  2. **The store owns the marks, a browser only obeys them.** The Pi writes one into every person's file, by its own
+     clock; the browser-only build writes it into `resume.json`. A browser that pulls or pushes gets the mark in the answer
+     and drops its own old copy, but never keeps the mark. It would otherwise carry a mark made in browser storage into
+     Google Drive, where a piece of the same id may be alive.
+  3. Marks are never cleaned up: one is a slug and a number, and a device can be away for a year.
+  4. Importing a library zip lifts the marks of the pieces it holds and ignores the marks inside it, so a piece brought
+     back from a zip gets its place back.
+  5. The file stays readable by the version before this one, which ignores `forgotten` and drops it at its next save. A
+     revert therefore loses only the marks.
+  6. **What remains.** A device that still has the deleted piece open and goes on using it stamps entries later than the
+     mark, and so does a device whose clock runs ahead of the deletion (backlog: stamps from a fast clock). Those entries
+     stay until someone opens the dead piece (point 3 above). The other way round, a browser whose clock runs behind the
+     server's cannot keep a place in a new piece of the same name until its clock has passed the mark. A person whose
+     place never reached the server has no file to mark.
 
 ## Consequences
 
