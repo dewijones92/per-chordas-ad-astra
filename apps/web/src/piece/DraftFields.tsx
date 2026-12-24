@@ -101,6 +101,7 @@ function Settle({ draft }: { draft: ReturnType<typeof useGuardedDraft> }) {
       theirs={unsettled.theirs}
       earlier={earlier}
       both={unsettled.field === 'notes' ? bothNotes(unsettled.theirs, ...earlier, text) : null}
+      backend={unsettled.backend}
       onPutBack={(typed) => {
         changedElsewhereStore.swapMine(unsettled.pieceId, unsettled.field, typed);
       }}

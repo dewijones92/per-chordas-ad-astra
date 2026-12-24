@@ -1,6 +1,7 @@
 import type { PieceDraftField } from '@pcaa/shared';
 import { useEffect, useRef } from 'react';
 import { strings, tips } from '../strings.ts';
+import type { Backend } from '../sync/kept-list.ts';
 import { useDriveFirst } from '../sync/use-drive-first.ts';
 import { showPanel } from './show-panel.ts';
 import './changed-elsewhere.css';
@@ -10,6 +11,7 @@ export function ChangedElsewhere({
   theirs,
   earlier,
   both,
+  backend,
   onPutBack,
   onKeepMine,
   onTake,
@@ -18,12 +20,13 @@ export function ChangedElsewhere({
   theirs: string;
   earlier: readonly string[];
   both: string | null;
+  backend?: Backend | undefined;
   onPutBack: (typed: string) => void;
   onKeepMine: () => void;
   onTake: (next: string) => void;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const isDriveFirst = useDriveFirst();
+  const isDriveFirst = useDriveFirst()({ backend });
   useEffect(() => {
     if (panel.current) showPanel(panel.current);
   }, []);

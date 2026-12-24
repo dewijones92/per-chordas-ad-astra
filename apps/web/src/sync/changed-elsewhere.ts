@@ -1,7 +1,7 @@
 import { PIECE_DRAFTS, Version, type PieceDraftField } from '@pcaa/shared';
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
-import { createKeptList } from './kept-list.ts';
+import { Backend, createKeptList } from './kept-list.ts';
 
 export const CHANGED_ELSEWHERE_KEY = 'pcaa.changed-elsewhere.v1';
 
@@ -12,6 +12,7 @@ const Unsettled = z.object({
   earlier: z.array(z.string()),
   theirs: z.string(),
   version: Version,
+  backend: Backend.optional(),
 });
 export type Unsettled = z.infer<typeof Unsettled>;
 

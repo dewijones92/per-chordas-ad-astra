@@ -616,6 +616,7 @@ export const strings = {
     rename: (from: string, to: string) => `✏️ Rename “${from}” to “${to}”`,
     remove: (name: string) => `🗑️ Delete “${name}”`,
     move: (piece: string, name: string) => `🔀 Move ‘${piece}’ in “${name}”`,
+    notSaved: (what: string, why: string) => `❌ Still not saved: ${what} (${why})`,
     doAgain: '🔁 Do it again',
     leave: '👍 Leave it',
   },
@@ -635,6 +636,8 @@ export const strings = {
     earlier: '📝 You also typed this here, and it is not saved either:',
     putBack: '🔄 Put this in the box',
     kept: '⚠️ This piece could not be opened, and you have work for it that is not saved. If the piece comes back, for example once Google Drive is connected again, open it to choose what to keep. If it was deleted, copy your text from here first.',
+    keptInBrowser:
+      '💾 You typed this while the app used browser storage, so the piece may be kept there and not on Google Drive. Switch to browser storage to open it. Pieces that are only in this browser are copied to Google Drive when you connect it again.',
     keptWhat: {
       notes: '📝 Notes you typed:',
       tags: '🏷️ Tags you typed:',
@@ -865,7 +868,7 @@ export const strings = {
     connecting: '⏳ Connecting Drive…',
     reconnectDrive: '🔑 Reconnect Google Drive',
     driveFirst:
-      '🔌 Google Drive is not connected yet, so you cannot save this now. Once it is connected again with the button at the top, you can choose here.',
+      '🔌 Google Drive is not connected yet, so this cannot be saved now. When it is connected again (use the button at the top), you can choose here.',
     driveConnected: '☁️ Google Drive',
     driveAccount: (who: string) => `👤 ${who}`,
     driveFolder: '📁 Stored in Drive: Per Chordas Ad Astra',

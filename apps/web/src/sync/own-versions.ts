@@ -45,7 +45,8 @@ export class OwnVersions {
   }
 
   startFrom(version: string): void {
-    this.isCertain = this.confirmedId === 0 || this.confirmed === version;
+    const isOwnAnswer = this.lastId > 0 && this.confirmedId === 0;
+    this.isCertain = isOwnAnswer || this.confirmed === version;
     this.confirmedId = this.lastId;
     this.confirmed = version;
     this.unanswered.length = 0;
