@@ -101,6 +101,55 @@ describe('the sync pill while something typed here is not saved', () => {
     expect(screen.getByTestId('sync-pill')).toHaveTextContent(strings.storage.reconnectDrive);
   });
 
+  it('leads to work that can be settled now, past the panel of a piece that waits for Drive', () => {
+    changedElsewhereStore.put({
+      pieceId: 'browser-only',
+      field: 'notes',
+      mine: 'my notes',
+      theirs: 'their notes',
+      version: versionOf('their notes'),
+      backend: 'local',
+    });
+    drive.snapshot = signedOut;
+    window.history.pushState(null, '', '/piece/etude');
+    render(
+      <>
+        <SyncPill />
+        <div data-testid="changed-elsewhere" />
+      </>,
+    );
+    fireEvent.click(screen.getByTestId('sync-pill'));
+    expect(window.location.pathname).toBe('/piece/browser-only');
+    act(() => {
+      changedElsewhereStore.forgetPiece('browser-only');
+      window.history.pushState(null, '', '/');
+    });
+  });
+
+  it('stays on the open piece when that can be settled, although another one is waiting too', () => {
+    changedElsewhereStore.put({
+      pieceId: 'nocturne',
+      field: 'notes',
+      mine: 'my notes',
+      theirs: 'their notes',
+      version: versionOf('their notes'),
+    });
+    drive.snapshot = connected;
+    window.history.pushState(null, '', '/piece/nocturne');
+    render(
+      <>
+        <SyncPill />
+        <div data-testid="changed-elsewhere" />
+      </>,
+    );
+    fireEvent.click(screen.getByTestId('sync-pill'));
+    expect(window.location.pathname).toBe('/piece/nocturne');
+    act(() => {
+      changedElsewhereStore.forgetPiece('nocturne');
+      window.history.pushState(null, '', '/');
+    });
+  });
+
   it('says that Google Drive is connecting until it is', () => {
     drive.snapshot = { ...signedOut, connecting: true };
     render(<SyncPill />);

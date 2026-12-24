@@ -175,7 +175,7 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
 }
 
 function ChangedElsewherePill({ testId, where }: { testId: string; where: string }) {
-  const [, navigate] = useLocation();
+  const [here, navigate] = useLocation();
   const { lastError } = useSaves();
   const detail = tips.sync.changedElsewhere(lastError ?? '');
   return (
@@ -186,7 +186,7 @@ function ChangedElsewherePill({ testId, where }: { testId: string; where: string
       data-testid={testId}
       data-tone="error"
       onClick={() => {
-        const panel = document.querySelector<HTMLElement>(CHANGED_PANEL);
+        const panel = here === where ? document.querySelector<HTMLElement>(CHANGED_PANEL) : null;
         console.info('dewidebug changed elsewhere pill pressed', { where, open: panel !== null });
         if (panel) showPanel(panel);
         else navigate(where);
