@@ -1357,17 +1357,19 @@ answer arrives.
   made while it is loading return the same promise and announce the samples once (11 Dec 2026, red first), and when
   the samples cannot be fetched they say so once and the next call tries again.
 
-**Removing a music file says what it takes (11 Dec 2026; ADR 0019), written red first:**
+**Removing a file says what it takes (11 and 24 Dec 2026; ADR 0019, ADR 0050):**
 
-- `apps/web/test/file-removal.test.ts`: the hard bits counted on one file only, fingering only when a finger is held,
-  both read together and a failed read marking only itself unknown, and the confirmation's wording (drawings only, 1
-  or many hard bits, fingering, the list in plain English, and "could not be counted" or "could not be checked"
-  instead of zero). Also `runRemoval` (11 Dec 2026, red first): it reports checking, removing, then quiet and hands back
+- `apps/web/test/file-removal.test.ts`: the whole question for a music file, a PDF and an audio track that have
+  everything, and for one of each that has nothing (counted on that file only); a failed read named as "could not be
+  checked" while the rest is still named; either drawing layer failing leaves the drawings unknown; one and many; and
+  no question promising a GitHub history where none is kept. Also `runRemoval` (11 Dec 2026, red first): it reports checking, removing, then quiet and hands back
   the server's answer; declining removes nothing; a refusal by the server or a failure to put the question reports the
   reason and does not throw (it used to be an unhandled rejection and silence), and the failure wording
   (`strings.piece.removeFileFailed`). `e2e/library.spec.ts`: with the delete refused by the server the row shows the
-  reason, the file stays and ✕ works again, then removing succeeds and the message goes. Not covered by a unit test:
-  the ✕ button's wiring in `PiecePage.tsx` beyond that e2e.
+  reason, the file stays and ✕ works again, then removing succeeds and the message goes. A second
+  test there (24 Dec 2026) reads the real question for a music file with hand moves and a hard bit, and for a track
+  with a loop: each names those and nothing else, a no keeps the hand moves and a yes takes the loops. Not covered by a
+  unit test: the ✕ button's wiring in `PiecePage.tsx` beyond those e2e tests.
 
 **Background-tab timers (11 Dec 2026; ADR 0036, ADR 0039), written red first:**
 

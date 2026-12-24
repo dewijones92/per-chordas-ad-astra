@@ -1,20 +1,47 @@
-import type { Fingering, HardBits } from '@pcaa/shared';
+import {
+  kindOfFile,
+  type Annotations,
+  type Fingering,
+  type HandMoves,
+  type HardBits,
+  type Loops,
+  type Piece,
+} from '@pcaa/shared';
+import { spotsOnScore } from './hard-spots.ts';
 
-export interface RemovalFacts {
-  hardBits: number | null;
-  fingering: boolean | null;
-}
+export type Removable =
+  | 'drawings'
+  | 'turnedPages'
+  | 'hardSpots'
+  | 'bookmarks'
+  | 'pageBars'
+  | 'loops'
+  | 'hardBits'
+  | 'fingering'
+  | 'hands'
+  | 'transpose'
+  | 'source';
+
+export type RemovalFacts = Partial<Record<Removable, number | null>>;
 
 export interface RemovalReads {
-  hardBits: () => Promise<HardBits>;
-  fingering: () => Promise<Fingering>;
+  getAnnotations: (
+    id: string,
+    file: string,
+    layer?: 'notation' | 'falling',
+  ) => Promise<Annotations>;
+  getLoops: (id: string) => Promise<Loops>;
+  getHardBits: (id: string) => Promise<HardBits>;
+  getFingering: (id: string) => Promise<Fingering>;
+  getHands: (id: string) => Promise<HandMoves>;
 }
 
-export const hardBitsOnMusic = (bits: HardBits, file: string): number =>
-  bits.files[file]?.length ?? 0;
+const drawn = (marks: Annotations): number => Object.values(marks.pages).flat().length;
 
-export const hasFingeringOn = (fingering: Fingering, file: string): boolean =>
-  Object.keys(fingering.files[file] ?? {}).length > 0;
+const turned = (marks: Annotations): number =>
+  Object.values(marks.turns ?? {}).filter((turn) => turn !== 0).length;
+
+const sizeOf = (held: object | undefined): number => Object.keys(held ?? {}).length;
 
 export type RemovalStatus =
   { kind: 'idle' } | { kind: 'checking' } | { kind: 'removing' } | { kind: 'failed'; why: string };
@@ -53,22 +80,67 @@ export async function runRemoval<T>(steps: RemovalSteps<T>): Promise<T | null> {
   }
 }
 
-export async function readRemovalFacts(reads: RemovalReads, file: string): Promise<RemovalFacts> {
-  const [bits, fingers] = await Promise.allSettled([reads.hardBits(), reads.fingering()]);
-  if (bits.status === 'rejected')
-    console.warn('dewidebug remove music file could not read its hard bits', {
-      file,
-      error: String(bits.reason),
-    });
-  if (fingers.status === 'rejected')
-    console.warn('dewidebug remove music file could not read its fingering', {
-      file,
-      error: String(fingers.reason),
-    });
-  const facts: RemovalFacts = {
-    hardBits: bits.status === 'fulfilled' ? hardBitsOnMusic(bits.value, file) : null,
-    fingering: fingers.status === 'fulfilled' ? hasFingeringOn(fingers.value, file) : null,
+function onThePiece(piece: Piece, file: string): RemovalFacts {
+  const hardSpots = spotsOnScore(piece.bookmarks, file);
+  const music = piece.music.find((ref) => ref.file === file);
+  const ref = music ?? [...piece.scores, ...piece.tracks].find((r) => r.file === file);
+  return {
+    hardSpots,
+    bookmarks: piece.bookmarks.filter((mark) => mark.score === file).length - hardSpots,
+    pageBars: sizeOf(piece.pageBars?.[file]),
+    transpose: (music?.transpose ?? 0) === 0 ? 0 : 1,
+    source: ref?.source ? 1 : 0,
   };
-  console.info('dewidebug remove music file facts', { file, ...facts });
+}
+
+async function savedBeside(reads: RemovalReads, id: string, file: string): Promise<RemovalFacts> {
+  const count = async <T>(
+    what: Removable,
+    read: Promise<T>,
+    of: (saved: T) => number,
+  ): Promise<number | null> => {
+    try {
+      return of(await read);
+    } catch (error) {
+      console.warn('dewidebug remove file could not check what goes with it', {
+        file,
+        what,
+        error: String(error),
+      });
+      return null;
+    }
+  };
+  const kind = kindOfFile(file);
+  if (kind === 'tracks') {
+    return {
+      loops: await count('loops', reads.getLoops(id), (l) => l.tracks[file]?.length ?? 0),
+    };
+  }
+  if (kind === 'scores') {
+    const marks = reads.getAnnotations(id, file);
+    const [drawings, turnedPages] = await Promise.all([
+      count('drawings', marks, drawn),
+      count('turnedPages', marks, turned),
+    ]);
+    return { drawings, turnedPages };
+  }
+  const [notation, falling, hardBits, fingering, hands] = await Promise.all([
+    count('drawings', reads.getAnnotations(id, file), drawn),
+    count('drawings', reads.getAnnotations(id, file, 'falling'), drawn),
+    count('hardBits', reads.getHardBits(id), (bits) => bits.files[file]?.length ?? 0),
+    count('fingering', reads.getFingering(id), (fingers) => sizeOf(fingers.files[file])),
+    count('hands', reads.getHands(id), (moves) => sizeOf(moves.files[file])),
+  ]);
+  const drawings = notation === null || falling === null ? null : notation + falling;
+  return { drawings, hardBits, fingering, hands };
+}
+
+export async function readRemovalFacts(
+  reads: RemovalReads,
+  piece: Piece,
+  file: string,
+): Promise<RemovalFacts> {
+  const facts = { ...(await savedBeside(reads, piece.id, file)), ...onThePiece(piece, file) };
+  console.info('dewidebug remove file facts', { file, ...facts });
   return facts;
 }

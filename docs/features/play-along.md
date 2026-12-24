@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-20
+updated: 2026-12-24
 ---
 
 # Play-along
@@ -365,15 +365,15 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
 …/hard-bits/<file>/<bit>`, and a best speed has its own call, so a device that loaded the list earlier cannot
   delete a bit another device added (4 Dec 2026: ✕ and marking used to send the whole list). Commits read "Mark hard bit
   'The run'", "Remove hard bit 'The run'" and "Hard bit 'The run' up to 75%".
-  **Removing a music file** (the ✕ in a piece's Files list, 11 Dec 2026) still takes the file's drawings, its hard
-  bits with everyone's best speeds and its ✋ fingering with it (ADR 0019). The confirmation now says so: it reads
-  the piece's hard bits and fingering first (the button shows ⏳ meanwhile), then names the drawings, the number of
-  hard bits (1 or many) and the fingering when there is any. If either read fails it says "any hard bits it has" or
-  "any fingering it has" with "could not be counted" or "could not be checked", never zero, and removal is still
-  offered. The count is of the file's hard bits, which are shared by everyone. If the server then refuses the
+  **Removing a music file** (the ✕ in a piece's Files list) takes its drawings, its hard bits with everyone's best
+  speeds, its ✋ fingering, its 🔁 hand moves, its key change and its source link with it (ADR 0019, ADR 0050). The
+  question names each of these that this file really has, and nothing else (24 Dec 2026; the same question serves PDFs
+  and audio tracks). It reads them first, and the button shows ⏳ meanwhile. What could not be read is named as "any
+  hard bits it has (this could not be checked just now)", never as none, and removal is still offered. It ends with
+  "It stays in the GitHub history", or "This cannot be undone" where the library is on Google Drive or in the
+  browser, which keep no history. If the server then refuses the
   removal (or the question could not be put at all) the row shows `❌ Could not remove “<name>”: <reason>`, the file
-  stays and ✕ works again; before 11 Dec 2026 a refusal showed nothing (`runRemoval` in `file-removal.ts`). The file's
-  🔁 hand moves (ADR 0050) go with it too, without the confirmation naming them yet.
+  stays and ✕ works again (`runRemoval` in `file-removal.ts`).
   **A best speed per hand** (4 Dec 2026): a bit remembers three bests, the right hand's, the left hand's and both
   hands together. A pass counts for the hand you chose under 👐 I play when the pass began: Right is the right hand,
   Left the left, Both both hands; Nothing, Custom, or a piece with no hand lanes counts as both (the old behaviour).
