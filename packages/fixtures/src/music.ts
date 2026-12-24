@@ -12,6 +12,7 @@ export interface FixtureChord {
   slur?: 'start' | 'stop';
   fingers?: (string | null)[];
   fingerStyle?: 'fingering' | 'lhGuitarFingering' | 'rhGuitarFingering' | 'stringNumber';
+  frets?: ({ string: number; fret: number } | null)[];
 }
 
 export interface FixtureMeasure {
@@ -30,7 +31,7 @@ export interface FixtureScore {
   tempo: number;
   time: [number, number];
   fifths: number;
-  parts: { name: string; staves: number; instrument?: string; tab?: boolean }[];
+  parts: { name: string; staves: number; instrument?: string; tab?: boolean; strings?: number[] }[];
   measures: FixtureMeasure[];
 }
 
@@ -81,7 +82,7 @@ export function makeMscx(score: FixtureScore, version: MuseScoreVersion): string
           : `<Staff id="${String(staffId)}"><StaffType group="pitched"><name>stdNormal</name></StaffType></Staff>`;
       }).join('');
       const id = p.instrument ? (p.instrument.split('.').at(-1) ?? '') : '';
-      return `<Part>${defs}<trackName>${esc(p.name)}</trackName><Instrument${v4 && id ? ` id="${id}"` : ''}><longName>${esc(p.name)}</longName><trackName>${esc(p.name)}</trackName>${p.instrument ? `<instrumentId>${p.instrument}</instrumentId>` : ''}</Instrument></Part>`;
+      return `<Part>${defs}<trackName>${esc(p.name)}</trackName><Instrument${v4 && id ? ` id="${id}"` : ''}><longName>${esc(p.name)}</longName><trackName>${esc(p.name)}</trackName>${p.instrument ? `<instrumentId>${p.instrument}</instrumentId>` : ''}${p.strings ? `<StringData><frets>24</frets>${p.strings.map((s) => `<string>${String(s)}</string>`).join('')}</StringData>` : ''}</Instrument></Part>`;
     })
     .join('');
 
@@ -161,7 +162,11 @@ export function makeMscx(score: FixtureScore, version: MuseScoreVersion): string
                 ? `<Tie id="${String((spannerId += 1))}"/>`
                 : `<Spanner type="Tie"><Tie/><next><location><fractions>1/4</fractions></location></next></Spanner>`
               : '';
-            return `<Note>${fingering}${tie}<pitch>${String(p)}</pitch><tpc>${String(SHARP_TPC[((p % 12) + 12) % 12] ?? 14)}</tpc></Note>`;
+            const at = c.frets?.[pi];
+            const fretted = at
+              ? `<fret>${String(at.fret)}</fret><string>${String(at.string - 1)}</string>`
+              : '';
+            return `<Note>${fingering}${tie}<pitch>${String(p)}</pitch><tpc>${String(SHARP_TPC[((p % 12) + 12) % 12] ?? 14)}</tpc>${fretted}</Note>`;
           })
           .join('');
         const slur = !c.slur
@@ -304,6 +309,18 @@ function makeMscx114(score: FixtureScore): string {
 
 const DIVISIONS = 24;
 
+function staffDetails(strings: readonly number[] | undefined): string {
+  if (!strings) return '';
+  const tunings = strings
+    .map((pitch, i) => {
+      const pc = ((pitch % 12) + 12) % 12;
+      const alter = ALTERS[pc] ? `<tuning-alter>${String(ALTERS[pc])}</tuning-alter>` : '';
+      return `<staff-tuning line="${String(i + 1)}"><tuning-step>${STEPS[pc] ?? 'C'}</tuning-step>${alter}<tuning-octave>${String(Math.floor(pitch / 12) - 1)}</tuning-octave></staff-tuning>`;
+    })
+    .join('');
+  return `<staff-details><staff-lines>${String(strings.length)}</staff-lines>${tunings}</staff-details>`;
+}
+
 export function makeMusicXml(score: FixtureScore): string {
   const partList = score.parts
     .map(
@@ -327,7 +344,7 @@ export function makeMusicXml(score: FixtureScore): string {
       }
       if (mi === 0) {
         out.push(
-          `<attributes><divisions>${String(DIVISIONS)}</divisions><key><fifths>${String(score.fifths)}</fifths></key><time><beats>${String(score.time[0])}</beats><beat-type>${String(score.time[1])}</beat-type></time><staves>${String(p.staves)}</staves></attributes>`,
+          `<attributes><divisions>${String(DIVISIONS)}</divisions><key><fifths>${String(score.fifths)}</fifths></key><time><beats>${String(score.time[0])}</beats><beat-type>${String(score.time[1])}</beat-type></time><staves>${String(p.staves)}</staves>${staffDetails(p.strings)}</attributes>`,
         );
         if (pi === 0) out.push(`<sound tempo="${String(score.tempo)}"/>`);
       } else if (m.tempo && pi === 0) {
@@ -366,13 +383,19 @@ export function makeMusicXml(score: FixtureScore): string {
             const alter = ALTERS[pc] ? `<alter>${String(ALTERS[pc])}</alter>` : '';
             const tie = c.tie ? '<tie type="start"/>' : '';
             const finger = c.fingers?.[k];
-            const technical = !finger
+            const fingerMark = !finger
               ? ''
               : c.fingerStyle === 'rhGuitarFingering'
-                ? `<technical><pluck>${esc(finger)}</pluck></technical>`
+                ? `<pluck>${esc(finger)}</pluck>`
                 : c.fingerStyle === 'stringNumber'
-                  ? `<technical><string>${esc(finger)}</string></technical>`
-                  : `<technical><fingering>${esc(finger)}</fingering></technical>`;
+                  ? `<string>${esc(finger)}</string>`
+                  : `<fingering>${esc(finger)}</fingering>`;
+            const at = c.frets?.[k];
+            const fretMark = at
+              ? `<string>${String(at.string)}</string><fret>${String(at.fret)}</fret>`
+              : '';
+            const technical =
+              fingerMark || fretMark ? `<technical>${fingerMark}${fretMark}</technical>` : '';
             const slurMark = c.slur && k === 0 ? `<slur type="${c.slur}" number="1"/>` : '';
             const slur =
               slurMark || technical ? `<notations>${slurMark}${technical}</notations>` : '';
@@ -496,5 +519,35 @@ export const GUITAR_STYLE_WALTZ: FixtureScore = {
         ],
       ],
     },
+  ],
+};
+
+export const GUITAR_NECK_STUDY: FixtureScore = {
+  title: 'Guitar Neck Study',
+  tempo: 120,
+  time: [4, 4],
+  fifths: 0,
+  parts: [{ name: 'Classical Guitar', staves: 1, instrument: 'pluck.guitar.nylon-string' }],
+  measures: [
+    {
+      staves: [
+        [
+          {
+            pitches: [48, 52, 55, 60, 64],
+            dur: 'whole',
+            frets: [
+              { string: 5, fret: 3 },
+              { string: 4, fret: 2 },
+              { string: 3, fret: 0 },
+              { string: 2, fret: 1 },
+              { string: 1, fret: 0 },
+            ],
+          },
+        ],
+      ],
+    },
+    { staves: [[{ pitches: [40, 47, 52, 56, 59, 64], dur: 'whole' }]] },
+    { staves: [[{ pitches: [36, 64, 96], dur: 'whole' }]] },
+    { staves: [[{ pitches: [67], dur: 'whole' }]] },
   ],
 };
