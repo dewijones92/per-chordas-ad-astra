@@ -59,6 +59,7 @@ export function ScoreViewer(props: Props) {
   const scroller = useRef<HTMLDivElement>(null);
   const pendingTurn = useRef<{ top: number; until: number } | null>(null);
   const lastPosition = useRef<ScorePosition | null>(null);
+  const placedFor = useRef<number | null>(null);
   const userDriven = useRef(false);
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null);
   const attachScroller = useCallback((el: HTMLDivElement | null) => {
@@ -106,19 +107,6 @@ export function ScoreViewer(props: Props) {
   }, [onPages, url, pages]);
   const error = opened?.url === url ? opened.error : null;
 
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => {
-      setAvailable({ width: el.clientWidth - 48, height: el.clientHeight - 56 });
-      setMeasured(true);
-    });
-    observer.observe(el);
-    return () => {
-      observer.disconnect();
-    };
-  }, []);
-
   const turnOf = (number: number): QuarterTurn => props.turns?.[String(number)] ?? 0;
   const shownSize = (page: PDFPageProxy, number: number) => turnedViewport(page, turnOf(number), 1);
   const firstPage = pages?.[0] ? shownSize(pages[0], 1) : undefined;
@@ -134,11 +122,16 @@ export function ScoreViewer(props: Props) {
   const pageElements = (): HTMLElement[] =>
     scroller.current ? [...scroller.current.querySelectorAll<HTMLElement>('.page')] : [];
 
-  const positionOf = (): ScorePosition | null => {
+  const turnInFlight = (): number | null => {
+    const pending = pendingTurn.current;
+    return pending !== null && performance.now() < pending.until ? pending.top : null;
+  };
+
+  const positionOf = (from = scroller.current?.scrollTop ?? 0): ScorePosition | null => {
     const el = scroller.current;
     if (!el || !pages) return null;
-    const atBottom = el.scrollTop >= el.scrollHeight - el.clientHeight - 2;
-    const top = el.scrollTop + (atBottom ? el.clientHeight / 2 : PAGE_GAP);
+    const atBottom = from >= el.scrollHeight - el.clientHeight - 2;
+    const top = from + (atBottom ? el.clientHeight / 2 : PAGE_GAP);
     const elements = pageElements();
     const current = [...elements].reverse().find((p) => p.offsetTop <= top) ?? elements[0];
     if (!current) return null;
@@ -146,7 +139,7 @@ export function ScoreViewer(props: Props) {
     const page = pages[number - 1];
     if (!page) return null;
     const scale = cssWidth / shownSize(page, number).width;
-    const anchor = el.scrollTop + PAGE_GAP;
+    const anchor = from + PAGE_GAP;
     return { page: number, y: Math.max(0, Math.round((anchor - current.offsetTop) / scale)) };
   };
 
@@ -165,9 +158,9 @@ export function ScoreViewer(props: Props) {
       const el = scroller.current;
       if (!el) return;
       const rows = pageElements().map((p) => ({ top: p.offsetTop, height: p.offsetHeight }));
-      const pending = pendingTurn.current;
-      const inFlight = pending !== null && performance.now() < pending.until;
-      const from = inFlight ? pending.top : el.scrollTop;
+      const pendingTop = turnInFlight();
+      const inFlight = pendingTop !== null;
+      const from = pendingTop ?? el.scrollTop;
       const view = { top: from, height: el.clientHeight, scrollHeight: el.scrollHeight };
       const top = turnTarget(rows, view, direction, PAGE_GAP);
       pendingTurn.current = { top, until: performance.now() + TURN_SETTLE_MS };
@@ -175,7 +168,7 @@ export function ScoreViewer(props: Props) {
       console.info('dewidebug score turn', { direction, from, to: top, inFlight, mode });
       el.scrollTo({ top, behavior: 'smooth' });
     },
-    position: positionOf,
+    position: () => positionOf(),
     goTo(position) {
       userDriven.current = true;
       scrollToPosition(position, 'smooth');
@@ -183,14 +176,16 @@ export function ScoreViewer(props: Props) {
   }));
 
   const restoreTo = useEffectEvent(() => {
+    placedFor.current = cssWidth;
     const target = lastPosition.current ?? props.initialPosition ?? null;
     if (!target) return;
     userDriven.current = false;
     const done = scrollToPosition(target, 'instant');
     console.info('dewidebug score restore position', { target, done, cssWidth, mode });
   });
-  const report = useEffectEvent(() => {
-    const position = positionOf();
+  const report = useEffectEvent((from?: number) => {
+    if (placedFor.current !== cssWidth) return;
+    const position = positionOf(from);
     if (!position) return;
     const previous = lastPosition.current;
     lastPosition.current = position;
@@ -198,6 +193,24 @@ export function ScoreViewer(props: Props) {
     if (previous?.page === position.page && Math.abs(previous.y - position.y) < 2) return;
     props.onPositionChange?.(position);
   });
+
+  const reportBeforeResize = useEffectEvent(() => {
+    report(turnInFlight() ?? undefined);
+    pendingTurn.current = null;
+  });
+  useEffect(() => {
+    const el = scroller.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      reportBeforeResize();
+      setAvailable({ width: el.clientWidth - 48, height: el.clientHeight - 56 });
+      setMeasured(true);
+    });
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
 
   const ready = pages !== null && measured;
   useEffect(() => {
