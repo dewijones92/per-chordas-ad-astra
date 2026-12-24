@@ -33,6 +33,29 @@
   box-shadow: var(--pop);
 }
 
+.setlists-held {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--coral-wash);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.setlists-held p,
+.setlists-held ul {
+  margin: 0;
+}
+
+.setlists-held ul {
+  padding: 0;
+  list-style: none;
+  font-weight: 700;
+}
+
 .library-main {
   padding: 24px 28px;
   display: flex;

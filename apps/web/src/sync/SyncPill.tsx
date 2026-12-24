@@ -1,7 +1,11 @@
 import { useSyncExternalStore } from 'react';
+import { useLocation } from 'wouter';
 import { api, IS_STATIC_MODE } from '../api/client.ts';
+import { CHANGED_PANEL, showPanel } from '../piece/show-panel.ts';
+import { heldEdits } from '../setlists/held-edits.ts';
 import { staticStorage } from '../storage/static-backend.ts';
 import { strings, tips } from '../strings.ts';
+import { useUnsettled } from './changed-elsewhere.ts';
 import { describeSync, isTrouble } from './describe.ts';
 import { useSaves, useServerSync } from './use-sync.ts';
 import './sync.css';
@@ -171,7 +175,42 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
   );
 }
 
+function useWhereToSettle(): string | null {
+  const unsettled = useUnsettled()[0];
+  const held = useSyncExternalStore(heldEdits.subscribe, heldEdits.getSnapshot);
+  if (unsettled) return `/piece/${unsettled.pieceId}`;
+  return held.length > 0 ? '/' : null;
+}
+
+function ChangedElsewherePill({ testId, where }: { testId: string; where: string }) {
+  const [, navigate] = useLocation();
+  const { lastError } = useSaves();
+  const detail = tips.sync.changedElsewhere(lastError ?? '');
+  return (
+    <button
+      type="button"
+      className="sync-pill tone-error"
+      title={detail}
+      data-testid={testId}
+      data-tone="error"
+      onClick={() => {
+        const panel = document.querySelector<HTMLElement>(CHANGED_PANEL);
+        console.info('dewidebug changed elsewhere pill pressed', { where, open: panel !== null });
+        if (panel) showPanel(panel);
+        else navigate(where);
+      }}
+    >
+      <span className="dot" aria-hidden="true" />
+      <span>{strings.sync.changedElsewhere}</span>
+      <span className="visually-hidden">{detail}</span>
+    </button>
+  );
+}
+
 export function SyncPill({ testId = 'sync-pill', onlyTrouble = false }: Partial<PillProps> = {}) {
+  const where = useWhereToSettle();
+  const { authExpired } = useSaves();
+  if (where !== null && !authExpired) return <ChangedElsewherePill testId={testId} where={where} />;
   return IS_STATIC_MODE ? (
     <StaticStoragePill testId={testId} onlyTrouble={onlyTrouble} />
   ) : (

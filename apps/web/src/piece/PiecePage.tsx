@@ -60,6 +60,7 @@ import {
   scoreKey,
   takeResumedTo,
 } from '../resume/resume.ts';
+import { changedElsewhereStore } from '../sync/changed-elsewhere.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import {
   DistractionFreeButton,
@@ -583,6 +584,7 @@ export function PiecePage({ id }: { id: string }) {
           const resumed = takeResumedTo(`/piece/${id}`);
           console.info('dewidebug piece is gone; forgetting its place', { id, resumed });
           void forgetDeadPiece(id);
+          changedElsewhereStore.forgetPiece(id);
           if (resumed) navigate('/', { replace: true });
         }
         throw error instanceof Error ? error : new Error(String(error));
@@ -1014,10 +1016,7 @@ export function PiecePage({ id }: { id: string }) {
               <p className="muted small-print">
                 {strings.piece.sessionsTotal(pieceSessions.length, formatMinutes(totalSec))}
               </p>
-              <label className="row small-field">
-                {strings.piece.targetTempo}
-                <TargetTempoField piece={current} onPatch={patchPiece} />
-              </label>
+              <TargetTempoField piece={current} onPatch={patchPiece} />
               <BpmChart points={bestBpmByDay(pieceSessions)} target={current.targetBpm} />
             </Section>
 
@@ -1104,10 +1103,7 @@ export function PiecePage({ id }: { id: string }) {
             </Section>
 
             <Section title={strings.piece.sections.tags} open={false}>
-              <label className="field">
-                {strings.newPiece.tags}
-                <TagsField piece={current} onPatch={patchPiece} />
-              </label>
+              <TagsField piece={current} onPatch={patchPiece} />
               {lists.length === 0 && <p className="muted">{strings.piece.noSetlists}</p>}
               {lists.map((s) => (
                 <label key={s.id} className="row small-field">
@@ -1169,6 +1165,7 @@ export function PiecePage({ id }: { id: string }) {
                   if (!window.confirm(strings.piece.deleteConfirm(current.title, KEEPS_HISTORY)))
                     return;
                   void api.deletePiece(current.id).then(() => {
+                    changedElsewhereStore.forgetPiece(current.id);
                     navigate('/');
                     forgetPieceOnceLeft(current.id);
                   });
