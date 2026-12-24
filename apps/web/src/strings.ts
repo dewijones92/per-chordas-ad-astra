@@ -864,6 +864,8 @@ export const strings = {
     connectDrive: '☁️ Sign in with Google Drive',
     connecting: '⏳ Connecting Drive…',
     reconnectDrive: '🔑 Reconnect Google Drive',
+    driveFirst:
+      '🔌 Google Drive is not connected yet, so you cannot save this now. Once it is connected again with the button at the top, you can choose here.',
     driveConnected: '☁️ Google Drive',
     driveAccount: (who: string) => `👤 ${who}`,
     driveFolder: '📁 Stored in Drive: Per Chordas Ad Astra',
