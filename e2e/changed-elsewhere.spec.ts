@@ -150,6 +150,19 @@ test('two library tabs keep each other’s setlists, and a change to the same se
   expect(await storedSetlists(page)).toEqual(['Daily', 'Gig']);
   await page.screenshot({ path: 'evidence/changed-elsewhere-setlist.png' });
 
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.reload();
+  await expect(held(page)).toContainText(strings.setlistEdits.rename('Warm-ups', 'Morning'));
+
+  await page.route('**/api/setlists', (route) =>
+    route.request().method() === 'PUT' ? route.abort() : route.continue(),
+  );
+  const failed = page.waitForEvent('requestfailed', (r) => r.method() === 'PUT');
+  await page.getByTestId('setlists-held-again').click();
+  await failed;
+  await expect(held(page)).toContainText(strings.setlistEdits.rename('Warm-ups', 'Morning'));
+  await page.unroute('**/api/setlists');
+
   await page.getByTestId('setlists-held-again').click();
   await expect.poll(() => storedSetlists(page)).toEqual(['Morning', 'Gig']);
   await expect(held(page)).toHaveCount(0);
