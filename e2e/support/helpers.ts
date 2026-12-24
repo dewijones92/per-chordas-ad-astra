@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { makePdf, makeToneWav, type FixtureMark } from '../../packages/fixtures/src/index.ts';
 import { expect, type Page } from '@playwright/test';
+import { TodayFacts } from '../../packages/shared/src/index.ts';
 import { strings } from '../../apps/web/src/strings.ts';
 
 export const remote = join(import.meta.dirname, '..', '.tmp', 'run', 'remote.git');
@@ -163,15 +164,13 @@ export async function openLibrary(page: Page): Promise<void> {
   }).toPass({ timeout: 20_000 });
 }
 
-export async function keepOnlyThese(page: Page, mine: RegExp): Promise<void> {
-  const today = page.getByTestId('today-item');
-  await expect(today.first()).toBeVisible();
-  const others = today.filter({ hasNotText: mine });
-  for (let i = 0; i < 60 && (await others.count()) > 0; i++) {
-    await others.first().getByTestId('today-done').click();
-  }
-  await expect(others).toHaveCount(0);
-  await expect(today.filter({ hasText: mine }).first()).toBeVisible();
+export async function onlyTheseInToday(page: Page, ids: readonly string[]): Promise<void> {
+  await page.route('**/api/today', async (route) => {
+    const response = await route.fetch();
+    const facts = TodayFacts.parse(await response.json());
+    const pieces = facts.pieces.filter((piece) => ids.includes(piece.id));
+    await route.fulfill({ response, json: { ...facts, pieces } });
+  });
 }
 
 export async function createPiece(

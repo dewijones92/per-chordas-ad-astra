@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   CLICK_PITCHES,
   createPiece,
-  keepOnlyThese,
+  onlyTheseInToday,
   openLibrary,
   switchSaved,
   watchVoices,
@@ -41,8 +41,8 @@ test('a timed session walks Practise today, chimes when time is up, waits, and m
   const alpha = await waltzWithBit(page, 'Session Alpha', 0.2);
   const beta = await waltzWithBit(page, 'Session Beta', 0.3);
 
+  await onlyTheseInToday(page, [alpha, beta]);
   await openLibrary(page);
-  await keepOnlyThese(page, /in Session (Alpha|Beta)/);
   await expect(page.getByTestId('today-item')).toHaveCount(2);
   const minutes = page.getByTestId('session-minutes');
   await expect(minutes).toHaveValue('5');
@@ -120,8 +120,9 @@ test('time up in the middle of a looping pass lets the pass finish, then pauses 
   await page.clock.install();
   const gamma = await waltzWithBit(page, 'Session Gamma', 0.2);
 
+  await onlyTheseInToday(page, [gamma]);
   await openLibrary(page);
-  await keepOnlyThese(page, /in Session Gamma/);
+  await expect(page.getByTestId('today-item')).toHaveCount(1);
   await page.getByTestId('session-minutes').fill('1');
   await page.getByTestId('session-start').click();
   await expect(page).toHaveURL(toPiece(gamma));
@@ -152,8 +153,8 @@ test('two rounds halve each item’s minutes, walk the list twice and say round 
   const alpha = await waltzWithBit(page, 'Rounds Alpha', 0.2);
   const beta = await waltzWithBit(page, 'Rounds Beta', 0.3);
 
+  await onlyTheseInToday(page, [alpha, beta]);
   await openLibrary(page);
-  await keepOnlyThese(page, /in Rounds (Alpha|Beta)/);
   await expect(page.getByTestId('today-item')).toHaveCount(2);
   const twice = page.getByTestId('session-rounds');
   await expect(twice).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { createPiece, keepOnlyThese, openLibrary } from './support/helpers.ts';
+import { createPiece, onlyTheseInToday, openLibrary } from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 const heldOnServer = (page: Page, key: string) => async (): Promise<string> => {
@@ -25,8 +25,9 @@ test('a next-time note written at Time’s up shows in Practise today and on the
   const note = 'left hand softer in the middle';
   const mine = page.getByTestId('today-item').filter({ hasText: 'Note Etude' });
 
+  await onlyTheseInToday(page, [id]);
   await openLibrary(page);
-  await keepOnlyThese(page, /Note Etude/);
+  await expect(mine).toHaveCount(1);
   await expect(page.getByTestId('session-minutes')).toHaveValue('5');
   await page.getByTestId('session-start').click();
   await expect(page).toHaveURL(new RegExp(`/piece/${id}$`));
@@ -72,8 +73,9 @@ test('a note written on the summary is saved, and emptying it removes it again',
   const note = 'bow closer to the bridge';
   const mine = page.getByTestId('today-item').filter({ hasText: 'Summary Etude' });
 
+  await onlyTheseInToday(page, [id]);
   await openLibrary(page);
-  await keepOnlyThese(page, /Summary Etude/);
+  await expect(mine).toHaveCount(1);
   await page.getByTestId('session-start').click();
   await expect(page).toHaveURL(new RegExp(`/piece/${id}$`));
   await page.getByTestId('session-next').click();

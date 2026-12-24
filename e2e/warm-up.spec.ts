@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createPiece, openLibrary } from './support/helpers.ts';
+import { createPiece, onlyTheseInToday, openLibrary } from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 test('a piece tagged warm-up leads Practise today with its marker, and opens the timed session', async ({
@@ -13,8 +13,10 @@ test('a piece tagged warm-up leads Practise today with its marker, and opens the
   const saved = await page.request.patch(`/api/pieces/${pinned}`, { data: { pinned: true } });
   expect(saved.status()).toBe(200);
 
+  await onlyTheseInToday(page, [warm, pinned]);
   await openLibrary(page);
   const items = page.getByTestId('today-item');
+  await expect(items).toHaveCount(2);
   const ranked = items.filter({ hasText: 'Warm Pinned Alpha' });
   await expect(ranked).toHaveCount(1);
   await expect(items.first()).toContainText('Warm Scales Zed');
@@ -25,7 +27,7 @@ test('a piece tagged warm-up leads Practise today with its marker, and opens the
 
   await page.getByTestId('session-start').click();
   await expect(page).toHaveURL(new RegExp(`/piece/${warm}$`));
-  await expect(page.getByTestId('session-item')).toContainText('1 of');
+  await expect(page.getByTestId('session-item')).toContainText('1 of 2');
   await expect(page.getByTestId('session-item')).toContainText('Warm Scales Zed');
   await page.getByTestId('session-end').click();
   await page.getByTestId('session-close').click();
