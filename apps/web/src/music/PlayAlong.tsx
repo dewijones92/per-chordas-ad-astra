@@ -114,6 +114,8 @@ import { BarStrip, CELL_WIDTH } from './BarStrip.tsx';
 import { growProgress, isWhole } from './grow-loop.ts';
 import { useGrowLoop } from './use-grow-loop.ts';
 import { useShuffleRun } from './use-shuffle-run.ts';
+import { LostHardBitNotice, LostHardBits } from './LostHardBits.tsx';
+import { placeHardBits, reportPlaces } from './place-hard-bits.ts';
 import { LoopContextMenu } from './LoopContextMenu.tsx';
 import {
   beatPoint,
@@ -824,7 +826,15 @@ export function PlayAlong({
   const shuffling = shuffleSnapshot.on;
   const hardBits = useAsync(() => api.getHardBits(pieceId), `hard-bits:${pieceId}`);
   const bitsLoaded = hardBits.data !== undefined;
-  const bits = useMemo(() => hardBits.data?.files[music.file] ?? [], [hardBits.data, music.file]);
+  const placedBits = useMemo(
+    () => placeHardBits(perf?.bars, hardBits.data?.files[music.file] ?? []),
+    [perf, hardBits.data, music.file],
+  );
+  const { bits, lost: lostBits } = placedBits;
+  useEffect(() => {
+    reportPlaces(music.file, perf?.bars, placedBits);
+  }, [placedBits, perf, music.file]);
+  const [lostOpened, setLostOpened] = useState<HardBit | null>(null);
   const { setData: setHardBitsData, reload: reloadHardBits } = hardBits;
   const [bitWriteFailure, setBitWriteFailure] = useState<string | null>(null);
   const bitWriteFailed = useCallback(
@@ -974,6 +984,10 @@ export function PlayAlong({
       bitWriteSucceeded,
     ],
   );
+  const forgetBit = (b: HardBit) => {
+    if (!window.confirm(strings.playAlong.forgetConfirm(b.name))) return;
+    removeBit(b.id);
+  };
   const readout = useRef<HTMLSpanElement>(null);
   const folded = prefs.compact || distractionFree;
   const barDocked = folded && controlsSlot !== null;
@@ -1876,8 +1890,13 @@ export function PlayAlong({
   );
 
   const openLinkedBit = useEffectEvent((wanted: HardBit | undefined) => {
+    const lost = lostBits.find((b) => b.id === openBit);
     if (wanted) chooseBit(wanted);
-    else sessionBridge.itemGone(`/piece/${pieceId}`);
+    else if (lost) {
+      shuffle.stop('a hard bit with no certain place was opened');
+      updatePrefs((p) => (p.loopOn ? { ...p, loopOn: false } : p));
+      setLostOpened(lost);
+    } else sessionBridge.itemGone(`/piece/${pieceId}`);
     onBitOpened?.();
   });
   useEffect(() => {
@@ -2945,6 +2964,12 @@ export function PlayAlong({
       }}
     >
       {barDocked ? createPortal(playBar, controlsSlot) : playBar}
+      <LostHardBitNotice
+        bit={lostOpened}
+        onClose={() => {
+          setLostOpened(null);
+        }}
+      />
       {recording && (
         <DistractionFreeNotice testId="distraction-free-take">
           {strings.playAlong.recording(notesSoFar)}
@@ -3147,7 +3172,7 @@ export function PlayAlong({
             </button>
           </span>
         )}
-        {bitsLoaded && bits.length === 0 && (
+        {bitsLoaded && bits.length === 0 && lostBits.length === 0 && (
           <span className="muted small-print">{strings.playAlong.hardBitsEmpty}</span>
         )}
         {bits.map((b) => {
@@ -3222,8 +3247,7 @@ export function PlayAlong({
                 className="btn small ghost icon part-toggle"
                 aria-label={tips.playAlong.forget(b.name)}
                 onClick={() => {
-                  if (!window.confirm(strings.playAlong.forgetConfirm(b.name))) return;
-                  removeBit(b.id);
+                  forgetBit(b);
                 }}
               >
                 ✕
@@ -3231,6 +3255,7 @@ export function PlayAlong({
             </span>
           );
         })}
+        <LostHardBits bits={lostBits} onForget={forgetBit} />
         {bitsLoaded && prefs.loop && !bits.some((b) => sameLoop(b, prefs.loop)) && (
           <button
             type="button"

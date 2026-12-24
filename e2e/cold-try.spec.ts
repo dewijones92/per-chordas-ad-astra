@@ -351,8 +351,8 @@ test('in the Both view with three hard bits, the first pass of the day shows the
   const saved = await page.request.put(`/api/pieces/${id}/hard-bits/${file}`, {
     data: [
       BIT,
-      { ...BIT, id: 'b2', name: 'Second bar', fromBar: 2, toBar: 2, bestSpeed: 1 },
-      { ...BIT, id: 'b3', name: 'Both bars', fromBar: 1, toBar: 2, bestSpeed: 1 },
+      { ...BIT, id: 'b2', name: 'Second bar', from: 1, to: 1, fromBar: 2, toBar: 2, bestSpeed: 1 },
+      { ...BIT, id: 'b3', name: 'Both bars', to: 1, toBar: 2, bestSpeed: 1 },
     ],
   });
   expect(saved.status()).toBe(200);

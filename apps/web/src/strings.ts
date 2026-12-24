@@ -571,6 +571,9 @@ export const strings = {
       `🧊 cold ${speed}${clean === undefined ? '' : clean ? ' ✅' : ' ❌'}`,
     saveHardBit: '📌 Save loop as hard bit',
     hardBitPrompt: '📌 Name this hard bit',
+    hardBitLost: (name: string, from: number, to: number) =>
+      `⚠️ “${name}”: bars ${String(from)}–${String(to)} have moved or gone in this score, so it is not looped. Loop the right bars and save them again.`,
+    hardBitLostOk: '👍 OK',
     forgetConfirm: (name: string) => `🗑️ Forget the hard bit “${name}”?`,
     heat: '🔥 Trouble spots',
     ribbons: '🎗️ Ribbons',
