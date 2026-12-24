@@ -65,7 +65,7 @@ describe('clampTrainer', () => {
 
   it('replaces a value that is not a number with the default', () => {
     const junk = { enabled: true, stepBpm: 'fast', everyBars: null, maxBpm: Number.NaN };
-    expect(clampTrainer(junk as unknown as SpeedTrainer)).toEqual({
+    expect(clampTrainer(junk)).toEqual({
       ...DEFAULT_SPEED_TRAINER,
       enabled: true,
     });

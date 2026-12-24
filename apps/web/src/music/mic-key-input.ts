@@ -49,7 +49,7 @@ export class MicNoteTracker {
     if (!reading) return this.weak();
     this.weakFrames = 0;
     const previous = this.candidate;
-    const frames = previous !== null && previous.midi === reading.midi ? previous.frames + 1 : 1;
+    const frames = previous?.midi === reading.midi ? previous.frames + 1 : 1;
     this.candidate = { midi: reading.midi, frames };
     if (frames < MIC_CONFIRM_FRAMES) return [];
     const struckAgain = this.dipped && level >= this.trough * MIC_RISE_RATIO;
