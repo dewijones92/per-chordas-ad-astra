@@ -97,6 +97,13 @@ test('the score fills the screen, its controls come and go over it, and the page
   expect(await boxOf(page, '.page[data-page="2"]')).toEqual(shown);
   await page.screenshot({ path: 'evidence/distraction-free-score.png' });
 
+  await moveMouse(page, 300, 500);
+  await expect(dock(page)).toBeVisible();
+  await expect(toolbar(page)).toBeVisible();
+  expect(await boxOf(page, '.page[data-page="2"]')).toEqual(shown);
+  await expect(dock(page)).toBeHidden();
+  await expect(toolbar(page)).toBeHidden();
+
   await page.keyboard.press('Tab');
   await expect(toolbar(page)).toBeVisible();
   await expect(toolbar(page).locator(':focus')).toHaveCount(1);
@@ -221,7 +228,9 @@ test('controls in use stay, a stroke keeps them away, and Esc first belongs to a
   page,
 }) => {
   const stays: string[] = [];
+  const shows: string[] = [];
   page.on('console', (m) => {
+    if (m.text().includes('distraction-free controls shown')) shows.push(m.text());
     if (m.text().includes('distraction-free controls stay')) stays.push(m.text());
   });
   await fakeFullScreen(page, 'granted');
@@ -265,15 +274,19 @@ test('controls in use stay, a stroke keeps them away, and Esc first belongs to a
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   await page.mouse.move(x, y, { steps: 3 });
+  await expect(dock(page)).toBeVisible();
   await page.mouse.down();
-  await expect(dock(page)).toBeHidden();
+  await expect(dock(page)).toBeHidden({ timeout: 1500 });
+  const showsBefore = shows.length;
   await page.mouse.move(x + 60, y + 20, { steps: 4 });
   await page.mouse.up();
   await page.mouse.move(x - 60, y + 60, { steps: 4 });
   await expect(layer).toHaveAttribute('data-items', '1');
-  await expect(toolbar(page)).toBeHidden();
+  expect(await toolbar(page).isVisible()).toBe(false);
+  expect(shows).toHaveLength(showsBefore);
   await page.mouse.move(x, 5, { steps: 4 });
   await expect(toolbar(page)).toBeVisible();
+  await expect.poll(() => shows.length).toBe(showsBefore + 1);
 
   await toolbar(page).locator('[data-tool="text"]').click();
   await page.mouse.click(x, y + 100);
