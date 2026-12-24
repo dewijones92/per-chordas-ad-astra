@@ -104,7 +104,8 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   tick back and says `❌` with the reason (11 Dec 2026, ADR [0041](../adr/0041-one-item-at-a-time-saves.md)). Creating,
   renaming, deleting and reordering are each redone on the newest setlists, so they keep what another tab or device
   saved to the others. If the same setlist was changed elsewhere, the newest version is shown and the sidebar lists what was
-  not saved, with 🔁 Do it again and 👍 Leave it (24 Dec 2026, ADR [0057](../adr/0057-a-stale-save-is-refused.md)).
+  not saved, with 🔁 Do it again and 👍 Leave it (24 Dec 2026, ADR [0057](../adr/0057-a-stale-save-is-refused.md)). That list
+  survives a reload of the tab, and a change that fails when it is done again goes back on it.
 
 Files: `apps/web/src/library/*` (`sort.ts` is the pure sort/stats/pick module, `today.ts` the pure Practise-today ranking, `TodaySection.tsx` the list), `GET /api/today` and `DataRepo.getTodayFacts`, `rememberOpened` and
 `lastOpenedAt` in `apps/web/src/resume/resume.ts`, `DataRepo.createPiece/updatePiece/deletePiece/putSetlists/addToSetlist/removeFromSetlist`, `apps/web/src/setlists/membership.ts`, `edits.ts` and `held-edits.ts`.
