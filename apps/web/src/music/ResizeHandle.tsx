@@ -3,10 +3,17 @@ import { useRef } from 'react';
 const MIN_HEIGHT = 40;
 const KEY_STEP = 24;
 const ROOM_BELOW = 200;
+const CLICK_SLOP = 3;
 
 interface Bounds {
   from: number;
   max: number;
+}
+
+interface Drag extends Bounds {
+  y: number;
+  to: number;
+  moved: boolean;
 }
 
 function boundsOf(handle: HTMLElement): Bounds {
@@ -33,7 +40,7 @@ export function ResizeHandle({
   onDrag: (height: number) => void;
   onDone: (height: number | null) => void;
 }) {
-  const drag = useRef<{ y: number; from: number; to: number; max: number } | null>(null);
+  const drag = useRef<Drag | null>(null);
   return (
     <div
       role="separator"
@@ -46,18 +53,20 @@ export function ResizeHandle({
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         const b = boundsOf(e.currentTarget);
-        drag.current = { y: e.clientY, from: b.from, to: b.from, max: b.max };
+        drag.current = { y: e.clientY, from: b.from, to: b.from, max: b.max, moved: false };
       }}
       onPointerMove={(e) => {
         const d = drag.current;
         if (!d) return;
+        if (!d.moved && Math.abs(e.clientY - d.y) < CLICK_SLOP) return;
+        d.moved = true;
         d.to = clamp(d.from + e.clientY - d.y, d.max);
         onDrag(d.to);
       }}
       onPointerUp={() => {
         const d = drag.current;
         drag.current = null;
-        if (!d) return;
+        if (!d?.moved) return;
         console.info('dewidebug resize by drag', { testId, from: d.from, to: d.to, max: d.max });
         onDone(d.to);
       }}
