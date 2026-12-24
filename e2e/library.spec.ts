@@ -1,6 +1,12 @@
 import { makeMscx, PIANO_WALTZ, zipScore } from '../packages/fixtures/src/index.ts';
 import { expect, test, type Page } from '@playwright/test';
-import { createPiece, eventuallyInRemote, openLibrary, remoteLog } from './support/helpers.ts';
+import {
+  createPiece,
+  eventuallyInRemote,
+  onlyTheseInToday,
+  openLibrary,
+  remoteLog,
+} from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 test('creating a piece with a PDF opens its score and commits both to GitHub', async ({ page }) => {
@@ -198,6 +204,7 @@ test('Practise today suggests a slow hard bit, opens its loop in Play-along, and
   });
   expect(saved.status()).toBe(200);
 
+  await onlyTheseInToday(page, [id]);
   await openLibrary(page);
   const item = page.getByTestId('today-item').filter({ hasText: 'Today Waltz' });
   await expect(item).toHaveText(/^📌 ‘Opening’ in Today Waltz: best 20%/);
@@ -233,6 +240,7 @@ test('playing a hard bit’s loop notes the try, so Practise today rests it for 
     data: [{ id: 'b1', name: 'Opening', from: 0, to: 0, fromBar: 1, toBar: 1, bestSpeed: 0.3 }],
   });
 
+  await onlyTheseInToday(page, [id]);
   await openLibrary(page);
   const item = page.getByTestId('today-item').filter({ hasText: 'Tried Waltz' });
   await item.getByRole('link').click();

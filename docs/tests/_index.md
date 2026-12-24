@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # Tests
@@ -586,6 +586,10 @@ Each heading is a suite; each bullet is something it covers.
 ## End to end (Playwright)
 
 Each heading is a spec; each bullet is a flow it covers. A few unit suites also sit here, filed where they were first listed.
+
+The flows share one data repo, and Practise today shows five items at most, so pieces left by earlier flows can fill it. A
+flow that looks at Practise today calls `onlyTheseInToday` (`e2e/support/helpers.ts`) with its own pieces first: the server's
+real answer, cut down to those pieces. Marking the leftovers "Done for today" instead stops working at midnight.
 
 ### `warm-up.spec.ts`
 

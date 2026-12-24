@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   createPiece,
   eventuallyInRemote,
+  onlyTheseInToday,
   openLibrary,
   putMetronome,
   storedMetronome,
@@ -27,6 +28,7 @@ test('a bookmark given a target tempo shows in Practise today, opens the PDF at 
   await expect(page.locator('.page')).toHaveCount(3);
   await bookmarkOnPageThree(page, id, 'spot-etude.pdf');
 
+  await onlyTheseInToday(page, [id]);
   await openLibrary(page);
   await expect(page.getByTestId('today-item').filter({ hasText: 'Spot Etude' })).toHaveCount(0);
 
