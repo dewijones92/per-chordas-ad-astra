@@ -231,3 +231,41 @@ describe('the question before a file is removed, over Google Drive', () => {
     });
   });
 });
+
+describe('a save over Google Drive that started from an older version', () => {
+  const NOT_WHAT_IS_STORED = '1-0000000000000000';
+
+  it('refuses notes typed over an old copy, and keeps the notes another device saved', async () => {
+    const { laptop, phone } = twoDevices();
+    const piece = await laptop.repo.createPiece({ title: 'Etude' });
+    await phone.repo.getPiece(piece.id);
+    await laptop.repo.updatePiece(piece.id, { notes: 'from the laptop' });
+
+    await expect(
+      phone.repo.updatePiece(piece.id, {
+        notes: 'from the phone',
+        basedOn: { notes: [NOT_WHAT_IS_STORED] },
+      }),
+    ).rejects.toMatchObject({
+      name: 'ChangedElsewhereError',
+      current: { notes: 'from the laptop' },
+    });
+
+    laptop.store.clearCache();
+    expect((await laptop.repo.getPiece(piece.id)).notes).toBe('from the laptop');
+  });
+
+  it('refuses setlists made from an old copy, and keeps the ones another device saved', async () => {
+    const { laptop, phone } = twoDevices();
+    await phone.repo.getSetlists();
+    const newer = { setlists: [{ id: 'gig', name: 'Gig', pieceIds: [] }] };
+    await laptop.repo.putSetlists(newer);
+
+    await expect(
+      phone.repo.putSetlists({ setlists: [], basedOn: [NOT_WHAT_IS_STORED] }),
+    ).rejects.toMatchObject({ name: 'ChangedElsewhereError', current: newer });
+
+    laptop.store.clearCache();
+    expect(await laptop.repo.getSetlists()).toEqual(newer);
+  });
+});
