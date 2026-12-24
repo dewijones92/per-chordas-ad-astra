@@ -675,9 +675,7 @@ export function drawFalling(ctx: CanvasRenderingContext2D, view: FallingView): F
   const pressed = new Map<number, string>();
   const lit = soundingAt(perf.notes, position, longest).filter(
     (n) =>
-      !view.hidden.has(view.laneOf(n)) &&
-      keyUpAt(n, view.tails) > position &&
-      !view.concealed?.(n),
+      !view.hidden.has(view.laneOf(n)) && keyUpAt(n, view.tails) > position && !view.concealed?.(n),
   );
   for (const n of lit) {
     const colour = view.colours[view.laneOf(n)];
