@@ -51,11 +51,12 @@ the place was used.
    document. It is applied to the newest setlists when the setlist it touches is as this tab showed it. If that
    setlist was changed elsewhere, the newest version is shown and the change is listed in the sidebar with 🔁 Do it again and 👍 Leave it.
    Changes of one page are sent one after another. The held list is kept in session storage like the text, closing the tab asks first,
-   and a change that is done again and then fails for another reason goes back on the list.
+   and a change stays on the list until the store has answered that its save was taken.
 8. **The warning takes the place of the sync pill** as `⚠️ Changed elsewhere`. A second pill could wrap the top bar and resize the
    score. The pill is also the copy that stays in sight in distraction-free mode (ADR 0055), and a click leads to the
    choices, which are in the right-hand column or the library's sidebar, never above the score. While Google Drive is signed out
    or connecting, the pill shows that instead: the piece may exist only on Drive, so reconnecting comes first.
+   The buttons that save a choice are off until then and say why, so that no choice lands in the browser's own copy by mistake.
 9. **In the browser store, tabs take turns** through the Web Locks API, so no other tab can write between the check and the write. A
    browser without it saves as before.
 
@@ -91,6 +92,10 @@ the place was used.
   Keep mine. A setlist change that fails that way the first time is put back on screen as stored, and the pill says it was not saved.
 - Session storage belongs to one tab. When the browser refuses to write it (full or switched off), the text is kept only until the
   tab is reloaded or leaves for the Google sign-in page; the browser's own question comes first.
+- A tab that is reloaded in the moment between sending a held setlist change and its answer still lists it, although it may have been
+  saved. Doing it again changes nothing for a create, rename or delete; a move would move the piece once more.
+- Someone who signed in to Google Drive in this browser and then works signed out has to connect it again before they can settle a
+  choice. The text waits meanwhile.
 - If the app is rolled back, a tab still open on this version sends `basedOn` to a server that does not know it. The server answers `400`, the
   field says it is not saved, and a reload mends it.
 - A hard bit is only found to have moved when a number differs. If other bars with the same numbers now sit at the saved place,

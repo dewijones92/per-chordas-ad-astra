@@ -113,10 +113,11 @@ the read and the write. A tab opened before this change sends no version and is 
 The unsaved text is dropped only by a choice. When a refusal arrives after the piece was left and opened again, the text goes
 into the new box; anything typed there meanwhile stays, and 🔄 Put this in the box swaps the two. When the piece cannot be
 opened (Google Drive is not connected yet, or it was deleted elsewhere), the page shows the text to copy, with 🗑️ Throw this
-away. While Drive is signed out the pill offers Reconnect Drive before it leads to the choice.
+away. While Drive is signed out the pill offers Reconnect Drive before it leads to the choice, and the buttons that save a
+choice are off and say why.
 
 Files: `apps/web/src/sync/changed-elsewhere.ts` (the unsaved text), `kept-list.ts` (a list kept in the tab's session storage, also
-used for held setlist changes), `own-versions.ts`, `apps/web/src/piece/draft-guard.ts`, `ChangedElsewhere.tsx` and `KeptDrafts.tsx`.
+used for held setlist changes), `own-versions.ts`, `use-drive-first.ts`, `apps/web/src/piece/draft-guard.ts`, `ChangedElsewhere.tsx` and `KeptDrafts.tsx`.
 
 If a save lands while a push is being rebased over a newer GitHub copy of the same file, git cannot always put the save
 back; the pill shows `Not committed` with the conflicting files in its tooltip, nothing more is committed (so conflict

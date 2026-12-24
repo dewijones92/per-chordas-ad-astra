@@ -466,12 +466,14 @@ Each heading is a suite; each bullet is something it covers.
 - `apps/web/test/piece-missing.test.tsx`: a 404 keeps the unsaved text, shows it and lets it be thrown away; the box has it once
   the piece opens
 - `apps/web/test/sync-pill.test.tsx`: Reconnect Drive (or Connecting) comes before `Changed elsewhere` while Drive is signed out,
-  also in distraction-free mode
+  also in distraction-free mode, and the buttons that save a choice are off and say why. `static-drive-connect.test.ts`: staying on
+  the page instead of signing in does not leave it on Connecting
 - `apps/web/test/changed-elsewhere.test.ts`: the unsaved text survives a reload of the tab, and closing asks first only while
   something is not settled; newer text in the box and the refused text are both kept and can be swapped; a damaged entry does not
   drop the others
 - `apps/web/test/setlist-edits.test.ts`: another tab's new setlist is kept; a rename, delete or move of a setlist changed
-  elsewhere is held back and can be done again; quick changes in one tab raise no alarm; the held list survives a reload
+  elsewhere is held back and can be done again; quick changes in one tab raise no alarm; the held list survives a reload,
+  and a change stays on it until its save is answered; adding a setlist again does not double it
 
 ### `apps/web/test/place-hard-bits.test.ts` (ADR 0057)
 
