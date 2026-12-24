@@ -806,6 +806,7 @@ answer arrives.
 - in the Both view with the music playing slowly: the play bar is in the column, the notes keep falling and keep their box as the controls come and go, `⏺️ N notes` of a running take stays in sight, Notes can be chosen inside the mode, and the browser leaving full screen ends it
 - Esc lets go of a picked note, closes the loop menu and cancels a text before it leaves the mode; the controls stay under the pointer and while a menu is open; a stroke hides them at once and only the window's edge brings them back
 - seen in the pictures, so now checked: the "not saved" strip is a small box at the top edge, not a band across the music, and the stave's − and + are beside the floating column, not under it
+- `←` on page 1 keeps no place for a later resize to save, and `→` followed at once by `\` keeps page 2 (found in review: an old place could be saved as the newest)
 - in the Two layout pages 3 and 4 stay on screen through entering and leaving (found in review: measuring at the resize read re-wrapped rows), and a bookmark clicked just before `\` still lands on its page
 - full screen refused: the mode still works; a drawing save that fails shows the save status and the "not saved" strip while the controls are hidden, and both go once it is saved; a reload starts with the mode off, and leaving the piece ends it
 - full screen is a stand-in in all but the first (`fakeFullScreen`). Not covered: a real browser's own Esc and its long press, which no test can send

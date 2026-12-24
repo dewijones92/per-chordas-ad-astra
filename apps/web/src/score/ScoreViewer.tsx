@@ -144,14 +144,28 @@ export function ScoreViewer(props: Props) {
     return { page: number, y: Math.max(0, Math.round((anchor - current.offsetTop) / scale)) };
   };
 
-  const scrollToPosition = ({ page, y }: ScorePosition, behavior: ScrollBehavior): boolean => {
+  const topOf = ({ page, y }: ScorePosition): number | null => {
     const el = scroller.current;
     const target = pageElements().find((p) => Number(p.dataset['page']) === page);
     const proxy = pages?.[page - 1];
-    if (!el || !target || !proxy) return false;
+    if (!el || !target || !proxy) return null;
     const scale = cssWidth / shownSize(proxy, page).width;
-    el.scrollTo({ top: target.offsetTop + y * scale - PAGE_GAP, behavior });
+    const top = target.offsetTop + y * scale - PAGE_GAP;
+    return Math.max(0, Math.min(el.scrollHeight - el.clientHeight, top));
+  };
+
+  const scrollToPosition = (position: ScorePosition, behavior: ScrollBehavior): boolean => {
+    const top = topOf(position);
+    if (top === null) return false;
+    scroller.current?.scrollTo({ top, behavior });
     return true;
+  };
+
+  const headFor = (position: ScorePosition | null, top: number | null) => {
+    const el = scroller.current;
+    if (!el || top === null) return;
+    const moves = Math.abs(top - el.scrollTop) >= 1;
+    if (moves || headingTo.current !== null) headingTo.current = position;
   };
 
   useImperativeHandle(props.handleRef, () => ({
@@ -165,7 +179,7 @@ export function ScoreViewer(props: Props) {
       const view = { top: from, height: el.clientHeight, scrollHeight: el.scrollHeight };
       const top = turnTarget(rows, view, direction, PAGE_GAP);
       pendingTurn.current = { top, until: performance.now() + TURN_SETTLE_MS };
-      headingTo.current = positionOf(top);
+      headFor(positionOf(top), top);
       userDriven.current = true;
       console.info('dewidebug score turn', { direction, from, to: top, inFlight, mode });
       el.scrollTo({ top, behavior: 'smooth' });
@@ -173,7 +187,8 @@ export function ScoreViewer(props: Props) {
     position: () => positionOf(),
     goTo({ page, y }) {
       userDriven.current = true;
-      if (scrollToPosition({ page, y }, 'smooth')) headingTo.current = { page, y };
+      headFor({ page, y }, topOf({ page, y }));
+      scrollToPosition({ page, y }, 'smooth');
     },
   }));
 

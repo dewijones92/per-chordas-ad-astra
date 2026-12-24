@@ -175,6 +175,30 @@ test('in the Two layout the same two pages stay on screen', async ({ page }) => 
   }
 });
 
+test('a page key that turns no page saves no place, and one that does saves the new page', async ({
+  page,
+}) => {
+  const places: string[] = [];
+  page.on('console', (m) => {
+    if (m.text().includes('resized before the new place was noted')) places.push(m.text());
+  });
+  await fakeFullScreen(page, 'granted');
+  await createPiece(page, 'Quiet Start');
+  await expect(page.locator('.page canvas').first()).toBeVisible();
+  const width = async () => (await boxOf(page, '.page[data-page="1"]'))?.width ?? 0;
+  const before = await width();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('\\');
+  await expect.poll(width).toBeGreaterThan(before + 20);
+  expect(places).toEqual([]);
+
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('\\');
+  await expect.poll(width).toBeCloseTo(before, 0);
+  await expect.poll(() => places.length).toBe(1);
+  await expect.poll(() => pageAtTop(page)).toBe(2);
+});
+
 test('Both and Notes keep the falling notes while they play, and a running take stays in sight', async ({
   page,
 }) => {
@@ -338,7 +362,7 @@ test('it works when full screen is refused, shows a save that failed, and a relo
   await expect(dock(page)).toBeHidden();
   await expect(page.getByTestId('distraction-free-sync')).toHaveAttribute('data-tone', 'error');
   await expect(page.getByTestId('drawings-save-error')).toBeVisible();
-  const warning = await sureBoxOf(page, '.drawing-status-stack');
+  const warning = await sureBoxOf(page, '.drawing-status-slot');
   expect(warning.y).toBeLessThan(20);
   expect(warning.width).toBeLessThan(600);
   await expect(dock(page)).toBeHidden();
