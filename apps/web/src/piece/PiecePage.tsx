@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { SyncPill } from '../sync/SyncPill.tsx';
-import { api, ApiError, IS_STATIC_MODE, useFileUrl } from '../api/client.ts';
+import { api, ApiError, IS_STATIC_MODE, removalReads, useFileUrl } from '../api/client.ts';
 import { Toolbar } from '../annotate/Toolbar.tsx';
 import { DrawingStatus, DrawingStatusSlot } from '../annotate/DrawingStatus.tsx';
 import { shortcutOf } from '../ui/shortcuts.ts';
@@ -343,7 +343,11 @@ function RemoveFileButton({
 }) {
   const [status, setStatus] = useState<RemovalStatus>(REMOVAL_IDLE);
   const ask = async (): Promise<string> =>
-    strings.piece.removeConfirm(name, await readRemovalFacts(api, current, file), KEEPS_HISTORY);
+    strings.piece.removeConfirm(
+      name,
+      await readRemovalFacts(removalReads, current.id, file),
+      KEEPS_HISTORY,
+    );
   const busy = status.kind === 'checking' || status.kind === 'removing';
   return (
     <>

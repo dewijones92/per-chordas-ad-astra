@@ -85,6 +85,10 @@ branch or duplicate client-side data layer would cause drift.
    refreshed cache. A write now costs one lookup and one download per file it reads, which is fine because writes are
    rare. Still not covered: the practice log's whole-file listing reads its cache; its appends re-read already.
 
+   **The question before a file is removed reads fresh too (24 Dec 2026).** ✕ on a file names what goes with it, and
+   Drive keeps no history, so a name missing from the question is a loss nobody was told about. `freshRemovalReads`
+   reads the piece and every file beside it from Drive, not from the cache.
+
    **The resume state too (24 Dec 2026).** `mergeResumeState` merged into the copy this device had read earlier, so a
    stale device dropped the places another one had saved since and brought a deleted piece's place back. Every change to
    `resume.json` (a merge, a forgotten piece, an imported library) now goes through one queue in `StaticStorageManager`
