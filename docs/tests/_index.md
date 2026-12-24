@@ -1388,7 +1388,8 @@ answer arrives.
   the recorder tells the session bridge whether a take would be lost (recording, finished and not kept, still reported
   after a failed keep, cleared by keep, discard and leaving the piece). With a real recorder under the provider, Next
   asks first when a take is unkept and stays on the item on no, opens the next one on yes, and never asks with no take,
-  a kept take, on the last item (nothing opens) or for End.
+  a kept take, on the last item (nothing opens) or for End. `e2e/timed-session.spec.ts` does it in a real browser with
+  a real recording (24 Dec 2026): no keeps the take and the item, yes opens the next one.
 - `apps/web/test/use-async.test.ts`, `e2e/piece-saves.spec.ts` (`docs/features/sync.md`): a reload that fails with data
   kept is a refresh failure (`error` set, `loadError` null), a first load that fails is a load failure and clears when
   a reload works; end to end, a failed `PATCH` plus a failed reload leaves the piece page, notes field and title in

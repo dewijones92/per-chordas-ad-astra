@@ -5,6 +5,7 @@ import {
   createPiece,
   onlyTheseInToday,
   openLibrary,
+  recordBriefly,
   switchSaved,
   watchVoices,
 } from './support/helpers.ts';
@@ -207,4 +208,46 @@ test('two rounds halve each item’s minutes, walk the list twice and say round 
   await expect(page.getByTestId('session-rounds')).toBeChecked();
   await page.getByTestId('session-rounds').uncheck();
   await switchSaved(page, 'sessionRounds', false);
+});
+
+test('Next asks before it drops a recording that was not kept: no keeps the take, yes moves on', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const alpha = await waltzWithBit(page, 'Take Alpha', 0.2);
+  const beta = await waltzWithBit(page, 'Take Beta', 0.3);
+
+  await onlyTheseInToday(page, [alpha, beta]);
+  await openLibrary(page);
+  await expect(page.getByTestId('today-item')).toHaveCount(2);
+  await page.getByTestId('session-start').click();
+  await expect(page).toHaveURL(toPiece(alpha));
+  await expect(page.getByTestId('session-card')).toHaveAttribute('data-phase', 'running');
+  await recordBriefly(page);
+  await expect(page.getByTestId('recording-ready')).toBeVisible();
+
+  const questions: string[] = [];
+  page.once('dialog', (dialog) => {
+    questions.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.getByTestId('session-next').click();
+  await expect.poll(() => questions).toEqual([strings.session.unkeptTakeConfirm]);
+  await expect(page).toHaveURL(toPiece(alpha));
+  await expect(page.getByTestId('recording-ready')).toBeVisible();
+  await expect(page.getByTestId('session-item')).toHaveText(
+    strings.session.item(1, 2, opening('Take Alpha')),
+  );
+
+  page.once('dialog', (dialog) => {
+    questions.push(dialog.message());
+    void dialog.accept();
+  });
+  await page.getByTestId('session-next').click();
+  await expect(page).toHaveURL(toPiece(beta));
+  expect(questions).toHaveLength(2);
+  await expect(page.getByTestId('session-item')).toHaveText(
+    strings.session.item(2, 2, opening('Take Beta')),
+  );
+  await expect(page.getByTestId('recording-ready')).toHaveCount(0);
 });
