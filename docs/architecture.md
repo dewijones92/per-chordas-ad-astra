@@ -57,7 +57,9 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 pushing → clean | push-failed`.
 - `store/data-repo.ts` (a thin wrapper over `CoreRepo` in `packages/shared`): domain operations with per-key locks, each
   taking the repo gate's write once and never nested (a second write inside the first deadlocks against a waiting
-  commit); each mutation calls `markDirty(description)`.
+  commit); each mutation calls `markDirty(description)`. A save of notes, tags, the target tempo or the setlists names the
+  version it started from (`packages/shared/src/versions.ts`) and is refused with `409` inside that lock when the stored
+  one is newer (ADR 0057).
 - `find/`: Find a score (ADR 0026). `mutopia.ts` and `commons.ts` normalise each site's answer (pure), `polite-fetch.ts` is
   the only code that fetches (origin list, spacing, size caps), `service.ts` searches, previews and imports through
   `DataRepo`, `ttl-cache.ts` remembers answers; `create.ts` wires the origins from `FIND_*` settings.
@@ -97,6 +99,7 @@ pushing → clean | push-failed`.
   Verovio's key the same as ours.
   Fretboard (ADR 0056): `fretboard.ts` (pure) finds a string and fret for every note once per piece and key, `frame-feed.ts` passes
   on the notes `falling.ts` has just lit, and `Fretboard.tsx` draws them with `fretboard-draw.ts`.
+  Hard bits (ADR 0057): `place-hard-bits.ts` (pure) checks a saved bit's place against the bar numbers it names.
   Drawing on the falling notes (ADR 0027): `falling-marks.ts` (pure) turns a mark's written pitch and bar fraction into
   screen places and back, `FallingMarks.tsx` hosts the shared `AnnotationLayer` over the canvas; saved apart from the
   stave's drawings as `annotations/<file>.falling.json`.

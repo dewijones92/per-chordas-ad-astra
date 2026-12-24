@@ -380,6 +380,10 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
 …/hard-bits/<file>/<bit>`, and a best speed has its own call, so a device that loaded the list earlier cannot
   delete a bit another device added (4 Dec 2026: ✕ and marking used to send the whole list). Commits read "Mark hard bit
   'The run'", "Remove hard bit 'The run'" and "Hard bit 'The run' up to 75%".
+  **A hard bit loops the bars it names** (24 Dec 2026, [ADR 0057](../adr/0057-a-stale-save-is-refused.md)). It stores its place in play
+  order and its bar numbers. If the bars at that place have other numbers now, the bars it names are looked for: a certain
+  place is used, and otherwise the chip becomes a `⚠️` line that names the bars and does not loop. Practise today and the
+  timed session say the same in a box over the page. A `dewidebug` line records both, and the saved file is not changed.
   **Removing a music file** (the ✕ in a piece's Files list) takes its drawings, its hard bits with everyone's best
   speeds, its ✋ fingering, its 🔁 hand moves, its key change and its source link with it (ADR 0019, ADR 0050). The
   question names each of these that this file really has, and nothing else (24 Dec 2026; the same question serves PDFs

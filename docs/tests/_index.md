@@ -445,6 +445,34 @@ Each heading is a suite; each bullet is something it covers.
 
 - edits save after a pause and are flushed with keepalive when the field goes away
 
+### Saves from an out-of-date tab (24 Dec 2026, ADR 0057), written red first
+
+- `packages/shared/test/versions.test.ts`: equal content has one version whatever its key order, different content differs,
+  and a save is stale only when the stored value is neither one it started from nor what it saves; a save with no version
+  is never stale; junk, empty and overlong version lists are refused, and setlists never store one
+- `apps/server/test/changed-elsewhere-http.test.ts`: stale notes and stale setlists get 409 with what is stored, which is
+  kept; a save from the stored version passes; quick saves, a retry whose first try landed, undo and redo pass; one stale
+  field refuses the whole patch and only that field is named; of two stale saves at the same moment one is taken; a save with no
+  version is taken
+- `apps/web/test/drive-stale-writes.test.ts`: the same refusals between two devices on Google Drive, decided on a fresh read
+  and not on the cached copy. `static-backend.test.ts`: the browser store refuses the same way, and the pill does not call it a
+  failed save. `browser-gate.test.ts`: a second tab waits until the first has checked and written
+- `apps/web/test/own-versions.test.ts`: which versions a tab names as its own, with answers out of order
+- `apps/web/test/draft-fields.test.tsx`: each field keeps what was typed, shows the other version and sends nothing until a
+  choice; Keep mine, Use the other one and Keep both; typing on, leaving the piece and coming back; a refusal that comes after the
+  piece was left; no warning when its own later save is the one stored
+- `apps/web/test/changed-elsewhere.test.ts`: the unsaved text survives a reload of the tab, and closing asks first only while
+  something is not settled
+- `apps/web/test/setlist-edits.test.ts`: another tab's new setlist is kept; a rename, delete or move of a setlist changed
+  elsewhere is held back and can be done again; quick changes in one tab raise no alarm
+
+### `apps/web/test/place-hard-bits.test.ts` (ADR 0057)
+
+- a hard bit stays where its bar numbers match, moves to the bars it names when only one written passage fits (the nearest
+  pass), and is lost when a bar is gone, when two written bars share the number (section breaks, a pickup) or when the bars
+  lack its beats; the saved bit is not changed, and each mismatch is logged. `play-along-practice.test.tsx` shows the
+  loop on the page (red first: it looped bar 2 for a bit named bar 3)
+
 ### `apps/web/test/recording-audio.test.ts`
 
 - a recording as a WAV: header for its length and rate, signed 16-bit samples clipped at full scale, an empty file still valid
@@ -814,8 +842,21 @@ answer arrives.
 
 ### `changed-elsewhere.spec.ts`
 
-Two tabs on one piece: notes typed in the tab that is out of date are refused with 409, the newer notes stay stored, and
-the refused ones stay in the box they were typed in.
+- two tabs on one piece: notes typed in the tab that is out of date are refused with 409, the newer notes stay stored, the
+  typed ones stay in the box, the warning and the pill show, the score frame keeps its box, a reload keeps it all,
+  Keep both stores both, and the first tab is then warned in turn and takes the other version
+- in distraction-free mode the warning stays in sight with the controls hidden, the score frame does not move, and a click
+  leads to the choices
+- two library tabs: a new setlist and a rename from a stale tab are both kept with no warning, a rename of the same
+  setlist is held back and listed, and 🔁 Do it again does it
+- the browser-only build in two tabs warns the same way with no server
+
+### `hard-bit-places.spec.ts`
+
+- a hard bit whose saved place now holds another bar loops the bars it names when opened from Practise today, logs it, and
+  its file is unchanged
+- one whose bars are gone does not loop: a box over the page says so from Practise today and in a timed session, the
+  score frame does not move, and the chip row names it
 
 ### `distraction-free.spec.ts`
 
