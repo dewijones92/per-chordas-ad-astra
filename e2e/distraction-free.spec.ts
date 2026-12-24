@@ -128,6 +128,18 @@ test('in the Two layout the same two pages stay on screen', async ({ page }) => 
   await page.keyboard.press('\\');
   await expect.poll(width).toBeCloseTo(before, 0);
   await expect.poll(() => pageAtTop(page)).toBe(3);
+
+  page.once('dialog', (d) => void d.accept('Coda'));
+  await page.getByTestId('add-bookmark').click();
+  const bookmark = page.getByTestId('jump-bar').getByRole('button', { name: 'Coda', exact: true });
+  await expect(bookmark).toBeVisible();
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => pageAtTop(page)).toBe(1);
+  await bookmark.click();
+  await page.keyboard.press('\\');
+  await expect.poll(width).toBeGreaterThan(before + 20);
+  await expect.poll(() => pageAtTop(page)).toBe(3);
+  await page.keyboard.press('\\');
   await page.locator('[data-view="page"]').click();
   await expect.poll(() => savedLayout(page)).toBe('page');
 });
