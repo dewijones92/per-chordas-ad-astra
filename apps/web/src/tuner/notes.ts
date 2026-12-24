@@ -46,8 +46,14 @@ export interface Tuning {
   strings: readonly number[];
 }
 
+export const STANDARD_TUNING: Tuning = {
+  id: 'standard',
+  name: strings.tuner.tunings.standard,
+  strings: [40, 45, 50, 55, 59, 64],
+};
+
 export const TUNINGS: readonly Tuning[] = [
-  { id: 'standard', name: strings.tuner.tunings.standard, strings: [40, 45, 50, 55, 59, 64] },
+  STANDARD_TUNING,
   { id: 'drop-d', name: strings.tuner.tunings['drop-d'], strings: [38, 45, 50, 55, 59, 64] },
   {
     id: 'half-down',
