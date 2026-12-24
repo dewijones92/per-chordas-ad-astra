@@ -2,7 +2,7 @@
 title: More than one person, told apart by the gate's email
 status: accepted
 date: 2026-10-30
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # 0019 · People: the gate says who you are; place, settings, log and bests are your own
@@ -48,7 +48,11 @@ settings** and **the practice log and best speeds**; drawings stay shared.
   key from `hard-bits.json` and writes the rest back as it read it. Corrected 11 Dec 2026.) That stays the intended
   behaviour, and since 11 Dec
   2026 the confirmation says so (the count of the file's hard bits, and that its fingering goes), and says "could
-  not be counted" or "could not be checked" when a read failed instead of claiming none. Every API reply carries
+  not be counted" or "could not be checked" when a read failed instead of claiming none. (Since 24 Dec 2026 one
+  question serves every kind of file. It names all that `CoreRepo.removeFile` deletes and that the file really has:
+  drawings, turned pages, hard spots, bookmarks, bars per page, saved loops, hard bits, fingering, hand moves, a key
+  change and a source link. It used to claim drawings there might not be, and to leave out loops and hand moves.)
+  Every API reply carries
   `X-Person`; the browser drops its cached resume state when the person changes, and says whose cache it pushes
   (`X-Resume-Person`), which the server refuses with 409 if it is someone else's. A request with no email while
   `OWNER_PERSON` is set logs a warning once (a missing nginx header would make everyone the owner).

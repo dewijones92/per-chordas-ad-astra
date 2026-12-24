@@ -16,7 +16,7 @@ import {
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useSearch } from 'wouter';
 import { SyncPill } from '../sync/SyncPill.tsx';
-import { api, ApiError, useFileUrl } from '../api/client.ts';
+import { api, ApiError, IS_STATIC_MODE, useFileUrl } from '../api/client.ts';
 import { Toolbar } from '../annotate/Toolbar.tsx';
 import { DrawingStatus, DrawingStatusSlot } from '../annotate/DrawingStatus.tsx';
 import { shortcutOf } from '../ui/shortcuts.ts';
@@ -73,10 +73,12 @@ import {
   type BookmarkStatus,
 } from './bookmark-status.ts';
 import { readRemovalFacts, REMOVAL_IDLE, runRemoval, type RemovalStatus } from './file-removal.ts';
-import { holdsSpotData, spotLinkOf, spotsOnScore } from './hard-spots.ts';
+import { holdsSpotData, spotLinkOf } from './hard-spots.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { TurnByBarsControl } from './TurnByBarsControl.tsx';
 import { fileIcons, names, strings, tips } from '../strings.ts';
+
+const KEEPS_HISTORY = !IS_STATIC_MODE;
 
 function Section({
   title,
@@ -340,24 +342,8 @@ function RemoveFileButton({
   onRemoved: (next: Piece) => void;
 }) {
   const [status, setStatus] = useState<RemovalStatus>(REMOVAL_IDLE);
-  const kind = kindOfFile(file);
-  const ask = async (): Promise<string> => {
-    if (kind !== 'music') {
-      return strings.piece.removeConfirm(
-        name,
-        kind !== 'tracks',
-        spotsOnScore(current.bookmarks, file),
-      );
-    }
-    const facts = await readRemovalFacts(
-      {
-        hardBits: () => api.getHardBits(current.id),
-        fingering: () => api.getFingering(current.id),
-      },
-      file,
-    );
-    return strings.piece.removeMusicConfirm(name, facts.hardBits, facts.fingering);
-  };
+  const ask = async (): Promise<string> =>
+    strings.piece.removeConfirm(name, await readRemovalFacts(api, current, file), KEEPS_HISTORY);
   const busy = status.kind === 'checking' || status.kind === 'removing';
   return (
     <>
@@ -492,7 +478,10 @@ function JumpTargets({
             className="btn small ghost"
             aria-label={tips.piece.deleteBookmark(b.name)}
             onClick={() => {
-              if (holdsSpotData(b) && !window.confirm(strings.piece.deleteSpotConfirm(b.name))) {
+              if (
+                holdsSpotData(b) &&
+                !window.confirm(strings.piece.deleteSpotConfirm(b.name, KEEPS_HISTORY))
+              ) {
                 console.info('dewidebug bookmark delete cancelled: it is a hard spot', {
                   piece: piece.id,
                   bookmark: b.id,
@@ -1150,7 +1139,8 @@ export function PiecePage({ id }: { id: string }) {
               type="button"
               className="btn small coral"
               onClick={() => {
-                if (!window.confirm(strings.piece.deleteConfirm(current.title))) return;
+                if (!window.confirm(strings.piece.deleteConfirm(current.title, KEEPS_HISTORY)))
+                  return;
                 void api.deletePiece(current.id).then(() => {
                   navigate('/');
                   forgetPieceOnceLeft(current.id);

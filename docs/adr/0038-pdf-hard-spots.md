@@ -2,7 +2,7 @@
 title: PDF hard spots, a bookmark with a target tempo that feeds Practise today
 status: accepted
 date: 2026-12-09
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 0038 · PDF hard spots: a bookmark with a target tempo, in Practise today
@@ -71,7 +71,11 @@ last tried 3 days ago`, or `no best tempo yet, aiming for 100 bpm`. It links to
 8. **Bookmarks are added and removed one at a time (11 Dec 2026).** A bookmark used to be saved as the whole list
    (`PATCH /api/pieces/:id` with `bookmarks`), the same flaw ADR 0019 records for hard bits: a stale device dropped a
    bookmark another device had added, or brought back one that had been deleted. The whole list is no longer a piece
-   patch (`PiecePatch` has no `bookmarks`; sending one is a 400) and nothing in the app needs it. The routes, in both
+   patch (`PiecePatch` has no `bookmarks`; sending one is a 400) and nothing in the app needs it. A browser tab still
+   open from before that change does send the list. It is refused whole and nothing stored is touched; that tab shows
+   the red "not saved" pill and reloads the piece as it is stored, and a reload of the page brings the new app (checked
+   24 Dec 2026). Merging the old list was the other choice, but a list cannot say whether a missing bookmark was
+   deleted or never seen. The routes, in both
    back ends through the one `CoreRepo`: `POST /api/pieces/:id/bookmarks` (body `BookmarkMark`) adds one, and a body
    whose id exists **updates that bookmark's name, score, page and position** and keeps its tempo fields, so adding an
    id twice never duplicates it; `DELETE /api/pieces/:id/bookmarks/:bookmark` removes one by id, and removing one that

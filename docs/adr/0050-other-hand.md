@@ -2,7 +2,7 @@
 title: Other hand: a picked note, or its chord, moved to the other hand and kept per piece
 status: accepted
 date: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 0050 · Other hand
@@ -79,8 +79,8 @@ value`, one `CoreRepo` write that reads fresh under the piece lock and changes o
 - A guitar piece opened for piano can be corrected a note or a chord at a time where the heuristic chose a hand a pianist
   would not; the rest of the split adjusts around each correction rather than being flipped afterwards.
 - Fingering saves were not changed in shape; they now share the code that decides what a save writes.
-- Removing a music file drops its hand moves with its fingering. The removal confirmation does not name them yet
-  (`docs/todos/_index.md`).
+- Removing a music file drops its hand moves with its fingering. The removal question names them
+  when the file has some (24 Dec 2026; it first did not).
 - If the music file is replaced by another edition, keys that match no note are simply unused, as for fingering.
 - A hands load that fails leaves the buttons disabled with the tooltip, and the split is the app's own; it is logged as
   for fingering, not shown on screen.

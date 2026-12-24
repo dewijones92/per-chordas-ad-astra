@@ -1,10 +1,18 @@
-import { Fingering, HardBits } from '@pcaa/shared';
+import {
+  Annotations,
+  Fingering,
+  HandMoves,
+  HardBits,
+  Loops,
+  Piece,
+  type FileKind,
+} from '@pcaa/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  hardBitsOnMusic,
-  hasFingeringOn,
   readRemovalFacts,
   runRemoval,
+  type RemovalFacts,
+  type RemovalReads,
   type RemovalStatus,
   type RemovalSteps,
 } from '../src/piece/file-removal.ts';
@@ -20,96 +28,148 @@ const bit = (id: string) => ({
   bestSpeed: 0,
 });
 
+const loop = (id: string) => ({ id, name: id, startSec: 0, endSec: 1, rate: 1 });
+
+const stamp = (id: string) => ({
+  id,
+  kind: 'stamp',
+  colour: '#c0392b',
+  glyph: 'T',
+  x: 1,
+  y: 1,
+  size: 20,
+});
+
+const marks = (pages: Record<string, unknown[]>, turns: Record<string, number> = {}) =>
+  Annotations.parse({ version: 1, pages, turns });
+
 const failing = () => Promise.reject(new Error('502'));
 
-const hardBits = HardBits.parse({
-  files: {
-    'waltz.mscz': [bit('a'), bit('b')],
-    'other.mscz': [bit('c')],
-    'empty.mscz': [],
+const source = { name: 'MuseScore', url: 'https://example.com/score' };
+
+const piece = Piece.parse({
+  id: 'waltz',
+  title: 'Waltz',
+  scores: [
+    { file: 'full.pdf', name: 'Full', source },
+    { file: 'bare.pdf', name: 'Bare' },
+  ],
+  tracks: [
+    { file: 'full.wav', name: 'Full' },
+    { file: 'bare.wav', name: 'Bare' },
+  ],
+  music: [
+    { file: 'full.mscz', name: 'Full', transpose: -3, source },
+    { file: 'bare.mscz', name: 'Bare' },
+  ],
+  bookmarks: [
+    { id: 'm1', name: 'Run', score: 'full.pdf', page: 1, y: 0, targetBpm: 100 },
+    { id: 'm2', name: 'Coda', score: 'full.pdf', page: 2, y: 0 },
+    { id: 'm3', name: 'Trio', score: 'full.pdf', page: 3, y: 0 },
+  ],
+  pageBars: { 'full.pdf': { '1': 20 } },
+  createdAt: '2026-10-07T12:00:00.000Z',
+  updatedAt: '2026-10-07T12:00:00.000Z',
+});
+
+const reads: RemovalReads = {
+  getAnnotations: (_id, file, layer = 'notation') => {
+    if (file === 'full.pdf')
+      return Promise.resolve(marks({ '1': [stamp('a')], '2': [] }, { '1': 90, '2': 0 }));
+    if (file === 'full.mscz' && layer === 'falling')
+      return Promise.resolve(marks({ '1': [stamp('b')] }));
+    return Promise.resolve(marks({ '1': [] }, { '1': 0 }));
   },
+  getLoops: () => Promise.resolve(Loops.parse({ tracks: { 'full.wav': [loop('a'), loop('b')] } })),
+  getHardBits: () =>
+    Promise.resolve(
+      HardBits.parse({ files: { 'full.mscz': [bit('a'), bit('b')], 'bare.mscz': [] } }),
+    ),
+  getFingering: () =>
+    Promise.resolve(
+      Fingering.parse({ files: { 'full.mscz': { s0m1t0p60: '1' }, 'bare.mscz': {} } }),
+    ),
+  getHands: () =>
+    Promise.resolve(HandMoves.parse({ files: { 'full.mscz': { s0m1t0p60: 'left' } } })),
+};
+
+const asked = async (file: string, using: RemovalReads = reads): Promise<string> => {
+  vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const facts = await readRemovalFacts(using, piece, file);
+  vi.restoreAllMocks();
+  return strings.piece.removeConfirm(file, facts, true);
+};
+
+describe('the question before a file is removed', () => {
+  it('names everything saved on a music file, its hand moves and the drawings on its falling notes too', async () => {
+    expect(await asked('full.mscz')).toBe(
+      '🗑️ Remove “full.mscz” and its drawings, its 2 hard bits (with everyone’s best speeds), its fingering, its hand moves, its key change and its source link? It stays in the GitHub history.',
+    );
+  });
+
+  it('names everything saved on a PDF, its plain bookmarks, turned pages and bars per page too', async () => {
+    expect(await asked('full.pdf')).toBe(
+      '🗑️ Remove “full.pdf” and its drawings, its turned pages, its 1 hard spot (with its target tempo and everyone’s best), its 2 bookmarks, its bars per page and its source link? It stays in the GitHub history.',
+    );
+  });
+
+  it('names the saved loops of an audio track', async () => {
+    expect(await asked('full.wav')).toBe(
+      '🗑️ Remove “full.wav” and its 2 saved loops? It stays in the GitHub history.',
+    );
+  });
+
+  it.each<[FileKind, string]>([
+    ['scores', 'bare.pdf'],
+    ['tracks', 'bare.wav'],
+    ['music', 'bare.mscz'],
+  ])('names nothing when nothing is saved on the file (%s)', async (_kind, file) => {
+    expect(await asked(file)).toBe(`🗑️ Remove “${file}”? It stays in the GitHub history.`);
+  });
+
+  it('says what it could not check, still names the rest, and never claims there is none', async () => {
+    const down: RemovalReads = { ...reads, getHardBits: failing, getHands: failing };
+    const question = await asked('full.mscz', down);
+    expect(question).toContain('its drawings, its fingering');
+    expect(question).toContain(
+      'any hard bits and hand moves it has (this could not be checked just now)',
+    );
+    expect(await asked('bare.mscz', down)).toContain('any hard bits and hand moves it has');
+  });
+
+  it('does not count on the drawings when only one of the two layers could be read', async () => {
+    const fallingDown: RemovalReads = {
+      ...reads,
+      getAnnotations: (id, file, layer) =>
+        layer === 'falling' ? failing() : reads.getAnnotations(id, file, layer),
+    };
+    expect(await asked('bare.mscz', fallingDown)).toContain('any drawings it has');
+  });
+
+  it.each<[RemovalFacts, string]>([
+    [{ hardBits: 1 }, 'its 1 hard bit (with everyone’s best speed)'],
+    [{ loops: 1 }, 'its 1 saved loop'],
+    [{ bookmarks: 1 }, 'its 1 bookmark'],
+    [{ hardSpots: 3 }, 'its 3 hard spots (with their target tempos and everyone’s bests)'],
+  ])('counts one and many in plain English (%o)', (facts, words) => {
+    expect(strings.piece.removeConfirm('Waltz', facts, true)).toBe(
+      `🗑️ Remove “Waltz” and ${words}? It stays in the GitHub history.`,
+    );
+  });
 });
 
-const fingering = Fingering.parse({
-  files: { 'waltz.mscz': { s0m1t0p60: '1' }, 'other.mscz': {} },
-});
-
-describe('what removing a music file takes with it', () => {
-  it('counts the hard bits on that file only', () => {
-    expect(hardBitsOnMusic(hardBits, 'waltz.mscz')).toBe(2);
-    expect(hardBitsOnMusic(hardBits, 'other.mscz')).toBe(1);
-    expect(hardBitsOnMusic(hardBits, 'empty.mscz')).toBe(0);
-    expect(hardBitsOnMusic(hardBits, 'missing.mscz')).toBe(0);
-  });
-
-  it('says a file has fingering only when it holds a finger', () => {
-    expect(hasFingeringOn(fingering, 'waltz.mscz')).toBe(true);
-    expect(hasFingeringOn(fingering, 'other.mscz')).toBe(false);
-    expect(hasFingeringOn(fingering, 'missing.mscz')).toBe(false);
-  });
-
-  it('reads both and gives the count and whether there is fingering', async () => {
-    const facts = await readRemovalFacts(
-      { hardBits: () => Promise.resolve(hardBits), fingering: () => Promise.resolve(fingering) },
-      'waltz.mscz',
-    );
-    expect(facts).toEqual({ hardBits: 2, fingering: true });
-  });
-
-  it('keeps what it could read and marks only the failed read as unknown', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    const hardBitsDown = await readRemovalFacts(
-      { hardBits: failing, fingering: () => Promise.resolve(fingering) },
-      'waltz.mscz',
-    );
-    expect(hardBitsDown).toEqual({ hardBits: null, fingering: true });
-    const fingeringDown = await readRemovalFacts(
-      { hardBits: () => Promise.resolve(hardBits), fingering: failing },
-      'waltz.mscz',
-    );
-    expect(fingeringDown).toEqual({ hardBits: 2, fingering: null });
-    vi.restoreAllMocks();
-  });
-});
-
-describe('the confirmation for removing a music file', () => {
-  const confirm = strings.piece.removeMusicConfirm;
-
-  it('names only the drawings when there are no hard bits and no fingering', () => {
-    expect(confirm('Waltz.mscz', 0, false)).toBe(
-      '🗑️ Remove “Waltz.mscz” and its drawings? It stays in the GitHub history.',
-    );
-  });
-
-  it('counts the hard bits, one or many, with everyone’s best speeds', () => {
-    expect(confirm('Waltz.mscz', 1, false)).toMatch(
-      /its 1 hard bit \(with everyone’s best speed\)/,
-    );
-    expect(confirm('Waltz.mscz', 3, false)).toMatch(
-      /its 3 hard bits \(with everyone’s best speeds\)/,
-    );
-  });
-
-  it('says the fingering goes too, and lists everything in plain English', () => {
-    expect(confirm('Waltz.mscz', 0, true)).toBe(
-      '🗑️ Remove “Waltz.mscz” and its drawings and its fingering? It stays in the GitHub history.',
-    );
-    expect(confirm('Waltz.mscz', 2, true)).toBe(
-      '🗑️ Remove “Waltz.mscz” and its drawings, its 2 hard bits (with everyone’s best speeds) and its fingering? It stays in the GitHub history.',
-    );
-  });
-
-  it('says so when it could not count, and never claims none', () => {
-    const unknownBits = confirm('Waltz.mscz', null, false);
-    expect(unknownBits).toMatch(/any hard bits it has/);
-    expect(unknownBits).toMatch(/could not be counted/);
-    expect(unknownBits).not.toMatch(/\b0 hard/);
-    const unknownFingering = confirm('Waltz.mscz', 0, null);
-    expect(unknownFingering).toMatch(/any fingering it has/);
-    expect(unknownFingering).toMatch(/could not be checked/);
-    expect(confirm('Waltz.mscz', null, null)).toMatch(
-      /any hard bits it has .*could not be counted.* and any fingering it has .*could not be checked/,
-    );
+describe('where no history is kept', () => {
+  it('no question promises one, and each says it cannot be undone', () => {
+    const questions = [
+      strings.piece.removeConfirm('Waltz.pdf', { drawings: 1 }, false),
+      strings.piece.deleteSpotConfirm('Bars 17-32', false),
+      strings.piece.deleteConfirm('Waltz', false),
+    ];
+    for (const question of questions) {
+      expect(question).toContain('cannot be undone');
+      expect(question).not.toContain('GitHub');
+    }
   });
 });
 

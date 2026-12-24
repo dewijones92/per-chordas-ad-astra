@@ -6,6 +6,7 @@ import {
   type RampMode,
   type SourceRating,
 } from '@pcaa/shared';
+import type { Removable, RemovalFacts } from './piece/file-removal.ts';
 
 const soundNames = { click: '🔊 Click', drums: '🥁 Drums' } as const;
 const gapClickName = '🤫 Gap click';
@@ -15,6 +16,58 @@ export const fileIcons = {
   tracks: '🎧',
   music: '🎹',
 } as const satisfies Record<FileKind, string>;
+
+const goesWithFile: Readonly<Record<Removable, { its: (n: number) => string; any: string }>> = {
+  drawings: { its: () => 'its drawings', any: 'drawings' },
+  turnedPages: { its: () => 'its turned pages', any: 'turned pages' },
+  hardSpots: {
+    its: (n) =>
+      n === 1
+        ? 'its 1 hard spot (with its target tempo and everyone’s best)'
+        : `its ${String(n)} hard spots (with their target tempos and everyone’s bests)`,
+    any: 'hard spots',
+  },
+  bookmarks: {
+    its: (n) => (n === 1 ? 'its 1 bookmark' : `its ${String(n)} bookmarks`),
+    any: 'bookmarks',
+  },
+  pageBars: { its: () => 'its bars per page', any: 'bars per page' },
+  loops: {
+    its: (n) => (n === 1 ? 'its 1 saved loop' : `its ${String(n)} saved loops`),
+    any: 'saved loops',
+  },
+  hardBits: {
+    its: (n) =>
+      n === 1
+        ? 'its 1 hard bit (with everyone’s best speed)'
+        : `its ${String(n)} hard bits (with everyone’s best speeds)`,
+    any: 'hard bits',
+  },
+  fingering: { its: () => 'its fingering', any: 'fingering' },
+  hands: { its: () => 'its hand moves', any: 'hand moves' },
+  transpose: { its: () => 'its key change', any: 'key change' },
+  source: { its: () => 'its source link', any: 'source link' },
+};
+
+const inEnglish = (items: readonly string[]): string =>
+  items.length < 2
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} and ${items.slice(-1).join('')}`;
+
+function whatGoes(facts: RemovalFacts): string {
+  const all = Object.keys(goesWithFile) as Removable[];
+  const unsure = all.filter((what) => facts[what] === null).map((what) => goesWithFile[what].any);
+  const goes = all.flatMap((what) => {
+    const held = facts[what] ?? 0;
+    return held > 0 ? [goesWithFile[what].its(held)] : [];
+  });
+  if (unsure.length > 0)
+    goes.push(`any ${inEnglish(unsure)} it has (this could not be checked just now)`);
+  return goes.length === 0 ? '' : ` and ${inEnglish(goes)}`;
+}
+
+const afterwards = (inHistory: boolean): string =>
+  inHistory ? 'It stays in the GitHub history.' : 'This cannot be undone.';
 
 export const strings = {
   common: {
@@ -289,27 +342,16 @@ export const strings = {
     setlistRemoved: (name: string) => `✅ Removed from “${name}”`,
     setlistRemoveFailed: (name: string, why: string) =>
       `❌ Could not remove from “${name}”: ${why}`,
-    removeConfirm: (name: string, withDrawings: boolean, hardSpots = 0) =>
-      `🗑️ Remove “${name}”${withDrawings ? ' and its drawings' : ''}${hardSpots > 0 ? ` and its ${String(hardSpots)} hard ${hardSpots === 1 ? 'spot, with its target tempo and everyone’s best' : 'spots, with their target tempos and everyone’s bests'}` : ''}? It stays in the GitHub history.`,
-    removeMusicConfirm: (name: string, hardBits: number | null, fingering: boolean | null) => {
-      const goes = ['its drawings'];
-      if (hardBits === null) goes.push('any hard bits it has (they could not be counted just now)');
-      else if (hardBits > 0)
-        goes.push(
-          `its ${String(hardBits)} hard ${hardBits === 1 ? 'bit (with everyone’s best speed)' : 'bits (with everyone’s best speeds)'}`,
-        );
-      if (fingering === null) goes.push('any fingering it has (it could not be checked just now)');
-      else if (fingering) goes.push('its fingering');
-      const last = goes.at(-1) ?? '';
-      const list = goes.length > 1 ? `${goes.slice(0, -1).join(', ')} and ${last}` : last;
-      return `🗑️ Remove “${name}” and ${list}? It stays in the GitHub history.`;
-    },
+    removeConfirm: (name: string, facts: RemovalFacts, inHistory: boolean) =>
+      `🗑️ Remove “${name}”${whatGoes(facts)}? ${afterwards(inHistory)}`,
     removeChecking: '⏳',
     removeFileFailed: (name: string, why: string) => `❌ Could not remove “${name}”: ${why}`,
-    deleteSpotConfirm: (name: string) =>
-      `🗑️ Delete the hard spot “${name}”? This removes its target tempo and everyone’s best tempos on it. It stays in the GitHub history.`,
-    deleteConfirm: (title: string) =>
-      `🗑️ Delete “${title}”? It stays in the GitHub history, but leaves your library.`,
+    deleteSpotConfirm: (name: string, inHistory: boolean) =>
+      `🗑️ Delete the hard spot “${name}”? This removes its target tempo and everyone’s best tempos on it. ${afterwards(inHistory)}`,
+    deleteConfirm: (title: string, inHistory: boolean) =>
+      inHistory
+        ? `🗑️ Delete “${title}”? It stays in the GitHub history, but leaves your library.`
+        : `🗑️ Delete “${title}”, with everything saved on it? This cannot be undone.`,
     deletePiece: '🗑️ Delete piece',
   },
   playAlong: {

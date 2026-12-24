@@ -8,7 +8,6 @@ import {
   spotLinkOf,
   spotsOnScore,
 } from '../src/piece/hard-spots.ts';
-import { strings } from '../src/strings.ts';
 
 const piece = Piece.parse({
   id: 'etude',
@@ -87,12 +86,5 @@ describe('what deleting a bookmark or a score takes with it', () => {
     expect(spotsOnScore(piece.bookmarks, 'etude.pdf')).toBe(1);
     expect(spotsOnScore(piece.bookmarks, 'other.pdf')).toBe(0);
     expect(spotsOnScore(piece.bookmarks, 'missing.pdf')).toBe(0);
-  });
-
-  it('says in the remove confirmation that hard spots go too, and only when there are some', () => {
-    expect(strings.piece.removeConfirm('Etude.pdf', true, 0)).not.toMatch(/hard spot/);
-    expect(strings.piece.removeConfirm('Etude.pdf', true)).not.toMatch(/hard spot/);
-    expect(strings.piece.removeConfirm('Etude.pdf', true, 1)).toMatch(/1 hard spot, .*best/);
-    expect(strings.piece.removeConfirm('Etude.pdf', true, 3)).toMatch(/3 hard spots, .*bests/);
   });
 });
