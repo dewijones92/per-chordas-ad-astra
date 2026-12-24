@@ -32,6 +32,7 @@ export interface ScorePart {
   staves: number[];
   instrument?: string;
   tab?: boolean;
+  tuning?: number[];
 }
 
 export type FingerKind = 'piano' | 'guitarLeft' | 'guitarRight' | 'string';
@@ -39,6 +40,11 @@ export type FingerKind = 'piano' | 'guitarLeft' | 'guitarRight' | 'string';
 export interface Finger {
   text: string;
   kind: FingerKind;
+}
+
+export interface Fretted {
+  string: number;
+  fret: number;
 }
 
 export interface Jump {
@@ -76,6 +82,7 @@ export interface ScoreNote {
   tieForward: boolean;
   grace: boolean;
   finger?: Finger;
+  fretted?: Fretted;
   velocity?: number;
 }
 

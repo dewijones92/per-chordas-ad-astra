@@ -25,6 +25,7 @@ import {
   type TempoMark,
   type Volta,
   type Finger,
+  type Fretted,
 } from './model.ts';
 import { isMuseScore1, upgradeMuseScore1, type Legacy114 } from './mscx-114.ts';
 import {
@@ -109,6 +110,20 @@ function readFinger(note: Element, guitarPart: boolean): Finger | undefined {
   const style = childText(mark, 'style') || childText(mark, 'subtype');
   const kind = fingerKind(text, style, guitarPart);
   return kind ? { text, kind } : undefined;
+}
+
+function readFretted(note: Element): { fretted?: Fretted } {
+  const string = childNumber(note, 'string');
+  const fret = childNumber(note, 'fret');
+  return string === null || fret === null ? {} : { fretted: { string: string + 1, fret } };
+}
+
+function readTuning(instrument: Element | null): number[] {
+  const data = instrument ? child(instrument, 'StringData') : null;
+  if (!data) return [];
+  return childrenNamed(data, 'string')
+    .map((s) => Number(text(s) || NaN))
+    .filter((pitch) => Number.isInteger(pitch));
 }
 
 function notePlays(note: Element): boolean {
@@ -226,7 +241,14 @@ function readStaffDefs(score: Element): { parts: ScorePart[]; defs: StaffDef[]; 
     const tab = childrenNamed(part, 'Staff').some(
       (st) => child(st, 'StaffType')?.getAttribute('group') === 'tablature',
     );
-    parts.push({ name, staves: [], instrument: instrumentId, tab });
+    const tuning = tab || isGuitarName(`${instrumentId} ${name}`) ? readTuning(instrument) : [];
+    parts.push({
+      name,
+      staves: [],
+      instrument: instrumentId,
+      tab,
+      ...(tuning.length > 0 ? { tuning } : {}),
+    });
     const instrumentClefs = instrument ? childrenNamed(instrument, 'clef') : [];
     childrenNamed(part, 'Staff').forEach((staff, position) => {
       const id = staff.hasAttribute('id') ? Number(staff.getAttribute('id')) : defs.length + 1;
@@ -518,6 +540,7 @@ export function parseMscx(doc: Document): ScoreModel {
               tieForward: noteTiesForward(note),
               grace,
               ...fingerOf(note, w.staff),
+              ...readFretted(note),
             });
           }
         };

@@ -14,6 +14,7 @@ import {
   type ScoreModel,
   type ScoreNote,
   type Finger,
+  type Fretted,
   type ScorePart,
   type ScoreStaff,
   type TempoMark,
@@ -60,6 +61,31 @@ function fingerOf(note: Element, guitarPart: boolean): { finger?: Finger } {
   return {};
 }
 
+function frettedOf(note: Element): { fretted?: Fretted } {
+  for (const t of childrenNamed(note, 'notations').flatMap((n) => childrenNamed(n, 'technical'))) {
+    const string = childNumber(t, 'string');
+    const fret = childNumber(t, 'fret');
+    if (string !== null && fret !== null) return { fretted: { string, fret } };
+  }
+  return {};
+}
+
+function tuningOf(attributes: Element): number[] {
+  for (const details of childrenNamed(attributes, 'staff-details')) {
+    const strings = childrenNamed(details, 'staff-tuning')
+      .map((t) => ({
+        line: Number(t.getAttribute('line')),
+        pitch:
+          12 * ((childNumber(t, 'tuning-octave') ?? 0) + 1) +
+          (STEP_SEMITONES[childText(t, 'tuning-step').toUpperCase()] ?? 0) +
+          (childNumber(t, 'tuning-alter') ?? 0),
+      }))
+      .sort((a, b) => a.line - b.line);
+    if (strings.length > 0) return strings.map((s) => s.pitch);
+  }
+  return [];
+}
+
 interface PendingNote {
   source: Element;
   staff: number;
@@ -70,6 +96,7 @@ interface PendingNote {
   tieForward: boolean;
   grace: boolean;
   finger?: Finger;
+  fretted?: Fretted;
 }
 
 interface Pending<T> {
@@ -247,6 +274,10 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
                 },
               });
             }
+            if (!part.tuning) {
+              const tuning = tuningOf(el);
+              if (tuning.length > 0) part.tuning = tuning;
+            }
             const tr = child(el, 'transpose');
             if (tr) {
               transpose =
@@ -280,6 +311,7 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
                 tieForward,
                 grace,
                 ...fingerOf(el, guitarPart),
+                ...frettedOf(el),
               };
               if (grace) pendingGrace.push(note);
               else {
@@ -438,6 +470,7 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
     tieForward: n.tieForward,
     grace: n.grace,
     ...(n.finger ? { finger: n.finger } : {}),
+    ...(n.fretted ? { fretted: n.fretted } : {}),
   }));
   if (sources) {
     for (const [i, pending] of pendingNotes.entries()) {
