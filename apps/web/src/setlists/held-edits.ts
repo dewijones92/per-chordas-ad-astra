@@ -1,28 +1,19 @@
-import type { SetlistEdit } from './edits.ts';
+import { createKeptList } from '../sync/kept-list.ts';
+import { SetlistEdit } from './edits.ts';
 
-type Listener = () => void;
+export const HELD_EDITS_KEY = 'pcaa.held-setlist-edits.v1';
 
-function createHeldEdits() {
-  let held: readonly SetlistEdit[] = [];
-  const listeners = new Set<Listener>();
-  const change = (next: readonly SetlistEdit[]) => {
-    held = next;
-    listeners.forEach((l) => {
-      l();
-    });
-  };
+export function createHeldEdits() {
+  const held = createKeptList(HELD_EDITS_KEY, SetlistEdit);
   return {
-    subscribe: (listener: Listener): (() => void) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    getSnapshot: (): readonly SetlistEdit[] => held,
+    subscribe: held.subscribe,
+    getSnapshot: held.getSnapshot,
     add: (edit: SetlistEdit): void => {
-      change([...held, edit]);
+      held.change([...held.getSnapshot(), edit]);
     },
     takeAll: (): readonly SetlistEdit[] => {
-      const taken = held;
-      change([]);
+      const taken = held.getSnapshot();
+      held.change([]);
       return taken;
     },
   };

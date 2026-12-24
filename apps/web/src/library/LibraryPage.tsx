@@ -23,12 +23,10 @@ import {
   savedLibrarySort,
 } from '../resume/resume.ts';
 import {
-  addSetlist,
-  deleteSetlist,
-  movePiece,
-  renameSetlist,
+  applySetlistEdit,
   SaveOrder,
   saveSetlistEdit,
+  setlistEditText,
   type SetlistEdit,
 } from '../setlists/edits.ts';
 import { heldEdits } from '../setlists/held-edits.ts';
@@ -395,7 +393,13 @@ function ContinueRow({ items, now }: { items: { piece: Piece; at: number }[]; no
   );
 }
 
-function HeldEdits({ onDoAgain }: { onDoAgain: (edits: readonly SetlistEdit[]) => void }) {
+function HeldEdits({
+  ready,
+  onDoAgain,
+}: {
+  ready: boolean;
+  onDoAgain: (edits: readonly SetlistEdit[]) => void;
+}) {
   const held = useSyncExternalStore(heldEdits.subscribe, heldEdits.getSnapshot);
   if (held.length === 0) return null;
   return (
@@ -403,7 +407,7 @@ function HeldEdits({ onDoAgain }: { onDoAgain: (edits: readonly SetlistEdit[]) =
       <p>{strings.setlistEdits.held}</p>
       <ul>
         {held.map((edit, i) => (
-          <li key={`${String(i)} ${edit.what}`}>{edit.what}</li>
+          <li key={`${String(i)} ${edit.kind}`}>{setlistEditText(edit)}</li>
         ))}
       </ul>
       <div className="row">
@@ -412,6 +416,7 @@ function HeldEdits({ onDoAgain }: { onDoAgain: (edits: readonly SetlistEdit[]) =
           className="btn small sun"
           title={tips.setlistEdits.doAgain}
           data-testid="setlists-held-again"
+          disabled={!ready}
           onClick={() => {
             onDoAgain(heldEdits.takeAll());
           }}
@@ -475,17 +480,19 @@ export function LibraryPage() {
   const lists = setlists.data?.setlists ?? [];
   const active = lists.find((s) => s.id === setlistId) ?? null;
   const membershipText = membershipStatusText(membership.status);
-  const saveEdits = (edits: readonly SetlistEdit[]) => {
+  const saveEdits = (edits: readonly SetlistEdit[], wereHeld = false) => {
     let shown: Setlists = { setlists: lists };
     for (const edit of edits) {
       const seen = shown;
-      shown = edit.apply(seen);
-      order.run(() => saveSetlistEdit(api, edit, seen)).then(
+      shown = applySetlistEdit(edit, seen);
+      const saving = order.run(() => saveSetlistEdit(api, edit, seen));
+      saving.then(
         (outcome) => {
           if (outcome.kind === 'held') heldEdits.add(edit);
           if (order.isIdle()) setlists.setData(() => outcome.lists);
         },
         () => {
+          if (wereHeld) heldEdits.add(edit);
           setlists.reload();
         },
       );
@@ -584,13 +591,18 @@ export function LibraryPage() {
             const name = window.prompt(strings.library.setlistNamePrompt, 'Warm-ups');
             if (!name?.trim()) return;
             const id = newId();
-            saveEdits([addSetlist({ id, name: name.trim(), pieceIds: [] })]);
+            saveEdits([{ kind: 'add', list: { id, name: name.trim(), pieceIds: [] } }]);
             selectSetlist(id);
           }}
         >
           {strings.library.newSetlist}
         </button>
-        <HeldEdits onDoAgain={saveEdits} />
+        <HeldEdits
+          ready={setlists.data !== undefined}
+          onDoAgain={(edits) => {
+            saveEdits(edits, true);
+          }}
+        />
         {membershipText !== null && (
           <p
             role="status"
@@ -607,7 +619,7 @@ export function LibraryPage() {
               className="btn small ghost"
               onClick={() => {
                 const name = window.prompt(strings.library.renamePrompt, active.name);
-                if (name?.trim()) saveEdits([renameSetlist(active, name.trim())]);
+                if (name?.trim()) saveEdits([{ kind: 'rename', list: active, name: name.trim() }]);
               }}
             >
               {strings.library.rename}
@@ -617,7 +629,7 @@ export function LibraryPage() {
               className="btn small ghost"
               onClick={() => {
                 if (!window.confirm(strings.library.deleteConfirm(active.name))) return;
-                saveEdits([deleteSetlist(active)]);
+                saveEdits([{ kind: 'delete', list: active }]);
                 selectSetlist(null);
               }}
             >
@@ -753,7 +765,8 @@ export function LibraryPage() {
               onMove={
                 active && choice.sort === 'setlist' && !choice.reversed && !searching
                   ? (delta) => {
-                      saveEdits([movePiece(active, piece, delta)]);
+                      const { id, title } = piece;
+                      saveEdits([{ kind: 'move', list: active, piece: { id, title }, delta }]);
                     }
                   : null
               }
