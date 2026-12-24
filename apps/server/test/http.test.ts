@@ -918,6 +918,31 @@ describe('HTTP API with two people', () => {
       }
     });
 
+    it('does not come back when another device pushes its old copy, even into a new piece with the same name', async () => {
+      const gone = await newPiece('Gone');
+      const beforeDelete = Date.now() - 60_000;
+      await remember(DEWI, gone, beforeDelete);
+      await remember(WIFE, gone, beforeDelete);
+      await app.request(`/api/pieces/${gone}`, as(DEWI, { method: 'DELETE' }));
+
+      await remember(DEWI, gone, beforeDelete);
+      expect(await newPiece('Gone')).toBe(gone);
+      await remember(WIFE, gone, beforeDelete);
+
+      for (const email of [DEWI, WIFE]) {
+        const state = await resumeOf(email);
+        expect(state.opened, email).toEqual({});
+        expect(state.scores, email).toEqual({});
+        expect(state.bitsTried, email).toEqual({});
+        expect(state.todayDone, email).toEqual({});
+        expect(state.lastPath, email).toBeNull();
+      }
+
+      await remember(DEWI, gone, Date.now() + 1000);
+      expect(Object.keys((await resumeOf(DEWI)).scores)).toEqual([`${gone}/a.pdf`]);
+      expect((await resumeOf(WIFE)).scores).toEqual({});
+    });
+
     it('is forgotten on request by a device that finds the piece gone, but never for a piece that exists', async () => {
       const live = await newPiece('Live');
       await remember(DEWI, live, 5);

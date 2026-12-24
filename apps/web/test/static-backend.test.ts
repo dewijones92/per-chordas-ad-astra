@@ -116,6 +116,20 @@ describe('static backend', () => {
     expect(resume.lastPath).toBeNull();
   });
 
+  it('does not take a deleted piece’s place back from a browser tab that still holds it', async () => {
+    const api = createStaticApi();
+    const gone = await api.createPiece({ title: 'Gone' });
+    const old = { ...emptyResume(), opened: { [gone.id]: { at: Date.now() - 60_000 } } };
+    await staticStorage.mergeResumeState(old);
+    await api.deletePiece(gone.id);
+
+    expect((await api.createPiece({ title: 'Gone' })).id).toBe(gone.id);
+    expect((await staticStorage.mergeResumeState(old)).opened).toEqual({});
+
+    const later = { ...emptyResume(), opened: { [gone.id]: { at: Date.now() + 1000 } } };
+    expect(Object.keys((await staticStorage.mergeResumeState(later)).opened)).toEqual([gone.id]);
+  });
+
   it('forgets a dead piece on request, and refuses to for one that still exists', async () => {
     const api = createStaticApi();
     const live = await api.createPiece({ title: 'Live' });

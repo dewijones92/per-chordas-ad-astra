@@ -9,6 +9,47 @@ import {
   todayKeyIsPiece,
 } from '../src/resume.ts';
 
+const RIBBON = '4.0-6.0x3';
+const MOVED = '5.0-7.0x3';
+const span = (passes: number, last: number) => ({
+  range: { from: 4, to: 6, bars: 3 },
+  passes,
+  top: 0.7,
+  last,
+  day: '2026-12-03',
+  dayPasses: passes,
+});
+const prefs = { speed: 1, loop: null, hidden: [], muted: [], full: false, position: 0 };
+
+const everything = (at: number, piece = 'a'): ResumeState =>
+  ResumeState.parse({
+    lastPath: { path: `/piece/${piece}`, at },
+    scores: { [`${piece}/a.pdf`]: { page: 2, y: 10, at } },
+    pieceScore: { [piece]: { file: 'a.pdf', at } },
+    loopers: {
+      [piece]: { track: 't.wav', positionSec: 3, rate: 1, loop: null, looping: true, at },
+    },
+    timers: { [piece]: { accumulatedMs: 1000, startedAt: 1, at } },
+    opened: { [piece]: { at } },
+    zoom: { [`${piece}/a.pdf`]: { value: 1.2, at } },
+    viewMode: { mode: 'page', at },
+    librarySort: { sort: 'title', reversed: false, at },
+    learnKey: { on: true, at },
+    scoreFocus: { on: true, at },
+    playAlong: { [piece]: { ...prefs, at } },
+    pieceView: { [piece]: { mode: 'score', file: null, at } },
+    bitsTried: { [`${piece}/a.pdf/b1`]: { at } },
+    todayDone: { [`piece/${piece}`]: { at } },
+    sessionMinutes: { minutes: 5, at },
+    sessionRounds: { on: true, at },
+    turnByBars: { [piece]: { on: true, at } },
+    nextTime: { [`${piece}/a.pdf/b1`]: { text: 'left hand softer', label: '‘b1’ in a', at } },
+    trouble: { [`${piece}/a.mscz`]: { at, bars: { '1': { heat: 0.5, plays: 2 } } } },
+    looped: { [`${piece}/a.mscz`]: { [RIBBON]: span(3, at) } },
+    loopedGone: { [`${piece}/a.mscz`]: { '9.0-9.0x1': at } },
+    forgotten: { 'long-gone': at },
+  });
+
 describe('mergeResume', () => {
   const laptop = ResumeState.parse({
     lastPath: { path: '/piece/a', at: 100 },
@@ -387,7 +428,9 @@ describe('pruneResumeForPiece', () => {
   const stamp = { at: 1 };
   const recordFields = (): string[] =>
     Object.entries(emptyResume())
-      .filter(([, value]) => value !== null && typeof value === 'object')
+      .filter(
+        ([name, value]) => name !== 'forgotten' && value !== null && typeof value === 'object',
+      )
       .map(([name]) => name);
 
   const holding = (keys: string[]): ResumeState => {
@@ -474,45 +517,72 @@ describe('pruneResumeForPiece', () => {
   });
 });
 
-describe('resumeChangesSince', () => {
-  const RIBBON = '4.0-6.0x3';
-  const MOVED = '5.0-7.0x3';
-  const span = (passes: number, last: number) => ({
-    range: { from: 4, to: 6, bars: 3 },
-    passes,
-    top: 0.7,
-    last,
-    day: '2026-12-03',
-    dayPasses: passes,
+describe('a piece the server was told to forget', () => {
+  const forgotten = (at: number) => ResumeState.parse({ forgotten: { gone: at } });
+  const both = (a: ResumeState, b: ResumeState) => [mergeResume(a, b), mergeResume(b, a)];
+
+  it('stays forgotten when a device pushes what it still holds from before, whatever kind of place it is', () => {
+    const stale = everything(90, 'gone');
+    const { viewMode, librarySort, learnKey, scoreFocus, sessionMinutes, sessionRounds } = stale;
+    const settings = {
+      viewMode,
+      librarySort,
+      learnKey,
+      scoreFocus,
+      sessionMinutes,
+      sessionRounds,
+    };
+    for (const merged of both(forgotten(100), stale)) {
+      expect({ ...merged, forgotten: {} }).toEqual({
+        ...emptyResume(),
+        ...settings,
+        forgotten: {},
+      });
+    }
   });
-  const prefs = { speed: 1, loop: null, hidden: [], muted: [], full: false, position: 0 };
 
-  const everything = (at: number): ResumeState =>
-    ResumeState.parse({
-      lastPath: { path: '/piece/a', at },
-      scores: { 'a/a.pdf': { page: 2, y: 10, at } },
-      pieceScore: { a: { file: 'a.pdf', at } },
-      loopers: { a: { track: 't.wav', positionSec: 3, rate: 1, loop: null, looping: true, at } },
-      timers: { a: { accumulatedMs: 1000, startedAt: 1, at } },
-      opened: { a: { at } },
-      zoom: { 'a/a.pdf': { value: 1.2, at } },
-      viewMode: { mode: 'page', at },
-      librarySort: { sort: 'title', reversed: false, at },
-      learnKey: { on: true, at },
-      scoreFocus: { on: true, at },
-      playAlong: { a: { ...prefs, at } },
-      pieceView: { a: { mode: 'score', file: null, at } },
-      bitsTried: { 'a/a.pdf/b1': { at } },
-      todayDone: { 'piece/a': { at } },
-      sessionMinutes: { minutes: 5, at },
-      sessionRounds: { on: true, at },
-      turnByBars: { a: { on: true, at } },
-      nextTime: { 'a/a.pdf/b1': { text: 'left hand softer', label: '‘b1’ in a', at } },
-      trouble: { 'a/a.mscz': { at, bars: { '1': { heat: 0.5, plays: 2 } } } },
-      looped: { 'a/a.mscz': { [RIBBON]: span(3, at) } },
-      loopedGone: { 'a/a.mscz': { '9.0-9.0x1': at } },
+  it('is remembered again from what is done after that, so a new piece with its name works', () => {
+    const fresh = everything(110, 'gone');
+    for (const merged of both(forgotten(100), fresh)) {
+      expect(merged.lastPath?.path).toBe('/piece/gone');
+      expect(Object.keys(merged.scores)).toEqual(['gone/a.pdf']);
+      expect(Object.keys(merged.looped)).toEqual(['gone/a.mscz']);
+      expect(Object.keys(merged.nextTime)).toEqual(['gone/a.pdf/b1']);
+    }
+  });
+
+  it('does not lend the old piece’s loop counts to the same bars looped in the new one', () => {
+    const stored = mergeResume(
+      forgotten(100),
+      ResumeState.parse({ looped: { 'gone/a.mscz': { [RIBBON]: span(2, 110) } } }),
+    );
+    const stale = ResumeState.parse({ looped: { 'gone/a.mscz': { [RIBBON]: span(50, 90) } } });
+    for (const merged of both(stored, stale)) {
+      expect(merged.looped['gone/a.mscz']?.[RIBBON]).toEqual(span(2, 110));
+    }
+  });
+
+  it('takes no other piece with it, not even one whose name starts the same', () => {
+    const state = ResumeState.parse({
+      opened: { gone: { at: 1 }, 'gone-too': { at: 1 } },
+      todayDone: { 'piece/gone': { at: 1 }, 'piece/gone-too': { at: 1 }, 'piece/a/b': { at: 1 } },
+      lastPath: { path: '/piece/gone-too', at: 1 },
     });
+    for (const merged of both(forgotten(100), state)) {
+      expect(Object.keys(merged.opened)).toEqual(['gone-too']);
+      expect(Object.keys(merged.todayDone).sort()).toEqual(['piece/a/b', 'piece/gone-too']);
+      expect(merged.lastPath?.path).toBe('/piece/gone-too');
+    }
+  });
 
+  it('keeps the newest of two marks, so an older one cannot let the place back in', () => {
+    for (const marks of both(forgotten(50), forgotten(100))) {
+      expect(mergeResume(marks, everything(90, 'gone')).opened).toEqual({});
+    }
+  });
+});
+
+describe('resumeChangesSince', () => {
   it('holds nothing when nothing changed, and everything when the other side is empty', () => {
     const filled = everything(100);
     for (const [name, value] of Object.entries(filled)) {

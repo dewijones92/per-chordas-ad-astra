@@ -272,6 +272,25 @@ describe('resume store', () => {
     expect(state.lastPath).toBeNull();
   });
 
+  it('drops its own old copy of a piece the server says was deleted, and does not pass the mark on', async () => {
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    rememberOpened('romanza');
+    rememberOpened('etude');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ forgotten: { romanza: Date.now() + 1000 } }), {
+            headers: { 'content-type': 'application/json' },
+          }),
+        ),
+      ),
+    );
+    await pullResume();
+    expect(Object.keys(readResume().opened)).toEqual(['etude']);
+    expect(localStorage.getItem('pcaa.resume.v2')).not.toContain('romanza');
+  });
+
   it('forgets a deleted piece once its page has gone, so what the page records on leaving is forgotten too', async () => {
     vi.useFakeTimers();
     vi.stubGlobal(
