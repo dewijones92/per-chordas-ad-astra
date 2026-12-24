@@ -259,6 +259,11 @@ test('while it plays the fretboard changes its notes and nothing on the screen m
   await switchNeck(false);
   expect((await stave()).height).toBe(tall);
   await switchNeck(true);
+  await compact.click();
+  await expect(toggle(page)).toBeVisible();
+  await expect.poll(async () => (await stave()).height).toBe(tall);
+  await compact.click();
+  await expect(toggle(page)).toBeHidden();
   await page.getByTestId('playalong-resize').dblclick();
   await expect(page.getByTestId('notation-frame')).not.toHaveAttribute('style', /height/);
 

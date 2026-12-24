@@ -41,8 +41,8 @@ not, and one pitch can be played in up to five places.
 8. **Nothing moves while it plays.** The neck sits under the keyboard at a fixed height. The number of frets (12 or more) and the
    space for unplayable notes are decided once for the piece and the key. Turning the neck on takes room from
    the falling notes, never from the score. If they are already at their smallest because the stave was dragged tall, the
-   stave is drawn shorter while the neck is on. Its saved height stays as it was and comes back with the neck off. The neck
-   goes away in Draw mode, and stays in distraction-free mode because it is music, not a control (ADR 0055).
+   stave is drawn shorter while the neck is on, but only in 🔼 Fewer controls and 🧘 Distraction-free, where the neck can fit.
+   Its saved height stays as it was and comes back with the neck off. The neck goes away in Draw mode, and stays in distraction-free mode because it is music, not a control (ADR 0055).
 
 ## Consequences
 
