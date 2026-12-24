@@ -532,9 +532,12 @@ describe('playing from memory on the falling notes', () => {
   it('does not light the key of a concealed note that is sounding at the position', () => {
     const sounding = note(64, 0, 1);
     const at = { ...view(perfOf([sounding]), DEFAULT_LOOK_AHEAD), position: 0.3 };
-    expect(drawFalling(recordingContext().ctx, at).pressed.has(64)).toBe(true);
+    const open = drawFalling(recordingContext().ctx, at);
+    expect(open.pressed.has(64)).toBe(true);
+    expect(open.lit).toEqual([sounding]);
     const hidden = drawFalling(recordingContext().ctx, { ...at, concealed: () => true });
     expect(hidden.pressed.has(64)).toBe(false);
+    expect(hidden.lit).toEqual([]);
   });
 
   it('hides chord names from the concealed moment on', () => {

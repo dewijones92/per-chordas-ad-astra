@@ -12,9 +12,10 @@ interface Bounds {
 function boundsOf(handle: HTMLElement): Bounds {
   const above = handle.previousElementSibling;
   const box = handle.parentElement;
+  const neck = box?.querySelector('.fretboard')?.getBoundingClientRect().height ?? 0;
   return {
     from: above?.getBoundingClientRect().height ?? 0,
-    max: Math.max(MIN_HEIGHT, (box?.getBoundingClientRect().height ?? 0) - ROOM_BELOW),
+    max: Math.max(MIN_HEIGHT, (box?.getBoundingClientRect().height ?? 0) - ROOM_BELOW - neck),
   };
 }
 
