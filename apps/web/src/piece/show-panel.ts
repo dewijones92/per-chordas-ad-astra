@@ -1,4 +1,5 @@
-export const CHANGED_PANEL = '[data-testid="changed-elsewhere"]';
+export const CHANGED_PANEL =
+  '[data-testid="changed-elsewhere"], [data-testid="changed-elsewhere-kept"]';
 
 export function showPanel(panel: HTMLElement): void {
   const section = panel.closest('details');

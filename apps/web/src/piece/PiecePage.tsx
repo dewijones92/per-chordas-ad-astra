@@ -71,6 +71,7 @@ import {
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
 import { NotesEditor, TagsField, TargetTempoField } from './DraftFields.tsx';
+import { KeptDrafts } from './KeptDrafts.tsx';
 import { NextTimeNotes } from './NextTimeNotes.tsx';
 import { SourceLine } from './SourceLine.tsx';
 import {
@@ -584,7 +585,6 @@ export function PiecePage({ id }: { id: string }) {
           const resumed = takeResumedTo(`/piece/${id}`);
           console.info('dewidebug piece is gone; forgetting its place', { id, resumed });
           void forgetDeadPiece(id);
-          changedElsewhereStore.forgetPiece(id);
           if (resumed) navigate('/', { replace: true });
         }
         throw error instanceof Error ? error : new Error(String(error));
@@ -761,6 +761,7 @@ export function PiecePage({ id }: { id: string }) {
     return (
       <div className="piece-missing">
         <p className="error">{piece.loadError}</p>
+        <KeptDrafts pieceId={id} />
         <Link href="/">{strings.nav.backToLibrary}</Link>
         <SessionCard variant="float" />
       </div>
