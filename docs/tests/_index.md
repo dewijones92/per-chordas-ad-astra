@@ -925,9 +925,9 @@ answer arrives.
 
 ### `fretboard.spec.ts`
 
-- 🎸 Fretboard is on for a guitar file with its hover text; bar 1 lights the file's five places in the colour of the keys, bar 2 the app's own six, bar 3 names a note too low and one too high; the counts are above the neck; +2 draws capo 2 with the same shapes, −1 has no capo and new places (four pictures)
+- 🎸 Fretboard is on for a guitar file with its hover text; bar 1 lights the file's five places in the colour of the keys, bar 2 the app's own six, bar 3 names a note too low and one too high; the counts are above the neck; +2 draws capo 2 with the same shapes, −1 has no capo and new places (four pictures of the neck); with Fewer controls the neck is inside a 1440 × 900 window
 - a muted part stays on the neck and a hidden one leaves it; off is remembered after a reload; a piano piece has no toggle and no neck until 🙋 I play on is 🎸 Guitar
-- at 1366 × 768 in Both, switching the neck off and on leaves the score where it was; with Fewer controls the falling notes keep 200 px and the neck is inside the window; score, notes and neck keep exactly the same boxes while it plays; a stave dragged to its tallest with the neck off gives way when the neck is on, keeps its size while it plays and is as tall as before with the neck off (found in review); the neck shows in Notes and in distraction-free mode with the controls hidden (two pictures)
+- at 1366 × 768 in Both, switching the neck off and on leaves the score where it was; with Fewer controls the falling notes keep 200 px and the neck is inside the window; score, notes and neck keep exactly the same boxes while it plays; a stave dragged to its tallest with the neck off gives way when the neck is on, keeps its size while it plays, and is as tall as before with the neck off, also after a click on the drag bar that does not move (found in review); the neck shows in Notes and in distraction-free mode with the controls hidden (two pictures)
 
 ### `hands-and-chords.spec.ts`
 
