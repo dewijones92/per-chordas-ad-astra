@@ -1,4 +1,4 @@
-import { emptyResume, type ResumeState } from '@pcaa/shared';
+import { emptyResume, zipLibrary, type ResumeState } from '@pcaa/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as DriveAuth from '../src/storage/drive-auth.ts';
 import { StaticStorageManager } from '../src/storage/static-backend.ts';
@@ -76,5 +76,38 @@ describe('the place kept on Google Drive, written by two devices', () => {
     ]);
 
     expect(await openedOnDrive()).toEqual(['kept', 'new', 'newer']);
+  });
+
+  it('writes once for places that pile up while Drive is busy, and keeps them all', async () => {
+    const laptop = await onDrive();
+    const written = vi.spyOn(laptop.getStore(), 'writeText');
+
+    await Promise.all(
+      ['one', 'two', 'three'].map((id, i) => laptop.mergeResumeState(opened([id], 10 + i))),
+    );
+
+    expect(written).toHaveBeenCalledTimes(1);
+    expect(await openedOnDrive()).toEqual(['one', 'three', 'two']);
+  });
+
+  it('gives a deleted piece its place back when a library zip brings the piece back', async () => {
+    const laptop = await onDrive();
+    await laptop.mergeResumeState(opened(['gone', 'other'], 10));
+    await laptop.forgetPieceResume('gone');
+    await laptop.forgetPieceResume('other');
+
+    await laptop.importLibrary(
+      zipLibrary([
+        { path: 'pieces/gone/piece.json', kind: 'text', text: '{"id":"gone","title":"Gone"}' },
+        {
+          path: 'resume.json',
+          kind: 'text',
+          text: JSON.stringify({ ...opened(['gone', 'other'], 10), forgotten: { kept: 99 } }),
+        },
+      ]),
+    );
+    await laptop.mergeResumeState(opened(['kept'], 20));
+
+    expect(await openedOnDrive()).toEqual(['gone', 'kept']);
   });
 });

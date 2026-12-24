@@ -1,7 +1,7 @@
 ---
 title: Resume where you left off
 status: shipped
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # Resume where you left off
@@ -59,6 +59,11 @@ that deleted it forgets it too. A device that never saw the deletion and opens t
 asks the server to, and if it got there by resuming, opens the library instead of the error page. The one function is
 `pruneResumeForPiece` in `packages/shared/src/resume.ts`.
 
+**And it stays forgotten** (24 Dec 2026): the deletion leaves a mark with its time (`forgotten`: `{ <piece>: at }`), and
+every merge drops places of that piece from before it. So another device cannot push its old copy back, and a new piece
+with the same name starts clean. A device that still has the deleted piece open and keeps using it can still add to it
+(ADR 0010).
+
 **A resume file the server cannot read** (half-written, the wrong shape, a read error; 11 Dec 2026, ADR
 [0010](../adr/0010-resume-state-on-the-server.md)) is renamed to `.state/resume.json.bad-<time>` (or
 `resume-<person>.json.bad-<time>`) with an error in the log, and that person starts fresh; it is never written over,
@@ -68,10 +73,12 @@ stop the rest.
 **Per person** (ADR 0019): with `OWNER_PERSON` set, each person signed in through the gate has their own resume
 state, so their last piece, play-along settings and zoom are their own.
 
-**In static builds** (ADR 0031) the state is `resume.json` in browser storage or Google Drive. A read that fails (a
-network error talking to Drive) is not treated as "nothing saved": the merge stops and writes nothing, the app keeps
-using this browser's copy and tries again at the next push. Only a file that is there but not valid is treated as empty
-(4 Dec 2026: any read error used to count as empty, and the merge then replaced the saved state with the incoming one).
+**In static builds** (ADR 0031) the state is `resume.json` in browser storage or Google Drive. Every change reads the
+file fresh first and they run one at a time, so two devices on one Drive keep each other's places (24 Dec 2026). A read
+that fails (a network error talking to Drive) is not treated as "nothing saved": the merge stops and writes nothing, the
+app keeps using this browser's copy and tries again at the next push. Only a file that is there but not valid is treated
+as empty (4 Dec 2026: any read error used to count as empty, and the merge then replaced the saved state with the
+incoming one).
 
 **Across devices**: the state lives on the Pi, outside git, and each entry's newest stamp wins
 ([ADR 0010](../adr/0010-resume-state-on-the-server.md)). Open on the laptop, carry on from the phone. Files:

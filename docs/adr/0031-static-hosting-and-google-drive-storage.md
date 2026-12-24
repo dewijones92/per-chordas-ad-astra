@@ -1,7 +1,7 @@
 ---
 status: accepted
 date: 2026-12-02
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # 0031 — Static hosting on GitHub Pages with browser and Google Drive storage
@@ -83,8 +83,16 @@ branch or duplicate client-side data layer would cause drift.
    uploads, drawings, page turns, PDF-mark import, loops, fingering, hard bits and their best and cold tries, bookmark
    targets and bests, metronome settings, the setlist prune). Later reads of the same file in that lock use the
    refreshed cache. A write now costs one lookup and one download per file it reads, which is fine because writes are
-   rare. Still not covered: the static resume merge (`mergeResumeState`) reads its cache, and so does the practice
-   log's whole-file listing; the log's appends re-read already.
+   rare. Still not covered: the practice log's whole-file listing reads its cache; its appends re-read already.
+
+   **The resume state too (24 Dec 2026).** `mergeResumeState` merged into the copy this device had read earlier, so a
+   stale device dropped the places another one had saved since and brought a deleted piece's place back. Every change to
+   `resume.json` (a merge, a forgotten piece, an imported library) now goes through one queue in `StaticStorageManager`
+   that reads the file fresh, changes it and writes it, for the store that was active when it was asked for. The looper
+   saves its place every two seconds while it plays, and a save on Drive is now three requests instead of one, so
+   merges that arrive while one is still waiting join it and are written once. Two devices that write within the same
+   second can still overwrite each other, because Drive has no "only if unchanged" write in the API we use; what a
+   device still holds goes up again with its next save, but a mark for a deleted piece (ADR 0010) could be lost that way.
 
 9. **The first connect copies what Drive lacks, and can be resumed** (found 4 Dec 2026). It used to copy the
    browser's pieces only when Drive held no pieces at all, so a copy that failed halfway, or a Drive that already

@@ -8,15 +8,17 @@ import {
   FIND_QUERY_MIN,
   FindImportResponse,
   FindSearchResponse,
+  forgetPieceInResume,
+  FRESH,
   importFilename,
   InvalidDataError,
   kindOfFile,
   LIBRARY_RESUME_FILE,
+  liftForgotten,
   MAX_SCORE_BYTES,
   mergeResume,
   NotFoundError,
   parseCommons,
-  pruneResumeForPiece,
   readJsonFromStore,
   RejectedError,
   ResumeState,
@@ -42,6 +44,7 @@ import {
   type PieceDraft,
   type PiecePatch,
   type QuarterTurn,
+  type ReadOptions,
   type Setlists,
   type Slug,
   type SyncStatus,
@@ -154,6 +157,14 @@ function browserLogger() {
   };
 }
 
+interface WaitingPlace {
+  store: FileStore;
+  incoming: ResumeState;
+  saved: Promise<ResumeState>;
+}
+
+const PIECE_FILE = /^pieces\/([^/]+)\/piece\.json$/;
+
 export class StaticStorageManager {
   private readonly localStore = createBrowserLocalStore();
   private driveStore: GoogleDriveFileStore | null = null;
@@ -163,6 +174,8 @@ export class StaticStorageManager {
   private readonly listeners = new Set<() => void>();
   private accessToken: string | null = null;
   private tokenRenewal: Promise<string> | null = null;
+  private resumeQueue: Promise<unknown> = Promise.resolve();
+  private waitingPlace: WaitingPlace | null = null;
   private state: StaticStorageSnapshot;
 
   constructor(
@@ -361,7 +374,7 @@ export class StaticStorageManager {
         json = undefined;
       }
       const place = ResumeState.safeParse(json);
-      if (place.success) await this.mergeResumeState(place.data);
+      if (place.success) await this.restoreImportedPlace(place.data, files);
       else console.warn('dewidebug library import: its resume.json is not valid; place not taken');
     }
     console.info('dewidebug library import finished', { ...report, backend: this.state.backend });
@@ -408,9 +421,64 @@ export class StaticStorageManager {
     }
   }
 
-  async getResume(): Promise<ResumeState> {
+  getResume(): Promise<ResumeState> {
+    return this.readResume(this.activeStore);
+  }
+
+  mergeResumeState(incoming: ResumeState): Promise<ResumeState> {
+    const waiting = this.waitingPlace;
+    if (waiting?.store === this.activeStore) {
+      waiting.incoming = mergeResume(waiting.incoming, incoming);
+      return waiting.saved;
+    }
+    const mine: WaitingPlace = {
+      store: this.activeStore,
+      incoming,
+      saved: Promise.resolve(incoming),
+    };
+    const taken = () => {
+      if (this.waitingPlace === mine) this.waitingPlace = null;
+    };
+    mine.saved = this.changeResume((stored) => {
+      taken();
+      return mergeResume(stored, mine.incoming);
+    });
+    mine.saved.catch(taken);
+    this.waitingPlace = mine;
+    return mine.saved;
+  }
+
+  async forgetPieceResume(pieceId: string): Promise<void> {
+    await this.changeResume((stored) => forgetPieceInResume(stored, pieceId, Date.now()));
+    console.info('dewidebug static resume forgot a piece; older places for it are dropped', {
+      pieceId,
+    });
+  }
+
+  private async restoreImportedPlace(
+    place: ResumeState,
+    files: readonly { path: string }[],
+  ): Promise<void> {
+    const pieces = new Set(files.flatMap(({ path }) => PIECE_FILE.exec(path)?.[1] ?? []));
+    await this.changeResume((stored) =>
+      mergeResume(liftForgotten(stored, pieces), { ...place, forgotten: {} }),
+    );
+  }
+
+  private changeResume(change: (stored: ResumeState) => ResumeState): Promise<ResumeState> {
+    const store = this.activeStore;
+    const run = this.resumeQueue.then(async () => {
+      const next = change(await this.readResume(store, FRESH));
+      await writeJsonToStore(store, ['resume.json'], next);
+      return next;
+    });
+    this.resumeQueue = run.catch(() => undefined);
+    return run;
+  }
+
+  private async readResume(store: FileStore, options?: ReadOptions): Promise<ResumeState> {
     try {
-      return await readJsonFromStore(this.activeStore, ['resume.json'], ResumeState, emptyResume);
+      return await readJsonFromStore(store, ['resume.json'], ResumeState, emptyResume, options);
     } catch (error) {
       if (error instanceof InvalidDataError) {
         console.warn('dewidebug resume.json is not valid; treating it as empty', {
@@ -423,20 +491,6 @@ export class StaticStorageManager {
       });
       throw error;
     }
-  }
-
-  async mergeResumeState(incoming: ResumeState): Promise<ResumeState> {
-    const merged = mergeResume(await this.getResume(), incoming);
-    await writeJsonToStore(this.activeStore, ['resume.json'], merged);
-    return merged;
-  }
-
-  async forgetPieceResume(pieceId: string): Promise<void> {
-    const before = await this.getResume();
-    const after = pruneResumeForPiece(before, pieceId);
-    const touched = JSON.stringify(after) !== JSON.stringify(before);
-    console.info('dewidebug static resume pruned for piece', { pieceId, touched });
-    if (touched) await writeJsonToStore(this.activeStore, ['resume.json'], after);
   }
 
   private createDriveStore(): GoogleDriveFileStore {

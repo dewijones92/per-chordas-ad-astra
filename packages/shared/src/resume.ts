@@ -75,6 +75,7 @@ export const ResumeState = z.object({
   trouble: z.record(key, z.object({ at, bars: TroubleBars })).default({}),
   looped: z.record(key, LoopedSpans).default({}),
   loopedGone: z.record(key, LoopedGone).default({}),
+  forgotten: z.record(key, at).default({}),
 });
 export type ResumeState = z.output<typeof ResumeState>;
 
@@ -101,42 +102,106 @@ export const emptyResume = (): ResumeState => ({
   trouble: {},
   looped: {},
   loopedGone: {},
+  forgotten: {},
 });
 
 const PIECE_PATH = /^\/piece\/([^/?#]+)/;
 
-function without<T>(map: Record<string, T>, isDead: (key: string) => boolean): Record<string, T> {
-  return Object.fromEntries(Object.entries(map).filter(([key]) => !isDead(key)));
+type Keeps = (pieceId: string, at: number) => boolean;
+
+const pieceOfKey = (key: string): string => key.split('/')[0] ?? key;
+
+function pieceOfTodayKey(key: string): string {
+  const parts = key.split('/');
+  return (parts.length === 2 && parts[0] === 'piece' ? parts[1] : parts[0]) ?? key;
 }
 
 export function todayKeyIsPiece(key: string, pieceId: string): boolean {
-  const parts = key.split('/');
-  return parts.length === 2 && parts[0] === 'piece' ? parts[1] === pieceId : parts[0] === pieceId;
+  return pieceOfTodayKey(key) === pieceId;
+}
+
+function keepStamped<T extends { at: number }>(
+  map: Record<string, T>,
+  keeps: Keeps,
+  pieceOf = pieceOfKey,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(map).filter(([key, value]) => keeps(pieceOf(key), value.at)),
+  );
+}
+
+function keepSpans<T>(
+  files: Record<string, Record<string, T>>,
+  keeps: Keeps,
+  atOf: (span: T) => number,
+): Record<string, Record<string, T>> {
+  return Object.fromEntries(
+    Object.entries(files).flatMap(([file, spans]): [string, Record<string, T>][] => {
+      const pieceId = pieceOfKey(file);
+      const kept = Object.entries(spans).filter(([, span]) => keeps(pieceId, atOf(span)));
+      return kept.length > 0 || keeps(pieceId, 0) ? [[file, Object.fromEntries(kept)]] : [];
+    }),
+  );
+}
+
+function keepPlaces(state: ResumeState, keeps: Keeps): ResumeState {
+  const { lastPath } = state;
+  const lastPiece = lastPath === null ? undefined : PIECE_PATH.exec(lastPath.path)?.[1];
+  const lastGone = lastPath !== null && lastPiece !== undefined && !keeps(lastPiece, lastPath.at);
+  return {
+    ...state,
+    lastPath: lastGone ? null : lastPath,
+    scores: keepStamped(state.scores, keeps),
+    pieceScore: keepStamped(state.pieceScore, keeps),
+    loopers: keepStamped(state.loopers, keeps),
+    timers: keepStamped(state.timers, keeps),
+    opened: keepStamped(state.opened, keeps),
+    zoom: keepStamped(state.zoom, keeps),
+    playAlong: keepStamped(state.playAlong, keeps),
+    pieceView: keepStamped(state.pieceView, keeps),
+    bitsTried: keepStamped(state.bitsTried, keeps),
+    todayDone: keepStamped(state.todayDone, keeps, pieceOfTodayKey),
+    turnByBars: keepStamped(state.turnByBars, keeps),
+    nextTime: keepStamped(state.nextTime, keeps, pieceOfTodayKey),
+    trouble: keepStamped(state.trouble, keeps),
+    looped: keepSpans(state.looped, keeps, (span) => span.last),
+    loopedGone: keepSpans(state.loopedGone, keeps, (goneAt) => goneAt),
+  };
 }
 
 export function pruneResumeForPiece(state: ResumeState, pieceId: string): ResumeState {
-  const ownKey = (key: string): boolean => key.split('/')[0] === pieceId;
-  const todayKey = (key: string): boolean => todayKeyIsPiece(key, pieceId);
-  const lastPiece = state.lastPath === null ? null : PIECE_PATH.exec(state.lastPath.path)?.[1];
+  return keepPlaces(state, (id) => id !== pieceId);
+}
+
+export function forgetPieceInResume(state: ResumeState, pieceId: string, at: number): ResumeState {
+  return {
+    ...pruneResumeForPiece(state, pieceId),
+    forgotten: newestMarks(state.forgotten, { [pieceId]: at }),
+  };
+}
+
+export function liftForgotten(state: ResumeState, pieceIds: ReadonlySet<string>): ResumeState {
   return {
     ...state,
-    lastPath: lastPiece === pieceId ? null : state.lastPath,
-    scores: without(state.scores, ownKey),
-    pieceScore: without(state.pieceScore, ownKey),
-    loopers: without(state.loopers, ownKey),
-    timers: without(state.timers, ownKey),
-    opened: without(state.opened, ownKey),
-    zoom: without(state.zoom, ownKey),
-    playAlong: without(state.playAlong, ownKey),
-    pieceView: without(state.pieceView, ownKey),
-    bitsTried: without(state.bitsTried, ownKey),
-    todayDone: without(state.todayDone, todayKey),
-    turnByBars: without(state.turnByBars, ownKey),
-    nextTime: without(state.nextTime, todayKey),
-    trouble: without(state.trouble, ownKey),
-    looped: without(state.looped, ownKey),
-    loopedGone: without(state.loopedGone, ownKey),
+    forgotten: Object.fromEntries(
+      Object.entries(state.forgotten).filter(([id]) => !pieceIds.has(id)),
+    ),
   };
+}
+
+function newestMarks(a: Record<string, number>, b: Record<string, number>): Record<string, number> {
+  const marks = new Map(Object.entries(a));
+  for (const [id, at] of Object.entries(b)) marks.set(id, Math.max(at, marks.get(id) ?? 0));
+  return Object.fromEntries(marks);
+}
+
+function withoutForgotten(state: ResumeState, forgotten: Record<string, number>): ResumeState {
+  const marks = new Map(Object.entries(forgotten));
+  if (marks.size === 0) return state;
+  return keepPlaces(state, (id, at) => {
+    const mark = marks.get(id);
+    return mark === undefined || at > mark;
+  });
 }
 
 function newest<T extends { at: number }>(
@@ -194,10 +259,14 @@ export function resumeChangesSince(before: ResumeState, after: ResumeState): Res
     trouble: changedEntries(before.trouble, after.trouble),
     looped: changedEntries(before.looped, after.looped),
     loopedGone: changedEntries(before.loopedGone, after.loopedGone),
+    forgotten: changedEntries(before.forgotten, after.forgotten),
   };
 }
 
-export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
+export function mergeResume(first: ResumeState, second: ResumeState): ResumeState {
+  const forgotten = newestMarks(first.forgotten, second.forgotten);
+  const a = withoutForgotten(first, forgotten);
+  const b = withoutForgotten(second, forgotten);
   const loopedGone = mergeLoopedGoneFiles(a.loopedGone, b.loopedGone);
   return {
     lastPath: newerOf(a.lastPath, b.lastPath),
@@ -222,5 +291,6 @@ export function mergeResume(a: ResumeState, b: ResumeState): ResumeState {
     trouble: newest(a.trouble, b.trouble),
     looped: mergeLoopedFiles(a.looped, b.looped, loopedGone),
     loopedGone,
+    forgotten,
   };
 }

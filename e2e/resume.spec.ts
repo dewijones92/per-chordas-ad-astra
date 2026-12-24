@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createPiece, toneFile } from './support/helpers.ts';
+import { createPiece, openLibrary, toneFile } from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 test('reopening the app returns to the piece, page, timer and looper speed you left', async ({
@@ -160,6 +160,48 @@ test('a deleted piece leaves no place behind, and a tab that reopens it lands in
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Your library' })).toBeVisible();
   await expect.poll(serverOpened, { timeout: 8000 }).not.toContain(id);
+});
+
+test('a new piece with a deleted one’s name starts clean, even on a browser that never saw the deletion', async ({
+  browser,
+  page,
+}) => {
+  const id = await createPiece(page, 'Second Life');
+  const zoomed = async () => {
+    const state = (await (await page.request.get('/api/resume')).json()) as {
+      zoom: Record<string, unknown>;
+    };
+    return Object.keys(state.zoom).filter((key) => key.startsWith(`${id}/`));
+  };
+
+  const phone = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const other = await phone.newPage();
+  await other.goto(`/piece/${id}`);
+  await expect(other.locator('.page')).toHaveCount(3);
+  await other.keyboard.press('Control+Equal');
+  await other.keyboard.press('Control+Equal');
+  await expect(other.getByTestId('zoom-level')).toHaveText('120%');
+  await expect.poll(zoomed, { timeout: 8000 }).toHaveLength(1);
+  await openLibrary(other);
+
+  expect((await page.request.delete(`/api/pieces/${id}`)).status()).toBe(204);
+  expect(await zoomed()).toEqual([]);
+  expect(await createPiece(page, 'Second Life')).toBe(id);
+
+  const pushed = other.waitForResponse(
+    (r) => r.url().endsWith('/api/resume') && r.request().method() === 'PUT',
+  );
+  await other
+    .locator('.nav')
+    .getByRole('link', { name: strings.common.practiceLog, exact: true })
+    .click();
+  expect((await pushed).status()).toBe(200);
+  expect(await zoomed()).toEqual([]);
+
+  await other.goto(`/piece/${id}`);
+  await expect(other.locator('.page')).toHaveCount(3);
+  await expect(other.getByTestId('zoom-level')).toHaveText('100%');
+  await phone.close();
 });
 
 test('what the looper and the timer hold at the moment the page closes reaches the server', async ({

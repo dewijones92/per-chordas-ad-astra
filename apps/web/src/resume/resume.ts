@@ -69,7 +69,7 @@ export function readResume(): ResumeState {
 
 function writeLocal(state: ResumeState): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(state));
+    localStorage.setItem(KEY, JSON.stringify({ ...state, forgotten: {} }));
   } catch {
     return;
   }

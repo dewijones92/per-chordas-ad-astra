@@ -1,6 +1,12 @@
 import { readdir, rename } from 'node:fs/promises';
 import { basename } from 'node:path';
-import { emptyResume, mergeResume, pruneResumeForPiece, ResumeState } from '@pcaa/shared';
+import {
+  emptyResume,
+  forgetPieceInResume,
+  mergeResume,
+  pruneResumeForPiece,
+  ResumeState,
+} from '@pcaa/shared';
 import type { Logger } from '../log.ts';
 import { SOLE_USER, type Person } from '../person.ts';
 import { readJson, resolveInside, writeJson } from './files.ts';
@@ -61,17 +67,19 @@ export class ResumeStore {
         throw error;
       });
       const names = listed.filter((name) => RESUME_FILE.test(name));
+      const at = Date.now();
       let changed = 0;
       for (const name of names) {
         const path = resolveInside(this.dataDir, STATE_DIR, name);
         const before = await this.read(path);
-        const after = pruneResumeForPiece(before, pieceId);
-        const touched = JSON.stringify(after) !== JSON.stringify(before);
-        if (touched) {
-          await writeJson(path, after, this.tmp);
-          changed += 1;
-        }
-        this.log.debug({ pieceId, file: name, touched }, 'dewidebug resume state pruned for piece');
+        const held =
+          JSON.stringify(pruneResumeForPiece(before, pieceId)) !== JSON.stringify(before);
+        await writeJson(path, forgetPieceInResume(before, pieceId, at), this.tmp);
+        if (held) changed += 1;
+        this.log.debug(
+          { pieceId, file: name, held, at },
+          'dewidebug resume state marked a piece as forgotten; older places for it are dropped from now on',
+        );
       }
       this.log.info(
         { pieceId, files: names.length, changed },
