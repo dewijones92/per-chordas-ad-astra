@@ -112,12 +112,18 @@ export async function saveSetlistEdit(
 export class SaveOrder {
   private last: Promise<unknown> = Promise.resolve();
   private waiting = 0;
+  private confirmed: Setlists | null = null;
 
-  isIdle(): boolean {
-    return this.waiting === 0;
+  confirm(lists: Setlists): void {
+    this.confirmed = lists;
   }
 
-  run = <T>(job: () => Promise<T>): Promise<T> => {
+  confirmedOnceIdle(): Setlists | null {
+    return this.waiting === 0 ? this.confirmed : null;
+  }
+
+  run = <T>(job: () => Promise<T>, shown: Setlists | null = null): Promise<T> => {
+    if (this.waiting === 0) this.confirmed = shown;
     this.waiting += 1;
     const running = this.last.then(job).finally(() => {
       this.waiting -= 1;
