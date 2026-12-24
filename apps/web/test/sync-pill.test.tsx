@@ -4,10 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StaticStorageSnapshot } from '../src/storage/static-backend.ts';
 import { strings } from '../src/strings.ts';
 
-const drive = vi.hoisted(() => ({
-  snapshot: null as unknown,
-  connectDrive: vi.fn(() => Promise.resolve()),
-}));
+const drive = vi.hoisted(() => {
+  const snapshot: unknown = null;
+  return { snapshot, connectDrive: vi.fn(() => Promise.resolve()) };
+});
 
 vi.mock('../src/api/client.ts', () => ({
   api: {},

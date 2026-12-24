@@ -474,7 +474,7 @@ export class CoreRepo {
   private refuseStaleDrafts(
     current: Piece,
     patch: { [F in PieceDraftField]?: Piece[F] | undefined },
-    basedOn: { [F in PieceDraftField]?: BasedOn | undefined },
+    basedOn: Partial<Record<PieceDraftField, BasedOn | undefined>>,
   ): void {
     const sent = PIECE_DRAFTS.filter((field) => patch[field] !== undefined);
     const unversioned = sent.filter((field) => basedOn[field] === undefined);

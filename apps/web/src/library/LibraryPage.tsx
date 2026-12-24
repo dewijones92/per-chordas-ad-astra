@@ -10,6 +10,7 @@ import {
   SCORE_ACCEPT,
   type Piece,
   type SortChoice,
+  type Setlist,
   type Setlists,
 } from '@pcaa/shared';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
