@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-17
+updated: 2026-12-24
 ---
 
 # Architecture
@@ -37,6 +37,7 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Test scores (MuseScore 2/3/4, MusicXML)                      | `packages/fixtures/src/music.ts` (one spec, every encoding)                     |
 | Test MIDI files                                              | `packages/fixtures/src/midi.ts` (`makeMidi`, an independent writer of the spec) |
 | Score model (measures, notes, repeats)                       | `apps/web/src/music/model.ts`                                                   |
+| Guitar tunings (tuner and fretboard)                         | `apps/web/src/tuner/notes.ts`                                                   |
 | Play-along prefs, speed limits, views                        | `packages/shared/src/prefs.ts`                                                  |
 | Count-in beat maths (Play-along and Record myself)           | `apps/web/src/metronome/count-in.ts` (ADR 0042)                                 |
 | Loop ribbons: span key, count shape, per-span merge          | `packages/shared/src/looped.ts` (ADR 0034)                                      |
@@ -94,6 +95,8 @@ pushing → clean | push-failed`.
   `transport.ts` can hold at a limit and `player.ts` takes a gate and plays live keys. Notation (ADR 0015): `to-musicxml.ts` converts MuseScore to MusicXML, `notation.worker.ts`
   runs Verovio, `Notation.tsx` shows it and colours what is playing; `keys.ts` `intervalFor` keeps
   Verovio's key the same as ours.
+  Fretboard (ADR 0056): `fretboard.ts` (pure) finds a string and fret for every note once per piece and key, `frame-feed.ts` passes
+  on the notes `falling.ts` has just lit, and `Fretboard.tsx` draws them with `fretboard-draw.ts`.
   Drawing on the falling notes (ADR 0027): `falling-marks.ts` (pure) turns a mark's written pitch and bar fraction into
   screen places and back, `FallingMarks.tsx` hosts the shared `AnnotationLayer` over the canvas; saved apart from the
   stave's drawings as `annotations/<file>.falling.json`.
