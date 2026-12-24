@@ -2,14 +2,20 @@ import { useSyncExternalStore } from 'react';
 import { api, IS_STATIC_MODE } from '../api/client.ts';
 import { staticStorage } from '../storage/static-backend.ts';
 import { strings, tips } from '../strings.ts';
-import { describeSync } from './describe.ts';
+import { describeSync, isTrouble } from './describe.ts';
 import { useSaves, useServerSync } from './use-sync.ts';
 import './sync.css';
 
-function ServerSyncPill({ testId }: { testId: string }) {
+interface PillProps {
+  testId: string;
+  onlyTrouble: boolean;
+}
+
+function ServerSyncPill({ testId, onlyTrouble }: PillProps) {
   const local = useSaves();
   const { status, reachable, authExpired } = useServerSync();
   const label = describeSync(local, status, reachable, authExpired);
+  if (onlyTrouble && !isTrouble(label.tone, local.placeError)) return null;
   const isAuth = label.tone === 'auth';
   const canFlush = !isAuth && status !== null && status.phase !== 'clean' && local.inFlight === 0;
   return (
@@ -36,9 +42,15 @@ function ServerSyncPill({ testId }: { testId: string }) {
   );
 }
 
-function StaticStoragePill({ testId }: { testId: string }) {
+function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
   const local = useSaves();
   const snap = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
+
+  const signedOut =
+    snap.authExpired || local.authExpired || (snap.backend === 'local' && snap.rememberedAccount);
+  const failed = snap.error !== null || local.lastError !== null;
+  if (onlyTrouble && !isTrouble(signedOut ? 'auth' : failed ? 'error' : 'pi', local.placeError))
+    return null;
 
   if (snap.connecting || local.inFlight > 0) {
     const text = snap.connecting ? strings.storage.connecting : strings.sync.saving;
@@ -55,11 +67,7 @@ function StaticStoragePill({ testId }: { testId: string }) {
     );
   }
 
-  if (
-    snap.authExpired ||
-    local.authExpired ||
-    (snap.backend === 'local' && snap.rememberedAccount)
-  ) {
+  if (signedOut) {
     return (
       <button
         type="button"
@@ -163,10 +171,10 @@ function StaticStoragePill({ testId }: { testId: string }) {
   );
 }
 
-export function SyncPill({ testId = 'sync-pill' }: { testId?: string } = {}) {
+export function SyncPill({ testId = 'sync-pill', onlyTrouble = false }: Partial<PillProps> = {}) {
   return IS_STATIC_MODE ? (
-    <StaticStoragePill testId={testId} />
+    <StaticStoragePill testId={testId} onlyTrouble={onlyTrouble} />
   ) : (
-    <ServerSyncPill testId={testId} />
+    <ServerSyncPill testId={testId} onlyTrouble={onlyTrouble} />
   );
 }

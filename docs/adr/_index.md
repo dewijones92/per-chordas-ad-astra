@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # ADRs
@@ -60,6 +60,7 @@ updated: 2026-12-23
 | [0051](0051-changes-reach-main-through-pull-requests.md)    | Changes reach main through pull requests; a ruleset, the gate and pr-quality guard it      | accepted           |
 | [0052](0052-coderabbit-reviews-every-pull-request.md)       | An agent reviews every pull request, by the rules all of Dewi's repositories share         | accepted           |
 | [0053](0053-build-hash-colour-coded-in-the-header.md)       | The header names the build: its short hash colour-coded per character, readable in a photo | accepted           |
+| [0055](0055-distraction-free-mode.md)                       | Distraction-free: the existing controls float over the music and hide; Esc leaves          | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

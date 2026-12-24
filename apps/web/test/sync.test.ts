@@ -1,7 +1,7 @@
 import type { SyncStatus } from '@pcaa/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthExpiredError } from '../src/api/client.ts';
-import { describeSync } from '../src/sync/describe.ts';
+import { describeSync, isTrouble } from '../src/sync/describe.ts';
 import { strings, tips } from '../src/strings.ts';
 import { saves } from '../src/sync/saves.ts';
 
@@ -22,6 +22,17 @@ const idle = {
   authExpired: false,
   placeError: null,
 };
+
+describe('isTrouble', () => {
+  it('is a failed save, no connection, a lost sign-in or a place that could not be sent', () => {
+    for (const tone of ['error', 'offline', 'auth'] as const)
+      expect(isTrouble(tone, null)).toBe(true);
+    for (const tone of ['busy', 'pi', 'github'] as const) {
+      expect(isTrouble(tone, null)).toBe(false);
+      expect(isTrouble(tone, 'boom')).toBe(true);
+    }
+  });
+});
 
 describe('describeSync', () => {
   it('reports the strongest problem first', () => {

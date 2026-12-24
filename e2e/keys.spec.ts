@@ -79,6 +79,7 @@ test('Space plays and pauses the play-along whatever has focus, and M runs the m
   await expect(list).toContainText(strings.keys.metronome);
   await expect(list).toContainText(strings.keys.loop);
   await expect(list).toContainText(strings.keys.compact);
+  await expect(list).toContainText(strings.keys.distractionFree);
 });
 
 test('Space and M run the metronome on the metronome page, and a text box still types a space', async ({

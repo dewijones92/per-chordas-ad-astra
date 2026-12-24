@@ -1,5 +1,6 @@
 import { strings, tips } from '../strings.ts';
 import { formatTime } from './loop-math.ts';
+import { DistractionFreeNotice } from '../ui/DistractionFree.tsx';
 import type { RecorderState } from './use-recorder.ts';
 
 export function RecordingControls({ recorder }: { recorder: RecorderState }) {
@@ -50,6 +51,17 @@ export function RecordingControls({ recorder }: { recorder: RecorderState }) {
           </button>
         )}
       </div>
+      {(phase.kind !== 'idle' || error !== null) && (
+        <DistractionFreeNotice testId="distraction-free-recording">
+          {phase.kind === 'recording' ? (
+            strings.recording.recording(formatTime(recorder.elapsedSec))
+          ) : phase.kind === 'idle' ? (
+            <span className="error">{error}</span>
+          ) : (
+            busyLabel
+          )}
+        </DistractionFreeNotice>
+      )}
       {error && (
         <p className="error" data-testid="recording-error">
           {error}

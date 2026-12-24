@@ -45,6 +45,7 @@ import {
   type SessionState,
 } from './timed-session.ts';
 import { formatDuration } from './timer.ts';
+import { DistractionFreeNotice } from '../ui/DistractionFree.tsx';
 import './practice.css';
 
 const EXPIRY_CHECK_MS = 250;
@@ -454,6 +455,9 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
       >
         {status}
       </p>
+      {status !== '' && (
+        <DistractionFreeNotice testId="distraction-free-session">{status}</DistractionFreeNotice>
+      )}
       {state.gone && (
         <p className="timed-line error" data-testid="session-gone" role="status">
           {strings.session.itemGone}

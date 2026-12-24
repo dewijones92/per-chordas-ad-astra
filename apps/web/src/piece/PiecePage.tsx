@@ -61,6 +61,12 @@ import {
   takeResumedTo,
 } from '../resume/resume.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
+import {
+  DistractionFreeButton,
+  DistractionFreeNotices,
+  useDistractionFree,
+  useDistractionFreeKeys,
+} from '../ui/DistractionFree.tsx';
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
 import { NotesEditor, TagsField, TargetTempoField } from './DraftFields.tsx';
@@ -239,48 +245,50 @@ function ScoreArea({
         claimDrawing('score');
       }}
     >
-      <Toolbar
-        {...toolbar}
-        zoom={zoom}
-        onZoom={setZoom}
-        extra={
-          <span className="view-modes" role="group" aria-label={tips.piece.layoutGroup}>
-            {VIEW_MODES.map((m) => (
-              <button
-                key={m.mode}
-                type="button"
-                className="btn small"
-                aria-pressed={mode === m.mode}
-                title={m.title}
-                data-view={m.mode}
-                onClick={() => {
-                  setMode(m.mode);
-                  rememberViewMode(m.mode);
-                }}
-              >
-                {m.label}
-              </button>
-            ))}
-            {focus !== null && (
-              <button
-                type="button"
-                className="btn small ghost"
-                aria-pressed={focus}
-                title={tips.piece.scoreCompact}
-                data-testid="score-compact"
-                onClick={() => {
-                  onFocus(!focus);
-                }}
-              >
-                {focus ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
-              </button>
-            )}
-          </span>
-        }
-      />
-      <DrawingStatusSlot>
-        <DrawingStatus load={load} error={error} reload={reload} />
-      </DrawingStatusSlot>
+      <div className="distraction-free-top">
+        <Toolbar
+          {...toolbar}
+          zoom={zoom}
+          onZoom={setZoom}
+          extra={
+            <span className="view-modes" role="group" aria-label={tips.piece.layoutGroup}>
+              {VIEW_MODES.map((m) => (
+                <button
+                  key={m.mode}
+                  type="button"
+                  className="btn small"
+                  aria-pressed={mode === m.mode}
+                  title={m.title}
+                  data-view={m.mode}
+                  onClick={() => {
+                    setMode(m.mode);
+                    rememberViewMode(m.mode);
+                  }}
+                >
+                  {m.label}
+                </button>
+              ))}
+              {focus !== null && (
+                <button
+                  type="button"
+                  className="btn small ghost"
+                  aria-pressed={focus}
+                  title={tips.piece.scoreCompact}
+                  data-testid="score-compact"
+                  onClick={() => {
+                    onFocus(!focus);
+                  }}
+                >
+                  {focus ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
+                </button>
+              )}
+            </span>
+          }
+        />
+        <DrawingStatusSlot>
+          <DrawingStatus load={load} error={error} reload={reload} />
+        </DrawingStatusSlot>
+      </div>
       <div className="score-frame" data-pdf-marks={pdfMarks.importing ? 'checking' : 'checked'}>
         {scoreUrl === null ? (
           <p className="muted">{strings.score.opening}</p>
@@ -457,7 +465,11 @@ function JumpTargets({
   };
   const statusText = bookmarkStatusText(status);
   return (
-    <div className="jump-bar row" aria-label={tips.piece.bookmarks} data-testid="jump-bar">
+    <div
+      className="jump-bar row distraction-free-part"
+      aria-label={tips.piece.bookmarks}
+      data-testid="jump-bar"
+    >
       <BookmarkButton
         file={file}
         onAdd={(mark) => {
@@ -597,6 +609,8 @@ export function PiecePage({ id }: { id: string }) {
   const [playBarSlot, setPlayBarSlot] = useState<HTMLDivElement | null>(null);
   const [playAlongFocus, setPlayAlongFocus] = useState(false);
   const [scoreFocus, setScoreFocus] = useState(savedScoreFocus);
+  const distractionFree = useDistractionFree();
+  useDistractionFreeKeys();
   const chooseScoreFocus = useCallback((on: boolean) => {
     console.info('dewidebug piece score fewer controls', { on });
     setScoreFocus(on);
@@ -780,7 +794,7 @@ export function PiecePage({ id }: { id: string }) {
       : spotFile !== null
         ? 'score'
         : (wantedView?.mode ?? 'split');
-  const notesFocus = viewMode === 'score' ? scoreFocus : playAlongFocus;
+  const notesFocus = distractionFree || (viewMode === 'score' ? scoreFocus : playAlongFocus);
   const chooseView = (mode: PieceView, file: string | null) => {
     console.info('dewidebug piece view chosen', { id, mode, file });
     setChosenView({ mode, file });
@@ -886,6 +900,7 @@ export function PiecePage({ id }: { id: string }) {
           </div>
         )}
         {!notesFocus && viewSwitch}
+        {!notesFocus && <DistractionFreeButton />}
       </header>
 
       <div className="piece-body">
@@ -901,7 +916,7 @@ export function PiecePage({ id }: { id: string }) {
                 }}
                 openSpot={spotFile === scoreFile ? (linkedSpot?.spot ?? null) : null}
                 onSpotOpened={spotOpened}
-                focus={viewMode === 'score' ? scoreFocus : null}
+                focus={viewMode === 'score' && !distractionFree ? scoreFocus : null}
                 onFocus={chooseScoreFocus}
                 turnRun={turnRun}
                 turnOn={turnOn}
@@ -936,6 +951,7 @@ export function PiecePage({ id }: { id: string }) {
               openBit={linkedBit?.bit ?? null}
               controlsSlot={playBarSlot}
               onCompactChange={setPlayAlongFocus}
+              distractionFree={distractionFree}
               scoreBeside={viewMode === 'split'}
               onBitOpened={() => {
                 console.info('dewidebug piece opened on a hard bit; keeping the view', {
@@ -952,209 +968,217 @@ export function PiecePage({ id }: { id: string }) {
         </div>
 
         <FocusBody on={notesFocus} />
-        <aside className="dock" aria-label={tips.piece.dock}>
-          {notesFocus && (
-            <div className="dock-head row" data-testid="dock-head">
-              <Link href="/" className="btn small ghost">
-                {strings.piece.library}
-              </Link>
-              {viewSwitch}
-              <SyncPill testId="sync-pill-docked" />
-            </div>
-          )}
-          <div ref={setPlayBarSlot} className="dock-playbar" data-testid="dock-playbar" />
-          <SessionCard variant="dock" />
-          <NextTimeNotes pieceId={current.id} />
-          <Section title={strings.common.metronome} testId="dock-metronome">
-            <MetronomePanel compact />
-            {scoreFile && viewMode !== 'notes' && (
-              <TurnByBarsControl on={turnOn} onChange={chooseTurn} run={turnRun} />
+        <div className="distraction-free-side">
+          <DistractionFreeNotices>
+            <SyncPill testId="distraction-free-sync" onlyTrouble />
+          </DistractionFreeNotices>
+          <aside className="dock distraction-free-part" aria-label={tips.piece.dock}>
+            {notesFocus && (
+              <div className="dock-head row" data-testid="dock-head">
+                <Link href="/" className="btn small ghost">
+                  {strings.piece.library}
+                </Link>
+                {viewSwitch}
+                <SyncPill testId="sync-pill-docked" />
+                <DistractionFreeButton />
+              </div>
             )}
-            {current.targetBpm !== null && (
-              <button
-                type="button"
-                className="btn small"
-                onClick={() => {
-                  metronome.setBpm(current.targetBpm ?? metronome.settings.bpm);
-                }}
-              >
-                {strings.piece.useTarget(current.targetBpm)}
-              </button>
-            )}
-          </Section>
+            <div ref={setPlayBarSlot} className="dock-playbar" data-testid="dock-playbar" />
+            <SessionCard variant="dock" />
+            <NextTimeNotes pieceId={current.id} />
+            <Section title={strings.common.metronome} testId="dock-metronome">
+              <MetronomePanel compact />
+              {scoreFile && viewMode !== 'notes' && (
+                <TurnByBarsControl on={turnOn} onChange={chooseTurn} run={turnRun} />
+              )}
+              {current.targetBpm !== null && (
+                <button
+                  type="button"
+                  className="btn small"
+                  onClick={() => {
+                    metronome.setBpm(current.targetBpm ?? metronome.settings.bpm);
+                  }}
+                >
+                  {strings.piece.useTarget(current.targetBpm)}
+                </button>
+              )}
+            </Section>
 
-          <Section title={strings.piece.sections.practise} testId="dock-practice">
-            <PracticeTimer
-              pieceId={current.id}
-              onLogged={(s: PracticeSession) => {
-                sessions.setData((list) => [...(list ?? []), s]);
-              }}
-            />
-            <p className="muted small-print">
-              {strings.piece.sessionsTotal(pieceSessions.length, formatMinutes(totalSec))}
-            </p>
-            <label className="row small-field">
-              {strings.piece.targetTempo}
-              <TargetTempoField piece={current} onPatch={patchPiece} />
-            </label>
-            <BpmChart points={bestBpmByDay(pieceSessions)} target={current.targetBpm} />
-          </Section>
-
-          <Section title={strings.piece.sections.looper} testId="dock-looper">
-            <Looper pieceId={current.id} tracks={current.tracks} onTrackAdded={piece.reload} />
-            <div className="row">
-              <UploadButton
-                label={strings.piece.addTrack}
-                accept={AUDIO_ACCEPT}
-                testId="upload-track"
-                onFile={async (f) => {
-                  await api.uploadTrack(current.id, f);
-                  piece.reload();
+            <Section title={strings.piece.sections.practise} testId="dock-practice">
+              <PracticeTimer
+                pieceId={current.id}
+                onLogged={(s: PracticeSession) => {
+                  sessions.setData((list) => [...(list ?? []), s]);
                 }}
               />
-            </div>
-          </Section>
+              <p className="muted small-print">
+                {strings.piece.sessionsTotal(pieceSessions.length, formatMinutes(totalSec))}
+              </p>
+              <label className="row small-field">
+                {strings.piece.targetTempo}
+                <TargetTempoField piece={current} onPatch={patchPiece} />
+              </label>
+              <BpmChart points={bestBpmByDay(pieceSessions)} target={current.targetBpm} />
+            </Section>
 
-          <Section
-            title={strings.piece.sections.playAlong}
-            testId="dock-playalong"
-            open={current.music.length > 0}
-          >
-            {current.music.length === 0 && <p className="muted">{strings.piece.playAlongEmpty}</p>}
-            {current.music.length > 0 && (
+            <Section title={strings.piece.sections.looper} testId="dock-looper">
+              <Looper pieceId={current.id} tracks={current.tracks} onTrackAdded={piece.reload} />
+              <div className="row">
+                <UploadButton
+                  label={strings.piece.addTrack}
+                  accept={AUDIO_ACCEPT}
+                  testId="upload-track"
+                  onFile={async (f) => {
+                    await api.uploadTrack(current.id, f);
+                    piece.reload();
+                  }}
+                />
+              </div>
+            </Section>
+
+            <Section
+              title={strings.piece.sections.playAlong}
+              testId="dock-playalong"
+              open={current.music.length > 0}
+            >
+              {current.music.length === 0 && (
+                <p className="muted">{strings.piece.playAlongEmpty}</p>
+              )}
+              {current.music.length > 0 && (
+                <ul className="file-list">
+                  {current.music.map((m) => (
+                    <li key={m.file} className="row">
+                      <span>🎹</span>
+                      <button
+                        type="button"
+                        className="btn small ghost"
+                        onClick={() => {
+                          chooseView(scoreFile ? 'split' : 'notes', m.file);
+                        }}
+                      >
+                        {m.name}
+                      </button>
+                      {m.transpose !== 0 && (
+                        <span className="muted">
+                          {m.transpose > 0 ? '+' : '−'}
+                          {Math.abs(m.transpose)}
+                        </span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="row">
+                <UploadButton
+                  label={strings.piece.addMusic}
+                  accept={MUSIC_ACCEPT}
+                  testId="upload-music"
+                  onFile={async (f) => {
+                    const ref = await api.uploadMusic(current.id, f);
+                    if (learnKey)
+                      await startInLearnKey(
+                        current.id,
+                        ref.file,
+                        new Uint8Array(await f.arrayBuffer()),
+                      );
+                    piece.reload();
+                    chooseView(scoreFile ? 'split' : 'notes', ref.file);
+                  }}
+                />
+                <LearnKeyToggle on={learnKey} onChange={setLearnKey} />
+              </div>
+              <p className="muted small-print">
+                {names.pianoCredit}{' '}
+                <a
+                  href="https://creativecommons.org/licenses/by/3.0/"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {names.pianoLicence}
+                </a>
+              </p>
+            </Section>
+
+            <Section title={strings.piece.sections.notes} open={current.notes !== ''}>
+              <NotesEditor piece={current} onPatch={patchPiece} />
+            </Section>
+
+            <Section title={strings.piece.sections.tags} open={false}>
+              <label className="field">
+                {strings.newPiece.tags}
+                <TagsField piece={current} onPatch={patchPiece} />
+              </label>
+              {lists.length === 0 && <p className="muted">{strings.piece.noSetlists}</p>}
+              {lists.map((s) => (
+                <label key={s.id} className="row small-field">
+                  <input
+                    type="checkbox"
+                    checked={s.pieceIds.includes(current.id)}
+                    onChange={(e) => {
+                      membership.change(s.id, s.name, current.id, e.target.checked);
+                    }}
+                  />
+                  {s.name}
+                </label>
+              ))}
+              {membershipText !== null && (
+                <p
+                  role="status"
+                  data-testid="setlist-status"
+                  className={membership.status.kind === 'failed' ? 'error' : 'muted'}
+                >
+                  {membershipText}
+                </p>
+              )}
+            </Section>
+
+            <Section title={strings.piece.sections.files} open={false}>
               <ul className="file-list">
-                {current.music.map((m) => (
-                  <li key={m.file} className="row">
-                    <span>🎹</span>
-                    <button
-                      type="button"
-                      className="btn small ghost"
-                      onClick={() => {
-                        chooseView(scoreFile ? 'split' : 'notes', m.file);
+                {[...current.scores, ...current.tracks, ...current.music].map((f) => (
+                  <li key={f.file} className="row">
+                    <span>{fileIcons[kindOfFile(f.file) ?? 'tracks']}</span>
+                    <PieceFileLink pieceId={current.id} file={f.file} name={f.name} />
+                    <span className="spacer" />
+                    <RemoveFileButton
+                      current={current}
+                      file={f.file}
+                      name={f.name}
+                      onRemoved={(next) => {
+                        piece.setData(() => next);
                       }}
-                    >
-                      {m.name}
-                    </button>
-                    {m.transpose !== 0 && (
-                      <span className="muted">
-                        {m.transpose > 0 ? '+' : '−'}
-                        {Math.abs(m.transpose)}
-                      </span>
-                    )}
+                    />
                   </li>
                 ))}
               </ul>
-            )}
-            <div className="row">
-              <UploadButton
-                label={strings.piece.addMusic}
-                accept={MUSIC_ACCEPT}
-                testId="upload-music"
-                onFile={async (f) => {
-                  const ref = await api.uploadMusic(current.id, f);
-                  if (learnKey)
-                    await startInLearnKey(
-                      current.id,
-                      ref.file,
-                      new Uint8Array(await f.arrayBuffer()),
-                    );
-                  piece.reload();
-                  chooseView(scoreFile ? 'split' : 'notes', ref.file);
-                }}
-              />
-              <LearnKeyToggle on={learnKey} onChange={setLearnKey} />
-            </div>
-            <p className="muted small-print">
-              {names.pianoCredit}{' '}
-              <a
-                href="https://creativecommons.org/licenses/by/3.0/"
-                target="_blank"
-                rel="noreferrer"
-              >
-                {names.pianoLicence}
-              </a>
-            </p>
-          </Section>
-
-          <Section title={strings.piece.sections.notes} open={current.notes !== ''}>
-            <NotesEditor piece={current} onPatch={patchPiece} />
-          </Section>
-
-          <Section title={strings.piece.sections.tags} open={false}>
-            <label className="field">
-              {strings.newPiece.tags}
-              <TagsField piece={current} onPatch={patchPiece} />
-            </label>
-            {lists.length === 0 && <p className="muted">{strings.piece.noSetlists}</p>}
-            {lists.map((s) => (
-              <label key={s.id} className="row small-field">
-                <input
-                  type="checkbox"
-                  checked={s.pieceIds.includes(current.id)}
-                  onChange={(e) => {
-                    membership.change(s.id, s.name, current.id, e.target.checked);
+              <div className="row">
+                <UploadButton
+                  label={strings.piece.addPdf}
+                  accept={SCORE_ACCEPT}
+                  testId="upload-score"
+                  onFile={async (f) => {
+                    const ref = await api.uploadScore(current.id, f);
+                    piece.reload();
+                    setScoreFile(ref.file);
                   }}
                 />
-                {s.name}
-              </label>
-            ))}
-            {membershipText !== null && (
-              <p
-                role="status"
-                data-testid="setlist-status"
-                className={membership.status.kind === 'failed' ? 'error' : 'muted'}
-              >
-                {membershipText}
-              </p>
-            )}
-          </Section>
-
-          <Section title={strings.piece.sections.files} open={false}>
-            <ul className="file-list">
-              {[...current.scores, ...current.tracks, ...current.music].map((f) => (
-                <li key={f.file} className="row">
-                  <span>{fileIcons[kindOfFile(f.file) ?? 'tracks']}</span>
-                  <PieceFileLink pieceId={current.id} file={f.file} name={f.name} />
-                  <span className="spacer" />
-                  <RemoveFileButton
-                    current={current}
-                    file={f.file}
-                    name={f.name}
-                    onRemoved={(next) => {
-                      piece.setData(() => next);
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-            <div className="row">
-              <UploadButton
-                label={strings.piece.addPdf}
-                accept={SCORE_ACCEPT}
-                testId="upload-score"
-                onFile={async (f) => {
-                  const ref = await api.uploadScore(current.id, f);
-                  piece.reload();
-                  setScoreFile(ref.file);
+              </div>
+              <button
+                type="button"
+                className="btn small coral"
+                onClick={() => {
+                  if (!window.confirm(strings.piece.deleteConfirm(current.title, KEEPS_HISTORY)))
+                    return;
+                  void api.deletePiece(current.id).then(() => {
+                    navigate('/');
+                    forgetPieceOnceLeft(current.id);
+                  });
                 }}
-              />
-            </div>
-            <button
-              type="button"
-              className="btn small coral"
-              onClick={() => {
-                if (!window.confirm(strings.piece.deleteConfirm(current.title, KEEPS_HISTORY)))
-                  return;
-                void api.deletePiece(current.id).then(() => {
-                  navigate('/');
-                  forgetPieceOnceLeft(current.id);
-                });
-              }}
-            >
-              {strings.piece.deletePiece}
-            </button>
-          </Section>
-        </aside>
+              >
+                {strings.piece.deletePiece}
+              </button>
+            </Section>
+          </aside>
+        </div>
       </div>
     </div>
   );

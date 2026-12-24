@@ -2,7 +2,7 @@
 title: Fingering, read from the file and shown in red
 status: accepted
 date: 2026-11-04
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 0021 · Fingering, read from the file and shown in red; a file check says what the file is for
@@ -86,3 +86,8 @@ red numbers on the notes. The readers dropped fingering entirely.
   an odd finger, and repeats are fingered pass by pass.
 
 - If the music file is replaced by a different edition, keys that match no note are simply not drawn.
+
+## Update, 24 Dec 2026: Esc in the app's own full screen
+
+The app now has its own full screen ([ADR 0055](0055-distraction-free-mode.md)). In Chrome and Edge Esc lets go of the picked
+note there too, and a second Esc leaves. Other browsers leave full screen on the first Esc, so the hints still name Enter.

@@ -44,7 +44,7 @@ export function Toolbar(props: Props) {
   const activeColour = tools.tool === 'highlighter' ? tools.highlightColour : tools.colour;
 
   return (
-    <div className="toolbar-wrap">
+    <div className="toolbar-wrap distraction-free-part">
       <div className="toolbar" role="toolbar" aria-label={tips.drawings.toolbar}>
         <div className="tool-group">
           {TOOLS.map((tool) => (

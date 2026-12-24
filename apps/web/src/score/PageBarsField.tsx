@@ -89,7 +89,7 @@ export function PageBarsField({
   const text = statusText(status);
   return (
     <span
-      className="page-bars"
+      className="page-bars distraction-free-part"
       data-testid={`page-bars-${String(page)}`}
       onPointerDown={(e) => {
         e.stopPropagation();

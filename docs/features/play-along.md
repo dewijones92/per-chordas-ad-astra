@@ -106,6 +106,11 @@ keyboard from above, like the bird's-eye piano videos.
   hides `.topbar` and `.piece-head`; the Score view has no Play-along, so the bars come back there. The app reopens
   where you left off, so a piece left in Fewer controls reopens that way. Look ahead, the stave height and folded controls are remembered
   per file, per person.
+- **🧘 Distraction-free** (`\`, 24 Dec 2026, [ADR 0055](../adr/0055-distraction-free-mode.md)): only the stave, the bar strip, the
+  falling notes and the keyboard, full screen, in Both and Notes alike. It uses the Fewer controls layout without saving it,
+  so the play bar is in the right-hand column, which floats over the notes when the mouse moves and hides when it rests.
+  Every key still works while it is hidden. `⏺️ 3 notes` stays in the top right corner while a take is being recorded.
+  To draw on the stave or the notes, start ✏️ Draw before turning it on.
 - **Together lines** (Dewi, 7 Nov 2026: "when the hands are far apart I can't see if they align in time"): where
   notes in different hands (or parts) start at the same moment, a dark dotted line joins them across the gap, at the
   moment they start. No line means one hand comes first. A hidden hand draws none, a chord in one hand needs none,

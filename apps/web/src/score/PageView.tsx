@@ -124,7 +124,7 @@ export function PageView(props: Props) {
       {props.onTurn && (
         <button
           type="button"
-          className="btn small ghost page-turn"
+          className="btn small ghost page-turn distraction-free-part"
           title={tips.piece.turnPage}
           data-testid={`turn-page-${String(number)}`}
           onClick={() => {

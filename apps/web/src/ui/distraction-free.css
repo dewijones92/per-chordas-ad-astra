@@ -1,0 +1,127 @@
+.distraction-free-side,
+.distraction-free-top {
+  display: contents;
+}
+
+body.distraction-free .piece-body {
+  grid-template-columns: 1fr;
+}
+
+body.distraction-free .score-area,
+body.distraction-free .playalong {
+  position: relative;
+}
+
+body.distraction-free .distraction-free-side {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 370px;
+  max-width: calc(100vw - 20px);
+  max-height: 74vh;
+  pointer-events: none;
+}
+
+body.distraction-free .distraction-free-side > * {
+  pointer-events: auto;
+}
+
+body.distraction-free .dock {
+  flex: 0 1 auto;
+  min-height: 0;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--pop);
+}
+
+body.distraction-free .distraction-free-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  padding: 10px;
+  pointer-events: none;
+}
+
+body.distraction-free .distraction-free-top > * {
+  pointer-events: auto;
+}
+
+body.distraction-free .view-score .distraction-free-top,
+body.distraction-free .playalong .distraction-free-top {
+  right: 382px;
+}
+
+body.distraction-free .distraction-free-top .toolbar-wrap {
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--pop);
+  overflow: hidden;
+}
+
+body.distraction-free .distraction-free-top .toolbar:last-child {
+  border-bottom: 0;
+}
+
+body.distraction-free .distraction-free-top .tool-group {
+  flex-wrap: wrap;
+}
+
+body.distraction-free .jump-bar.row {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 15;
+}
+
+.distraction-free-notices {
+  flex: none;
+  align-self: flex-end;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.distraction-free-notices:empty {
+  display: none;
+}
+
+.distraction-free-notice {
+  padding: 4px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--pop);
+  font-weight: 800;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+body.distraction-free .distraction-free-part {
+  transition: opacity 150ms ease;
+}
+
+body.distraction-free:not(.distraction-free-awake) .distraction-free-part {
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    visibility 0s 150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.distraction-free .distraction-free-part,
+  body.distraction-free:not(.distraction-free-awake) .distraction-free-part {
+    transition: none;
+  }
+}

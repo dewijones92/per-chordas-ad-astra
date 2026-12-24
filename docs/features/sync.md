@@ -128,3 +128,7 @@ The data repo's `.gitignore` lists `.state/` (added by the server on start): ser
 
 Temporary files (JSON writes, uploads in progress) live in `.state/tmp`, so a commit can never pick up a
 half-written file. A rebase over an edit made on GitHub holds the repo gate, so no save can land mid-rebase.
+
+In distraction-free mode ([ADR 0055](../adr/0055-distraction-free-mode.md)) the pill hides with the other controls, but a copy shows in the
+top right corner whenever something is wrong (`isTrouble`: a failed save or push, no connection, a lost sign-in, a place that
+could not be sent) and goes when it is right again.

@@ -10,6 +10,9 @@ export interface SyncLabel {
   detail: string;
 }
 
+export const isTrouble = (tone: Tone, placeError: string | null): boolean =>
+  tone === 'error' || tone === 'offline' || tone === 'auth' || placeError !== null;
+
 function clock(iso: string | null): string {
   return iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
 }
