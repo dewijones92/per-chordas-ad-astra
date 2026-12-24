@@ -428,7 +428,7 @@ export const strings = {
     ],
     playOnHelp: [
       '🎹 Piano: no capo hints, and music written for guitar is split between your hands.',
-      '🎸 Guitar: shows a fretboard with the notes on it, and when you transpose, the capo fret that keeps the written shapes.',
+      '🎸 Guitar: shows a fretboard with the notes on it, and when you transpose, the capo fret that keeps the written shapes. If the fretboard is below the window, 🔼 Fewer controls or 🧘 Distraction-free makes room for it.',
       '✨ Auto: Guitar when a part in the file is named guitar, otherwise Piano.',
     ],
     tails: '🔔 Ringing tails',
@@ -982,7 +982,7 @@ export const tips = {
     showHands:
       'Two see-through hands drawn over the keyboard that glide to each new position, with the finger numbers on the fingertips, and a finger that dips and lights up when it presses; the fingers are the same ones as the numbers on the falling notes',
     fretboard:
-      'A guitar neck under the keys that shows where each sounding note is played, at the pitch you hear. A red ring is a string and fret written in the file, a grey dashed ring is the app’s own choice. When you transpose up, the capo is drawn where the capo hint says and the shapes stay as written',
+      'A guitar neck under the keys that shows where each sounding note is played, at the pitch you hear. A red ring is a string and fret written in the file, a grey dashed ring is the app’s own choice. When you transpose up, the capo is drawn where the capo hint says and the shapes stay as written. If the neck is below the window, Fewer controls or Distraction-free makes room for it',
     neck: 'Guitar neck with the notes sounding now, the thinnest string at the top',
     neckGiven:
       'Notes with a red ring: the file says which string and fret. A written position is used only when it sounds the note being played',
