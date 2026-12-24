@@ -340,3 +340,15 @@ export async function sampleClock(
   }
   return samples;
 }
+
+export const COUNT_IN_WAIT = 20_000;
+
+export async function recordBriefly(page: Page): Promise<void> {
+  const group = page.getByTestId('recording-controls');
+  await page.getByTestId('recording-start').click();
+  await expect(group).toHaveAttribute('data-phase', 'counting');
+  await expect(group).toHaveAttribute('data-phase', 'recording', { timeout: COUNT_IN_WAIT });
+  await expect(page.getByTestId('recording-elapsed')).toContainText(/Recording 0:0[2-9]/);
+  await page.getByTestId('recording-stop').click();
+  await expect(page.getByTestId('recording-controls')).toHaveAttribute('data-phase', 'idle');
+}

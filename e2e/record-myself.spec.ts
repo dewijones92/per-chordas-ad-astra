@@ -2,15 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   CLICK_PITCHES,
   clickTimes,
+  COUNT_IN_WAIT,
   createPiece,
   eventuallyInRemote,
   gaps,
+  recordBriefly,
   toneFile,
   watchVoices,
 } from './support/helpers.ts';
 import { strings, tips } from '../apps/web/src/strings.ts';
-
-const COUNT_IN_WAIT = 20_000;
 
 async function metronomeOf(page: Page): Promise<{ bpm: number; beatsPerBar: number }> {
   const response = await page.request.get('/api/settings');
@@ -40,16 +40,6 @@ const duration = (page: Page) =>
   page
     .getByTestId('looper-audio')
     .evaluate((a: HTMLAudioElement) => (Number.isFinite(a.duration) ? a.duration : 0));
-
-async function recordBriefly(page: Page): Promise<void> {
-  const group = page.getByTestId('recording-controls');
-  await page.getByTestId('recording-start').click();
-  await expect(group).toHaveAttribute('data-phase', 'counting');
-  await expect(group).toHaveAttribute('data-phase', 'recording', { timeout: COUNT_IN_WAIT });
-  await expect(page.getByTestId('recording-elapsed')).toContainText(/Recording 0:0[2-9]/);
-  await page.getByTestId('recording-stop').click();
-  await expect(page.getByTestId('recording-controls')).toHaveAttribute('data-phase', 'idle');
-}
 
 async function dragLoop(page: Page, from: number, to: number): Promise<void> {
   await expect(page.getByTestId('looper-time')).not.toContainText('/ 0:00.0');

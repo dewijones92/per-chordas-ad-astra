@@ -2,7 +2,7 @@
 title: Record myself, a take from the microphone that opens in the looper
 status: accepted
 date: 2026-12-09
-updated: 2026-12-12
+updated: 2026-12-24
 ---
 
 # 0036 · Record myself, a take from the microphone that opens in the looper
@@ -32,8 +32,9 @@ key presses; this records sound.
    the item if the answer is no. The reason is where Next is pressed: on a card away from the recorder, where nothing
    says a take is about to go, and a take is the one thing that Next loses for good (a piece's other work is saved).
    The recorder tells the session through the session bridge (`unkeptTake`, the same app-level channel Play-along uses),
-   so nothing is drilled through the app. Next on the last item (it opens nothing), End, and leaving the piece any other
-   way (the back link, a typed address, a reload) keep the behaviour above, with no dialog.
+   so nothing is drilled through the app. Next on the last item and End open no page, so the take stays in the looper
+   and there is nothing to ask (checked again 24 Dec 2026). Leaving the piece any other way (the back link, a typed
+   address, a reload) keeps the behaviour above, with no dialog.
 
    **Keeping carries the take's place over (11 Dec 2026).** Keeping used to clear the A-B loop marked on the take and
    open the new track at the start, so the stretch being practised was lost at the moment it was kept. When the take is
