@@ -173,6 +173,13 @@ export async function onlyTheseInToday(page: Page, ids: readonly string[]): Prom
   });
 }
 
+export async function untilTodayIsRanked(page: Page, open: () => Promise<unknown>): Promise<void> {
+  const ranked = page.waitForEvent('console', (message) =>
+    message.text().startsWith('dewidebug practise today ranked'),
+  );
+  await Promise.all([ranked, open()]);
+}
+
 export async function createPiece(
   page: Page,
   title: string,

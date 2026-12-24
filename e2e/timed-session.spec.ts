@@ -28,6 +28,10 @@ async function waltzWithBit(page: Page, title: string, bestSpeed: number): Promi
 const opening = (piece: string) => units.session.nameIn('Opening', piece);
 const toPiece = (id: string) => new RegExp(`/piece/${id}$`);
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('a timed session walks Practise today, chimes when time is up, waits, and moves on only when asked', async ({
   page,
 }) => {

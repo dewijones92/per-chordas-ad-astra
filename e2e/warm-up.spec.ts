@@ -2,6 +2,10 @@ import { expect, test } from '@playwright/test';
 import { createPiece, onlyTheseInToday, openLibrary } from './support/helpers.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('a piece tagged warm-up leads Practise today with its marker, and opens the timed session', async ({
   page,
 }) => {

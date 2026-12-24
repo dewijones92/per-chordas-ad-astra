@@ -15,6 +15,10 @@ async function pinnedPiece(page: Page, title: string): Promise<string> {
   return id;
 }
 
+test.afterEach(async ({ page }) => {
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+});
+
 test('a next-time note written at Time’s up shows in Practise today and on the piece page until the item is finished again', async ({
   page,
 }) => {
