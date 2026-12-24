@@ -286,11 +286,12 @@ export class StaticStorageManager {
       this.update({ error: 'Google Drive client ID is not configured for this build' });
       return;
     }
-    this.update({ connecting: true, error: null, notice: null });
     if (this.authUrl !== '') {
+      this.update({ error: null, notice: null });
       beginDriveSignIn(this.authUrl, currentHash() || '#/');
       return;
     }
+    this.update({ connecting: true, error: null, notice: null });
     try {
       const { accessToken, expiresInSec } = await requestDriveToken(this.clientId, true);
       writeCachedToken(accessToken, expiresInSec);
