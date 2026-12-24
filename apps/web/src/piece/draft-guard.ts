@@ -8,7 +8,9 @@ import {
 import type { z } from 'zod';
 import { ChangedApiError } from '../api/errors.ts';
 import { changedElsewhereStore } from '../sync/changed-elsewhere.ts';
+import type { Backend } from '../sync/kept-list.ts';
 import { OwnVersions } from '../sync/own-versions.ts';
+import { activeBackend } from '../sync/use-drive-first.ts';
 
 export interface DraftRules<T> {
   field: PieceDraftField;
@@ -45,6 +47,7 @@ export class DraftGuard<T> {
     const version = versionOf(value);
     if (this.own.isStored(version)) return;
     const basedOn = this.own.basedOn();
+    const backend = activeBackend();
     const id = this.own.sending(version);
     try {
       await send(this.rules.patch(value, basedOn));
@@ -53,7 +56,7 @@ export class DraftGuard<T> {
       if (!(error instanceof ChangedApiError)) throw error;
       const held = this.rules.stored.safeParse(error.current[this.rules.field]);
       if (!held.success) throw error;
-      this.refused(held.data);
+      this.refused(held.data, backend);
     }
   }
 
@@ -62,7 +65,7 @@ export class DraftGuard<T> {
     changedElsewhereStore.drop(this.pieceId, this.rules.field);
   }
 
-  private refused(held: T): void {
+  private refused(held: T, backend: Backend): void {
     const version = versionOf(held);
     if (this.own.recognises(version)) {
       console.info('dewidebug draft save refused: a later save of this tab is already stored', {
@@ -77,6 +80,7 @@ export class DraftGuard<T> {
       mine: this.text,
       theirs: this.rules.show(held),
       version,
+      backend,
     });
   }
 }

@@ -5,7 +5,7 @@ import { CHANGED_PANEL, showPanel } from '../piece/show-panel.ts';
 import { staticStorage } from '../storage/static-backend.ts';
 import { strings, tips } from '../strings.ts';
 import { describeSync, isTrouble } from './describe.ts';
-import { isDriveSignedOut, useDriveFirst } from './use-drive-first.ts';
+import { isDriveSignedOut } from './use-drive-first.ts';
 import { useSaves, useServerSync } from './use-sync.ts';
 import { useWhereToSettle } from './use-where-to-settle.ts';
 import './sync.css';
@@ -202,9 +202,7 @@ function ChangedElsewherePill({ testId, where }: { testId: string; where: string
 export function SyncPill({ testId = 'sync-pill', onlyTrouble = false }: Partial<PillProps> = {}) {
   const where = useWhereToSettle();
   const { authExpired } = useSaves();
-  const isDriveFirst = useDriveFirst();
-  if (where !== null && !authExpired && !isDriveFirst)
-    return <ChangedElsewherePill testId={testId} where={where} />;
+  if (where !== null && !authExpired) return <ChangedElsewherePill testId={testId} where={where} />;
   return IS_STATIC_MODE ? (
     <StaticStoragePill testId={testId} onlyTrouble={onlyTrouble} />
   ) : (

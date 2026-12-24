@@ -1,4 +1,7 @@
-import type { z } from 'zod';
+import { z } from 'zod';
+
+export const Backend = z.enum(['local', 'drive']);
+export type Backend = z.infer<typeof Backend>;
 
 function readKept<T>(key: string, shape: z.ZodType<T>): T[] {
   try {
