@@ -805,7 +805,7 @@ answer arrives.
 - distraction-free mode (24 Dec 2026, ADR 0055): by the button in the Score view, with Playwright's own full screen: the score frame fills the window, page 2 stays at the top, the controls show on a mouse move and hide by themselves with the frame and the page in exactly the same box, Tab brings them back with focus in the toolbar, Esc leaves, and `\` turns it on and off; a page turn followed at once by `\` lands on the new page
 - in the Both view with the music playing slowly: the play bar is in the column, the notes keep falling and keep their box as the controls come and go, `⏺️ N notes` of a running take stays in sight, Notes can be chosen inside the mode, and the browser leaving full screen ends it
 - Esc lets go of a picked note, closes the loop menu and cancels a text before it leaves the mode; the controls stay under the pointer and while a menu is open; a stroke hides them at once and only the window's edge brings them back
-- in the Two layout pages 3 and 4 stay on screen through entering and leaving (found in review: measuring at the resize read re-wrapped rows)
+- in the Two layout pages 3 and 4 stay on screen through entering and leaving (found in review: measuring at the resize read re-wrapped rows), and a bookmark clicked just before `\` still lands on its page
 - full screen refused: the mode still works; a drawing save that fails shows the save status and the "not saved" strip while the controls are hidden, and both go once it is saved; a reload starts with the mode off, and leaving the piece ends it
 - full screen is a stand-in in all but the first (`fakeFullScreen`). Not covered: a real browser's own Esc and its long press, which no test can send
 

@@ -48,10 +48,11 @@ and moves the reader's place.
    Other browsers keep Esc for themselves, so there it always leaves.
 8. **It does not survive a reload**, and leaving the piece ends it. A browser gives full screen only after a click or a key, so a
    remembered mode would come back half on. Moving to the next item of a timed session keeps it. No setting is stored.
-9. **A page turn that is still moving counts as done when the score is resized.** The place is normally noted 300 ms after a
-   scroll, so a turn followed at once by a resize went back to the page before. The turn now carries the place it is going to. The
-   place is not measured at the resize itself: by then the Two layout has put the old pages on new rows. A place read while
-   the pages are being laid out again is ignored.
+9. **A page turn or a jump to a bookmark counts as done when the score is resized.** The place is normally noted 300 ms after
+   the scroll ends, so a turn followed at once by a resize went back to the page before. The place a turn or a jump is going to
+   is now kept until that note is made, and a resize before it uses that place. The place is not measured at the resize
+   itself: by then the Two layout has put the old pages on new rows. A place read while the pages are being laid out again is
+   ignored.
 
 ## Consequences
 
