@@ -75,6 +75,26 @@ body.distraction-free .distraction-free-top .tool-group {
   flex-wrap: wrap;
 }
 
+body.distraction-free .drawing-status-slot {
+  order: -1;
+  height: auto;
+}
+
+body.distraction-free .drawing-status-stack {
+  position: static;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 8px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--pop);
+  overflow-wrap: anywhere;
+}
+
+body.distraction-free .notation-zoom {
+  right: 392px;
+}
+
 body.distraction-free .jump-bar.row {
   position: absolute;
   right: 0;

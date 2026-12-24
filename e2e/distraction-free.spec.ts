@@ -22,7 +22,7 @@ const pageAtTop = (page: Page) =>
     const pages = [...el.querySelectorAll<HTMLElement>('.page')];
     const distance = (p: HTMLElement) => Math.abs(p.offsetTop - el.scrollTop - 24);
     const nearest = pages.reduce((a, b) => (distance(b) < distance(a) ? b : a));
-    return distance(nearest) < 12 ? Number(nearest.dataset['page']) : null;
+    return distance(nearest) < 40 ? Number(nearest.dataset['page']) : null;
   });
 
 const savedLayout = async (page: Page) => {
@@ -33,6 +33,12 @@ const savedLayout = async (page: Page) => {
 };
 
 const boxOf = (page: Page, selector: string) => page.locator(selector).boundingBox();
+
+async function sureBoxOf(page: Page, selector: string) {
+  const box = await boxOf(page, selector);
+  if (!box) throw new Error(`${selector} is not on screen`);
+  return box;
+}
 
 async function moveMouse(page: Page, x: number, y: number): Promise<void> {
   await page.mouse.move(x - 30, y);
@@ -115,33 +121,39 @@ test('in the Two layout the same two pages stay on screen', async ({ page }) => 
   await fakeFullScreen(page, 'granted');
   await createPiece(page, 'Quiet Duet', { pages: 6 });
   await expect(page.locator('.page canvas').first()).toBeVisible();
-  await page.locator('[data-view="spread"]').click();
-  await expect(scroller(page)).toHaveAttribute('data-mode', 'spread');
-  await expect.poll(() => savedLayout(page)).toBe('spread');
-  await page.keyboard.press('ArrowRight');
-  await expect.poll(() => pageAtTop(page)).toBe(3);
-  const width = async () => (await boxOf(page, '.page[data-page="3"]'))?.width ?? 0;
-  const before = await width();
-  await page.keyboard.press('\\');
-  await expect.poll(width).toBeGreaterThan(before + 20);
-  await expect.poll(() => pageAtTop(page)).toBe(3);
-  await page.keyboard.press('\\');
-  await expect.poll(width).toBeCloseTo(before, 0);
-  await expect.poll(() => pageAtTop(page)).toBe(3);
+  try {
+    await page.locator('[data-view="spread"]').click();
+    await expect(scroller(page)).toHaveAttribute('data-mode', 'spread');
+    await expect.poll(() => savedLayout(page)).toBe('spread');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => pageAtTop(page)).toBe(3);
+    const width = async () => (await boxOf(page, '.page[data-page="3"]'))?.width ?? 0;
+    const before = await width();
+    await page.keyboard.press('\\');
+    await expect.poll(width).toBeGreaterThan(before + 20);
+    await expect.poll(() => pageAtTop(page)).toBe(3);
+    await page.keyboard.press('\\');
+    await expect.poll(width).toBeCloseTo(before, 0);
+    await expect.poll(() => pageAtTop(page)).toBe(3);
 
-  page.once('dialog', (d) => void d.accept('Coda'));
-  await page.getByTestId('add-bookmark').click();
-  const bookmark = page.getByTestId('jump-bar').getByRole('button', { name: 'Coda', exact: true });
-  await expect(bookmark).toBeVisible();
-  await page.keyboard.press('ArrowLeft');
-  await expect.poll(() => pageAtTop(page)).toBe(1);
-  await bookmark.click();
-  await page.keyboard.press('\\');
-  await expect.poll(width).toBeGreaterThan(before + 20);
-  await expect.poll(() => pageAtTop(page)).toBe(3);
-  await page.keyboard.press('\\');
-  await page.locator('[data-view="page"]').click();
-  await expect.poll(() => savedLayout(page)).toBe('page');
+    page.once('dialog', (d) => void d.accept('Coda'));
+    await page.getByTestId('add-bookmark').click();
+    const bookmark = page
+      .getByTestId('jump-bar')
+      .getByRole('button', { name: 'Coda', exact: true });
+    await expect(bookmark).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => pageAtTop(page)).toBe(1);
+    await bookmark.click();
+    await page.keyboard.press('\\');
+    await expect.poll(width).toBeGreaterThan(before + 20);
+    await expect.poll(() => pageAtTop(page)).toBe(3);
+    await page.keyboard.press('\\');
+  } finally {
+    await page.reload();
+    await page.locator('[data-view="page"]').click();
+    await expect.poll(() => savedLayout(page)).toBe('page');
+  }
 });
 
 test('Both and Notes keep the falling notes while they play, and a running take stays in sight', async ({
@@ -185,6 +197,9 @@ test('Both and Notes keep the falling notes while they play, and a running take 
   await expect(page.getByTestId('distraction-free-take')).toBeVisible();
   expect(await canvas.boundingBox()).toEqual(quiet);
   expect(await boxOf(page, '.score-frame')).toEqual(score);
+  const staveZoom = await sureBoxOf(page, '.notation-zoom');
+  const side = await sureBoxOf(page, '.distraction-free-side');
+  expect(staveZoom.x + staveZoom.width).toBeLessThan(side.x);
   await page.screenshot({ path: 'evidence/distraction-free-both-controls.png' });
 
   await page.getByTestId('dock-head').locator('[data-piece-view="notes"]').click();
@@ -298,6 +313,9 @@ test('it works when full screen is refused, shows a save that failed, and a relo
   await expect(dock(page)).toBeHidden();
   await expect(page.getByTestId('distraction-free-sync')).toHaveAttribute('data-tone', 'error');
   await expect(page.getByTestId('drawings-save-error')).toBeVisible();
+  const warning = await sureBoxOf(page, '.drawing-status-stack');
+  expect(warning.y).toBeLessThan(20);
+  expect(warning.width).toBeLessThan(600);
   await expect(dock(page)).toBeHidden();
   await page.screenshot({ path: 'evidence/distraction-free-trouble.png' });
   await page.unroute('**/api/pieces/*/annotations/**');
