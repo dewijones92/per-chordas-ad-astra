@@ -38,7 +38,7 @@ and moves the reader's place.
 5. **Trouble is never hidden.** A small strip in the top right corner stays in sight and holds the save status when a save or
    a sync failed, the connection or the sign-in is lost, a running recording or take, a metronome that could not start, and a
    timed session whose time is up. Each part reports its own line (`DistractionFreeNotice`). The "Drawings not saved yet"
-   strip stays too, placed below the toolbar so the toolbar never covers it.
+   strip stays too, as a small box at the window's top edge. The toolbar moves down for it, so neither covers the other.
 6. **`\` turns it on and off, and Esc leaves it.** Both are in the one shortcut table (ADR 0020). Every letter is taken, and
    `\` has no job elsewhere. The key handler runs last on the window, so a picked note, a selected mark, a text, a menu or a
    dialog that uses Esc has already claimed it.
@@ -50,7 +50,8 @@ and moves the reader's place.
    remembered mode would come back half on. Moving to the next item of a timed session keeps it. No setting is stored.
 9. **A page turn or a jump to a bookmark counts as done when the score is resized.** The place is normally noted 300 ms after
    the scroll ends, so a turn followed at once by a resize went back to the page before. The place a turn or a jump is going to
-   is now kept until that note is made, and a resize before it uses that place. The place is not measured at the resize
+   is now kept until that note is made, and a resize before it uses that place. A turn that goes nowhere, such as `←` on
+   page 1, keeps no place, or a much later resize would save an old place as the newest. The place is not measured at the resize
    itself: by then the Two layout has put the old pages on new rows. A place read while the pages are being laid out again is
    ignored.
 
