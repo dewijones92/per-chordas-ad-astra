@@ -472,11 +472,20 @@ test('the notation zooms with its buttons and Ctrl+wheel, and keeps the zoom aft
   await page.getByTestId('upload-music').setInputFiles(waltzMscz());
   const notation = page.getByTestId('notation');
   await expect(notation).toHaveAttribute('data-scale', '38');
+  const drawn = page.getByTestId('notation-svg').locator('svg').first();
+  await expect(drawn).toBeVisible();
+  const before = await drawn.boundingBox();
+  if (!before) throw new Error('no drawn stave');
   const level = page.getByTestId('notation-zoom-level');
   await level.locator('..').getByRole('button', { name: 'Zoom in' }).click();
   await level.locator('..').getByRole('button', { name: 'Zoom in' }).click();
   await expect(level).toHaveText('120%');
   await expect(notation).toHaveAttribute('data-scale', '46');
+  await expect
+    .poll(async () => (await drawn.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(before.width * 1.15);
+  const after = await drawn.boundingBox();
+  expect(after?.height ?? 0).toBeGreaterThan(before.height * 1.15);
   const box = await notation.boundingBox();
   if (!box) throw new Error('no notation box');
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
