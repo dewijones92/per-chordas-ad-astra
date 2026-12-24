@@ -25,6 +25,7 @@ export type Removable =
 export type RemovalFacts = Partial<Record<Removable, number | null>>;
 
 export interface RemovalReads {
+  getPiece: (id: string) => Promise<Piece>;
   getAnnotations: (
     id: string,
     file: string,
@@ -137,10 +138,11 @@ async function savedBeside(reads: RemovalReads, id: string, file: string): Promi
 
 export async function readRemovalFacts(
   reads: RemovalReads,
-  piece: Piece,
+  id: string,
   file: string,
 ): Promise<RemovalFacts> {
-  const facts = { ...(await savedBeside(reads, piece.id, file)), ...onThePiece(piece, file) };
+  const onPiece = onThePiece(await reads.getPiece(id), file);
+  const facts = { ...(await savedBeside(reads, id, file)), ...onPiece };
   console.info('dewidebug remove file facts', { file, ...facts });
   return facts;
 }

@@ -658,12 +658,13 @@ export class CoreRepo {
     return ['pieces', id, 'annotations', `${file}.falling.json`];
   }
 
-  async getFallingDrawings(id: Slug, file: FileName): Promise<Annotations> {
+  async getFallingDrawings(id: Slug, file: FileName, options?: ReadOptions): Promise<Annotations> {
     return readJsonFromStore(
       this.store,
       await this.fallingParts(id, file),
       Annotations,
       emptyAnnotations,
+      options,
     );
   }
 
@@ -908,8 +909,8 @@ export class CoreRepo {
     );
   }
 
-  async getFingering(id: Slug): Promise<Fingering> {
-    return this.readNoteOverlay(id, FINGERING_FILE);
+  async getFingering(id: Slug, options?: ReadOptions): Promise<Fingering> {
+    return this.readNoteOverlay(id, FINGERING_FILE, options);
   }
 
   async putFinger(id: Slug, file: FileName, input: unknown): Promise<FileFingering> {
@@ -924,8 +925,8 @@ export class CoreRepo {
     );
   }
 
-  async getHands(id: Slug): Promise<HandMoves> {
-    return this.readNoteOverlay(id, HANDS_FILE);
+  async getHands(id: Slug, options?: ReadOptions): Promise<HandMoves> {
+    return this.readNoteOverlay(id, HANDS_FILE, options);
   }
 
   async putHands(id: Slug, file: FileName, input: unknown): Promise<FileHandMoves> {
@@ -951,8 +952,12 @@ export class CoreRepo {
     );
   }
 
-  async getHardBits(id: Slug, person: Person = SOLE_USER): Promise<HardBits> {
-    const stored = await this.readHardBits(id);
+  async getHardBits(
+    id: Slug,
+    person: Person = SOLE_USER,
+    options?: ReadOptions,
+  ): Promise<HardBits> {
+    const stored = await this.readHardBits(id, options);
     return {
       files: Object.fromEntries(
         Object.entries(stored.files).map(([f, bits]) => [f, hardBitsFor(person, bits)]),

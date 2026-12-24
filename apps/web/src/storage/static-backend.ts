@@ -19,6 +19,7 @@ import {
   mergeResume,
   NotFoundError,
   parseCommons,
+  Piece,
   readJsonFromStore,
   RejectedError,
   ResumeState,
@@ -47,9 +48,11 @@ import {
   type ReadOptions,
   type Setlists,
   type Slug,
+  type StoredEntry,
   type SyncStatus,
 } from '@pcaa/shared';
 import { ApiError, AuthExpiredError } from '../api/errors.ts';
+import type { RemovalReads } from '../piece/file-removal.ts';
 import { strings, tips } from '../strings.ts';
 import { saves } from '../sync/saves.ts';
 import {
@@ -164,6 +167,15 @@ interface WaitingPlace {
 }
 
 const PIECE_FILE = /^pieces\/([^/]+)\/piece\.json$/;
+
+function createdAtOf(pieceJson: string | null): string | null {
+  if (pieceJson === null) return null;
+  try {
+    return Piece.parse(JSON.parse(pieceJson)).createdAt;
+  } catch {
+    return null;
+  }
+}
 
 export class StaticStorageManager {
   private readonly localStore = createBrowserLocalStore();
@@ -457,11 +469,23 @@ export class StaticStorageManager {
 
   private async restoreImportedPlace(
     place: ResumeState,
-    files: readonly { path: string }[],
+    files: readonly StoredEntry[],
   ): Promise<void> {
-    const pieces = new Set(files.flatMap(({ path }) => PIECE_FILE.exec(path)?.[1] ?? []));
+    const store = this.activeStore;
+    const marked = new Set(Object.keys((await this.readResume(store, FRESH)).forgotten));
+    const back = new Set<string>();
+    for (const entry of files) {
+      const id = PIECE_FILE.exec(entry.path)?.[1];
+      if (id === undefined || !marked.has(id) || entry.kind !== 'text') continue;
+      const here = createdAtOf(await store.readText(['pieces', id, 'piece.json'], FRESH));
+      if (here !== null && here === createdAtOf(entry.text)) back.add(id);
+    }
+    console.info('dewidebug library import: deleted pieces that are back get their place back', {
+      marked: marked.size,
+      back: [...back],
+    });
     await this.changeResume((stored) =>
-      mergeResume(liftForgotten(stored, pieces), { ...place, forgotten: {} }),
+      mergeResume(liftForgotten(stored, back), { ...place, forgotten: {} }),
     );
   }
 
@@ -692,6 +716,22 @@ async function importFoundBrowser(result: FoundScore): Promise<FindImportRespons
   const updated = await repo.getPiece(piece.id);
   return FindImportResponse.parse({ piece: updated, imported, skipped });
 }
+
+type RunRepo = <T>(fn: (repo: CoreRepo) => Promise<T>) => Promise<T>;
+
+export const freshRemovalReads = (run: RunRepo = runRepo): RemovalReads => ({
+  getPiece: (id) => run((r) => r.getPiece(id as Slug, FRESH)),
+  getAnnotations: (id, file, layer) =>
+    run((r) =>
+      layer === 'falling'
+        ? r.getFallingDrawings(id as Slug, file as FileName, FRESH)
+        : r.getAnnotations(id as Slug, file as FileName, FRESH),
+    ),
+  getLoops: (id) => run((r) => r.getLoops(id as Slug, FRESH)),
+  getHardBits: (id) => run((r) => r.getHardBits(id as Slug, undefined, FRESH)),
+  getFingering: (id) => run((r) => r.getFingering(id as Slug, FRESH)),
+  getHands: (id) => run((r) => r.getHands(id as Slug, FRESH)),
+});
 
 export function createStaticApi() {
   return {

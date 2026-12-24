@@ -1368,7 +1368,8 @@ answer arrives.
   (`strings.piece.removeFileFailed`). `e2e/library.spec.ts`: with the delete refused by the server the row shows the
   reason, the file stays and ✕ works again, then removing succeeds and the message goes. A second
   test there (24 Dec 2026) reads the real question for a music file with hand moves and a hard bit, and for a track
-  with a loop: each names those and nothing else, a no keeps the hand moves and a yes takes the loops. Not covered by a
+  with a loop: each names those and nothing else, a no keeps the hand moves and a yes takes the loops. `apps/web/test/drive-stale-writes.test.ts`: on
+  Google Drive the question names what another device saved after this one last read the piece. Not covered by a
   unit test: the ✕ button's wiring in `PiecePage.tsx` beyond those e2e tests.
 
 **Background-tab timers (11 Dec 2026; ADR 0036, ADR 0039), written red first:**
@@ -1555,7 +1556,8 @@ answer arrives.
   not keep the mark. `static-backend.test.ts`: the same as the server test in browser storage.
 - `apps/web/test/static-drive-resume.test.ts`: two devices on one Drive fake keep each other's places, a stale one does not
   bring a deleted piece back, a save and a forget at the same moment lose neither, places that pile up are written once,
-  and a library zip that brings a piece back brings its place back.
+  a library zip that brings a piece back brings its place back (also when the import had stopped halfway and is tried
+  again), and one that leaves a new piece of the same name alone does not put the old place in it.
 - `e2e/resume.spec.ts`: a second browser that held the old piece's zoom opens a new piece of the same name at 100%.
 
 **Not covered automatically:** the real GitHub push (covered by the bare-repo stand-in and checked by

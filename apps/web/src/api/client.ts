@@ -37,7 +37,8 @@ import {
 } from '@pcaa/shared';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { createStaticApi } from '../storage/static-backend.ts';
+import type { RemovalReads } from '../piece/file-removal.ts';
+import { createStaticApi, freshRemovalReads } from '../storage/static-backend.ts';
 import { saves } from '../sync/saves.ts';
 import { ApiError, AuthExpiredError } from './errors.ts';
 
@@ -340,6 +341,8 @@ const httpApi = {
 export type ApiClient = typeof httpApi;
 
 export const api: ApiClient = IS_STATIC_MODE ? createStaticApi() : httpApi;
+
+export const removalReads: RemovalReads = IS_STATIC_MODE ? freshRemovalReads() : httpApi;
 
 export function useFileUrl(pieceId: string | null, file: string | null): string | null {
   const syncUrl = !IS_STATIC_MODE && pieceId && file ? api.fileUrl(pieceId, file) : null;

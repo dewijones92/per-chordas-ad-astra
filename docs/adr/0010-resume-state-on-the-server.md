@@ -108,8 +108,11 @@ Writing positions into the data repo would mean a commit for every scroll.
      and drops its own old copy, but never keeps the mark. It would otherwise carry a mark made in browser storage into
      Google Drive, where a piece of the same id may be alive.
   3. Marks are never cleaned up: one is a slug and a number, and a device can be away for a year.
-  4. Importing a library zip lifts the marks of the pieces it holds and ignores the marks inside it, so a piece brought
-     back from a zip gets its place back.
+  4. Importing a library zip lifts the mark of a piece the zip brought back, so its place comes back too, and ignores
+     the marks inside the zip. "Brought back" means the piece now stored has the `createdAt` of the one in the zip. A new
+     piece with the same name was left alone by the import, so its mark stays and the zip's old place stays out of it.
+     Comparing the pieces, rather than listing what this import copied, also covers an import that stopped halfway and
+     was tried again.
   5. The file stays readable by the version before this one, which ignores `forgotten` and drops it at its next save. A
      revert therefore loses only the marks.
   6. **What remains.** A device that still has the deleted piece open and goes on using it stamps entries later than the
