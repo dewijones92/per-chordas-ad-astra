@@ -19,8 +19,9 @@
   --radius: 14px;
   --radius-sm: 10px;
   --pop: 3px 3px 0 var(--ink);
-  --font-body: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Fredoka Variable', 'Nunito Variable', system-ui, sans-serif;
+  --font-tc: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC';
+  --font-body: 'Nunito Variable', system-ui, -apple-system, 'Segoe UI', var(--font-tc), sans-serif;
+  --font-display: 'Fredoka Variable', 'Nunito Variable', system-ui, var(--font-tc), sans-serif;
   color-scheme: light;
 }
 
@@ -254,6 +255,14 @@ textarea.input {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+html:lang(zh-Hant-TW) {
+  overflow-wrap: break-word;
+}
+
+html:lang(zh-Hant-TW) :is(h1, h2, h3, button, summary, label, select, span, a) {
+  word-break: keep-all;
 }
 
 kbd {
