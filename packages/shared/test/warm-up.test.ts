@@ -8,6 +8,12 @@ describe('isWarmUp', () => {
     }
   });
 
+  it('accepts the Mandarin tag', () => {
+    expect(isWarmUp(['暖身'])).toBe(true);
+    expect(isWarmUp([' 暖身 '])).toBe(true);
+    expect(isWarmUp(['暖身曲'])).toBe(false);
+  });
+
   it('finds the tag among others', () => {
     expect(isWarmUp(['etude', 'Warm-up', 'guitar'])).toBe(true);
   });

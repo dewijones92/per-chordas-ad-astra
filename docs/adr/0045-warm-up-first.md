@@ -2,7 +2,7 @@
 title: Warm-up first, pieces tagged warm-up lead Practise today and the timed session
 status: accepted
 date: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-25
 ---
 
 # 0045 · Warm-up first
@@ -20,7 +20,7 @@ Dec 2026 was that a piece tagged `warm-up` should always come first in both.
 ## Decision
 
 1. **The tag is the switch; there is no new data.** A piece is a warm-up when one of its tags, trimmed and lower-cased,
-   is `warm-up` or `warmup`. `warm-ups`, `warm up` and `pre-warm-up` are not. The rule is one function, `isWarmUp(tags)`
+   is `warm-up`, `warmup` or, since 25 Dec 2026 (ADR 0058), `暖身`. `warm-ups`, `warm up` and `pre-warm-up` are not. The rule is one function, `isWarmUp(tags)`
    in `packages/shared/src/today.ts`, used by the facts (decision 2) and by the ranking (decision 3), so the two cannot
    disagree. Nothing is stored beside the tag: no schema change to the piece, the data repo or the resume state.
 2. **The facts carry the tags, and list a warm-up piece whatever else it is.** `TodayPiece.tags` (the piece's own tag

@@ -1,7 +1,7 @@
 ---
 title: Library, search, tags and setlists
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Library
@@ -61,7 +61,7 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   A **PDF hard spot** (9 Dec 2026: a score bookmark given a target tempo) is ranked by the same rule, by its best tempo
   over its target: "📌 ‘Bars 17-32’ in Etude: best 60 of 100 bpm, last tried 3 days ago". Its line opens the piece on
   the Score view at that bookmark. Plain bookmarks never appear. ADR [0038](../adr/0038-pdf-hard-spots.md).
-  **🔥 Warm-up first** (12 Dec 2026): a piece tagged `warm-up` (or `warmup`, any case) is always listed first, before the
+  **🔥 Warm-up first** (12 Dec 2026): a piece tagged `warm-up` (or `warmup`, any case, or `暖身`) is always listed first, before the
   ranked suggestions, with a `🔥 Warm-up` marker and a line like `🎼 Scales: last practised 2 days ago`. Warm-ups do not
   count against the five-suggestion limit, are ordered by their own title, and need no pin or hard bit. "✅ Done for
   today" hides one until tomorrow. A warm-up piece's own slow hard bits still rank with the rest. The timed session
