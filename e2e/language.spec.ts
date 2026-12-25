@@ -196,6 +196,9 @@ for (const size of [
         expect(box?.y ?? -1, name).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width);
         expect(await spilledText(page), `${code} ${name}`).toEqual([]);
+      };
+      const checkAndShow = async (name: string) => {
+        await check(name);
         await page.screenshot({
           path: `evidence/${testId}-${String(size.width)}-${name}.png`,
         });
@@ -208,13 +211,13 @@ for (const size of [
       await page.locator('.topbar').screenshot({
         path: `evidence/${testId}-${String(size.width)}-header.png`,
       });
-      await check('piece-both');
+      await checkAndShow('piece-both');
       await page.locator('[data-piece-view="notes"]').click();
       await check('piece-notes');
       await page.locator('[data-piece-view="score"]').click();
       const sheet = page.locator('.page[data-page="1"]');
       await expect(sheet).toBeVisible();
-      await check('piece-score');
+      await checkAndShow('piece-score');
 
       const sheetTop = async () => (await sheet.boundingBox())?.y;
       const before = await sheetTop();
@@ -229,17 +232,17 @@ for (const size of [
       await page.locator('[data-piece-view="split"]').click();
       await navLink(page, '/').click();
       await expect(page.getByTestId('new-piece')).toBeVisible();
-      await check('library');
+      await checkAndShow('library');
       await page.getByTestId('new-piece').click();
       await expect(page.getByTestId('new-piece-dialog')).toBeVisible();
-      await check('new-piece');
+      await checkAndShow('new-piece');
       await page.keyboard.press('Escape');
       await navLink(page, '/log').click();
       await expect(page.getByTestId('streak')).toBeVisible();
       await check('log');
       await navLink(page, '/tools').click();
       await expect(page.getByTestId('library-card')).toBeVisible();
-      await check('tools');
+      await checkAndShow('tools');
     }
   });
 }
