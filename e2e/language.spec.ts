@@ -197,7 +197,7 @@ for (const size of [
         expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width);
         expect(await spilledText(page), `${code} ${name}`).toEqual([]);
         await page.screenshot({
-          path: `evidence/language-${code}-${String(size.width)}-${name}.png`,
+          path: `evidence/${testId}-${String(size.width)}-${name}.png`,
         });
       };
 
@@ -206,7 +206,7 @@ for (const size of [
       await expect(html(page)).toHaveAttribute('lang', code);
       await expect(page.getByTestId('playalong-canvas')).toBeVisible();
       await page.locator('.topbar').screenshot({
-        path: `evidence/language-${code}-${String(size.width)}-header.png`,
+        path: `evidence/${testId}-${String(size.width)}-header.png`,
       });
       await check('piece-both');
       await page.locator('[data-piece-view="notes"]').click();
