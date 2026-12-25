@@ -550,15 +550,8 @@ describe('a piece the server was told to forget', () => {
 
   it('stays forgotten when a device pushes what it still holds from before, whatever kind of place it is', () => {
     const stale = everything(90, 'gone');
-    const {
-      viewMode,
-      language,
-      librarySort,
-      learnKey,
-      scoreFocus,
-      sessionMinutes,
-      sessionRounds,
-    } = stale;
+    const { viewMode, language, librarySort, learnKey, scoreFocus, sessionMinutes, sessionRounds } =
+      stale;
     const settings = {
       viewMode,
       language,
