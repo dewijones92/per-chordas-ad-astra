@@ -29,7 +29,7 @@ function leaves(tree: Tree, sample = SAMPLE, path: string[] = []): [string, stri
       return value.map((line, i): [string, string] => [[...at, String(i)].join('.'), line]);
     if (typeof value === 'function') {
       const given = at.join('.') === 'source.day' ? ['2026-12-03'] : sample;
-      return [[at.join('.'), String((value as (...args: unknown[]) => string)(...given))]];
+      return [[at.join('.'), (value as (...args: unknown[]) => string)(...given)]];
     }
     return leaves(value, sample, at);
   });
@@ -244,7 +244,7 @@ describe('the Mandarin', () => {
     const table = readFileSync(join(SRC, 'strings', 'zh-hant-tw-messages.ts'), 'utf8');
     const texts: [string, string][] = [...chinese, ['messages', table]];
     const wrong = texts.flatMap(([path, text]) => [
-      ...[...text].filter((letter) => SIMPLIFIED.has(letter)).map((letter) => [path, letter]),
+      ...[...SIMPLIFIED].filter((letter) => text.includes(letter)).map((letter) => [path, letter]),
       ...(MAINLAND.exec(text) ?? []).map((word) => [path, word]),
     ]);
     expect(wrong).toEqual([]);
