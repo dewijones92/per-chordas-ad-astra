@@ -65,7 +65,7 @@ function messagesIn(file: string): string[] {
   );
   const found: string[] = [];
   const visit = (node: ts.Node) => {
-    if (ts.isNewExpression(node) && /Error$/.test(node.expression.getText())) {
+    if (ts.isNewExpression(node) && node.expression.getText().endsWith('Error')) {
       const finish = FINISHED_BY[node.expression.getText()] ?? ((text: string) => text);
       found.push(...(node.arguments ?? []).flatMap(textsIn).map(finish));
     } else if (
@@ -78,7 +78,7 @@ function messagesIn(file: string): string[] {
     } else if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      /Error$/.test(node.left.getText())
+      node.left.getText().endsWith('Error')
     ) {
       found.push(...textsIn(node.right));
     } else if (
