@@ -241,7 +241,7 @@ export interface DrawnRibbon {
   pinned: boolean;
   active: boolean;
   loop: LoopRange;
-  tooltip: string;
+  readonly tooltip: string;
 }
 
 export interface RibbonLayout {
@@ -337,12 +337,6 @@ export function layoutRibbons(input: LayoutInput): RibbonLayout {
       continue;
     }
     taken[lane]?.push(...extents);
-    const tooltip = tips.playAlong.ribbon(
-      candidate.span.passes,
-      passesToday(candidate.span, nowMs),
-      ago(candidate.span.last, nowMs),
-      speedPercent(candidate.span.top),
-    );
     candidate.occurrences.forEach((loop, i) => {
       const [x0, x1] = extents[i] ?? [0, 0];
       drawn.push({
@@ -356,7 +350,14 @@ export function layoutRibbons(input: LayoutInput): RibbonLayout {
         pinned: candidate.pinned,
         active: active !== null && sameLoop(active, loop),
         loop,
-        tooltip,
+        get tooltip() {
+          return tips.playAlong.ribbon(
+            candidate.span.passes,
+            passesToday(candidate.span, nowMs),
+            ago(candidate.span.last, nowMs),
+            speedPercent(candidate.span.top),
+          );
+        },
       });
     });
   }

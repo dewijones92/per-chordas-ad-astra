@@ -2,14 +2,16 @@ import { NotALibraryError } from '@pcaa/shared';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { IS_STATIC_MODE } from '../api/client.ts';
 import { staticStorage } from '../storage/static-backend.ts';
+import { tips as english } from '../strings/en.ts';
 import { names, strings, tips } from '../strings.ts';
+import { said, type Said } from './said.ts';
 
-type Outcome = { kind: 'done' | 'failed'; text: string } | null;
+type Outcome = { kind: 'done' | 'failed'; said: Said } | null;
 
 let lastImport: Outcome = null;
 
 function reasonOf(error: unknown): string {
-  if (error instanceof NotALibraryError) return tips.libraryZip.notALibrary(error.message);
+  if (error instanceof NotALibraryError) return english.libraryZip.notALibrary(error.message);
   return error instanceof Error ? error.message : String(error);
 }
 
@@ -26,7 +28,7 @@ function Result({ outcome }: { outcome: Outcome }) {
       data-testid="library-zip-result"
       data-outcome={outcome.kind}
     >
-      {outcome.text}
+      {outcome.said.text}
     </p>
   );
 }
@@ -52,10 +54,11 @@ function DownloadLibrary() {
         URL.revokeObjectURL(url);
       }, 60_000);
       console.info('dewidebug library downloaded', { name, bytes: blob.size });
-      setOutcome({ kind: 'done', text: strings.libraryZip.downloaded(name) });
+      setOutcome({ kind: 'done', said: said(() => strings.libraryZip.downloaded(name)) });
     } catch (error) {
       console.warn('dewidebug library download failed', { error: String(error) });
-      setOutcome({ kind: 'failed', text: strings.libraryZip.downloadFailed(reasonOf(error)) });
+      const why = reasonOf(error);
+      setOutcome({ kind: 'failed', said: said(() => strings.libraryZip.downloadFailed(why)) });
     } finally {
       setBusy(false);
     }
@@ -106,11 +109,12 @@ function ImportLibrary() {
       );
       settle({
         kind: 'done',
-        text: strings.libraryZip.imported(report.copied, report.alreadyThere),
+        said: said(() => strings.libraryZip.imported(report.copied, report.alreadyThere)),
       });
     } catch (error) {
       console.warn('dewidebug library import failed', { error: String(error) });
-      settle({ kind: 'failed', text: strings.libraryZip.importFailed(reasonOf(error)) });
+      const why = reasonOf(error);
+      settle({ kind: 'failed', said: said(() => strings.libraryZip.importFailed(why)) });
     } finally {
       setBusy(false);
     }

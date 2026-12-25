@@ -1,18 +1,22 @@
 import type { Setlists } from '@pcaa/shared';
 import { z } from 'zod';
 import { ApiError } from '../api/errors.ts';
-import { strings } from '../strings.ts';
 import { Backend, createKeptList } from '../sync/kept-list.ts';
-import { saveSetlistEdit, SetlistEdit, setlistEditText, type SetlistsStore } from './edits.ts';
+import { saveSetlistEdit, SetlistEdit, type SetlistsStore } from './edits.ts';
 
 export const HELD_EDITS_KEY = 'pcaa.held-setlist-edits.v1';
 
 const HeldEdit = SetlistEdit.and(z.object({ backend: Backend.optional() }));
 export type HeldEdit = z.infer<typeof HeldEdit>;
 
+export interface NotSaved {
+  edit: SetlistEdit;
+  why: string;
+}
+
 export interface DoneAgain {
   lists: Setlists;
-  problems: readonly string[];
+  problems: readonly NotSaved[];
   stopped: boolean;
 }
 
@@ -37,7 +41,7 @@ export function createHeldEdits() {
       shown: Setlists,
       edits: readonly HeldEdit[] = held.getSnapshot(),
     ): Promise<DoneAgain> => {
-      const problems: string[] = [];
+      const problems: NotSaved[] = [];
       let lists = shown;
       for (const edit of edits) {
         try {
@@ -53,7 +57,7 @@ export function createHeldEdits() {
             stopped,
             why,
           });
-          problems.push(strings.setlistEdits.notSaved(setlistEditText(edit), why));
+          problems.push({ edit, why });
           if (stopped) return { lists, problems, stopped };
         }
       }

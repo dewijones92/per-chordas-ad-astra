@@ -191,7 +191,7 @@ export function TunerPanel() {
         >
           {TUNINGS.map((t) => (
             <option key={t.id} value={t.id}>
-              {t.name}
+              {strings.tuner.tunings[t.id]}
             </option>
           ))}
         </select>

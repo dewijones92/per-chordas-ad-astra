@@ -24,6 +24,7 @@ import {
 } from '../resume/resume.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import { useSetlistEdits } from '../setlists/use-setlist-edits.ts';
+import { said, type Said } from '../ui/said.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { FindScore } from './FindScore.tsx';
 import { HeldEdits } from './HeldEdits.tsx';
@@ -34,14 +35,13 @@ import {
   NO_STATS,
   pickForMe,
   recentlyOpened,
-  SORT_LABELS,
   sortPieces,
   type PieceStats,
   type SortKey,
 } from './sort.ts';
 import { TodaySection } from './TodaySection.tsx';
 import './library.css';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 
 function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -51,7 +51,7 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const [tags, setTags] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [music, setMusic] = useState<File | null>(null);
-  const [musicNote, setMusicNote] = useState<string | null>(null);
+  const [musicNote, setMusicNote] = useState<Said | null>(null);
   const [uploaded, setUploaded] = useState<{ score: File | null; music: File | null }>({
     score: null,
     music: null,
@@ -80,7 +80,7 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
       const message = e instanceof Error ? e.message : String(e);
       console.warn('dewidebug new piece music unreadable', { file: chosen.name, error: message });
       setTitle((t) => (t.trim() ? t : fallback));
-      setMusicNote(strings.newPiece.unreadable(message));
+      setMusicNote(said(() => strings.newPiece.unreadable(message)));
     }
   };
 
@@ -198,9 +198,9 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
             }}
           />
         </label>
-        {musicNote && <p className="muted small-print">{musicNote}</p>}
+        {musicNote && <p className="muted small-print">{musicNote.text}</p>}
         <LearnKeyToggle on={learnKey} onChange={setLearnKey} />
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error">{units.message(error)}</p>}
         {error && createdId && (
           <p className="muted">
             {strings.newPiece.createdButFailed}{' '}
@@ -516,7 +516,7 @@ export function LibraryPage() {
           className="btn small sun"
           data-testid="new-setlist"
           onClick={() => {
-            const name = window.prompt(strings.library.setlistNamePrompt, 'Warm-ups');
+            const name = window.prompt(strings.library.setlistNamePrompt, units.newSetlistName);
             if (!name?.trim()) return;
             const id = newId();
             saveEdit({ kind: 'add', list: { id, name: name.trim(), pieceIds: [] } });
@@ -605,7 +605,7 @@ export function LibraryPage() {
             >
               {sortOptions.map((o) => (
                 <option key={o} value={o}>
-                  {SORT_LABELS[o]}
+                  {strings.library.sorts[o]}
                 </option>
               ))}
             </select>
@@ -654,7 +654,7 @@ export function LibraryPage() {
             ))}
           </div>
         )}
-        {pieces.error && <p className="error">{pieces.error}</p>}
+        {pieces.error && <p className="error">{units.message(pieces.error)}</p>}
         {pieces.loading && !pieces.data && <p className="muted">{strings.library.loading}</p>}
         {pieces.data?.length === 0 && (
           <div className="empty-state card">

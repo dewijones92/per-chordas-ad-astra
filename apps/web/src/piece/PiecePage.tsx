@@ -5,7 +5,9 @@ import {
   kindOfFile,
   MUSIC_ACCEPT,
   newId,
+  PIECE_VIEWS,
   SCORE_ACCEPT,
+  VIEW_MODES,
   type BookmarkMark,
   type PieceView,
   type Piece,
@@ -84,7 +86,7 @@ import { readRemovalFacts, REMOVAL_IDLE, runRemoval, type RemovalStatus } from '
 import { holdsSpotData, spotLinkOf } from './hard-spots.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { TurnByBarsControl } from './TurnByBarsControl.tsx';
-import { fileIcons, names, strings, tips } from '../strings.ts';
+import { fileIcons, names, strings, tips, units } from '../strings.ts';
 
 const KEEPS_HISTORY = !IS_STATIC_MODE;
 
@@ -108,18 +110,6 @@ function Section({
     </details>
   );
 }
-
-const VIEW_MODES: { mode: ViewMode; label: string; title: string }[] = [
-  { mode: 'page', label: strings.piece.layouts.page, title: tips.piece.layouts.page },
-  { mode: 'spread', label: strings.piece.layouts.spread, title: tips.piece.layouts.spread },
-  { mode: 'width', label: strings.piece.layouts.width, title: tips.piece.layouts.width },
-];
-
-const VIEW_CHOICES: { mode: PieceView; label: string; title: string }[] = [
-  { mode: 'score', label: strings.piece.views.score, title: tips.piece.views.score },
-  { mode: 'split', label: strings.piece.views.split, title: tips.piece.views.split },
-  { mode: 'notes', label: strings.piece.views.notes, title: tips.piece.views.notes },
-];
 
 function FocusBody({ on }: { on: boolean }) {
   useEffect(() => {
@@ -254,20 +244,20 @@ function ScoreArea({
           onZoom={setZoom}
           extra={
             <span className="view-modes" role="group" aria-label={tips.piece.layoutGroup}>
-              {VIEW_MODES.map((m) => (
+              {VIEW_MODES.map((layout) => (
                 <button
-                  key={m.mode}
+                  key={layout}
                   type="button"
                   className="btn small"
-                  aria-pressed={mode === m.mode}
-                  title={m.title}
-                  data-view={m.mode}
+                  aria-pressed={mode === layout}
+                  title={tips.piece.layouts[layout]}
+                  data-view={layout}
                   onClick={() => {
-                    setMode(m.mode);
-                    rememberViewMode(m.mode);
+                    setMode(layout);
+                    rememberViewMode(layout);
                   }}
                 >
-                  {m.label}
+                  {strings.piece.layouts[layout]}
                 </button>
               ))}
               {focus !== null && (
@@ -407,7 +397,10 @@ function BookmarkButton({
       onClick={() => {
         const position = getPosition();
         if (!position) return;
-        const name = window.prompt(strings.piece.bookmarkPrompt, `Page ${String(position.page)}`);
+        const name = window.prompt(
+          strings.piece.bookmarkPrompt,
+          units.bookmarkName(position.page),
+        );
         if (!name?.trim()) return;
         onAdd({
           id: newId(),
@@ -571,7 +564,7 @@ function UploadButton({
       >
         {busy ? strings.piece.uploading : label}
       </button>
-      {error && <span className="error">{error}</span>}
+      {error && <span className="error">{units.message(error)}</span>}
     </>
   );
 }
@@ -760,7 +753,7 @@ export function PiecePage({ id }: { id: string }) {
   if (failed) {
     return (
       <div className="piece-missing">
-        <p className="error">{piece.loadError}</p>
+        <p className="error">{units.message(piece.loadError)}</p>
         <KeptDrafts pieceId={id} />
         <Link href="/">{strings.nav.backToLibrary}</Link>
         <SessionCard variant="float" />
@@ -812,19 +805,19 @@ export function PiecePage({ id }: { id: string }) {
 
   const viewSwitch = musicRef && (
     <div className="row piece-views" role="group" aria-label={tips.piece.viewGroup}>
-      {VIEW_CHOICES.filter((v) => scoreFile !== null || v.mode === 'notes').map((v) => (
+      {PIECE_VIEWS.filter((view) => scoreFile !== null || view === 'notes').map((view) => (
         <button
-          key={v.mode}
+          key={view}
           type="button"
           className="btn small"
-          aria-pressed={viewMode === v.mode}
-          data-piece-view={v.mode}
-          title={v.title}
+          aria-pressed={viewMode === view}
+          data-piece-view={view}
+          title={tips.piece.views[view]}
           onClick={() => {
-            chooseView(v.mode, musicRef.file);
+            chooseView(view, musicRef.file);
           }}
         >
-          {v.label}
+          {strings.piece.views[view]}
         </button>
       ))}
       {current.music.length > 1 && (

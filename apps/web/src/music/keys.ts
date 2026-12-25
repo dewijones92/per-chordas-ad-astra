@@ -55,8 +55,8 @@ export function majorKeyName(fifths: number): string {
 
 export function keyName(fifths: number, minor: boolean): string {
   return minor
-    ? `${MINOR_BY_FIFTHS[normaliseFifths(fifths) + 6] ?? 'A'} minor`
-    : `${majorKeyName(fifths)} major`;
+    ? units.keyName(MINOR_BY_FIFTHS[normaliseFifths(fifths) + 6] ?? 'A', true)
+    : units.keyName(majorKeyName(fifths), false);
 }
 
 export const MAX_CAPO = 9;

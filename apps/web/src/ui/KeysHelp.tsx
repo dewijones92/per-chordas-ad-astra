@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { strings, tips } from '../strings.ts';
-import { KEYS_HELP } from './shortcuts.ts';
+import { keysHelp } from './shortcuts.ts';
 
 export function KeysHelp() {
   const [open, setOpen] = useState(false);
@@ -19,7 +19,7 @@ export function KeysHelp() {
       </button>
       {open && (
         <div className="keys-help" data-testid="keys-help" role="note" aria-label={tips.keys.help}>
-          {KEYS_HELP.map((line) => (
+          {keysHelp().map((line) => (
             <p key={line}>{line}</p>
           ))}
         </div>

@@ -11,6 +11,7 @@ import {
 } from '@pcaa/shared';
 import { bestHandParts } from '../music/hard-bit-best.ts';
 import { strings, units } from '../strings.ts';
+import { units as english } from '../strings/en.ts';
 import { ago } from './sort.ts';
 
 const DAY_MS = 24 * 3600 * 1000;
@@ -184,7 +185,7 @@ export function rankToday(
 export function describeSuggestion(s: TodaySuggestion, now: number): string {
   const u = units.today;
   const tried = (best: string) =>
-    s.triedAt === null ? best : `${best}, ${u.lastTried(ago(s.triedAt, now))}`;
+    s.triedAt === null ? best : `${best}${units.comma}${u.lastTried(ago(s.triedAt, now))}`;
   if (s.bit) {
     const hands = bestHandParts(s.bit);
     const best = hands
@@ -204,14 +205,16 @@ export function describeSuggestion(s: TodaySuggestion, now: number): string {
   const last =
     s.lastPractisedAt === null ? u.notPractised : u.lastPractised(ago(s.lastPractisedAt, now));
   const detail =
-    s.bestBpm !== null && s.targetBpm !== null ? `${last}, ${u.bpm(s.bestBpm, s.targetBpm)}` : last;
+    s.bestBpm !== null && s.targetBpm !== null
+      ? `${last}${units.comma}${u.bpm(s.bestBpm, s.targetBpm)}`
+      : last;
   return s.warmUp
     ? strings.library.today.warmUp(s.title, detail)
     : strings.library.today.piece(s.title, detail);
 }
 
 export function sessionLabel(s: TodaySuggestion): string {
-  return s.bit || s.spot ? units.session.nameIn(itemName(s), s.title) : s.title;
+  return s.bit || s.spot ? english.session.nameIn(itemName(s), s.title) : s.title;
 }
 
 export function suggestionHref(s: TodaySuggestion): string {

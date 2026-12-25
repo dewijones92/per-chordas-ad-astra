@@ -3,7 +3,7 @@ import { useLocation } from 'wouter';
 import { api, IS_STATIC_MODE } from '../api/client.ts';
 import { CHANGED_PANEL, showPanel } from '../piece/show-panel.ts';
 import { staticStorage } from '../storage/static-backend.ts';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 import { describeSync, isTrouble } from './describe.ts';
 import { isDriveSignedOut } from './use-drive-first.ts';
 import { useSaves, useServerSync } from './use-sync.ts';
@@ -52,6 +52,7 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
 
   const signedOut = isDriveSignedOut(snap, local.authExpired);
   const failed = snap.error !== null || local.lastError !== null;
+  const trouble = local.lastError ?? snap.error;
   if (onlyTrouble && !isTrouble(signedOut ? 'auth' : failed ? 'error' : 'pi', local.placeError))
     return null;
 
@@ -96,7 +97,7 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
           className={`sync-pill ${local.lastError || snap.error ? 'tone-error' : 'tone-github'}`}
           data-testid={testId}
           data-tone={local.lastError || snap.error ? 'error' : 'github'}
-          title={local.lastError ?? snap.error ?? snap.notice ?? tips.storage.driveConnected}
+          title={units.message(trouble ?? snap.notice ?? tips.storage.driveConnected)}
         >
           <span className="dot" aria-hidden="true" />
           <span>{strings.storage.driveConnected}</span>
@@ -106,14 +107,10 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
           <p className="muted small-print">{strings.storage.driveFolder}</p>
           {snap.notice && (
             <p className="small-print" data-testid="drive-copied">
-              {snap.notice}
+              {units.message(snap.notice)}
             </p>
           )}
-          {(local.lastError ?? snap.error) && (
-            <p className="error small-print">
-              {strings.storage.error(local.lastError ?? snap.error ?? '')}
-            </p>
-          )}
+          {trouble && <p className="error small-print">{strings.storage.error(trouble)}</p>}
           <div className="row">
             <button
               type="button"
@@ -150,7 +147,7 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
         className={`sync-pill ${snap.error || local.lastError ? 'tone-error' : 'tone-pi'}`}
         data-testid={testId}
         data-tone={snap.error || local.lastError ? 'error' : 'pi'}
-        title={snap.error ?? local.lastError ?? tips.storage.connectDrive}
+        title={units.message(snap.error ?? local.lastError ?? tips.storage.connectDrive)}
         onClick={() => {
           void staticStorage.connectDrive();
         }}
@@ -166,7 +163,7 @@ function StaticStoragePill({ testId, onlyTrouble }: PillProps) {
       className={`sync-pill ${local.lastError ? 'tone-error' : 'tone-pi'}`}
       data-testid={testId}
       data-tone={local.lastError ? 'error' : 'pi'}
-      title={local.lastError ?? tips.storage.localOnly}
+      title={units.message(local.lastError ?? tips.storage.localOnly)}
     >
       <span className="dot" aria-hidden="true" />
       <span>{strings.storage.localOnly}</span>

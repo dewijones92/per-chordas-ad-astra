@@ -16,27 +16,28 @@ export function bestHandOf(choice: HandChoice | 'custom'): HardBitHand {
   return choice === 'right' || choice === 'left' ? choice : 'both';
 }
 
-const CHIP_PARTS = [
-  ['right', units.bestRight],
-  ['left', units.bestLeft],
-  ['both', units.bestBoth],
-] as const;
+const CHIP_HANDS = ['right', 'left', 'both'] as const;
+
+function handSpeed(hand: HardBitHand, percent: number): string {
+  if (hand === 'right') return units.bestRight(percent);
+  if (hand === 'left') return units.bestLeft(percent);
+  return units.bestBoth(percent);
+}
 
 export function bestHandParts(bit: BestFacts): string[] | null {
-  const speeds = CHIP_PARTS.map(([hand, text]) => ({
+  const speeds = CHIP_HANDS.map((hand) => ({
     hand,
-    text,
     speed: bestFor(SOLE_USER, bit, hand),
   })).filter((part) => part.speed > 0);
   if (!speeds.some((part) => part.hand !== 'both')) return null;
-  return speeds.map((part) => part.text(speedPercent(part.speed)));
+  return speeds.map((part) => handSpeed(part.hand, speedPercent(part.speed)));
 }
 
 function coldSpeed(cold: Pick<ColdTry, 'speed' | 'hand'>): string {
   const percent = speedPercent(cold.speed);
-  if (cold.hand === 'right') return units.bestRight(percent);
-  if (cold.hand === 'left') return units.bestLeft(percent);
-  return `${String(percent)}${units.percent}`;
+  return cold.hand === 'right' || cold.hand === 'left'
+    ? handSpeed(cold.hand, percent)
+    : `${String(percent)}${units.percent}`;
 }
 
 export function coldChip(cold: ColdTry): string {

@@ -12,6 +12,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { api } from '../api/client.ts';
 import { filesOf, patchFor, sourceOf, WHOLE_PIECE, type Target } from './source-targets.ts';
 import { ratingLine, strings, tips } from '../strings.ts';
+import { said, type Said } from '../ui/said.ts';
 
 interface Fields {
   url: string;
@@ -32,20 +33,22 @@ function fieldsOf(source: PieceSource | undefined): Fields {
   };
 }
 
-type Checked = { edit: SourceEdit } | { error: string };
+type Checked = { edit: SourceEdit } | { error: Said };
 
 function check(fields: Fields): Checked {
   const url = parseSourceUrl(fields.url);
-  if (url === null) return { error: strings.source.badLink };
+  if (url === null) return { error: said(() => strings.source.badLink) };
   const stars = fields.stars.trim() === '' ? null : parseStars(fields.stars);
-  if (fields.stars.trim() !== '' && stars === null) return { error: strings.source.badStars };
+  if (fields.stars.trim() !== '' && stars === null)
+    return { error: said(() => strings.source.badStars) };
   const counts: (number | null)[] = [];
   for (const [text, label] of [
-    [fields.ratings, strings.source.ratingsLabel],
-    [fields.views, strings.source.viewsLabel],
+    [fields.ratings, 'ratingsLabel'],
+    [fields.views, 'viewsLabel'],
   ] as const) {
     const count = text.trim() === '' ? null : parseCount(text);
-    if (text.trim() !== '' && count === null) return { error: strings.source.badCount(label) };
+    if (text.trim() !== '' && count === null)
+      return { error: said(() => strings.source.badCount(strings.source[label])) };
     counts.push(count);
   }
   const [ratings = null, views = null] = counts;
@@ -100,7 +103,7 @@ function SourceForm({
   const [target, setTarget] = useState<Target>(initial);
   const source = sourceOf(piece, target);
   const [fields, setFields] = useState<Fields>(() => fieldsOf(sourceOf(piece, initial)));
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Said | null>(null);
   const [saving, setSaving] = useState(false);
 
   const choose = (next: Target) => {
@@ -124,7 +127,8 @@ function SourceForm({
       onClose();
     } catch (e) {
       console.warn('dewidebug source save failed', { id: piece.id, target, error: String(e) });
-      setError(strings.source.saveFailed(e instanceof Error ? e.message : String(e)));
+      const why = e instanceof Error ? e.message : String(e);
+      setError(said(() => strings.source.saveFailed(why)));
     } finally {
       setSaving(false);
     }
@@ -134,7 +138,7 @@ function SourceForm({
     event.preventDefault();
     const checked = check(fields);
     if ('error' in checked) {
-      console.info('dewidebug source refused', { id: piece.id, target, why: checked.error });
+      console.info('dewidebug source refused', { id: piece.id, target, why: checked.error.text });
       setError(checked.error);
       return;
     }
@@ -222,7 +226,7 @@ function SourceForm({
       <p className="muted small-print">{strings.source.hint}</p>
       {error && (
         <p className="error" data-testid="source-error">
-          {error}
+          {error.text}
         </p>
       )}
       <div className="row">

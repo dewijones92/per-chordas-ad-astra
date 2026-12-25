@@ -20,7 +20,7 @@ import { MetronomeEngine } from './engine.ts';
 import { clampBpm, type MetronomeSettings, type Tick } from './scheduler.ts';
 import { loadSettings, reconcile, saveSettings, type StampedSettings } from './settings-store.ts';
 import { tapTempo } from './tap-tempo.ts';
-import { units } from '../strings.ts';
+import { units } from '../strings/en.ts';
 import { shortcutOf } from '../ui/shortcuts.ts';
 
 export interface MetronomeApi {

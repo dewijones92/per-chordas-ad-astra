@@ -5,6 +5,7 @@ import { metronomeCountIn } from '../metronome/count-in.ts';
 import { useMetronome } from '../metronome/MetronomeProvider.tsx';
 import { onResumeFlush, readResume, rememberLooper } from '../resume/resume.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
+import { said, type Said } from '../ui/said.ts';
 import { useAsync } from '../ui/use-async.ts';
 import {
   computePeaks,
@@ -44,7 +45,7 @@ async function decodePeaks(url: string): Promise<Float32Array> {
 
 interface Peaks {
   peaks: Float32Array | null;
-  failure: string | null;
+  failure: Said | null;
 }
 
 function usePeaks(url: string | null): Peaks {
@@ -59,7 +60,11 @@ function usePeaks(url: string | null): Peaks {
       (e: unknown) => {
         console.warn('dewidebug looper waveform decode failed', { url, error: String(e) });
         if (!state.cancelled) {
-          setResult({ url, peaks: null, failure: strings.looper.trackFailed(whyOf(e)) });
+          setResult({
+            url,
+            peaks: null,
+            failure: said(() => strings.looper.trackFailed(whyOf(e))),
+          });
         }
       },
     );
@@ -160,7 +165,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [rate, setRate] = useState(saved?.rate ?? 1);
   const [recordingLoop, setRecordingLoop] = useState<LoopWindow | null>(null);
-  const [loopError, setLoopError] = useState<string | null>(null);
+  const [loopError, setLoopError] = useState<Said | null>(null);
   const takeOnScreen = useRef<{ open: boolean; loop: LoopWindow | null; rate: number }>({
     open: false,
     loop: null,
@@ -213,7 +218,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
             console.info('dewidebug looper take loop not saved on the new track', {
               why: String(e),
             });
-            setLoopError(strings.looper.notSaved(whyOf(e)));
+            setLoopError(said(() => strings.looper.notSaved(whyOf(e))));
           },
         )
         .then(() => {
@@ -238,12 +243,12 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
   const trackUrl = useFileUrl(pieceId, trackFile);
   const url = openRecording?.url ?? trackUrl;
   const waveform = usePeaks(url);
-  const [mediaProblem, setMediaProblem] = useState<{ url: string; text: string } | null>(null);
-  const [playProblem, setPlayProblem] = useState<{ url: string; text: string } | null>(null);
+  const [mediaProblem, setMediaProblem] = useState<{ url: string; why: Said } | null>(null);
+  const [playProblem, setPlayProblem] = useState<{ url: string; why: Said } | null>(null);
   const trackProblem =
-    (mediaProblem?.url === url ? mediaProblem.text : null) ??
-    waveform.failure ??
-    (playProblem?.url === url ? playProblem.text : null);
+    (mediaProblem?.url === url ? mediaProblem.why.text : null) ??
+    waveform.failure?.text ??
+    (playProblem?.url === url ? playProblem.why.text : null);
   const wraps = useRef(0);
   const restored = useRef(false);
   const lastSaved = useRef(0);
@@ -339,7 +344,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
       },
       (e: unknown) => {
         console.warn('dewidebug looper play refused', { url, why: String(e) });
-        setPlayProblem({ url, text: strings.looper.playFailed(whyOf(e)) });
+        setPlayProblem({ url, why: said(() => strings.looper.playFailed(whyOf(e))) });
       },
     );
   };
@@ -362,7 +367,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
         console.info('dewidebug looper loop change refused; reloading the saved loops', {
           why: String(e),
         });
-        setLoopError(strings.looper.notSaved(e instanceof Error ? e.message : String(e)));
+        setLoopError(said(() => strings.looper.notSaved(whyOf(e))));
         loopsState.reload();
       },
     );
@@ -448,7 +453,9 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
           });
           setMediaProblem({
             url,
-            text: why ? strings.looper.trackFailed(why) : strings.looper.trackFailedUnknown,
+            why: said(() =>
+              why ? strings.looper.trackFailed(why) : strings.looper.trackFailedUnknown,
+            ),
           });
         }}
         onPlay={() => {
@@ -573,7 +580,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
       )}
       {(loopError ?? loopsState.error) && (
         <p className="error" data-testid="looper-error">
-          {loopError ?? strings.looper.loadFailed(loopsState.error ?? '')}{' '}
+          {loopError?.text ?? strings.looper.loadFailed(loopsState.error ?? '')}{' '}
           <button type="button" className="btn small ghost" onClick={loopsState.reload}>
             {strings.common.retry}
           </button>

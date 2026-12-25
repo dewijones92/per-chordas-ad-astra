@@ -5,7 +5,7 @@ import { useTextEditing } from '../annotate/TextEditor.tsx';
 import type { ToolState } from '../annotate/tools.ts';
 import { useWheelZoom } from '../score/use-wheel-zoom.ts';
 import { ZoomControl } from '../score/ZoomControl.tsx';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 import { intervalFor } from './keys.ts';
 import { TPQ, type ScoreMeasure, type ScoreNote } from './model.ts';
 import { soundingIds, type NotationRequest, type NotationResult } from './notation-protocol.ts';
@@ -304,7 +304,7 @@ export function Notation({
   if (current?.error) {
     return (
       <div className="notation notation-message" data-testid="notation-error">
-        {strings.notation.drawFailed} {current.error}
+        {strings.notation.drawFailed} {units.message(current.error)}
       </div>
     );
   }

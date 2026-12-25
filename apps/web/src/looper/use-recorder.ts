@@ -8,6 +8,7 @@ import {
 } from '../metronome/count-in.ts';
 import { useSessionBridge } from '../practice/session-bridge.ts';
 import { strings } from '../strings.ts';
+import { said, type Said } from '../ui/said.ts';
 import {
   recordingToWav,
   startMicRecording,
@@ -91,8 +92,8 @@ export function useRecorder(options: RecorderOptions): RecorderState {
   const sessionBridge = useSessionBridge();
   const [phase, setPhase] = useState<RecorderPhase>({ kind: 'idle' });
   const [elapsedSec, setElapsedSec] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<Said | null>(null);
+  const [notice, setNotice] = useState<Said | null>(null);
   const [recording, setRecording] = useState<Recording | null>(null);
   const [keep, setKeep] = useState<KeepState>({ kind: 'idle' });
 
@@ -178,7 +179,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
         limit: MAX_RECORDING_SECONDS,
         via,
       });
-      setNotice(strings.recording.limit(Math.floor(MAX_RECORDING_SECONDS / 60)));
+      setNotice(said(() => strings.recording.limit(Math.floor(MAX_RECORDING_SECONDS / 60))));
       stop();
     },
     [stop],
@@ -204,7 +205,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
     const prepare = async (recorded: Blob) => {
       if (recorded.size === 0) {
         console.warn('dewidebug recording produced no data');
-        setError(strings.recording.nothingRecorded);
+        setError(said(() => strings.recording.nothingRecorded));
         finish(mine);
         return;
       }
@@ -216,7 +217,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
         }
         if (decoded.seconds < MIN_RECORDING_SECONDS) {
           console.warn('dewidebug recording too short to keep', { seconds: decoded.seconds });
-          setError(strings.recording.nothingRecorded);
+          setError(said(() => strings.recording.nothingRecorded));
           finish(mine);
           return;
         }
@@ -242,7 +243,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
         if (generation.current !== mine) return;
         const message = e instanceof Error ? e.message : String(e);
         console.warn('dewidebug recording could not be prepared', { message });
-        setError(strings.recording.failed(message));
+        setError(said(() => strings.recording.failed(message)));
         finish(mine);
       }
     };
@@ -275,15 +276,17 @@ export function useRecorder(options: RecorderOptions): RecorderState {
         if (generation.current !== mine) return;
         console.warn('dewidebug recording failed', { reason });
         setError(
-          reason === 'unsupported'
-            ? strings.recording.unsupported
-            : strings.recording.recorderError,
+          said(() =>
+            reason === 'unsupported'
+              ? strings.recording.unsupported
+              : strings.recording.recorderError,
+          ),
         );
         finish(mine);
       },
       onRefused: (message) => {
         if (generation.current !== mine) return;
-        setError(strings.tuner.micUnavailable(message));
+        setError(said(() => strings.tuner.micUnavailable(message)));
         finish(mine);
       },
     };
@@ -341,7 +344,7 @@ export function useRecorder(options: RecorderOptions): RecorderState {
         countingIn.current = null;
         const message = e instanceof Error ? e.message : String(e);
         console.warn('dewidebug recording count-in could not play', { message });
-        setError(strings.recording.countInFailed(message));
+        setError(said(() => strings.recording.countInFailed(message)));
         finish(mine);
       },
     );
@@ -432,5 +435,16 @@ export function useRecorder(options: RecorderOptions): RecorderState {
     [cancelCountIn],
   );
 
-  return { phase, elapsedSec, error, notice, recording, keep, start, stop, discard, keepAsTrack };
+  return {
+    phase,
+    elapsedSec,
+    error: error?.text ?? null,
+    notice: notice?.text ?? null,
+    recording,
+    keep,
+    start,
+    stop,
+    discard,
+    keepAsTrack,
+  };
 }

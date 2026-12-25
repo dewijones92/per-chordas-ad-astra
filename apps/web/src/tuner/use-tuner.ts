@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { strings } from '../strings.ts';
 import { median } from '../ui/numbers.ts';
+import { said, type Said } from '../ui/said.ts';
 import { isUsablePitch, openPitchStream } from './pitch-stream.ts';
 
 const SMOOTHING = 5;
@@ -19,7 +20,7 @@ export function useTuner(): TunerState {
   const [listening, setListening] = useState(false);
   const [hz, setHz] = useState<number | null>(null);
   const [clarity, setClarity] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Said | null>(null);
   const close = useRef<(() => void) | null>(null);
   const generation = useRef(0);
 
@@ -61,12 +62,12 @@ export function useTuner(): TunerState {
           return;
         }
         close.current = null;
-        setError(strings.tuner.micUnavailable(state.message));
+        setError(said(() => strings.tuner.micUnavailable(state.message)));
       },
     });
   }, []);
 
   useEffect(() => stop, [stop]);
 
-  return { listening, hz, clarity, error, start, stop };
+  return { listening, hz, clarity, error: error?.text ?? null, start, stop };
 }

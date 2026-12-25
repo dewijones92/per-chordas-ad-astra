@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { strings, tips } from '../strings.ts';
+import type { Strings } from '../strings/shape.ts';
 import type { StaffColour } from './colours.ts';
 import { keyUpAt } from './falling.ts';
 import {
@@ -19,16 +20,20 @@ import type { ScoreModel } from './model.ts';
 import type { Performance } from './performance.ts';
 
 const WHY = {
-  low: strings.playAlong.neckLow,
-  high: strings.playAlong.neckHigh,
-  crowded: strings.playAlong.neckCrowded,
-  cut: strings.playAlong.neckStopped,
-} as const satisfies Record<NeckMoment['off'][number]['why'], (note: string) => string>;
+  low: 'neckLow',
+  high: 'neckHigh',
+  crowded: 'neckCrowded',
+  cut: 'neckStopped',
+} as const satisfies Record<NeckMoment['off'][number]['why'], keyof Strings['playAlong']>;
 
-function offLines(names: readonly string[], rows: number): string[] {
+function offLines(
+  names: readonly string[],
+  rows: number,
+  more: Strings['playAlong']['neckMore'],
+): string[] {
   if (names.length <= rows) return [...names];
   const shown = names.slice(0, rows - 1);
-  return [...shown, strings.playAlong.neckMore(names.length - shown.length)];
+  return [...shown, more(names.length - shown.length)];
 }
 
 export function Fretboard({
@@ -74,6 +79,7 @@ export function Fretboard({
   const counts = useMemo(() => neckCounts(plan), [plan]);
   const frets = shownFrets(plan, capo);
   const roomForOff = counts.off + counts.cut > 0;
+  const words = strings.playAlong;
 
   useEffect(() => {
     const el = box.current;
@@ -117,7 +123,7 @@ export function Fretboard({
           : [];
       });
       const names = now.off.map(({ note, why }) =>
-        WHY[why](noteName(note.pitch + transpose, flats)),
+        words[WHY[why]](noteName(note.pitch + transpose, flats)),
       );
       const litText = dots.map((d) => dotText(d, open.length)).join(' ');
       const offText = now.off
@@ -138,10 +144,23 @@ export function Fretboard({
         flats,
         roomForOff,
         dots,
-        off: offLines(names, offRows(size.height)),
+        off: offLines(names, offRows(size.height), words.neckMore),
       });
     });
-  }, [frames, plan, size, colours, laneOf, transpose, capo, flats, open, frets, roomForOff]);
+  }, [
+    frames,
+    plan,
+    size,
+    colours,
+    laneOf,
+    transpose,
+    capo,
+    flats,
+    open,
+    frets,
+    roomForOff,
+    words,
+  ]);
 
   return (
     <div className="fretboard" data-testid="fretboard">

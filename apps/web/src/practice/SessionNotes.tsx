@@ -1,6 +1,6 @@
 import { NEXT_TIME_MAX } from '@pcaa/shared';
 import { useState } from 'react';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 import { describeNoteStatus, type NoteStatus } from './next-time.ts';
 import type { SessionItem } from './timed-session.ts';
 
@@ -44,7 +44,7 @@ export function SummaryNote({
   return (
     <li className="timed-summary-note" data-testid="session-summary-item">
       <label className="timed-note">
-        {strings.session.noteLabel} {item.name}
+        {strings.session.noteLabel} {units.itemLabel(item.name)}
         <input
           type="text"
           className="timed-note-input"

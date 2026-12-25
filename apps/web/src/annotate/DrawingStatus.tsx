@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LoadState } from './use-annotations.ts';
-import { strings } from '../strings.ts';
+import { strings, units } from '../strings.ts';
 
 export function DrawingStatusSlot({ children }: { children: ReactNode }) {
   return (
@@ -22,7 +22,7 @@ export function DrawingStatus({
   if (load === 'error')
     return (
       <p className="error loading-strip" data-testid="drawings-error">
-        {strings.drawings.loadFailed} {error}{' '}
+        {strings.drawings.loadFailed} {units.message(error)}{' '}
         <button type="button" className="btn small" onClick={reload}>
           {strings.common.retry}
         </button>
@@ -31,7 +31,7 @@ export function DrawingStatus({
   if (load === 'ready' && error)
     return (
       <p className="error loading-strip" data-testid="drawings-save-error">
-        {strings.drawings.notSaved} {error}
+        {strings.drawings.notSaved} {units.message(error)}
       </p>
     );
   if (load === 'loading') return <p className="muted loading-strip">{strings.drawings.loading}</p>;

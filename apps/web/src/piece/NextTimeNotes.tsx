@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { notesOfPiece } from '../practice/next-time.ts';
 import { useNotesVersion } from '../practice/TimedSession.tsx';
 import { savedNextTime } from '../resume/resume.ts';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 
 export function NextTimeNotes({ pieceId }: { pieceId: string }) {
   const notesVersion = useNotesVersion();
@@ -26,7 +26,7 @@ export function NextTimeNotes({ pieceId }: { pieceId: string }) {
       <ul className="next-time-list">
         {notes.map((note) => (
           <li key={note.key} className="next-time-note" data-testid="next-time-note">
-            {strings.session.pieceNote(note.label, note.text)}
+            {strings.session.pieceNote(units.itemLabel(note.label), note.text)}
           </li>
         ))}
       </ul>
