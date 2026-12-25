@@ -33,7 +33,7 @@ function leaves(tree: Tree, sample = SAMPLE, path: string[] = []): [string, stri
       return value.map((line, i): [string, string] => [[...at, String(i)].join('.'), line]);
     if (typeof value === 'function') {
       const given = REAL_SAMPLES[at.join('.')] ?? sample;
-      return [[at.join('.'), (value as (...args: unknown[]) => string)(...given)]];
+      return [[at.join('.'), String((value as (...args: unknown[]) => unknown)(...given))]];
     }
     return leaves(value, sample, at);
   });
