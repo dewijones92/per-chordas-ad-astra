@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Architecture
@@ -47,6 +47,8 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Piano samples and their licence                              | `apps/web/public/piano/manifest.json` (built by `tools/build-piano-samples.sh`) |
 | Annotation tool sizes, colours, keys                         | `apps/web/src/annotate/tools.ts`                                                |
 | Design tokens                                                | `apps/web/src/styles/global.css` `:root`                                        |
+| Every word on screen, English and Mandarin                   | `apps/web/src/strings/` (read through `apps/web/src/strings.ts`, ADR 0058)      |
+| The languages there are                                      | `packages/shared/src/prefs.ts` (`Language`)                                     |
 
 ## Server
 
@@ -70,6 +72,9 @@ pushing → clean | push-failed`.
 
 - `api/client.ts`: fetch wrapper that parses every response with the shared schemas, and tracks saves
   for the status pill.
+- `strings.ts` holds the words in use as live bindings and swaps them on `setLanguage`; `App` subscribes and renders again without
+  mounting anything. Text that outlives a render is a `Said` (`ui/said.ts`), and messages that come in English go through
+  `units.message` or a strings function, which translate them in Mandarin only (ADR 0058).
 - `library/FindScore.tsx`: the 🔍 Find a score panel in the New piece dialog; `find-view.ts` holds its pure text.
 - `piece/ladder.ts` (pure) builds a hard spot's tempo-ladder settings on the speed trainer; `piece/SpotLadder.tsx`
   is its control and `MetronomeProvider` runs it as an unsaved override (ADR 0044).

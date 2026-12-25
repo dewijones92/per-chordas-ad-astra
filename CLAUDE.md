@@ -19,10 +19,14 @@ works.
 - **A data file from an older version must still parse.** The app reads files it saved months ago.
 - **The siblings to check** after a change: the Score, Both and Notes views, the library card and the piece page, the metronome
   page and the dock, Dewi's session and his wife's.
-- **Every UI string lives in `apps/web/src/strings.ts`, and visible text starts with an emoji** (ADR 0017). Visible text goes in
+- **Every UI string is in both `apps/web/src/strings/en.ts` and `zh-hant-tw.ts`, read through `strings.ts`, and visible text starts
+  with an emoji** (ADR 0017, ADR 0058). Read it when it is shown: a constant made from `strings` when a module loads, or text
+  kept in state, stays in the old language after a switch (use `Said`). Visible text goes in
   `strings`, tooltips, placeholders and screen-reader labels in `tips` (plain), words between numbers in `units` (plain), the
   app's name and credits in `names`. A test catches text typed in a component, but not text built in a plain `.ts` file.
   e2e tests read labels from the same file.
+- **What is stored is in English** (log lines, commit messages, sync errors; import from `strings/en.ts`) and translated when shown. A new
+  error message needs a line in `strings/zh-hant-tw-messages.ts`.
 - **Text wraps; nothing truncates.** No `text-overflow: ellipsis`; a row grows to fit its title.
 - **The look:** bold and playful, light theme only, sticker-style buttons. Laptop first: mouse, trackpad and keyboard.
 - **`apps/drive-auth` holds the Google client secret.** It never logs a secret or a token, never returns the client secret

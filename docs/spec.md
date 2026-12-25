@@ -1,6 +1,6 @@
 ---
 title: What per-chordas-ad-astra is
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Spec
@@ -9,7 +9,8 @@ A practice workspace for playing music: PDF scores you can draw on, MuseScore, M
 falling notes with the notation beside them, a metronome and drum beats, a practice timer and log, a tuner and a
 slow-down looper. It replaces a folder of PDFs, a phone metronome, a notebook and a separate tuner. It is built for
 Dewi on a laptop, reached through the Pi's Google gate, and shared with his wife, who has her own place, settings,
-log and best speeds on the same pieces ([ADR 0019](adr/0019-people-behind-the-gate.md)). The same code also runs as a
+log and best speeds on the same pieces ([ADR 0019](adr/0019-people-behind-the-gate.md)). It speaks English and Taiwanese
+Mandarin, each person's own choice ([ADR 0058](adr/0058-english-and-taiwanese-mandarin.md)). The same code also runs as a
 public static site on GitHub Pages, where each visitor's library lives in their own browser and, if they sign in, their
 own Google Drive ([ADR 0031](adr/0031-static-hosting-and-google-drive-storage.md)).
 
@@ -45,5 +46,5 @@ own Google Drive ([ADR 0031](adr/0031-static-hosting-and-google-drive-storage.md
 ## Out of scope (for now)
 
 Offline use as an installed app with a local queue (the static build keeps data in the browser but has no service
-worker), a phone or tablet layout (there are no responsive styles; the app is laptop and desktop first), and stylus
+worker), a phone or tablet layout (only the header fits itself to a narrow window; the app is laptop and desktop first), and stylus
 pressure tuning. See [todos](todos/_index.md).

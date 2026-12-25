@@ -22,7 +22,7 @@
 - [ ] A bug fix has a test that was seen to fail first
 - [ ] `pnpm quick` passed, plus `pnpm e2e e2e/<spec>.ts` for a changed flow
 - [ ] Docs true again in the same commit: feature doc, ADR, todos, test map, `updated:` dates
-- [ ] Visible text lives in `apps/web/src/strings.ts` and starts with an emoji
+- [ ] Visible text is in both files of `apps/web/src/strings/` (English and Mandarin) and starts with an emoji
 - [ ] A changed screen was looked at (a picture CI made, or described)
 - [ ] The same change was checked in its siblings: Score, Both and Notes views; library and piece page; both people
 - [ ] No new code comments; the why is in the commits, this description and the ADRs

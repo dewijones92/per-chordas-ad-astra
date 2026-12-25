@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Tests
@@ -536,9 +536,32 @@ Each heading is a suite; each bullet is something it covers.
 
 ### `apps/web/test/strings.test.ts`
 
-- every visible string in `strings.ts` starts with an emoji and no tooltip, unit or name does
-- no component types text inline (JSX text, ternaries, `title`/`aria-label`/`placeholder`/`alt`/`label`, label tables), checked with TypeScript's parser
+- in both languages, every visible string starts with an emoji and no tooltip or unit does; `bpm` is never `BPM`; the same thing has the same
+  name on the metronome, in the play-along and in Record myself (ADR 0058)
+- the Mandarin has the same keys and the same leading emoji as the English, shows every argument the English shows, has no simplified
+  characters and no mainland words from a list, and is identical to the English only for a short list (`🎸 DADGAD`, `bpm`)
+- no component types text inline, Chinese included (JSX text, ternaries, `title`/`aria-label`/`placeholder`/`alt`/`label`, label tables), checked with TypeScript's parser
 - both halves seen red with a planted string
+
+### `apps/web/test/messages.test.ts`
+
+- reads every error, warning and sync message made in `packages/shared`, `apps/server` and `apps/web` with TypeScript's parser and fails when
+  one has no Mandarin, but for ten technical ones listed by name; the same for each kind of save in the pill (25 Dec 2026, ADR 0058)
+- the reason inside a message is translated too; files, sites and numbers are kept; unknown text passes through
+- log lines, session items and part names kept in English read in Mandarin, and a note the player wrote is left alone
+- not covered: errors a browser words itself, beyond the common ones in the table
+
+### `apps/web/test/language-switch.test.tsx`
+
+- the switch says which language is on, turns the page both ways, sets `<html lang>` and is remembered; a second press on the same
+  language records nothing
+- typed text and a component's state survive and nothing is mounted again
+- tables (note values, tunings, key help, hand speeds), key names, days, ratings, big numbers and an old save error follow the switch
+
+### `apps/web/test/language-pull.test.ts`
+
+- the kept language is on before the server is asked; a newer choice from another device applies and an older one does not; a switch made
+  while the server is answering wins, for the same person and for another; another person on the same browser gets their own
 
 ### `apps/web/test/shortcuts.test.ts`
 
@@ -908,6 +931,17 @@ answer arrives.
 - with `OWNER_PERSON` set, a session logged with no gate email is stamped as the owner's
 - a second browser sending another email sees no sessions and an empty log, logs its own (stamped with its person key), and the owner's log still shows only theirs
 
+### `language.spec.ts`
+
+- one press turns the piece, library, log and tools pages to Mandarin without a reload, also the question before a delete; the server holds
+  it; after a reload the first paint is already Mandarin; another device of the same person opens in Mandarin and another person's in
+  English (25 Dec 2026, ADR 0058)
+- a switch with a stroke drawn, notes half typed, the play-along playing and the timer running keeps all of them, and the page in view
+- in both languages at 1440 and 390 pixels: the switch is inside the window, no button, label or heading on any page has text outside its box, and
+  the metronome button in the header does not move the score. Pictures of each go to `evidence/language-*.png`
+- each test waits until the server holds English again, because the tests share one data repo
+- not covered: whether the Chinese reads well, and how it looks in the fonts of a Mac, a phone or Windows
+
 ### `resume.spec.ts`
 
 - reopening returns to the last piece, its page, a paused timer and the looper speed
@@ -1096,7 +1130,7 @@ answer arrives.
 
 ### `static-mode.spec.ts`
 
-- serves the real built static web bundle under `/per-chordas-ad-astra/` with zero API server, creates a piece with a PDF score, renders it from IndexedDB Blob URLs with zero 404s, and verifies hash-routed persistence across reloads, the top bar's privacy link, and that `privacy.html` is served with its Limited Use statement
+- serves the real built static web bundle under `/per-chordas-ad-astra/` with zero API server, creates a piece with a PDF score, renders it from IndexedDB Blob URLs with zero 404s, and verifies hash-routed persistence across reloads, the top bar's privacy link, the language switch before and after a reload, and that `privacy.html` is served with its Limited Use statement
 - 📦 a library made in the Pi app moves to the public app (17 Dec 2026, ADR 0031 decision 10): Tools' **📦 Download
   my library** saves a dated zip and says ✅ with its name; the public app's **📥 Import a library** refuses a file
   that is not a zip with ❌, imports the zip with ✅, the piece then opens there with its PDF score drawn, and a second
