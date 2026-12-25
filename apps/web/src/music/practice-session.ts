@@ -1,5 +1,5 @@
 import { Slug, speedPercent, type NewPracticeSession } from '@pcaa/shared';
-import { units } from '../strings.ts';
+import { units } from '../strings/en.ts';
 
 export const LOG_MIN_MS = 60_000;
 export const LOG_IDLE_MS = 120_000;

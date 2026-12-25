@@ -1,5 +1,5 @@
 import type { SyncStatus } from '@pcaa/shared';
-import { strings, tips } from '../strings.ts';
+import { dateLocales, strings, tips, units } from '../strings.ts';
 import type { SavesSnapshot } from './saves.ts';
 
 export type Tone = 'busy' | 'pi' | 'github' | 'error' | 'offline' | 'auth';
@@ -14,7 +14,9 @@ export const isTrouble = (tone: Tone, placeError: string | null): boolean =>
   tone === 'error' || tone === 'offline' || tone === 'auth' || placeError !== null;
 
 function clock(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+  return iso
+    ? new Date(iso).toLocaleTimeString(dateLocales(), { hour: '2-digit', minute: '2-digit' })
+    : '';
 }
 
 export function describeSync(
@@ -31,7 +33,7 @@ export function describeSync(
     };
   }
   if (local.lastError)
-    return { tone: 'error', text: strings.sync.notSaved, detail: local.lastError };
+    return { tone: 'error', text: strings.sync.notSaved, detail: units.message(local.lastError) };
   if (!reachable) {
     return {
       tone: 'offline',

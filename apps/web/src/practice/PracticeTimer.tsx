@@ -14,7 +14,7 @@ import {
   type TimerState,
 } from './timer.ts';
 import './practice.css';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 
 const MINUTE_MS = 60_000;
 
@@ -213,7 +213,7 @@ export function PracticeTimer({ pieceId, onLogged }: Props) {
               }}
             />
           </label>
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error">{units.message(error)}</p>}
           <div className="row">
             <button type="submit" className="btn primary" data-testid="practice-save">
               {strings.timer.log} {formatDuration(elapsed)}

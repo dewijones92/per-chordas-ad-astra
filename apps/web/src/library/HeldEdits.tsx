@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { setlistEditText } from '../setlists/edits.ts';
-import { heldEdits } from '../setlists/held-edits.ts';
+import { heldEdits, type NotSaved } from '../setlists/held-edits.ts';
 import { strings, tips } from '../strings.ts';
 import { useDriveFirst } from '../sync/use-drive-first.ts';
 
@@ -9,12 +9,12 @@ export function HeldEdits({
   onDoAgain,
 }: {
   ready: boolean;
-  onDoAgain: () => Promise<readonly string[]>;
+  onDoAgain: () => Promise<readonly NotSaved[]>;
 }) {
   const held = useSyncExternalStore(heldEdits.subscribe, heldEdits.getSnapshot);
   const isDriveFirst = useDriveFirst();
   const [sending, setSending] = useState(false);
-  const [problems, setProblems] = useState<readonly string[]>([]);
+  const [problems, setProblems] = useState<readonly NotSaved[]>([]);
   if (held.length === 0) return null;
   const waiting = held.filter((edit) => isDriveFirst(edit));
   return (
@@ -25,9 +25,9 @@ export function HeldEdits({
           <li key={`${String(i)} ${edit.kind}`}>{setlistEditText(edit)}</li>
         ))}
       </ul>
-      {problems.map((problem) => (
-        <p key={problem} className="error" data-testid="setlists-held-problem">
-          {problem}
+      {problems.map(({ edit, why }, i) => (
+        <p key={`${String(i)} ${edit.kind}`} className="error" data-testid="setlists-held-problem">
+          {strings.setlistEdits.notSaved(setlistEditText(edit), why)}
         </p>
       ))}
       {waiting.length > 0 && <p data-testid="drive-first">{strings.storage.driveFirst}</p>}

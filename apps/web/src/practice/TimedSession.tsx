@@ -11,7 +11,7 @@ import {
 import { useLocation, useRoute } from 'wouter';
 import { useMetronome } from '../metronome/MetronomeProvider.tsx';
 import { rememberNextTime, savedNextTime } from '../resume/resume.ts';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 import {
   describeNoteStatus,
   editNote,
@@ -439,7 +439,11 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
         )}
       </h3>
       <p className="timed-line" data-testid="session-item">
-        {strings.session.item(state.index + 1, state.items.length, item?.name ?? '')}
+        {strings.session.item(
+          state.index + 1,
+          state.items.length,
+          units.itemLabel(item?.name ?? ''),
+        )}
       </p>
       <p
         className="timed-line timed-clock"

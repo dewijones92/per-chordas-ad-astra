@@ -4,7 +4,7 @@ import { api } from '../api/client.ts';
 import { activeBackend, useDriveFirst } from '../sync/use-drive-first.ts';
 import type { AsyncState } from '../ui/use-async.ts';
 import { applySetlistEdit, SaveOrder, saveSetlistEdit, type SetlistEdit } from './edits.ts';
-import { heldEdits } from './held-edits.ts';
+import { heldEdits, type NotSaved } from './held-edits.ts';
 
 export function useSetlistEdits({ data, setData, reload }: AsyncState<Setlists>) {
   const [order] = useState(() => new SaveOrder());
@@ -33,7 +33,7 @@ export function useSetlistEdits({ data, setData, reload }: AsyncState<Setlists>)
     setData(() => applySetlistEdit(edit, shown));
   };
 
-  const doHeldAgain = async (): Promise<readonly string[]> => {
+  const doHeldAgain = async (): Promise<readonly NotSaved[]> => {
     const edits = heldEdits.getSnapshot().filter((edit) => !isDriveFirst(edit));
     const doing = order.run(() => heldEdits.doAgain(api, shown, edits), shown);
     setData(() => edits.reduce((lists, edit) => applySetlistEdit(edit, lists), shown));

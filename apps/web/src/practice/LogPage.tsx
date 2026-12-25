@@ -7,7 +7,7 @@ import { useAsync } from '../ui/use-async.ts';
 import { localDay, streakDays, totalMinutesSince, totalsByDay, weekStart } from './stats.ts';
 import { formatMinutes } from './timer.ts';
 import './practice.css';
-import { strings, tips } from '../strings.ts';
+import { strings, tips, units } from '../strings.ts';
 
 const DAYS_SHOWN = 28;
 
@@ -25,7 +25,7 @@ export function LogPage() {
       }),
     [reload],
   );
-  if (sessions.error) return <p className="error log-page">{sessions.error}</p>;
+  if (sessions.error) return <p className="error log-page">{units.message(sessions.error)}</p>;
   if (!sessions.data || !pieces.data)
     return <p className="muted log-page">{strings.common.loading}</p>;
 
@@ -83,7 +83,7 @@ export function LogPage() {
               <b>{formatMinutes(s.durationSec)}</b>
               {s.note && (
                 <span className="muted" style={{ gridColumn: '2 / -1' }}>
-                  {s.note}
+                  {units.practiceNote(s.note)}
                 </span>
               )}
             </li>

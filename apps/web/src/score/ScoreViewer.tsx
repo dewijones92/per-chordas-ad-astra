@@ -16,7 +16,7 @@ import { PageView } from './PageView.tsx';
 import { turnTarget } from './turn.ts';
 import type { PageBarsMap } from './turn-by-bars.ts';
 import './score.css';
-import { strings } from '../strings.ts';
+import { strings, units } from '../strings.ts';
 
 export type { ViewMode };
 
@@ -272,7 +272,7 @@ export function ScoreViewer(props: Props) {
   if (error)
     return (
       <div className="score-message error">
-        {strings.score.openFailed} {error}
+        {strings.score.openFailed} {units.message(error)}
       </div>
     );
 

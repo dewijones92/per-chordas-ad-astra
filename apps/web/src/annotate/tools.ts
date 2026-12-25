@@ -1,5 +1,4 @@
 import type { STAMP_GLYPHS } from '@pcaa/shared';
-import { tips } from '../strings.ts';
 
 export type Tool =
   | 'select'
@@ -51,20 +50,18 @@ export const TOOL_KEYS: Record<string, Tool> = {
   s: 'stamp',
 };
 
-export const TOOL_LABELS: Record<Tool, { icon: string; label: string; key: string }> = {
-  select: { icon: '↖', label: tips.tools.select, key: 'V' },
-  pen: { icon: '✎', label: tips.tools.pen, key: 'P' },
-  highlighter: { icon: '▍', label: tips.tools.highlighter, key: 'H' },
-  eraser: { icon: '⌫', label: tips.tools.eraser, key: 'E' },
-  text: { icon: 'T', label: tips.tools.text, key: 'T' },
-  line: { icon: '╱', label: tips.tools.line, key: 'L' },
-  arrow: { icon: '➚', label: tips.tools.arrow, key: 'A' },
-  rect: { icon: '▭', label: tips.tools.rect, key: 'R' },
-  ellipse: { icon: '◯', label: tips.tools.ellipse, key: 'O' },
-  stamp: { icon: '★', label: tips.tools.stamp, key: 'S' },
+export const TOOL_FACES: Record<Tool, { icon: string; key: string }> = {
+  select: { icon: '↖', key: 'V' },
+  pen: { icon: '✎', key: 'P' },
+  highlighter: { icon: '▍', key: 'H' },
+  eraser: { icon: '⌫', key: 'E' },
+  text: { icon: 'T', key: 'T' },
+  line: { icon: '╱', key: 'L' },
+  arrow: { icon: '➚', key: 'A' },
+  rect: { icon: '▭', key: 'R' },
+  ellipse: { icon: '◯', key: 'O' },
+  stamp: { icon: '★', key: 'S' },
 };
-
-export const STAMP_LABELS: Record<Glyph, string> = tips.stamps;
 
 export const defaultToolState = (): ToolState => ({
   tool: 'pen',

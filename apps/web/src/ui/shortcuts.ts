@@ -83,7 +83,7 @@ export function fingerKeyOf(e: KeyboardEvent): FingerText | 'clear' | 'done' | n
   return (FINGERS as readonly string[]).includes(e.key) ? (e.key as FingerText) : null;
 }
 
-export const KEYS_HELP: readonly string[] = [
+export const keysHelp = (): readonly string[] => [
   strings.keys.playPause,
   strings.keys.metronome,
   strings.keys.speed,

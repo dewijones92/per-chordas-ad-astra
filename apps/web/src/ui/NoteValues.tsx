@@ -1,13 +1,13 @@
 import type { PerBeat, Subdivision } from '@pcaa/shared';
 import { strings, tips } from '../strings.ts';
 
-const NOTE_VALUES: { value: Subdivision; label: string; title: string }[] = [
-  { value: 1, label: '♩', title: tips.metronome.quarter },
-  { value: 2, label: '♫', title: tips.metronome.eighth },
-  { value: 3, label: '3', title: tips.metronome.triplet },
-  { value: 4, label: '♬', title: tips.metronome.sixteenth },
-  { value: 8, label: '32', title: tips.metronome.thirtySecond },
-];
+const NOTE_VALUES = [
+  { value: 1, label: '♩', named: 'quarter' },
+  { value: 2, label: '♫', named: 'eighth' },
+  { value: 3, label: '3', named: 'triplet' },
+  { value: 4, label: '♬', named: 'sixteenth' },
+  { value: 8, label: '32', named: 'thirtySecond' },
+] as const satisfies readonly { value: Subdivision; label: string; named: string }[];
 
 export function NoteValues({
   value,
@@ -48,8 +48,8 @@ export function NoteValues({
           key={s.value}
           type="button"
           className="btn small icon"
-          title={s.title}
-          aria-label={s.title}
+          title={tips.metronome[s.named]}
+          aria-label={tips.metronome[s.named]}
           aria-pressed={value === s.value}
           onClick={() => {
             onChange(s.value);

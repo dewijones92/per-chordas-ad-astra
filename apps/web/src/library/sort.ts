@@ -1,9 +1,7 @@
 import type { LibrarySort, Piece, PracticeSession } from '@pcaa/shared';
-import { strings, units } from '../strings.ts';
+import { units } from '../strings.ts';
 
 export type SortKey = LibrarySort | 'setlist';
-
-export const SORT_LABELS: Record<SortKey, string> = strings.library.sorts;
 
 export interface PieceStats {
   lastOpenedAt: number | null;

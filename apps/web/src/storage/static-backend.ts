@@ -55,7 +55,7 @@ import {
 } from '@pcaa/shared';
 import { ApiError, AuthExpiredError, ChangedApiError } from '../api/errors.ts';
 import type { RemovalReads } from '../piece/file-removal.ts';
-import { strings, tips } from '../strings.ts';
+import { strings, tips } from '../strings/en.ts';
 import { saves } from '../sync/saves.ts';
 import { browserGate } from './browser-gate.ts';
 import {

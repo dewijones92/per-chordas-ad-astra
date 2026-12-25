@@ -79,7 +79,10 @@ import { useRememberedZoom } from '../score/use-remembered-zoom.ts';
 import { useWheelZoom } from '../score/use-wheel-zoom.ts';
 import { wheelLookAhead } from '../score/zoom.ts';
 import { ZoomControl } from '../score/ZoomControl.tsx';
+import { units as english } from '../strings/en.ts';
 import { strings, tips, units } from '../strings.ts';
+import type { Units } from '../strings/shape.ts';
+import { said, type Said } from '../ui/said.ts';
 import { Choice } from '../ui/Choice.tsx';
 import { CountInput } from '../ui/CountInput.tsx';
 import { useHelp } from '../ui/Help.tsx';
@@ -214,12 +217,16 @@ function activeLoop(prefs: PlayAlongPrefs): PlayAlongPrefs['loop'] {
   return prefs.loopOn ? prefs.loop : null;
 }
 
-function loopRangeText(perf: Performance | undefined, loop: LoopRange | null): string | null {
+function loopRangeText(
+  perf: Performance | undefined,
+  loop: LoopRange | null,
+  words: Pick<Units, 'loopBars' | 'loopBeats'>,
+): string | null {
   const ends = perf && loop ? loopEnds(perf, loop) : null;
   if (!ends) return null;
   return ends.whole
-    ? units.loopBars(ends.fromBar, ends.toBar)
-    : units.loopBeats(ends.fromBar, ends.fromBeat, ends.toBar, ends.toBeat);
+    ? words.loopBars(ends.fromBar, ends.toBar)
+    : words.loopBeats(ends.fromBar, ends.fromBeat, ends.toBar, ends.toBeat);
 }
 
 function loopLabelText(perf: Performance, loop: LoopRange | null): string {
@@ -785,7 +792,7 @@ export function PlayAlong({
   const [taken, setTaken] = useState<{ take: Take; key: string } | null>(null);
   const [replaying, setReplaying] = useState(false);
   const [notesSoFar, setNotesSoFar] = useState(0);
-  const [samples, setSamples] = useState<string | null>(null);
+  const [samples, setSamples] = useState<Said | null>(null);
   const [barIndex, setBarIndex] = useState(0);
   const [drawMode, setDrawMode] = useState(false);
   const suggestHelp = useHelp(
@@ -876,7 +883,7 @@ export function PlayAlong({
       );
       setLooped(credit.spans);
       setNowMs(at);
-      const label = loopRangeText(perf, range);
+      const label = loopRangeText(perf, range, english);
       if (label) practice.notePass(label);
       console.info('dewidebug ribbon counted', {
         via,
@@ -1149,11 +1156,11 @@ export function PlayAlong({
       if (event.kind === 'samples') {
         setSamples(
           event.error
-            ? strings.playAlong.samplesFailed
+            ? said(() => strings.playAlong.samplesFailed)
             : event.waiting
-              ? strings.playAlong.samplesWaiting
+              ? said(() => strings.playAlong.samplesWaiting)
               : event.loaded < event.total
-                ? strings.playAlong.samplesLoading(event.loaded, event.total)
+                ? said(() => strings.playAlong.samplesLoading(event.loaded, event.total))
                 : null,
         );
       }
@@ -1555,7 +1562,7 @@ export function PlayAlong({
     else practice.pause(Date.now());
   }, [practice, playing, prefs.speed]);
 
-  const loopText = loopRangeText(perf, activeLoop(prefs));
+  const loopText = loopRangeText(perf, activeLoop(prefs), english);
   useEffect(() => {
     if (playing && loopText) practice.noteLoop(loopText);
   }, [practice, playing, loopText]);
@@ -1724,6 +1731,7 @@ export function PlayAlong({
     prefs.rhythmVariation,
   ]);
 
+  const positionText = strings.playAlong.position;
   useEffect(() => {
     if (!player || !perf) return;
     let frame = 0;
@@ -1737,7 +1745,7 @@ export function PlayAlong({
         setBarIndex(index);
       }
       if (readout.current) {
-        readout.current.textContent = strings.playAlong.position(
+        readout.current.textContent = positionText(
           bar?.number ?? 1,
           clock(position),
           clock(perf.duration),
@@ -1749,7 +1757,7 @@ export function PlayAlong({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [player, perf, playing, prefs.position, barDocked]);
+  }, [player, perf, playing, prefs.position, barDocked, positionText]);
 
   const toggle = useCallback(() => {
     if (!player) return;
@@ -2025,7 +2033,12 @@ export function PlayAlong({
     [updatePrefs, resetClean],
   );
 
-  const [picked, setPicked] = useState<{ key: string; label: string } | null>(null);
+  const [picked, setPicked] = useState<{
+    key: string;
+    label: string;
+    pitch: string;
+    bar: number;
+  } | null>(null);
   const [loopMenu, setLoopMenu] = useState<{
     x: number;
     y: number;
@@ -2068,7 +2081,7 @@ export function PlayAlong({
     if (!loop || !perf) return;
     const fromBar = perf.bars[loop.from]?.number ?? 0;
     const toBar = perf.bars[loop.to]?.number ?? 0;
-    saveHardBit(loop, loopRangeText(perf, loop) ?? units.loopBars(fromBar, toBar));
+    saveHardBit(loop, loopRangeText(perf, loop, units) ?? units.loopBars(fromBar, toBar));
   }, [prefs.loop, perf, saveHardBit]);
   const [ribbonMenu, setRibbonMenu] = useState<{ x: number; y: number; loop: LoopRange } | null>(
     null,
@@ -2137,11 +2150,10 @@ export function PlayAlong({
         setPicked(null);
         return;
       }
-      const label = units.noteInBar(
-        noteName(source.pitch, perf.keyFifths < 0),
-        perf.bars.find((b) => b.measure === source.measure)?.number ?? source.measure + 1,
-      );
-      setPicked({ key: noteKey(source), label });
+      const pitch = noteName(source.pitch, perf.keyFifths < 0);
+      const bar =
+        perf.bars.find((b) => b.measure === source.measure)?.number ?? source.measure + 1;
+      setPicked({ key: noteKey(source), label: english.noteInBar(pitch, bar), pitch, bar });
     },
     [perf],
   );
@@ -2182,7 +2194,7 @@ export function PlayAlong({
         });
         return;
       }
-      const label = scope === 'chord' ? units.chordWith(picked.label) : picked.label;
+      const label = scope === 'chord' ? english.chordWith(picked.label) : picked.label;
       console.info('dewidebug hand move', {
         picked: picked.label,
         file: music.file,
@@ -3166,7 +3178,7 @@ export function PlayAlong({
         )}
         {hardBits.error && !bitsLoaded && (
           <span className="error small-print" data-testid="hard-bits-error">
-            {strings.playAlong.hardBitsFailed} {hardBits.error}{' '}
+            {strings.playAlong.hardBitsFailed} {units.message(hardBits.error)}{' '}
             <button type="button" className="btn small ghost" onClick={reloadHardBits}>
               {strings.common.retry}
             </button>
@@ -3614,7 +3626,7 @@ export function PlayAlong({
           />
           {strings.playAlong.ribbons}
         </label>
-        {samples && <span className="muted small-print">{samples}</span>}
+        {samples && <span className="muted small-print">{samples.text}</span>}
         <label className="playalong-field">
           <input
             type="checkbox"
@@ -3699,14 +3711,17 @@ export function PlayAlong({
           const colour = colours[s.index];
           const isHidden = hiddenLanes.includes(s.index);
           const isMuted = mutedLanes.includes(s.index);
+          const hand = lanes?.byHand && s.role !== 'single' ? s.role : null;
+          const name = hand ? strings.playAlong.handNames[hand] : units.partName(s.name);
+          const label = hand ? tips.playAlong.handNames[hand] : units.partName(s.label);
           return (
             <span key={s.index} className="playalong-part" data-testid="playalong-part">
               <span className="playalong-swatch" style={{ background: colour?.fill }} />
-              <span className={isHidden ? 'muted' : ''}>{s.name}</span>
+              <span className={isHidden ? 'muted' : ''}>{name}</span>
               <button
                 type="button"
                 className="btn small ghost icon part-toggle"
-                aria-label={isHidden ? tips.playAlong.show(s.label) : tips.playAlong.hide(s.label)}
+                aria-label={isHidden ? tips.playAlong.show(label) : tips.playAlong.hide(label)}
                 onClick={() => {
                   updatePrefs((p) => ({
                     ...p,
@@ -3721,7 +3736,7 @@ export function PlayAlong({
               <button
                 type="button"
                 className="btn small ghost icon part-toggle"
-                aria-label={isMuted ? tips.playAlong.unmute(s.label) : tips.playAlong.mute(s.label)}
+                aria-label={isMuted ? tips.playAlong.unmute(label) : tips.playAlong.mute(label)}
                 onClick={() => {
                   updatePrefs((p) => ({
                     ...p,
@@ -3737,7 +3752,7 @@ export function PlayAlong({
           );
         })}
         {perf.warnings.length > 0 && (
-          <span className="muted small-print" title={perf.warnings.join('\n')}>
+          <span className="muted small-print" title={perf.warnings.map(units.message).join('\n')}>
             {strings.playAlong.warning(perf.warnings[0] ?? '')}
             {perf.warnings.length > 1 ? units.moreWarnings(perf.warnings.length - 1) : ''}
           </span>
@@ -3873,7 +3888,7 @@ export function PlayAlong({
         fingerGuess={fingerGuess}
         selectedNote={picked?.key ?? null}
         onPick={pickNote}
-        pickedLabel={picked?.label ?? null}
+        pickedLabel={picked && units.noteInBar(picked.pitch, picked.bar)}
         pickedControls={
           pickedHand && (
             <HandMoveBar
@@ -3970,7 +3985,7 @@ export function PlayAlong({
             const loop = ribbonMenu.loop;
             saveHardBit(
               loop,
-              loopRangeText(perf, loop) ??
+              loopRangeText(perf, loop, units) ??
                 units.loopBars(perf.bars[loop.from]?.number ?? 0, perf.bars[loop.to]?.number ?? 0),
             );
           }}

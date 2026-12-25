@@ -3,8 +3,7 @@ import { ZoomControl } from '../score/ZoomControl.tsx';
 import {
   COLOURS,
   HIGHLIGHTS,
-  STAMP_LABELS,
-  TOOL_LABELS,
+  TOOL_FACES,
   type SizeName,
   type Tool,
   type ToolState,
@@ -53,14 +52,14 @@ export function Toolbar(props: Props) {
               type="button"
               className="btn small icon tool-btn"
               aria-pressed={tools.tool === tool}
-              aria-label={TOOL_LABELS[tool].label}
-              title={tips.drawings.tool(TOOL_LABELS[tool].label, TOOL_LABELS[tool].key)}
+              aria-label={tips.tools[tool]}
+              title={tips.drawings.tool(tips.tools[tool], TOOL_FACES[tool].key)}
               data-tool={tool}
               onClick={() => {
                 onChange({ tool });
               }}
             >
-              {TOOL_LABELS[tool].icon}
+              {TOOL_FACES[tool].icon}
             </button>
           ))}
           <span className="divider" />
@@ -135,8 +134,8 @@ export function Toolbar(props: Props) {
               type="button"
               className="btn small"
               aria-pressed={tools.glyph === glyph}
-              title={STAMP_LABELS[glyph]}
-              aria-label={STAMP_LABELS[glyph]}
+              title={tips.stamps[glyph]}
+              aria-label={tips.stamps[glyph]}
               onClick={() => {
                 onChange({ glyph });
               }}

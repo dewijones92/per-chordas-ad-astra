@@ -1,5 +1,5 @@
 import { NEXT_TIME_MAX, todayKeyIsPiece, type NextTimeNote } from '@pcaa/shared';
-import { strings } from '../strings.ts';
+import { strings, units } from '../strings.ts';
 
 export interface NoteStatus {
   name: string;
@@ -7,8 +7,8 @@ export interface NoteStatus {
 }
 
 export function describeNoteStatus(status: NoteStatus): string {
-  if (status.cleared) return strings.session.noteCleared(status.name);
-  return strings.session.noteSaved(status.name);
+  if (status.cleared) return strings.session.noteCleared(units.itemLabel(status.name));
+  return strings.session.noteSaved(units.itemLabel(status.name));
 }
 
 export type NoteAction = { kind: 'save'; text: string } | { kind: 'clear' } | { kind: 'none' };
