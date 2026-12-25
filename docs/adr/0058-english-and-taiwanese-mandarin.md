@@ -44,7 +44,6 @@ interrupt: a reload stops the music, the timer and a recording, and can lose hal
 9. **`<html lang>` follows**, and with it the browser picks Traditional Chinese letter shapes. Dates, times and big numbers follow too
    (萬 rather than k). English dates still use the browser's own settings, as before. Sorting never depends on the language. The
    fonts are the ones on the device: a Chinese web font would be megabytes.
-
 10. **A tag that switches something on works in both languages.** The Chinese tooltip speaks of the 暖身 tag, so a piece tagged `暖身`
     counts as a warm-up like `warm-up` does (ADR 0045), whatever language is on.
 
