@@ -1,7 +1,7 @@
 ---
 title: Resume where you left off
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Resume where you left off
@@ -37,6 +37,10 @@ Dewi, 7 Oct 2026: _"I always wanna resume from where I left off."_
   newest stamp wins). The running session itself is not stored: a reload ends it.
 - **Timed session rounds** (ADR [0046](../adr/0046-interleaved-rounds.md), 12 Dec 2026) keep whether the `🔁 2 rounds`
   switch is on (`sessionRounds`: `{ on, at }`, empty means off; the newest stamp wins), the way the minutes are kept.
+- **The language** (ADR [0058](../adr/0058-english-and-taiwanese-mandarin.md), 25 Dec 2026) is kept per person
+  (`language`: `{ code, at }`, `en-GB` or `zh-Hant-TW`, empty means English; the newest stamp wins). It is applied from this
+  browser's copy before the first render and again after every pull. A switch made while a pull is in flight is kept, also when
+  the answer turns out to be another person's; otherwise the other person's own language applies.
 - **Turn by bars** (ADR [0049](../adr/0049-turn-by-bars.md), 12 Dec 2026) keeps, per piece, whether `📖 Turn by bars` is on
   (`turnByBars`: `{ <piece>: { on, at } }`, empty means off; the newest stamp wins per piece, only changed pieces are sent,
   the entry goes with its piece). The bars on each page are not here: they are on the piece, shared by both people.

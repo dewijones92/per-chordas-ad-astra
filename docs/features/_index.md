@@ -1,6 +1,6 @@
 ---
 title: Features
-updated: 2026-11-04
+updated: 2026-12-25
 ---
 
 # Features
@@ -17,3 +17,4 @@ updated: 2026-11-04
 | Deployment to the Pi                   | in progress | [deployment.md](deployment.md)             |
 | Resume where you left off              | shipped     | [resume.md](resume.md)                     |
 | Play-along (MuseScore, MusicXML, MIDI) | shipped     | [play-along.md](play-along.md)             |
+| English and Taiwanese Mandarin         | shipped     | [language.md](language.md)                 |

@@ -2,10 +2,14 @@
 title: Every UI string lives in strings.ts and visible text starts with an emoji
 status: accepted
 date: 2026-10-24
-updated: 2026-10-24
+updated: 2026-12-25
 ---
 
 # 0017 · Every UI string in `strings.ts`, visible text starting with an emoji
+
+> **Amended 25 Dec 2026 by [ADR 0058](0058-english-and-taiwanese-mandarin.md).** The words are now in `apps/web/src/strings/en.ts`
+> and `zh-hant-tw.ts`. Everything still imports them from `strings.ts`, and each rule below holds for both languages. The one label
+> without an emoji is the language switch, where a drawn flag stands in for it.
 
 ## Context
 
@@ -16,7 +20,7 @@ typed strings file with checks, and tooltips, placeholders and screen-reader lab
 
 ## Decision
 
-- **One file, four groups** (`apps/web/src/strings.ts`):
+- **One file per language, four groups** (`apps/web/src/strings/`, read through `apps/web/src/strings.ts`):
   - `strings`: everything you can see (buttons, labels, headings, menu items, messages, empty states,
     errors, state readouts). Each starts with an emoji. Parameterised ones are functions.
   - `tips`: tooltips (`title`), placeholders, `aria-label`s and hover details. Plain, never an emoji.

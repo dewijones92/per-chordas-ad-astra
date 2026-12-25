@@ -12,7 +12,7 @@ const waltz = {
 
 const html = (page: Page) => page.locator('html');
 const navLink = (page: Page, href: string) => page.locator(`.nav a[href="${href}"]`);
-const section = (page: Page, name: string) => page.locator('summary').getByText(name);
+const section = (page: Page, name: string) => page.locator('summary', { hasText: name });
 
 const pageInView = (page: Page) =>
   page.getByTestId('score-scroller').evaluate((el) => {

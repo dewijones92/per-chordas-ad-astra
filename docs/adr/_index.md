@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # ADRs
@@ -63,6 +63,7 @@ updated: 2026-12-24
 | [0055](0055-distraction-free-mode.md)                       | Distraction-free: the existing controls float over the music and hide; Esc leaves          | accepted           |
 | [0056](0056-guitar-fretboard.md)                            | Guitar fretboard: the file's positions in red, the app's own in grey, the capo as hinted   | accepted           |
 | [0057](0057-a-stale-save-is-refused.md)                     | A stale save is refused and the person chooses; a hard bit is checked by its bar numbers   | accepted           |
+| [0058](0058-english-and-taiwanese-mandarin.md)              | English and Taiwanese Mandarin, switched live in the header and kept for each person       | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as
