@@ -190,11 +190,14 @@ for (const size of [
       ['zh-Hant-TW', 'language-zh'],
     ] as const) {
       const check = async (name: string) => {
-        const box = await page.locator('.language-switch').boundingBox();
-        expect(box, name).not.toBeNull();
-        expect(box?.x ?? -1, name).toBeGreaterThanOrEqual(0);
-        expect(box?.y ?? -1, name).toBeGreaterThanOrEqual(0);
-        expect((box?.x ?? 0) + (box?.width ?? 0), name).toBeLessThanOrEqual(size.width);
+        for (const part of ['.language-switch', '.nav', '.topbar-sponsor']) {
+          const box = await page.locator(part).boundingBox();
+          const where = `${name} ${part}`;
+          expect(box, where).not.toBeNull();
+          expect(box?.x ?? -1, where).toBeGreaterThanOrEqual(0);
+          expect(box?.y ?? -1, where).toBeGreaterThanOrEqual(0);
+          expect((box?.x ?? 0) + (box?.width ?? 0), where).toBeLessThanOrEqual(size.width);
+        }
         expect(await spilledText(page), `${code} ${name}`).toEqual([]);
       };
       const checkAndShow = async (name: string) => {

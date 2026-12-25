@@ -404,6 +404,10 @@
   text-decoration: none;
 }
 
+html:lang(zh-Hant-TW) .today-link {
+  word-break: normal;
+}
+
 .today-link:hover {
   text-decoration: underline;
 }

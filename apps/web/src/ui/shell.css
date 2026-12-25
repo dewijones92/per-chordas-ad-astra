@@ -222,13 +222,13 @@
     padding: 6px 8px;
   }
 
-  .topbar .topbar-links {
-    overflow-x: auto;
-    padding: 2px 3px 4px 0;
+  .topbar .topbar-links,
+  .topbar .nav {
+    flex-wrap: wrap;
   }
 
-  .topbar .topbar-links > * {
-    flex-shrink: 0;
+  .topbar-links .spacer {
+    display: none;
   }
 
   .topbar .sync-pill {

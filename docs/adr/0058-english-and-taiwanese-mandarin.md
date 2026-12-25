@@ -39,8 +39,8 @@ interrupt: a reload stops the music, the timer and a recording, and can lose hal
    Both flags are drawn as SVG, because Chrome on Windows shows flag emoji as two letters. On these two buttons the flag stands in for
    the emoji of ADR 0017.
 8. **The header has narrower steps and a phone layout**, so that the switch is always on screen. The words of the logo go first, then the
-   page links move to a second row. The steps depend on the width of the window only, never on what is showing, so nothing above an
-   open score changes size when the metronome button comes and goes.
+   page links move to a second row, and on a phone that row wraps rather than hide a button. The steps depend on the
+   width of the window only, never on what is showing, so nothing above an open score changes size when the metronome button comes and goes.
 9. **`<html lang>` follows**, and with it the browser picks Traditional Chinese letter shapes. Dates, times and big numbers follow too
    (萬 rather than k). English dates still use the browser's own settings, as before. Sorting never depends on the language. The
    fonts are the ones on the device: a Chinese web font would be megabytes.
