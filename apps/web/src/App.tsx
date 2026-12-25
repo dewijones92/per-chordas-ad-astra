@@ -24,9 +24,10 @@ import { staticStorage } from './storage/static-backend.ts';
 import { BuildBadge } from './sync/BuildBadge.tsx';
 import { SyncPill } from './sync/SyncPill.tsx';
 import { DistractionFreeEndsOffPiece } from './ui/DistractionFree.tsx';
+import { LanguageSwitch } from './ui/LanguageSwitch.tsx';
 import { ToolsPage } from './ui/ToolsPage.tsx';
 import './ui/shell.css';
-import { names, strings, tips } from './strings.ts';
+import { currentLanguage, names, strings, subscribeLanguage, tips } from './strings.ts';
 
 const DEFAULT_SPONSOR_URL = 'https://ko-fi.com/totum';
 const configuredSponsorUrl: unknown = import.meta.env['VITE_SPONSOR_URL'];
@@ -109,7 +110,7 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
     <MetronomeProvider key={storageVersion}>
       <TimedSessionProvider>
         <div className="shell">
-          <header className="topbar">
+          <header className={`topbar${IS_STATIC_MODE ? ' topbar-public' : ''}`}>
             <Link href="/" className="brand" aria-label={tips.nav.brand}>
               <svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
                 <rect width="64" height="64" rx="14" fill="#6d3df2" />
@@ -121,38 +122,41 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
                   strokeLinejoin="round"
                 />
               </svg>
-              <span>
-                {names.app.first} <em>{names.app.second}</em>
+              <span className="brand-words">
+                <span>{names.app.first}</span> <em>{names.app.second}</em>
               </span>
             </Link>
-            <nav className="nav">
-              <NavLink href="/">{strings.nav.library}</NavLink>
-              <NavLink href="/log">{strings.common.practiceLog}</NavLink>
-              <NavLink href="/tools">{strings.nav.tools}</NavLink>
-            </nav>
-            <span className="spacer" />
-            <a
-              href={SPONSOR_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn small sun topbar-sponsor"
-              data-testid="topbar-sponsor"
-              title={tips.nav.support}
-            >
-              {strings.nav.support}
-            </a>
-            {IS_STATIC_MODE && (
+            <LanguageSwitch />
+            <div className="topbar-links">
+              <nav className="nav">
+                <NavLink href="/">{strings.nav.library}</NavLink>
+                <NavLink href="/log">{strings.common.practiceLog}</NavLink>
+                <NavLink href="/tools">{strings.nav.tools}</NavLink>
+              </nav>
+              <span className="spacer" />
               <a
-                href={`${import.meta.env.BASE_URL}privacy.html`}
+                href={SPONSOR_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="btn small ghost topbar-privacy"
-                data-testid="topbar-privacy"
-                title={tips.nav.privacy}
+                className="btn small sun topbar-sponsor"
+                data-testid="topbar-sponsor"
+                title={tips.nav.support}
               >
-                {strings.nav.privacy}
+                {strings.nav.support}
               </a>
-            )}
+              {IS_STATIC_MODE && (
+                <a
+                  href={`${import.meta.env.BASE_URL}privacy.html`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn small ghost topbar-privacy"
+                  data-testid="topbar-privacy"
+                  title={tips.nav.privacy}
+                >
+                  {strings.nav.privacy}
+                </a>
+              )}
+            </div>
             <KeysHelp />
             <MiniMetronome />
             <SyncPill />
@@ -191,6 +195,7 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
 }
 
 export function App() {
+  useSyncExternalStore(subscribeLanguage, currentLanguage);
   const staticSnap = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
   const storageVersion = IS_STATIC_MODE ? staticSnap.version : 0;
   if (IS_STATIC_MODE) {

@@ -1,0 +1,44 @@
+.language-switch {
+  display: inline-flex;
+  flex: none;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: 2px 2px 0 var(--ink);
+  overflow: hidden;
+}
+
+.language-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 8px;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.language-choice + .language-choice {
+  border-left: 2px solid var(--ink);
+}
+
+.language-choice:hover {
+  background: var(--violet-wash);
+}
+
+.language-choice[aria-pressed='true'] {
+  background: var(--sun);
+}
+
+.language-choice:focus-visible {
+  outline-offset: -3px;
+}
+
+.flag {
+  flex: none;
+  outline: 1px solid var(--ink);
+}

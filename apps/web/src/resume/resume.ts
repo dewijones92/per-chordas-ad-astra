@@ -5,6 +5,7 @@ import {
   type PieceView,
   type PlayAlongPrefs,
   emptyResume,
+  type Language,
   type LoopedSpans,
   mergeResume,
   NEXT_TIME_LABEL_MAX,
@@ -19,6 +20,7 @@ import {
 } from '@pcaa/shared';
 import { api, AuthExpiredError, checkAuthResponse, IS_STATIC_MODE } from '../api/client.ts';
 import { staticStorage } from '../storage/static-backend.ts';
+import { currentLanguage, setLanguage } from '../strings.ts';
 import { saves } from '../sync/saves.ts';
 
 export type { ResumeState };
@@ -76,6 +78,12 @@ function writeLocal(state: ResumeState): void {
 }
 
 let lastConfirmed: ResumeState | null = null;
+let languageChosenHere: ResumeState['language'] = null;
+
+function languageConfirmed(state: ResumeState): void {
+  if (languageChosenHere === null) return;
+  if ((state.language?.at ?? 0) >= languageChosenHere.at) languageChosenHere = null;
+}
 
 function cachedPerson(): string | null {
   try {
@@ -96,7 +104,13 @@ function adoptPerson(res: Response): void {
       to: person,
     });
     lastConfirmed = null;
-    writeLocal(emptyResume());
+    writeLocal({ ...emptyResume(), language: languageChosenHere });
+    if (languageChosenHere !== null) {
+      console.info('dewidebug resume: keeping the language just chosen for the new person', {
+        code: languageChosenHere.code,
+      });
+      schedulePush();
+    }
   }
   try {
     localStorage.setItem(PERSON_KEY, person);
@@ -106,6 +120,11 @@ function adoptPerson(res: Response): void {
 }
 
 let pushTimer: number | undefined;
+
+function schedulePush(): void {
+  window.clearTimeout(pushTimer);
+  pushTimer = window.setTimeout(() => void push(false), PUSH_DEBOUNCE_MS);
+}
 
 function placeNotSent(error: unknown): void {
   if (error instanceof AuthExpiredError) {
@@ -150,6 +169,7 @@ async function push(closing: boolean): Promise<void> {
     try {
       const merged = await staticStorage.mergeResumeState(readResume());
       writeLocal(mergeResume(readResume(), merged));
+      languageConfirmed(merged);
       saves.setPlaceError(null);
     } catch (error) {
       placeNotSent(error);
@@ -184,6 +204,7 @@ async function push(closing: boolean): Promise<void> {
     if (merged.success) {
       writeLocal(mergeResume(readResume(), merged.data));
       lastConfirmed = merged.data;
+      languageConfirmed(merged.data);
     }
   } catch (error) {
     placeNotSent(error);
@@ -218,11 +239,15 @@ export function flushResume(): void {
 
 export function updateResume(update: (state: ResumeState) => ResumeState): void {
   writeLocal(update(readResume()));
-  window.clearTimeout(pushTimer);
-  pushTimer = window.setTimeout(() => void push(false), PUSH_DEBOUNCE_MS);
+  schedulePush();
 }
 
 export async function pullResume(timeoutMs = 1500): Promise<void> {
+  await pull(timeoutMs);
+  applySavedLanguage();
+}
+
+async function pull(timeoutMs: number): Promise<void> {
   if (IS_STATIC_MODE) {
     try {
       const remote = await staticStorage.getResume();
@@ -440,6 +465,26 @@ export function stampTimes(stamps: Record<string, { at: number }>): Map<string, 
 
 export function rememberViewMode(mode: ViewMode): void {
   updateResume((s) => ({ ...s, viewMode: { mode, at: now() } }));
+}
+
+export function savedLanguage(): Language {
+  return readResume().language?.code ?? 'en-GB';
+}
+
+export function applySavedLanguage(): void {
+  setLanguage(savedLanguage());
+}
+
+export function chooseLanguage(code: Language): void {
+  if (code === currentLanguage() && code === savedLanguage()) return;
+  rememberLanguage(code);
+  setLanguage(code);
+}
+
+export function rememberLanguage(code: Language): void {
+  languageChosenHere = { code, at: now() };
+  const language = languageChosenHere;
+  updateResume((s) => ({ ...s, language }));
 }
 
 const LEGACY_VIEW_KEY = 'pcaa.score.view.v1';
