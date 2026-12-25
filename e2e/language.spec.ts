@@ -121,6 +121,12 @@ test('a switch keeps the page you are on, a stroke, half-typed notes, the music 
   await page.getByTestId('practice-start').click();
   await section(page, english.piece.sections.notes).click();
   await page.getByTestId('piece-notes').pressSequentially('Slow in bar 3, left ha');
+  const practised = async () => {
+    const clock = await page.getByTestId('practice-clock').innerText();
+    const [minutes = '', seconds = ''] = clock.split(':');
+    return Number(minutes) * 60 + Number(seconds);
+  };
+  await expect.poll(practised).toBeGreaterThan(0);
   await page.getByTestId('playalong-play').click();
   const position = async () => Number(await canvas.getAttribute('data-position'));
   await expect.poll(position).toBeGreaterThan(0.2);
@@ -129,8 +135,11 @@ test('a switch keeps the page you are on, a stroke, half-typed notes, the music 
       el.dataset['kept'] = 'yes';
     });
   const heardBefore = await position();
+  const practisedBefore = await practised();
 
   await page.getByTestId('language-zh').click();
+  expect(await position()).toBeGreaterThanOrEqual(heardBefore);
+  expect(await practised()).toBeGreaterThanOrEqual(practisedBefore);
   await expect(page.getByTestId('playalong-play')).toHaveText(mandarin.common.pause);
   await expect(page.getByTestId('practice-start')).toHaveText(mandarin.common.pause);
   for (const kept of [canvas, layer, page.getByTestId('piece-notes')])
@@ -138,7 +147,7 @@ test('a switch keeps the page you are on, a stroke, half-typed notes, the music 
   await expect(layer).toHaveAttribute('data-items', '1');
   await expect(page.getByTestId('piece-notes')).toHaveValue('Slow in bar 3, left ha');
   await expect.poll(position).toBeGreaterThan(heardBefore);
-  await expect(page.getByTestId('practice-clock')).not.toHaveText('0:00');
+  await expect.poll(practised).toBeGreaterThan(practisedBefore);
   await expect.poll(() => pageInView(page)).toBe('2');
 
   await page.getByTestId('playalong-play').click();
