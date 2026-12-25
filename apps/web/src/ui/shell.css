@@ -227,6 +227,14 @@
     flex-wrap: wrap;
   }
 
+  .topbar .nav {
+    gap: 2px;
+  }
+
+  .topbar .nav-link {
+    padding-inline: 3px;
+  }
+
   .topbar-links .spacer {
     display: none;
   }
