@@ -325,6 +325,10 @@ export const VIEW_MODES = ['page', 'spread', 'width'] as const;
 export const ViewMode = z.enum(VIEW_MODES);
 export type ViewMode = z.infer<typeof ViewMode>;
 
+export const LANGUAGES = ['en-GB', 'zh-Hant-TW'] as const;
+export const Language = z.enum(LANGUAGES);
+export type Language = z.infer<typeof Language>;
+
 export const LIBRARY_SORTS = [
   'title',
   'artist',

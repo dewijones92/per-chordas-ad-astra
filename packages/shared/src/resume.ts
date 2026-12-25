@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { LoopedGone, LoopedSpans, mergeLoopedFiles, mergeLoopedGoneFiles } from './looped.ts';
-import { PieceView, PlayAlongPrefs, SortChoice, ViewMode } from './prefs.ts';
+import { Language, PieceView, PlayAlongPrefs, SortChoice, ViewMode } from './prefs.ts';
 
 const at = z.number().int().nonnegative();
 const key = z.string().min(1).max(200);
@@ -56,6 +56,7 @@ export const ResumeState = z.object({
   opened: z.record(key, z.object({ at })).default({}),
   zoom: z.record(key, z.object({ value: z.number().positive().max(100), at })).default({}),
   viewMode: z.object({ mode: ViewMode, at }).nullable().default(null),
+  language: z.object({ code: Language, at }).nullable().default(null),
   librarySort: SortChoice.extend({ at }).nullable().default(null),
   learnKey: switchSetting,
   scoreFocus: switchSetting,
@@ -88,6 +89,7 @@ export const emptyResume = (): ResumeState => ({
   opened: {},
   zoom: {},
   viewMode: null,
+  language: null,
   librarySort: null,
   learnKey: null,
   scoreFocus: null,
@@ -245,6 +247,7 @@ export function resumeChangesSince(before: ResumeState, after: ResumeState): Res
     opened: changedEntries(before.opened, after.opened),
     zoom: changedEntries(before.zoom, after.zoom),
     viewMode: changedValue(before.viewMode, after.viewMode),
+    language: changedValue(before.language, after.language),
     librarySort: changedValue(before.librarySort, after.librarySort),
     learnKey: changedValue(before.learnKey, after.learnKey),
     scoreFocus: changedValue(before.scoreFocus, after.scoreFocus),
@@ -277,6 +280,7 @@ export function mergeResume(first: ResumeState, second: ResumeState): ResumeStat
     opened: newest(a.opened, b.opened),
     zoom: newest(a.zoom, b.zoom),
     viewMode: newerOf(a.viewMode, b.viewMode),
+    language: newerOf(a.language, b.language),
     librarySort: newerOf(a.librarySort, b.librarySort),
     learnKey: newerOf(a.learnKey, b.learnKey),
     scoreFocus: newerOf(a.scoreFocus, b.scoreFocus),

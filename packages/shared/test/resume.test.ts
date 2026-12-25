@@ -33,6 +33,7 @@ const everything = (at: number, piece = 'a'): ResumeState =>
     opened: { [piece]: { at } },
     zoom: { [`${piece}/a.pdf`]: { value: 1.2, at } },
     viewMode: { mode: 'page', at },
+    language: { code: 'zh-Hant-TW', at },
     librarySort: { sort: 'title', reversed: false, at },
     learnKey: { on: true, at },
     scoreFocus: { on: true, at },
@@ -116,6 +117,31 @@ describe('view preferences', () => {
     expect(() =>
       ResumeState.parse({ librarySort: { sort: 'colour', reversed: false, at: 1 } }),
     ).toThrow();
+  });
+});
+
+describe('the language', () => {
+  const mandarin = ResumeState.parse({ language: { code: 'zh-Hant-TW', at: 10 } });
+  const english = ResumeState.parse({ language: { code: 'en-GB', at: 20 } });
+
+  it('is not set in a file saved before there was a choice', () => {
+    expect(ResumeState.parse({ viewMode: { mode: 'page', at: 1 } }).language).toBeNull();
+    expect(emptyResume().language).toBeNull();
+  });
+
+  it('merges newest-wins, whichever device asks', () => {
+    expect(mergeResume(mandarin, english).language).toEqual({ code: 'en-GB', at: 20 });
+    expect(mergeResume(english, mandarin).language).toEqual({ code: 'en-GB', at: 20 });
+    expect(mergeResume(mandarin, emptyResume()).language).toEqual({ code: 'zh-Hant-TW', at: 10 });
+  });
+
+  it('is sent only when it changed', () => {
+    expect(resumeChangesSince(mandarin, english).language).toEqual({ code: 'en-GB', at: 20 });
+    expect(resumeChangesSince(mandarin, mandarin).language).toBeNull();
+  });
+
+  it('refuses a language the app does not have', () => {
+    expect(() => ResumeState.parse({ language: { code: 'xx', at: 1 } })).toThrow();
   });
 });
 
@@ -497,6 +523,7 @@ describe('pruneResumeForPiece', () => {
   it('keeps the settings that belong to no piece, and does not change the state it is given', () => {
     const state = ResumeState.parse({
       viewMode: { mode: 'page', at: 3 },
+      language: { code: 'zh-Hant-TW', at: 3 },
       librarySort: { sort: 'title', reversed: false, at: 4 },
       learnKey: { on: true, at: 5 },
       scoreFocus: { on: true, at: 6 },
@@ -523,9 +550,18 @@ describe('a piece the server was told to forget', () => {
 
   it('stays forgotten when a device pushes what it still holds from before, whatever kind of place it is', () => {
     const stale = everything(90, 'gone');
-    const { viewMode, librarySort, learnKey, scoreFocus, sessionMinutes, sessionRounds } = stale;
+    const {
+      viewMode,
+      language,
+      librarySort,
+      learnKey,
+      scoreFocus,
+      sessionMinutes,
+      sessionRounds,
+    } = stale;
     const settings = {
       viewMode,
+      language,
       librarySort,
       learnKey,
       scoreFocus,
