@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { Bpm, FileName, HandBests, Piece, Slug } from './schemas.ts';
 
-const WARM_UP_TAGS: ReadonlySet<string> = new Set(['warm-up', 'warmup']);
+const WARM_UP_TAGS: ReadonlySet<string> = new Set(['warm-up', 'warmup', '暖身']);
 
 export const isWarmUp = (tags: readonly string[]): boolean =>
   tags.some((tag) => WARM_UP_TAGS.has(tag.trim().toLowerCase()));

@@ -302,7 +302,7 @@ Each heading is a suite; each bullet is something it covers.
 
 ### `packages/shared/test/warm-up.test.ts`
 
-- `isWarmUp` takes `warm-up` and `warmup` in any case with stray spaces, finds the tag among others, and refuses `warm-ups`, `warm up`, `warm`, `cool-down`, `pre-warm-up` and an empty list (red first)
+- `isWarmUp` takes `warm-up` and `warmup` in any case with stray spaces, takes `暖身`, finds the tag among others, and refuses `warm-ups`, `warm up`, `warm`, `cool-down`, `pre-warm-up` and an empty list (red first)
 - the practise-today facts default to no tags so an older server's answer parses, and keep a piece's tags (red first)
 
 ### `apps/web/test/hard-spots.test.ts`
