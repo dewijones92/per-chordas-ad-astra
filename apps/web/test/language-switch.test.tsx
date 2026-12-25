@@ -63,10 +63,7 @@ const pressed = (testId: string) => screen.getByTestId(testId).getAttribute('ari
 
 beforeEach(() => {
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => Promise.resolve(new Response(JSON.stringify(emptyResume())))),
-  );
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(emptyResume())))));
   localStorage.clear();
   mounted.mockClear();
   setLanguage('en-GB');
@@ -146,6 +143,8 @@ describe('text made outside a component', () => {
     expect(keysHelp()[0]).toBe(mandarin.keys.playPause);
     expect(keyName(-3, true)).toBe('C 小調');
     expect(keyName(0, false)).toBe('C 大調');
+    expect(keyName(-2, false)).toBe('降 B 大調');
+    expect(keyName(3, true)).toBe('升 F 小調');
     expect(formatMinutes(90 * 60)).toBe('1 小時 30 分鐘');
     const bit = { bestSpeed: 0.6, bestHand: { right: 0.9 } };
     expect(bestHandParts(bit)).toEqual(['右手 90%', '雙手 60%']);

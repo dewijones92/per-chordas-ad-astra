@@ -69,7 +69,7 @@ const EXACT: ReadonlyMap<string, string> = new Map([
   ['A hard bit must end at or after its start', '困難片段的終點不能在起點之前'],
   [
     'Give that bookmark a target tempo before recording a best',
-    '請先幫這個書籤設定目標速度，才能記錄最佳成績',
+    '請先幫這個書籤設定目標速度，才能記錄最佳速度',
   ],
   ['it holds no pieces (no pieces/<piece>/piece.json)', '裡面沒有任何曲目'],
   ['Wikimedia Commons sent an answer this app could not read', '無法讀取 Wikimedia Commons 的回應'],
@@ -174,7 +174,7 @@ export const relayed = {
   copyFailed: (copied: number | string, total: number | string, reason: string) =>
     `從這個瀏覽器複製到 Google 雲端硬碟時中斷了，已複製 ${String(copied)} 首，共 ${String(total)} 首：${inMandarin(reason)}。重新登入就會從中斷的地方繼續。`,
   signInFailed: (reason: string) =>
-    `Google 雲端硬碟的登入沒有完成（${inMandarin(reason)}）。點一下「用 Google 雲端硬碟登入」再試一次。`,
+    `Google 雲端硬碟的登入沒有完成（${inMandarin(reason)}）。點一下「登入 Google 雲端硬碟」再試一次。`,
   copiedToDrive: (copied: number | string, alreadyThere: number | string) =>
     `✅ 已從這個瀏覽器複製 ${String(copied)} 首曲目到 Google 雲端硬碟${Number(alreadyThere) > 0 ? `（${String(alreadyThere)} 首原本就在那裡，維持不變）` : ''}`,
 } as const;
