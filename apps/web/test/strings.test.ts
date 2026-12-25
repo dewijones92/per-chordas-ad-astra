@@ -20,6 +20,10 @@ function isLines(value: unknown): value is readonly string[] {
 
 const SAMPLE: readonly unknown[] = [7, 'x', 3, 'y'];
 const DISTINCT = [101, 202, 303, 404, 505, 606];
+const REAL_SAMPLES: Readonly<Record<string, readonly unknown[]>> = {
+  'source.day': ['2026-12-03'],
+  keyName: ['B♭', false],
+};
 
 function leaves(tree: Tree, sample = SAMPLE, path: string[] = []): [string, string][] {
   return Object.entries(tree).flatMap(([key, value]): [string, string][] => {
@@ -28,7 +32,7 @@ function leaves(tree: Tree, sample = SAMPLE, path: string[] = []): [string, stri
     if (isLines(value))
       return value.map((line, i): [string, string] => [[...at, String(i)].join('.'), line]);
     if (typeof value === 'function') {
-      const given = at.join('.') === 'source.day' ? ['2026-12-03'] : sample;
+      const given = REAL_SAMPLES[at.join('.')] ?? sample;
       return [[at.join('.'), (value as (...args: unknown[]) => string)(...given)]];
     }
     return leaves(value, sample, at);
