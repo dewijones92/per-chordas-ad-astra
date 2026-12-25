@@ -63,7 +63,10 @@ const pressed = (testId: string) => screen.getByTestId(testId).getAttribute('ari
 
 beforeEach(() => {
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(emptyResume())))));
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(new Response(JSON.stringify(emptyResume())))),
+  );
   localStorage.clear();
   mounted.mockClear();
   setLanguage('en-GB');

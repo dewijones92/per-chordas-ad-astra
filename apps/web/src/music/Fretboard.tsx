@@ -147,20 +147,7 @@ export function Fretboard({
         off: offLines(names, offRows(size.height), words.neckMore),
       });
     });
-  }, [
-    frames,
-    plan,
-    size,
-    colours,
-    laneOf,
-    transpose,
-    capo,
-    flats,
-    open,
-    frets,
-    roomForOff,
-    words,
-  ]);
+  }, [frames, plan, size, colours, laneOf, transpose, capo, flats, open, frets, roomForOff, words]);
 
   return (
     <div className="fretboard" data-testid="fretboard">
