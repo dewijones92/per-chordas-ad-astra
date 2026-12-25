@@ -397,10 +397,7 @@ function BookmarkButton({
       onClick={() => {
         const position = getPosition();
         if (!position) return;
-        const name = window.prompt(
-          strings.piece.bookmarkPrompt,
-          units.bookmarkName(position.page),
-        );
+        const name = window.prompt(strings.piece.bookmarkPrompt, units.bookmarkName(position.page));
         if (!name?.trim()) return;
         onAdd({
           id: newId(),

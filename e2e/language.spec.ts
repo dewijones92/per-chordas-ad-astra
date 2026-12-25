@@ -74,9 +74,7 @@ test('one press turns every page to Mandarin, it stays for the next visit, and a
   });
   await page.reload();
   await expect(page.getByRole('heading', { name: mandarin.common.practiceLog })).toBeVisible();
-  const navSeen = await page.evaluate(
-    () => (window as unknown as { navSeen: string[] }).navSeen,
-  );
+  const navSeen = await page.evaluate(() => (window as unknown as { navSeen: string[] }).navSeen);
   const { nav, common } = mandarin;
   expect(navSeen).toEqual([`${nav.library}${common.practiceLog}${nav.tools}`]);
 
