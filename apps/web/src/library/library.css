@@ -405,6 +405,8 @@
 }
 
 html:lang(zh-Hant-TW) .today-link {
+  min-width: min(100%, 8em);
+  overflow-wrap: anywhere;
   word-break: normal;
 }
 
