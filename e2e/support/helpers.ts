@@ -151,6 +151,19 @@ export async function learnKeySaved(page: Page, on: boolean): Promise<void> {
   await switchSaved(page, 'learnKey', on);
 }
 
+export async function languageSaved(page: Page, code: 'en-GB' | 'zh-Hant-TW'): Promise<void> {
+  await expect
+    .poll(
+      async () => {
+        const res = await page.request.get('/api/resume');
+        const state = (await res.json()) as { language: { code: string } | null };
+        return state.language?.code ?? 'en-GB';
+      },
+      { timeout: 15_000, message: `waiting for the server to hold ${code}` },
+    )
+    .toBe(code);
+}
+
 export async function openLibrary(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.locator('.boot')).toHaveCount(0);

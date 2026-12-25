@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { makeMusicXml, makePdf, PIANO_WALTZ } from '../packages/fixtures/src/index.ts';
+import { strings as mandarin } from '../apps/web/src/strings/zh-hant-tw.ts';
 import { strings } from '../apps/web/src/strings.ts';
 import { createPiece } from './support/helpers.ts';
 import {
@@ -65,6 +66,12 @@ test('static build runs with zero backend under a GitHub Pages subpath and persi
   try {
     await page.goto(url);
     await expect(page.getByTestId('sync-pill')).toContainText('Saved in browser');
+    await page.getByTestId('language-zh').click();
+    await expect(page.getByTestId('sync-pill')).toHaveText(mandarin.storage.localOnly);
+    await page.reload();
+    await expect(page.getByTestId('sync-pill')).toHaveText(mandarin.storage.localOnly);
+    await page.getByTestId('language-en').click();
+    await expect(page.getByTestId('sync-pill')).toHaveText(strings.storage.localOnly);
     await expect(page.getByTestId('topbar-sponsor')).toBeVisible();
     await expect(page.getByTestId('topbar-privacy')).toHaveAttribute(
       'href',

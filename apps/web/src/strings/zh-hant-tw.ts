@@ -58,12 +58,14 @@ const HUNDRED_MILLION = 100_000_000;
 const scaled = (n: number): string => String(n < 10 ? Math.round(n * 10) / 10 : Math.round(n));
 
 function compactCount(n: number): string {
-  if (n < TEN_THOUSAND) return String(n);
   const tenThousands = scaled(n / TEN_THOUSAND);
   return n < HUNDRED_MILLION && Number(tenThousands) < TEN_THOUSAND
     ? `${tenThousands} 萬`
     : `${scaled(n / HUNDRED_MILLION)} 億`;
 }
+
+const counted = (n: number, what: string): string =>
+  n < TEN_THOUSAND ? `${String(n)} ${what}` : `${compactCount(n)}${what}`;
 
 function dayNoted(date: string): string {
   const [year = '', month = '', day = ''] = date.split('-');
@@ -1415,8 +1417,8 @@ export const units: Units = {
     wrong: '彈錯',
   },
   source: {
-    ratings: (n) => `${compactCount(n)} 個評分`,
-    views: (n) => `${compactCount(n)} 次瀏覽`,
+    ratings: (n) => counted(n, '個評分'),
+    views: (n) => counted(n, '次瀏覽'),
     noted: (date) => `記錄於 ${date}`,
     day: dayNoted,
   },
