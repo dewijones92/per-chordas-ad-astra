@@ -123,7 +123,7 @@ describe('saving one change to the setlists', () => {
     elsewhere = () => Promise.reject(new Error('offline'));
     const failed = await heldEdits.doAgain(store, lists(warm));
     expect(failed).toMatchObject({ lists: lists(warm), stopped: true });
-    expect(failed.problems.join()).toContain('offline');
+    expect(failed.problems.map((problem) => problem.why).join()).toContain('offline');
     expect(heldEdits.getSnapshot()).toEqual(kept);
 
     const again = heldEdits.doAgain(store, lists(warm));
@@ -160,9 +160,8 @@ describe('saving one change to the setlists', () => {
     expect(await repo.getSetlists()).toEqual(lists(list('warm', 'Daily')));
     expect(done.lists).toEqual(lists(list('warm', 'Daily')));
     expect(done.stopped).toBe(false);
-    const what = setlistEditText(impossible);
     const why = 'Unknown piece(s): deleted-piece';
-    expect(done.problems).toEqual([strings.setlistEdits.notSaved(what, why)]);
+    expect(done.problems).toEqual([{ edit: impossible, why }]);
     expect(heldEdits.getSnapshot()).toEqual([impossible]);
   });
 
