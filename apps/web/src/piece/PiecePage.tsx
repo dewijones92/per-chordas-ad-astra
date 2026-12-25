@@ -750,7 +750,7 @@ export function PiecePage({ id }: { id: string }) {
   if (failed) {
     return (
       <div className="piece-missing">
-        <p className="error">{units.message(piece.loadError)}</p>
+        <p className="error">{piece.loadError && units.message(piece.loadError)}</p>
         <KeptDrafts pieceId={id} />
         <Link href="/">{strings.nav.backToLibrary}</Link>
         <SessionCard variant="float" />
