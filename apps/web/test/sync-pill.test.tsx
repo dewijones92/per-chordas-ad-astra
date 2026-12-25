@@ -237,10 +237,14 @@ describe('the choices about unsaved work while Google Drive is signed out', () =
 
   it('say which held change could not be saved after all', async () => {
     drive.snapshot = connected;
-    const problem = strings.setlistEdits.notSaved('Rename', 'Unknown piece(s): gone');
-    render(<HeldEdits ready onDoAgain={() => Promise.resolve([problem])} />);
+    const why = 'Unknown piece(s): gone';
+    const list = { id: 'warm', name: 'Warm-ups', pieceIds: [] };
+    const left = [{ edit: { kind: 'delete' as const, list }, why }];
+    render(<HeldEdits ready onDoAgain={() => Promise.resolve(left)} />);
     fireEvent.click(screen.getByTestId('setlists-held-again'));
-    expect(await screen.findByTestId('setlists-held-problem')).toHaveTextContent(problem);
+    expect(await screen.findByTestId('setlists-held-problem')).toHaveTextContent(
+      strings.setlistEdits.notSaved(strings.setlistEdits.remove('Warm-ups'), why),
+    );
     expect(screen.getByTestId('setlists-held-again')).toBeEnabled();
   });
 });

@@ -22,7 +22,7 @@ export function DrawingStatus({
   if (load === 'error')
     return (
       <p className="error loading-strip" data-testid="drawings-error">
-        {strings.drawings.loadFailed} {units.message(error)}{' '}
+        {strings.drawings.loadFailed} {error && units.message(error)}{' '}
         <button type="button" className="btn small" onClick={reload}>
           {strings.common.retry}
         </button>
