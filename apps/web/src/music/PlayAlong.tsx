@@ -2151,8 +2151,7 @@ export function PlayAlong({
         return;
       }
       const pitch = noteName(source.pitch, perf.keyFifths < 0);
-      const bar =
-        perf.bars.find((b) => b.measure === source.measure)?.number ?? source.measure + 1;
+      const bar = perf.bars.find((b) => b.measure === source.measure)?.number ?? source.measure + 1;
       setPicked({ key: noteKey(source), label: english.noteInBar(pitch, bar), pitch, bar });
     },
     [perf],

@@ -95,13 +95,13 @@ function messagesIn(file: string): string[] {
   return found.filter(hasWords);
 }
 
+const SAVERS = ['api/client.ts', 'storage/static-backend.ts', 'metronome/MetronomeProvider.tsx'];
+
 function saveLabels(): string[] {
-  return ['api/client.ts', 'storage/static-backend.ts', 'metronome/MetronomeProvider.tsx'].flatMap(
-    (file) => {
-      const text = readFileSync(join(ROOT, 'apps/web/src', file), 'utf8');
-      return [...text.matchAll(/(?:tracked|saves\.fail)\(\s*'([^']+)'/g)].map((m) => m[1] ?? '');
-    },
-  );
+  return SAVERS.flatMap((file) => {
+    const text = readFileSync(join(ROOT, 'apps/web/src', file), 'utf8');
+    return [...text.matchAll(/(?:tracked|saves\.fail)\(\s*'([^']+)'/g)].map((m) => m[1] ?? '');
+  });
 }
 
 describe('messages that start life in English', () => {
