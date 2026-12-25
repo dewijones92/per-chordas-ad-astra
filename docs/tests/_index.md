@@ -937,7 +937,7 @@ answer arrives.
   it; after a reload the first paint is already Mandarin; another device of the same person opens in Mandarin and another person's in
   English (25 Dec 2026, ADR 0058)
 - a switch with a stroke drawn, notes half typed, the play-along playing and the timer running keeps all of them, and the page in view
-- in both languages at 1440 and 390 pixels: the switch is inside the window, no button, label or heading on any page has text outside its box, and
+- in both languages at 1440 and 390 pixels: the switch, the page links and Support are inside the window, no button, label or heading on any page has text outside its box, and
   the metronome button in the header does not move the score. Pictures of the header, a piece, its
   score, the library, the new-piece window and the tools go to `evidence/language-*.png`, few enough for the 50 a pull request may hold
 - each test waits until the server holds English again, because the tests share one data repo
