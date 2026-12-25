@@ -15,7 +15,7 @@ const gapClickName = '🤫 靜音小節';
 
 const goesWithFile: Readonly<Record<Removable, { its: (n: number) => string; any: string }>> = {
   drawings: { its: () => '畫記', any: '畫記' },
-  turnedPages: { its: () => '轉過的頁面方向', any: '轉過的頁面方向' },
+  turnedPages: { its: () => '頁面的旋轉方向', any: '頁面的旋轉方向' },
   hardSpots: {
     its: (n) => `${String(n)} 個困難點（含目標速度和每個人的最佳速度）`,
     any: '困難點',
@@ -45,12 +45,12 @@ function whatGoes(facts: RemovalFacts): string {
     const held = facts[what] ?? 0;
     return held > 0 ? [goesWithFile[what].its(held)] : [];
   });
-  if (unsure.length > 0) goes.push(`可能有的${listed(unsure)}（目前無法確認）`);
+  if (unsure.length > 0) goes.push(`可能有的${unsure.join('、')}（目前無法確認）`);
   return goes.length === 0 ? '' : `，連同${listed(goes)}`;
 }
 
 const afterwards = (inHistory: boolean): string =>
-  inHistory ? '仍會保留在 GitHub 的歷史紀錄裡。' : '這個動作無法復原。';
+  inHistory ? '之前的內容仍會保留在 GitHub 的歷史紀錄裡。' : '這個動作無法復原。';
 
 const TEN_THOUSAND = 10_000;
 const HUNDRED_MILLION = 100_000_000;
@@ -66,6 +66,12 @@ function compactCount(n: number): string {
 
 const counted = (n: number, what: string): string =>
   n < TEN_THOUSAND ? `${String(n)} ${what}` : `${compactCount(n)}${what}`;
+
+function tonicName(tonic: string): string {
+  if (tonic.endsWith('♭')) return `降 ${tonic.slice(0, -1)}`;
+  if (tonic.endsWith('♯')) return `升 ${tonic.slice(0, -1)}`;
+  return tonic;
+}
 
 function dayNoted(date: string): string {
   const [year = '', month = '', day = ''] = date.split('-');
@@ -194,7 +200,7 @@ export const strings: Strings = {
     searchMuseScore: '🔎 搜尋 MuseScore.com ↗',
     searchImslp: '🔎 搜尋 IMSLP ↗',
     thenSource:
-      '🔗 在那裡找到了嗎？先下載，再用「新增曲目」加進來，然後到曲目頁面的「🔗 來源」貼上連結，填入你看到的星等。',
+      '🔗 在那裡找到了嗎？先下載，再用「新增曲目」加進來，然後到曲目頁面按「🔗 加入來源連結」，貼上連結並填入你看到的星等。',
   },
   source: {
     add: '🔗 加入來源連結',
@@ -354,7 +360,7 @@ export const strings: Strings = {
     reading: (name) => `⏳ 正在讀取 ${name}…`,
     key: '🎵 調',
     reset: '↩️ 還原',
-    capo: (fret) => `🎸 移調夾第 ${String(fret)} 格，按原譜的把位彈`,
+    capo: (fret) => `🎸 移調夾夾第 ${String(fret)} 格，按原譜的指型彈`,
     export: '💾 匯出',
     exportXml: '💾 MusicXML',
     exportMidi: '💾 MIDI',
@@ -369,17 +375,17 @@ export const strings: Strings = {
     saveAsHardBit: '📌 存成困難片段',
     clearLoop: '❌ 清除循環',
     ramp: '📈 每次循環加速',
-    rampModes: { fixed: '➕ 個百分點', relative: '✖️ 目前速度的 %' },
+    rampModes: { fixed: '➕ 百分點', relative: '✖️ 目前速度的 %' },
     rampDone: (percent) => `✅ 已達到目標：${String(percent)}%`,
-    clean: '✅ 只在無誤的一遍之後',
+    clean: '✅ 過關才加速',
     cleanMiss: { hold: '⏸️ 維持', back: '⏪ 退一步' },
-    cleanYes: (percent) => `✅ 無誤：下一遍 ${String(percent)}%`,
+    cleanYes: (percent) => `✅ 過關：下一遍 ${String(percent)}%`,
     cleanRun: (done, needs, percent) =>
-      `✅ 無誤（${String(done)} / ${String(needs)}）：維持 ${String(percent)}%`,
-    cleanNo: (accuracy, percent) => `⏸️ 有彈錯（${String(accuracy)}%）：維持 ${String(percent)}%`,
-    cleanBack: (accuracy, percent) => `⏪ 有彈錯（${String(accuracy)}%）：退回 ${String(percent)}%`,
-    cleanNoMarked: (percent) => `⏸️ 這一遍有彈錯：維持 ${String(percent)}%`,
-    cleanBackMarked: (percent) => `⏪ 這一遍有彈錯：退回 ${String(percent)}%`,
+      `✅ 過關（${String(done)} / ${String(needs)}）：維持 ${String(percent)}%`,
+    cleanNo: (accuracy, percent) => `⏸️ 沒過關（${String(accuracy)}%）：維持 ${String(percent)}%`,
+    cleanBack: (accuracy, percent) => `⏪ 沒過關（${String(accuracy)}%）：退回 ${String(percent)}%`,
+    cleanNoMarked: (percent) => `⏸️ 這一遍沒過關：維持 ${String(percent)}%`,
+    cleanBackMarked: (percent) => `⏪ 這一遍沒過關：退回 ${String(percent)}%`,
     grow: '🌱',
     growBy: { beat: '🥢 1 拍', bar: '📏 1 小節' },
     growDir: { forward: '➡️ 從開頭', backward: '⬅️ 從結尾' },
@@ -400,31 +406,31 @@ export const strings: Strings = {
     perBeat: '🎶 每拍',
     playOn: '🙋 我彈的樂器',
     hands: '🖐️ 雙手分配',
-    handModes: { auto: '✨ 自動', parts: '🎼 照譜面', hands: '🖐️ 依鋼琴分手' },
+    handModes: { auto: '✨ 自動', parts: '🎼 照譜面', hands: '🖐️ 分配給雙手' },
     playOnModes: { auto: '✨ 自動', piano: '🎹 鋼琴', guitar: '🎸 吉他' },
     autoChose: (choice, why) => `✨ 自動選了 ${choice}：${why}`,
     handsHelp: [
       '🎼 照譜面：由檔案決定。鋼琴譜的高音譜表是右手，低音譜表是左手。',
-      '🖐️ 依鋼琴分手：App 會判斷每個音由哪隻手彈，讓雙手不會交叉。適合原本為吉他（例如《Gran Vals》）或其他樂器寫的音樂。',
-      '✨ 自動：用鋼琴彈、而檔案本身沒有鋼琴譜表時，就用「依鋼琴分手」，否則用「照譜面」。',
+      '🖐️ 分配給雙手：App 會判斷每個音由哪隻手彈，讓雙手不會交叉。適合原本為吉他（例如《Gran Vals》）或其他樂器寫的音樂。',
+      '✨ 自動：用鋼琴彈、而檔案本身沒有鋼琴譜表時，就用「分配給雙手」，否則用「照譜面」。',
     ],
     playOnHelp: [
       '🎹 鋼琴：不顯示移調夾提示，為吉他寫的音樂會分配給雙手彈。',
-      '🎸 吉他：顯示標出音符的指板；移調時會告訴你移調夾要夾在第幾格，才能沿用原譜的把位。如果指板在視窗下方看不到，按「🔼 減少控制項」或「🧘 專注模式」就能空出位置。',
+      '🎸 吉他：顯示標出音符的指板；移調時會告訴你移調夾要夾在第幾格，才能沿用原譜的指型。如果指板在視窗下方看不到，按「🔼 減少控制項」或「🧘 專注模式」就能空出位置。',
       '✨ 自動：檔案裡有聲部叫 guitar 就選吉他，否則選鋼琴。',
     ],
     tails: '🔔 延音尾巴',
     thinOctaves: '✂️ 簡化八度',
     lookAhead: '🔭 往前看',
-    learnKey: '🎵 從 C 大調或 A 小調開始',
+    learnKey: '🎵 先移到 C 大調或 A 小調',
     fingerFor: (note) => `✋ ${note}：按 1 到 5 設定手指，Backspace 清除，完成後按 Enter`,
     fewerControls: '🔼 減少控制項',
     moreControls: '🔽 更多控制項',
     handNames: { right: '🫱 右手', left: '🫲 左手' },
     otherHand: '🔁 換另一隻手',
     otherHandChord: '🔁 整個和弦換手',
-    autoHand: '↩️ 自動分手',
-    autoHandChord: '↩️ 和弦自動分手',
+    autoHand: '↩️ 自動分配',
+    autoHandChord: '↩️ 和弦自動分配',
     handSaving: '⏳ 正在儲存換手設定…',
     handSaved: '✅ 已儲存換手設定',
     handSaveFailed: (why) => `❌ 無法儲存換手設定：${inMandarin(why)}`,
@@ -514,10 +520,10 @@ export const strings: Strings = {
     },
     selfCheckBar: {
       ready: '▶️ 按播放，用你自己的樂器彈；彈錯時就按 ; 或 ❌',
-      playing: '🎶 播放中：彈錯時就按 ; 或 ❌；整遍都沒有標記就算無誤',
+      playing: '🎶 播放中：彈錯時就按 ; 或 ❌；整遍都沒有標記就算過關',
       wrong: '❌ 彈錯了',
       marks: (count) => `❌ 這一遍標記了 ${String(count)} 次`,
-      lastClean: '✅ 上一遍：無誤',
+      lastClean: '✅ 上一遍：過關',
       lastWrong: (count) => `❌ 上一遍：標記了 ${String(count)} 次`,
       none: '▶️ 還沒有彈完一遍',
     },
@@ -578,7 +584,7 @@ export const strings: Strings = {
     github: '✅ 已存到 GitHub',
     notCommitted: '⚠️ 還沒提交',
     githubUnreachable: '📡 連不上 GitHub',
-    savedOnPi: '🥧 已存在 Pi 上',
+    savedOnPi: '🥧 已存到 Pi',
     placeNotSynced: '📍 位置還沒同步',
     changedElsewhere: '⚠️ 別處有更改',
   },
@@ -590,7 +596,7 @@ export const strings: Strings = {
     move: (piece, name) => `🔀 在「${name}」裡移動「${piece}」`,
     notSaved: (what, why) => `❌ 還是沒有儲存：${what}（${inMandarin(why)}）`,
     doAgain: '🔁 再做一次',
-    leave: '👍 不用了',
+    leave: '👍 放棄我的更改',
   },
   changedElsewhere: {
     what: {
@@ -607,7 +613,7 @@ export const strings: Strings = {
     keepBoth: '➕ 兩個都保留',
     earlier: '📝 你在這裡還輸入過這些內容，也還沒有儲存：',
     putBack: '🔄 放回欄位裡',
-    kept: '⚠️ 無法打開這首曲目，而你有它的內容還沒有儲存。如果曲目之後又出現，例如重新連接 Google 雲端硬碟之後，請打開它來選擇要保留哪個版本。如果它已經被刪除，請先從這裡複製你的文字。',
+    kept: '⚠️ 無法打開這首曲目，而你為它輸入的內容還沒有儲存。如果曲目之後又出現，例如重新連接 Google 雲端硬碟之後，請打開它來選擇要保留哪個版本。如果它已經被刪除，請先從這裡複製你的文字。',
     keptInBrowser:
       '💾 你輸入這些內容時，App 用的是瀏覽器儲存空間，所以曲目可能存在這個瀏覽器裡，不在 Google 雲端硬碟上。切換到瀏覽器儲存空間就能打開它。只存在這個瀏覽器裡的曲目，會在你重新連接 Google 雲端硬碟時複製過去。',
     keptWhat: {
@@ -715,7 +721,7 @@ export const strings: Strings = {
   timer: {
     practise: '▶️ 開始練習',
     resume: '▶️ 繼續',
-    topTempo: '🎯 無誤的最快速度（bpm，選填）',
+    topTempo: '🎯 彈得乾淨的最快速度（bpm，選填）',
     note: '📝 筆記',
     log: '💾 記錄',
     keepGoing: '💪 繼續練',
@@ -785,7 +791,7 @@ export const strings: Strings = {
     },
   },
   drawings: {
-    loadFailed: '❌ 無法載入畫記。為了保護它們，已暫停畫記功能：',
+    loadFailed: '❌ 無法載入畫記。為了避免影響原有的畫記，暫時不能畫：',
     notSaved: '⚠️ 畫記還沒儲存：',
     loading: '⏳ 正在載入畫記…',
     undo: '↩️ 復原',
@@ -828,7 +834,7 @@ export const strings: Strings = {
   },
   storage: {
     localOnly: '💾 存在瀏覽器裡',
-    connectDrive: '☁️ 用 Google 雲端硬碟登入',
+    connectDrive: '☁️ 登入 Google 雲端硬碟',
     connecting: '⏳ 正在連接雲端硬碟…',
     reconnectDrive: '🔑 重新連接 Google 雲端硬碟',
     driveFirst:
@@ -897,7 +903,7 @@ export const tips: Tips = {
     tagFilter: '用標籤篩選',
     today: {
       list: '今天的練習建議',
-      doneFor: (what) => `隱藏 ${what}，明天再出現`,
+      doneFor: (what) => `隱藏「${what}」，明天再出現`,
       warmUp: '有暖身標籤，所以在今日練習和計時練習裡都排在最前面，直到你標記今天練完了',
     },
   },
@@ -920,13 +926,13 @@ export const tips: Tips = {
     bookmark: '在目前的位置加上書籤',
     bookmarks: '書籤',
     deleteBookmark: (name) => `刪除書籤 ${name}`,
-    spotTarget: (name) => `幫 ${name} 設定目標速度，它就會出現在今日練習；也可以更改或清除目標`,
-    spotRecord: (name) => `記錄你今天彈 ${name} 達到的速度；只有比最佳速度更快才會保留`,
+    spotTarget: (name) => `幫「${name}」設定目標速度，它就會出現在今日練習；也可以更改或清除目標`,
+    spotRecord: (name) => `記錄你今天彈「${name}」達到的速度；只有比最佳速度更快才會保留`,
     ladder: (name) =>
-      `用節拍器練 ${name}：從低於目標的速度開始，每隔幾小節加快一次，到達目標後就維持不變`,
-    ladderStop: (name) => `停止 ${name} 的速度階梯`,
+      `用節拍器練「${name}」：從低於目標的速度開始，每隔幾小節加快一次，到達目標後就維持不變`,
+    ladderStop: (name) => `停止「${name}」的速度階梯`,
     ladderRecord: (name, bpm) =>
-      `把速度階梯到達的 ${String(bpm)} bpm 記為你在 ${name} 的最佳速度；按下之前不會儲存`,
+      `把速度階梯到達的 ${String(bpm)} bpm 記為你在「${name}」的最佳速度；按下之前不會儲存`,
     spotChip: (name, best, target) =>
       `困難點 ${name}：最佳速度${best > 0 ? ` ${String(best)}` : '還沒有紀錄'}，目標 ${String(target)} bpm。點一下跳到那裡`,
     notesPlaceholder: '練習筆記、和弦按法、要注意的地方…',
@@ -941,16 +947,16 @@ export const tips: Tips = {
     lookAhead:
       '下落音符一次顯示幾秒的音樂；在下落音符上按 Ctrl + 滾輪也能縮放，音名和指法數字的大小不變',
     lookAheadLess: '顯示較少秒數，音符較大',
-    lookAheadMore: '顯示較多秒數，可以看到更前面',
+    lookAheadMore: '顯示較多秒數，可以提早看到後面的音',
     resize: '拖曳可以調整五線譜和下落音符的空間；點兩下回到自動',
     waitForMe:
       '下落音符會在你要彈的每個音或和弦停下來，等你彈到才繼續；可以用 MIDI 鍵盤、畫面上的琴鍵或電腦鍵盤彈。沒有靜音時，看得到的音全部由你彈；把一隻手靜音，就只彈那隻手；隱藏的手則由 App 彈',
     rhythm:
       '持續前進的節奏模式：音樂不會停，你彈的每個音會即時評為完美、太早、太晚或漏彈，並記錄你的連續次數和準確度',
     selfCheck:
-      '適合用真正的吉他或沒有接線的鋼琴練習：音樂不會停，彈錯時你就按 ; 或 ❌ 按鈕。整遍都沒有標記就算無誤，所以「只在無誤的一遍之後」、逐步加長循環、困難片段的最佳速度和易錯處，都和節奏模式一樣能用',
+      '適合用真正的吉他或沒有接線的鋼琴練習：音樂不會停，彈錯時你就按 ; 或 ❌ 按鈕。整遍都沒有標記就算過關，所以「過關才加速」、逐步加長循環、困難片段的最佳速度和易錯處，都和節奏模式一樣能用',
     selfCheckWrong:
-      '把正在播放的這一遍標記為彈錯（;）。會算在大約三分之一秒前彈到的那一小節，因為人的反應需要這點時間。只要有標記，這一遍就不算無誤',
+      '把正在播放的這一遍標記為彈錯（;）。會算在大約三分之一秒前彈到的那一小節，因為人的反應需要這點時間。只要有標記，這一遍就不算過關',
     takeRecording: (notes) => `演奏錄音中：目前 ${String(notes)} 個音`,
     takeReady: (notes, time) =>
       `演奏錄音完成：${String(notes)} 個音，長度 ${time}；按「我的演奏」播放`,
@@ -979,7 +985,7 @@ export const tips: Tips = {
     showHands:
       '在鍵盤上畫出兩隻半透明的手，會滑到每個新的位置，指尖上有手指編號，按下時手指會往下並亮起來；手指和下落音符上的數字一致',
     fretboard:
-      '琴鍵下方的吉他指板，顯示你聽到的每個音在哪裡彈。紅圈是檔案裡寫的弦和琴格，灰色虛線圈是 App 自己選的。往上移調時，移調夾會畫在提示的位置，把位維持原譜的寫法。如果指板在視窗下方看不到，按「減少控制項」或「專注模式」就能空出位置',
+      '琴鍵下方的吉他指板，顯示你聽到的每個音在哪裡彈。紅圈是檔案裡寫的弦和琴格，灰色虛線圈是 App 自己選的。往上移調時，移調夾會畫在提示的位置，指型維持原譜的寫法。如果指板在視窗下方看不到，按「減少控制項」或「專注模式」就能空出位置',
     neck: '標出目前正在響的音的吉他指板，最細的弦在最上面',
     neckGiven: '紅圈的音：檔案寫明了弦和琴格。只有寫的位置真的能發出要彈的音時才會採用',
     neckGuessed:
@@ -1011,27 +1017,27 @@ export const tips: Tips = {
     },
     rampMode: '每次加的是固定的百分點，還是目前速度的百分比',
     rampModes: {
-      fixed: '每次加一樣多：間隔設 1 就是 60%、61%、62%',
-      relative: '每次加目前速度的百分比：間隔設 5 就是 60%、63%、66.15%',
+      fixed: '每次加一樣多：設 1 就是 60%、61%、62%',
+      relative: '每次加目前速度的百分比：設 5 就是 60%、63%、66.15%',
     },
     rampTarget: '加速到這個百分比就停',
     rampNext: (percent) => `下一遍循環會用 ${String(percent)}% 播放`,
     rampDone: '速度已經達到你的目標，之後每一遍都用這個速度播放',
     clean:
-      '只有在你無誤地彈完一遍之後才加速，困難片段的最佳速度也只有這樣才會提高。需要開啟節奏模式或自我檢查，以及「每次循環加速」',
+      '只有在你過關一遍之後才加速，困難片段的最佳速度也只有這樣才會提高。需要開啟節奏模式或自我檢查，以及「每次循環加速」',
     cleanNeedsRhythm: '開啟節奏模式或自我檢查，以及「每次循環加速」，才能使用這個功能',
     cleanAccuracy:
-      '這一遍要彈對多少才算無誤，以百分比計算：準時或接近準時彈到的音，除以所有要彈的音加上所有彈錯的鍵。在自我檢查裡，只要有標記就不算無誤，所以不看這個數字',
-    cleanRuns: '要連續幾遍無誤，循環才會加速',
-    cleanMiss: '這一遍有彈錯時，速度要怎麼變',
+      '這一遍要彈對多少才算過關，以百分比計算：準時或接近準時彈到的音，除以所有要彈的音加上所有彈錯的鍵。在自我檢查裡，只要有標記就不算過關，所以不看這個數字',
+    cleanRuns: '要連續幾遍過關，循環才會加速',
+    cleanMiss: '這一遍沒過關時，速度要怎麼變',
     cleanMisses: {
-      hold: '維持同樣的速度，直到有一遍無誤',
+      hold: '維持同樣的速度，直到有一遍過關',
       back: '退回一步，但不會低於你開始時的速度',
     },
     cleanVerdict: (accuracy) => `上一遍的成績是 ${String(accuracy)}%`,
     growLabel: '逐步加長循環',
-    grow: '從循環裡的一小節或一拍開始，每次無誤地彈完一遍就加長一點，直到播放整段循環。它不會縮短；在播放整段之前，速度會維持不變',
-    growBy: '每次無誤的一遍，讓循環加長多少',
+    grow: '從循環裡的一小節或一拍開始，每過關一遍就加長一點，直到播放整段循環。它不會縮短；在播放整段之前，速度會維持不變',
+    growBy: '每過關一遍，循環加長多少',
     growDir: '從循環的開頭往後加，或從結尾往前加',
     growUnjudged:
       '沒有開啟節奏模式、等我彈或自我檢查時，沒有東西能判斷彈得對不對，所以每一遍之後循環都會加長',
@@ -1044,7 +1050,7 @@ export const tips: Tips = {
     down: '往下移調半音',
     up: '往上移調半音',
     capo: (fret, key) =>
-      `用吉他彈時：移調夾夾在第 ${String(fret)} 格，按原譜的把位彈，聽起來就是 ${key}`,
+      `用吉他彈時：移調夾夾在第 ${String(fret)} 格，按原譜的指型彈，聽起來就是 ${key}`,
     exportXml: (key) => `${key} 的 MusicXML，可以用 MuseScore 或其他打譜軟體打開`,
     exportMidi: (key) => `${key} 的 MIDI，反覆的部分會完整展開`,
     barEdge:
@@ -1081,8 +1087,8 @@ export const tips: Tips = {
     handBar: '選取的音由哪隻手彈',
     otherHand: '把選取的音換到另一隻手；前後的音會重新分配，而且會記在這首曲目裡',
     otherHandChord: '把和選取的音同時、同一隻手彈的所有音，一次換到另一隻手',
-    autoHand: '把選取的音交回給 App 自動分手',
-    autoHandChord: '把這個和弦裡你換過手的音，交回給 App 自動分手',
+    autoHand: '把選取的音交回給 App 自動分配',
+    autoHandChord: '把這個和弦裡你換過手的音，交回給 App 自動分配',
     handsNotLoaded: '儲存的換手設定還沒載入',
     iPlay: '你自己彈哪隻手；另一隻由 App 彈，你的部分會留在畫面上但不出聲',
     iPlayModes: {
@@ -1122,14 +1128,14 @@ export const tips: Tips = {
       `循環了 ${String(passes)} 遍，今天 ${String(today)} 遍。上次循環：${last}。完整一遍的最快速度 ${String(top)}%`,
     ribbonBitCount: (passes) => `完整循環的遍數：${String(passes)}`,
     cold: (day, when, speed, clean) =>
-      `暖身前試彈：${day} 的第一遍完整彈奏（${when}），速度 ${speed}${clean === undefined ? '' : clean ? '，無誤' : '，有彈錯'}。這是你暖身前的實力；下次在別天彈這個片段時，第一遍完整彈奏會取代它`,
+      `暖身前試彈：${day} 的第一遍完整彈奏（${when}），速度 ${speed}${clean === undefined ? '' : clean ? '，過關' : '，沒過關'}。這是你暖身前的實力；下次在別天彈這個片段時，第一遍完整彈奏會取代它`,
     saveWorstEmpty:
       '還沒有任何小節被標為易錯處。用節奏模式、等我彈或自我檢查把一個小節彈幾次，你彈錯的小節就會顯示在小節列上',
     parts: '聲部',
-    show: (part) => `顯示 ${part}`,
-    hide: (part) => `隱藏 ${part}`,
-    mute: (part) => `把 ${part} 靜音`,
-    unmute: (part) => `取消 ${part} 的靜音`,
+    show: (part) => `顯示「${part}」`,
+    hide: (part) => `隱藏「${part}」`,
+    mute: (part) => `把「${part}」靜音`,
+    unmute: (part) => `取消「${part}」的靜音`,
   },
   sync: {
     authExpired: '你的 Google 登入已過期。點一下重新整理頁面，再登入一次。',
@@ -1138,12 +1144,12 @@ export const tips: Tips = {
     github: (lastPush) =>
       lastPush ? `全部都在 GitHub 裡（上次推送 ${lastPush}）。` : '全部都在 GitHub 裡。',
     notCommitted: (retry, error) =>
-      `已存在 Pi 上，但 git 無法提交。${retry} 會重試。${inMandarin(error)}`,
+      `已存到 Pi，但 git 無法提交。${retry} 會重試。${inMandarin(error)}`,
     githubUnreachable: (waiting, retry, error) =>
-      `已存在 Pi 上；有 ${String(waiting)} 個提交在等待。${retry} 會重試。${inMandarin(error)}`,
+      `已存到 Pi；有 ${String(waiting)} 個提交在等待。${retry} 會重試。${inMandarin(error)}`,
     savedOnPi: (pending) => `很快就會提交到 GitHub（還有 ${String(pending)} 個更改）。`,
     placeNotSynced: (why) =>
-      `你的位置（上次看到的地方、縮放比例和循環播放）存在這個瀏覽器裡，但無法傳到伺服器，所以其他裝置還看不到：${inMandarin(why)}。下次有更改時會再傳一次。`,
+      `你的位置（上次看到的地方、縮放比例和慢速循環播放的設定）存在這個瀏覽器裡，但無法傳到伺服器，所以其他裝置還看不到：${inMandarin(why)}。下次有更改時會再傳一次。`,
     changedElsewhere: (alsoFailing) =>
       `你在這裡更改的內容，在另一個分頁或裝置上也被更改了，所以你的還沒有儲存。點一下選擇要保留哪一個。${inMandarin(alsoFailing)}`,
   },
@@ -1311,8 +1317,8 @@ export const tips: Tips = {
     pageBars: (page) => `第 ${String(page)} 頁翻頁前有幾小節`,
   },
   history: {
-    button: (name) => `顯示 ${name} 的最佳速度每天怎麼進步`,
-    panel: (name) => `${name} 的進步紀錄`,
+    button: (name) => `顯示「${name}」的最佳速度每天怎麼進步`,
+    panel: (name) => `「${name}」的進步紀錄`,
   },
   loop: {
     switch: '開啟或關閉循環（B）；關閉後循環仍會保留，之後可以再用',
@@ -1324,7 +1330,7 @@ export const tips: Tips = {
   storage: {
     localOnly: '你的曲庫用 IndexedDB 存在這個瀏覽器裡',
     connectDrive:
-      '你的曲庫目前存在這個瀏覽器裡。點一下用 Google 雲端硬碟登入，就能存在你自己的雲端硬碟資料夾，在各個裝置上使用。',
+      '你的曲庫目前存在這個瀏覽器裡。點一下登入 Google 雲端硬碟，就能存在你自己的雲端硬碟資料夾，在各個裝置上使用。',
     reconnectDrive: '你的 Google 雲端硬碟登入已過期。點一下重新連接。',
     driveConnected: '存在你的 Google 雲端硬碟資料夾（Per Chordas Ad Astra）。點一下看選項。',
     refreshDrive: '從 Google 雲端硬碟重新載入你的曲庫',
@@ -1395,7 +1401,7 @@ export const units: Units = {
   everyBars: '每幾小節',
   upTo: '最高',
   atLeast: '至少',
-  inARow: '遍連續無誤',
+  inARow: '遍連續過關',
   passesEach: '遍換一個',
   barsOn: '小節有聲',
   barsOff: '小節靜音',
@@ -1406,7 +1412,7 @@ export const units: Units = {
     guitarPart: '有聲部叫 guitar',
     noGuitarPart: '沒有聲部叫 guitar',
   },
-  by: '每次',
+  by: '每次加',
   percent: '%',
   nextPass: (percent) => `→ ${String(percent)}%`,
   rhythmPop: {
@@ -1427,7 +1433,7 @@ export const units: Units = {
   itemLabel: itemLabelInMandarin,
   partName: partNameInMandarin,
   comma: '，',
-  keyName: (tonic, minor) => `${tonic} ${minor ? '小調' : '大調'}`,
+  keyName: (tonic, minor) => `${tonicName(tonic)} ${minor ? '小調' : '大調'}`,
   minutes: (minutes) => `${String(minutes)} 分鐘`,
   hours: (hours, minutes) =>
     minutes === 0 ? `${String(hours)} 小時` : `${String(hours)} 小時 ${String(minutes)} 分鐘`,

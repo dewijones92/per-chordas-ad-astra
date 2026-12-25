@@ -32,8 +32,8 @@ One word per thing. When a better one turns up, change it everywhere in `apps/we
 `zh-hant-tw-messages.ts`.
 
 - Places: library 曲庫, piece 曲目, setlist 曲目單, score 樂譜, bookmark 書籤, practice log 練習紀錄, tools 工具
-- Practice: hard bit 困難片段, hard spot 困難點, target tempo 目標速度, take 演奏錄音, clean pass 無誤的一遍, cold try 暖身前,
-  shuffle 隨機輪流, tempo ladder 速度階梯, warm-up 暖身, trouble spots 易錯處, history 進步紀錄
+- Practice: hard bit 困難片段, hard spot 困難點, target tempo 目標速度, take 演奏錄音, clean pass 過關 (a pass
+  counts from 90% right, so never "no mistakes"), cold try 暖身前, shuffle 隨機輪流, tempo ladder 速度階梯, warm-up 暖身, trouble spots 易錯處, history 進步紀錄
 - Play-along 跟彈: wait for me 等我彈, rhythm mode 節奏模式, self-check 自我檢查, falling notes 下落音符, count-in 預備拍,
   gap click 靜音小節, loop 循環, ribbon 彩帶
 - Music: bar 小節, beat 拍, key 調, transpose 移調, semitone 半音, capo 移調夾, fretboard 指板, fingering 指法, notation 五線譜,
