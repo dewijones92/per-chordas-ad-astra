@@ -16,6 +16,7 @@ screen. Why it is built this way: [ADR 0059](../adr/0059-phone-tablet-and-laptop
   Play-along play, one bar back, one bar on and the place.
 - 🧰 Tools opens everything else over the music: on a phone from the bottom, on a tablet from the right. The music plays on. Its button, Esc
   and the back gesture of Android close it.
+- On a phone the zoom buttons are in 🧰 Tools too, so that they do not cover notes.
 - A phone shows the score or the notes. A tablet also has Both: one above the other when upright, side by side on its side.
 - Turning the device stops nothing.
 

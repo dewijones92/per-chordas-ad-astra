@@ -151,6 +151,7 @@ export function Notation({
   height,
   drawing,
   covered,
+  zoomElsewhere,
   marks,
 }: {
   xml: string;
@@ -169,6 +170,7 @@ export function Notation({
   height: number | null;
   drawing: boolean;
   covered: boolean;
+  zoomElsewhere: boolean;
   marks: NotationMarks;
 }) {
   const [result, setResult] = useState<{
@@ -373,7 +375,7 @@ export function Notation({
       data-testid="notation-frame"
       style={height === null ? undefined : { height: `${String(height)}px`, maxHeight: 'none' }}
     >
-      {!drawing && (
+      {!drawing && !zoomElsewhere && (
         <span className="notation-zoom distraction-free-part" title={tips.notation.zoom}>
           <ZoomControl zoom={zoom} onZoom={onZoom} testId="notation-zoom-level" />
         </span>

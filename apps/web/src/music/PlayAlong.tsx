@@ -88,7 +88,7 @@ import { said, type Said } from '../ui/said.ts';
 import { Choice } from '../ui/Choice.tsx';
 import { CountInput } from '../ui/CountInput.tsx';
 import { useHelp } from '../ui/Help.tsx';
-import { useSmallScreen } from '../ui/layout.ts';
+import { useLayout, useSmallScreen } from '../ui/layout.ts';
 import { useLongPress } from '../ui/long-press.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { PercentInput } from '../ui/PercentInput.tsx';
@@ -1048,6 +1048,7 @@ export function PlayAlong({
   };
   const readout = useRef<HTMLSpanElement>(null);
   const small = useSmallScreen();
+  const onPhone = useLayout() === 'phone';
   const [settingsHere, setSettingsHere] = useState(false);
   const [heightHere, setHeightHere] = useState<number | null>(null);
   const folded = small || prefs.compact || distractionFree;
@@ -2793,6 +2794,16 @@ export function PlayAlong({
             testId="playalong-look-ahead-value"
           />
         </span>
+        {onPhone && notationXml && (
+          <span className="playalong-field" title={tips.notation.zoom}>
+            <span className="playalong-label">{strings.notation.zoom}</span>
+            <ZoomControl
+              zoom={notationZoom}
+              onZoom={setNotationZoom}
+              testId="notation-zoom-level"
+            />
+          </span>
+        )}
         <span className="playalong-field playalong-speed" title={tips.playAlong.speed}>
           <span className="playalong-label">{strings.common.speed}</span>
           <button
@@ -3900,6 +3911,7 @@ export function PlayAlong({
             height={drawMode ? null : notationHeight}
             drawing={drawMode}
             covered={wait.memory && !drawMode}
+            zoomElsewhere={onPhone}
             marks={{
               history: notationMarks.history,
               dispatch: notationMarks.dispatch,

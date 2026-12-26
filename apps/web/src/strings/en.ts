@@ -862,6 +862,7 @@ export const strings = {
     draw: '✏️ Draw',
     drawFailed: '❌ Could not draw the notation:',
     drawing: '⏳ Drawing the notation…',
+    zoom: '🔍 Notation',
     barsDiffer:
       '⚠️ The drawing layer is off for this file: the notation and the music disagree on its bars.',
   },
