@@ -79,7 +79,8 @@ test.describe('on a phone', () => {
     expect(await outsideTheWindow(page, ['[data-testid="piece-tools"]', ...PARTS])).toEqual([]);
     const sheet = await boxOf(tools(page));
     expect(sheet.y + sheet.height).toBeLessThanOrEqual(barAtRest.y + 1);
-    expect(sheet.y).toBeGreaterThan(canvas.y + 100);
+    const bars = await boxOf(page.getByTestId('playalong-bars'));
+    expect(sheet.y).toBeGreaterThanOrEqual(bars.y + bars.height);
     const heard = await position(page);
     await expect.poll(() => position(page)).toBeGreaterThan(heard);
     await page.screenshot({ path: 'evidence/phone-tools.png' });
@@ -177,7 +178,7 @@ test.describe('on a tablet', () => {
     const { send } = await touches(page);
     const canvas = page.getByTestId('playalong-canvas');
     const keys = await boxOf(canvas);
-    const low = { x: keys.x + 14, y: keys.y + keys.height - 12 };
+    const low = { x: keys.x + 60, y: keys.y + keys.height - 12 };
     const high = { x: keys.x + keys.width - 14, y: low.y };
     const held = async () =>
       ((await canvas.getAttribute('data-played')) ?? '').split(' ').filter(Boolean).length;

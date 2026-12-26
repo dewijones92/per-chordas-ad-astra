@@ -314,6 +314,7 @@ kbd {
   .chip,
   .nav-link {
     touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   .card-pin,
