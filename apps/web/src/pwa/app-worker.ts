@@ -26,6 +26,13 @@ const answerOf = (response: Response): Answer => ({
   contentType: response.headers.get('content-type') ?? '',
 });
 
+const couldNot =
+  (what: 'read' | 'keep') =>
+  (error: unknown): undefined => {
+    console.info(`dewidebug worker could not ${what} a file`, { error: String(error) });
+    return undefined;
+  };
+
 export class AppWorker {
   private readonly cacheName: string;
 
@@ -89,7 +96,8 @@ export class AppWorker {
       this.world.wait(PAGE_WAIT_MS).then(() => null),
     ]);
     if (inTime && inTime.status < 500) return inTime;
-    return (await this.keptIn(this.cacheName, this.world.scope)) ?? network;
+    const kept = await this.keptIn(this.cacheName, this.world.scope).catch(couldNot('read'));
+    return kept ?? network;
   }
 
   private async keptOrFetched(
@@ -97,14 +105,15 @@ export class AppWorker {
     cacheName: string,
     look: () => Promise<Response | undefined> = () => this.keptIn(cacheName, request.url),
   ): Promise<Response> {
-    const kept = await look();
+    const kept = await look().catch(couldNot('read'));
     if (kept) return kept;
     const response = await this.world.fetch(request);
     if (mayKeep(answerOf(response))) {
-      const cache = await this.world.caches.open(cacheName);
-      await cache.put(request.url, response.clone()).catch((error: unknown) => {
-        console.info('dewidebug worker could not keep a file', { error: String(error) });
-      });
+      const copy = response.clone();
+      await this.world.caches
+        .open(cacheName)
+        .then((cache) => cache.put(request.url, copy))
+        .catch(couldNot('keep'));
     }
     return response;
   }

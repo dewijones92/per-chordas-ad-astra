@@ -19,8 +19,8 @@ its sign-in page and status 200, also for a script or an icon.
    Pages. It has no `id`, because a relative one is read from the root of the site, which GitHub Pages shares with other projects; without
    one, the start address is the id. The page asks for it with the sign-in cookie.
 2. **The worker answers only for the app's own files.** Never `/api`, `/healthz`, the gate's own `/oauth2`, anything but GET, part of a file, or
-   another site. So nothing anyone wrote is kept by it. On the Pi the app opens without a connection, but a piece needs one. The public build keeps its
-   data in the browser, so there it all works.
+   another site. So nothing anyone wrote is kept by it. On the Pi the app opens without a connection, but a piece needs one. The public
+   build keeps its data in the browser, so there it all works.
 3. **It trusts what an answer is, not its status.** The page is kept only when it is ours: status 200, not redirected, HTML, with
    `<div id="root">` and the name of this build's main script. A file is kept only when it is not HTML. A sign-in page is handed to the
    person and never kept.
@@ -29,7 +29,8 @@ its sign-in page and status 200, also for a script or an icon.
 5. **Files with a hash in their name come from the kept copy first**, whichever build kept them. Samples and pdf.js files are kept at their
    first use. pdf.js files have no hash, so each build keeps its own.
 6. **At install it fetches** the page, `favicon.svg` and every built file up to 1.5 MB. Not Verovio, the piano samples or pdf.js's
-   character maps. If one answer is wrong, the install fails, keeps nothing and is tried again later.
+   character maps. If one answer is wrong, the install fails, keeps nothing and is tried again later. When the browser cannot store or
+   read, everything simply comes from the network.
 7. **Every cache name starts with `per-chordas-ad-astra/`**, and the worker deletes only its own. It keeps the build before this one, so
    an open page of that build can still load its parts.
 8. **A new version never reloads an open page.** The new worker takes over at once and names its build to the open pages. One that runs
