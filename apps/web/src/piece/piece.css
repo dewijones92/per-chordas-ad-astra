@@ -445,6 +445,10 @@ html[data-layout='phone'] .dock-sheet {
   border-bottom: 2px solid var(--line);
 }
 
+.dock-piece .piece-source-line {
+  align-items: flex-start;
+}
+
 .dock-view:empty {
   display: none;
 }
