@@ -83,6 +83,7 @@ export class DistractionFree {
   private wokenAt: { x: number; y: number } | null = null;
   private hovering = false;
   private drawing = false;
+  private drawer: { id: number; type: string } | null = null;
   private focusByKeys = false;
   private lastHold: string | null = null;
   private readonly watchers = new Set<() => void>();
@@ -114,6 +115,7 @@ export class DistractionFree {
     this.wokenAt = null;
     this.hovering = false;
     this.drawing = false;
+    this.drawer = null;
     this.focusByKeys = false;
     this.inFullScreen = this.screen.active();
     window.addEventListener('pointermove', this.onMove, true);
@@ -255,6 +257,8 @@ export class DistractionFree {
     if (drawable) {
       if (!draws(e.pointerType, drawable.getAttribute('data-finger-draws') === 'true')) return;
       this.drawing = true;
+      if (e.pointerType !== 'touch' || this.drawer?.type !== 'pen')
+        this.drawer = { id: e.pointerId, type: e.pointerType };
       this.sleep('drawing started');
       return;
     }
@@ -263,6 +267,8 @@ export class DistractionFree {
   };
 
   private readonly onLift = (e: PointerEvent): void => {
+    if (e.pointerId !== this.drawer?.id) return;
+    this.drawer = null;
     if (!this.drawing || e.pointerType !== 'touch') return;
     window.clearTimeout(this.timer);
     this.timer = window.setTimeout(() => {

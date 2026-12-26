@@ -38,10 +38,10 @@ describe('drawing by touch', () => {
   const dispatch = vi.fn<(action: HistoryAction) => void>();
   const kinds = () => dispatch.mock.calls.map(([action]) => action.type);
 
-  function layer(fingerDraws: boolean, tools: ToolState = defaultToolState()) {
+  function layer(fingerDraws: boolean, tools: ToolState = defaultToolState(), page = 1) {
     const { getByTestId } = render(
       <AnnotationLayer
-        page={1}
+        page={page}
         width={600}
         height={800}
         scale={1}
@@ -54,7 +54,7 @@ describe('drawing by touch', () => {
         fingerDraws={fingerDraws}
       />,
     );
-    const el = getByTestId('annotation-layer-1');
+    const el = getByTestId(`annotation-layer-${String(page)}`);
     Object.assign(el, { setPointerCapture: vi.fn(), getScreenCTM: () => matrix });
     return {
       el,
@@ -165,6 +165,21 @@ describe('drawing by touch', () => {
         ],
       },
     });
+  });
+
+  it('leaves no mark of a palm on another page or bar than the pen, whichever lands first', () => {
+    const palm = layer(true);
+    const pen = layer(true, defaultToolState(), 2);
+    palm.down({ x: 300, y: 300, id: 6 });
+    palm.move({ x: 340, y: 340, id: 6 });
+    pen.down({ x: 10, y: 10, id: 5, type: 'pen' });
+    palm.up({ x: 340, y: 340, id: 6 });
+    palm.down({ x: 300, y: 300, id: 7 });
+    palm.move({ x: 340, y: 340, id: 7 });
+    palm.up({ x: 340, y: 340, id: 7 });
+    pen.move({ x: 60, y: 60, id: 5, type: 'pen' });
+    pen.up({ x: 60, y: 60, id: 5, type: 'pen' });
+    expect(dispatch.mock.calls.map(([action]) => action)).toMatchObject([{ type: 'add', page: 2 }]);
   });
 
   it('is not taken for a pinch when a palm rests beside the pen', () => {
