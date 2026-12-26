@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
+import { usePenDown } from '../annotate/use-pen-down.ts';
 import { middleOf, spreadOf, type Spot } from './pinch.ts';
 
 export interface PinchHandlers {
@@ -6,8 +7,6 @@ export interface PinchHandlers {
   move: (middle: Spot, ratio: number) => void;
   end: (middle: Spot, ratio: number) => void;
 }
-
-const PEN_EVENTS = ['pointerdown', 'pointerup', 'pointercancel'] as const;
 
 const spotOf = (touch: Touch): Spot => ({ x: touch.clientX, y: touch.clientY });
 
@@ -26,15 +25,12 @@ export function usePinch(target: HTMLElement | null, label: string, handlers: Pi
   const end = useEffectEvent((middle: Spot, ratio: number) => {
     handlers.end(middle, ratio);
   });
+  const penDown = usePenDown();
   useEffect(() => {
     if (!target) return;
     let pinch: { spread: number; middle: Spot; ratio: number } | null = null;
-    let penDown = false;
-    const onPointer = (event: PointerEvent) => {
-      if (event.pointerType === 'pen') penDown = event.type === 'pointerdown';
-    };
     const onStart = (event: TouchEvent) => {
-      if (pinch || penDown || event.touches.length !== 2) return;
+      if (pinch || penDown.current || event.touches.length !== 2) return;
       const inside = [...event.touches].every(
         (touch) => touch.target instanceof Node && target.contains(touch.target),
       );
@@ -63,17 +59,15 @@ export function usePinch(target: HTMLElement | null, label: string, handlers: Pi
       });
       end(middle, ratio);
     };
-    for (const name of PEN_EVENTS) window.addEventListener(name, onPointer, true);
     target.addEventListener('touchstart', onStart, { passive: false });
     target.addEventListener('touchmove', onMove, { passive: false });
     target.addEventListener('touchend', onEnd);
     target.addEventListener('touchcancel', onEnd);
     return () => {
-      for (const name of PEN_EVENTS) window.removeEventListener(name, onPointer, true);
       target.removeEventListener('touchstart', onStart);
       target.removeEventListener('touchmove', onMove);
       target.removeEventListener('touchend', onEnd);
       target.removeEventListener('touchcancel', onEnd);
     };
-  }, [target, label]);
+  }, [target, label, penDown]);
 }

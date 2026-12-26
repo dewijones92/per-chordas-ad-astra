@@ -575,7 +575,7 @@ Each heading is a suite; each bullet is something it covers.
 ### `apps/web/test/annotation-touch.test.tsx`
 
 - a finger draws only while drawing is on, a pen always; a second finger or a cancel by the browser leaves nothing; a palm does not stop a pen,
-  whichever lands first, and is not taken for a pinch
+  whichever lands first and also on another page or bar, and is not taken for a pinch
 
 ### `apps/web/test/small-screen-rules.test.ts`
 

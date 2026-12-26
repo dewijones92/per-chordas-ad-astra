@@ -19,6 +19,7 @@ import {
 } from './geometry.ts';
 import type { HistoryAction } from './history.ts';
 import { SIZES, type ToolState } from './tools.ts';
+import { usePenDown } from './use-pen-down.ts';
 import { draws, keepsWhenCancelled } from './who-draws.ts';
 
 export interface TextEditRequest {
@@ -203,6 +204,7 @@ export function AnnotationLayer(props: Props) {
   const gesture = useRef<Gesture>(null);
   const drawnBy = useRef<{ id: number; type: string } | null>(null);
   const lastPointer = useRef('');
+  const penDown = usePenDown();
   const [draft, setDraft] = useState<AnnotationItem | null>(null);
   const tolerance = 6 / scale;
 
@@ -246,10 +248,12 @@ export function AnnotationLayer(props: Props) {
     else drop('the browser took the pointer');
   };
 
-  const onSecondFinger = useEffectEvent((event: PointerEvent) => {
+  const onSecondPointer = useEffectEvent((event: PointerEvent) => {
     const by = drawnBy.current;
-    if (by?.type !== 'touch' || event.pointerType !== 'touch' || event.pointerId === by.id) return;
-    drop('a second finger landed');
+    if (by?.type !== 'touch') return;
+    if (event.pointerType === 'pen') drop('a pen landed');
+    else if (event.pointerType === 'touch' && event.pointerId !== by.id)
+      drop('a second finger landed');
   });
   const keepPenFromScrolling = useEffectEvent((event: TouchEvent) => {
     if (props.readOnly) return;
@@ -262,7 +266,7 @@ export function AnnotationLayer(props: Props) {
     const svg = svgRef.current;
     if (!svg) return;
     const onDown = (event: PointerEvent) => {
-      onSecondFinger(event);
+      onSecondPointer(event);
     };
     const onTouch = (event: TouchEvent) => {
       keepPenFromScrolling(event);
@@ -279,8 +283,7 @@ export function AnnotationLayer(props: Props) {
     lastPointer.current = event.pointerType;
     if (event.button !== 0 || !svgRef.current || props.readOnly) return;
     if (!draws(event.pointerType, fingerDraws)) return;
-    if (event.pointerType === 'touch' && !event.isPrimary) return;
-    if (drawnBy.current?.type === 'touch' && event.pointerType === 'pen') drop('a pen landed');
+    if (event.pointerType === 'touch' && (!event.isPrimary || penDown.current)) return;
     if (drawnBy.current && drawnBy.current.type !== event.pointerType) return;
     const svg = svgRef.current;
     drawnBy.current = { id: event.pointerId, type: event.pointerType };

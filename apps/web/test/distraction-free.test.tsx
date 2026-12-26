@@ -60,9 +60,17 @@ function pointer(
   y: number,
   buttons = 0,
   pointerType = 'mouse',
+  pointerId = 1,
 ) {
   target.dispatchEvent(
-    new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, buttons, pointerType }),
+    new PointerEvent(type, {
+      bubbles: true,
+      clientX: x,
+      clientY: y,
+      buttons,
+      pointerType,
+      pointerId,
+    }),
   );
 }
 
@@ -213,6 +221,20 @@ describe('the controls in distraction-free mode', () => {
     pointer('pointerup', page, 380, 300, 0, 'touch');
     vi.advanceTimersByTime(LIFT_MS);
     expect(shown()).toBe(true);
+  });
+
+  it('stay away while a pen draws, whatever the palm beside it does', () => {
+    const page = byId('page');
+    page.setAttribute('data-finger-draws', 'true');
+    pointer('pointerdown', page, 500, 500, 1, 'touch', 7);
+    pointer('pointerdown', page, 300, 300, 1, 'pen', 8);
+    pointer('pointerup', page, 500, 500, 0, 'touch', 7);
+    vi.advanceTimersByTime(LIFT_MS);
+    expect(shown()).toBe(false);
+    pointer('pointerdown', page, 500, 500, 1, 'touch', 9);
+    pointer('pointerup', page, 500, 500, 0, 'touch', 9);
+    vi.advanceTimersByTime(LIFT_MS);
+    expect(shown()).toBe(false);
   });
 
   it('go at once when a stroke starts, and stay away until the pointer leaves the page or nears an edge', () => {
