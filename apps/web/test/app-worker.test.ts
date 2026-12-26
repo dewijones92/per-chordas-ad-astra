@@ -249,6 +249,17 @@ describe('the worker', () => {
     expect([...caches.all.keys()]).toEqual(['other-app/build-1']);
   });
 
+  it('still hands out every file and page when the browser cannot store anything', async () => {
+    const worker = workerOf(300);
+    const broken = () => Promise.reject(new Error('the disk is full'));
+    Object.assign(caches, { open: broken });
+    expect(await textOf(worker.answer(asked(ENTRY)))).toBe('the app');
+    expect(await textOf(worker.answer(asked('piano/C4v8.mp3')))).toBe('ding');
+    expect(await textOf(worker.answer(asked('', 'navigate')))).toBe(APP);
+    Object.assign(caches, { keys: broken });
+    expect(await textOf(worker.answer(asked(ENTRY)))).toBe('the app');
+  });
+
   it('does not answer for the server', () => {
     expect(workerOf(300).answer(asked('api/pieces'))).toBeNull();
     expect(workerOf(300).answer(asked('piano/C4v8.mp3', 'cors', { range: 'bytes=0-' }))).toBeNull();
