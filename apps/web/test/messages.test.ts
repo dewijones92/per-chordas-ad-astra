@@ -25,6 +25,8 @@ const TECHNICAL = [
   'Missing file name',
   'Missing folder name',
   `Refusing path outside the data directory: ${HOLE}`,
+  'The page the server gave is not the app of this build',
+  `The server did not give ${HOLE}`,
   `unknown path operator ${HOLE}`,
   'useMetronome must be used inside MetronomeProvider',
   'useTimedSession must be used inside TimedSessionProvider',

@@ -2,7 +2,7 @@
 title: The app speaks English and Taiwanese Mandarin, switched live in the header
 status: accepted
 date: 2026-12-25
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # 0058 · English and Taiwanese Mandarin, switched live
@@ -31,7 +31,7 @@ interrupt: a reload stops the music, the timer and a recording, and can lose hal
 5. **Messages that start life in English are translated when they are shown, on the Chinese side only.** Server answers, file
    checks, parser warnings, Drive and microphone errors match a table of exact texts and patterns (`strings/zh-hant-tw-messages.ts`).
    Text nobody translated passes through, because an English reason is better than none. A test reads the places in the source that
-   make a message and fails when one is missing. Ten messages no player can meet are listed there by name.
+   make a message and fails when one is missing. Twelve messages no player can meet are listed there by name.
 6. **The language belongs to a person** (`language: { code, at }` in the resume state, null means English, newest stamp wins). It is
    applied from the browser's own copy before the first render, so there is no flash of English, and again after each pull. A switch
    made while a pull is in flight wins. When another person signs in on the same browser, theirs applies.
