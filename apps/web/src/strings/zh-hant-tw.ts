@@ -754,6 +754,13 @@ export const strings: Strings = {
     tuner: '🎤 調音器',
     metronomeHint: '💡 按空白鍵或 M 開始和停止；在樂譜頁面按 + 和 − 微調速度。',
   },
+  pwa: {
+    install: '📲 安裝 App',
+    installHint: '💡 把 App 放到主畫面，像其他 App 一樣點開，整個畫面都留給樂譜。',
+    installIos: '💡 在 Safari 裡點「分享」，再點「加入主畫面」。',
+    newVersion: '🆕 有新版本',
+    reload: '🔄 重新載入',
+  },
   libraryZip: {
     title: '📦 你的曲庫',
     download: '📦 下載我的曲庫',
@@ -907,6 +914,10 @@ export const tips: Tips = {
       doneFor: (what) => `隱藏「${what}」，明天再出現`,
       warmUp: '有暖身標籤，所以在今日練習和計時練習裡都排在最前面，直到你標記今天練完了',
     },
+  },
+  pwa: {
+    install: '把 App 安裝到這台裝置',
+    reload: '載入新版本，已存好的內容都會留著',
   },
   piece: {
     layoutGroup: '頁面排版',

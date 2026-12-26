@@ -773,6 +773,14 @@ export const strings = {
     tuner: '🎤 Tuner',
     metronomeHint: '💡 Space or M starts and stops it; + and − nudge the tempo on a score page.',
   },
+  pwa: {
+    install: '📲 Install the app',
+    installHint:
+      '💡 Puts the app on your Home Screen, where it opens like any other app, with the whole screen for the music.',
+    installIos: '💡 In Safari, tap Share, then “Add to Home Screen”.',
+    newVersion: '🆕 New version',
+    reload: '🔄 Reload',
+  },
   libraryZip: {
     title: '📦 Your library',
     download: '📦 Download my library',
@@ -932,6 +940,10 @@ export const tips = {
       warmUp:
         'Tagged warm-up, so it comes first in Practise today and in a timed session until you mark it done for the day',
     },
+  },
+  pwa: {
+    install: 'Put the app on this device',
+    reload: 'Loads the new version; what you saved stays',
   },
   piece: {
     layoutGroup: 'Page layout',

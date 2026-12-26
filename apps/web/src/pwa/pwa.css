@@ -1,0 +1,40 @@
+.install-app {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.install-app p {
+  margin: 0;
+}
+
+.install-help > summary {
+  display: flex;
+  align-items: center;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.new-version {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: calc(16px + env(safe-area-inset-left));
+  z-index: 35;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--pop);
+  font-weight: 800;
+}
+
+html:not([data-layout='desktop']) .shell:has(.piece-page) .new-version {
+  top: calc(8px + env(safe-area-inset-top));
+  bottom: auto;
+}
