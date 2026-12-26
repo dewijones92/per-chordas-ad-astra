@@ -1,8 +1,9 @@
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AnnotationLayer } from '../src/annotate/AnnotationLayer.tsx';
 import type { HistoryAction } from '../src/annotate/history.ts';
 import { defaultToolState, type ToolState } from '../src/annotate/tools.ts';
+import { usePinch } from '../src/score/use-pinch.ts';
 
 interface At {
   x: number;
@@ -144,6 +145,48 @@ describe('drawing by touch', () => {
     move({ x: 90, y: 90, type: 'pen' });
     cancel({ x: 90, y: 90, type: 'pen' });
     expect(kinds()).toEqual(['add']);
+  });
+
+  it('gives the page to a pen when a palm landed first, and leaves nothing of the palm', () => {
+    const { down, move, up } = layer(true);
+    down({ x: 300, y: 300, id: 6 });
+    move({ x: 340, y: 340, id: 6 });
+    down({ x: 10, y: 10, id: 5, type: 'pen' });
+    move({ x: 60, y: 60, id: 5, type: 'pen' });
+    move({ x: 360, y: 360, id: 6 });
+    up({ x: 360, y: 360, id: 6 });
+    up({ x: 60, y: 60, id: 5, type: 'pen' });
+    expect(kinds()).toEqual(['add']);
+    expect(dispatch.mock.calls[0]?.[0]).toMatchObject({
+      item: {
+        points: [
+          [10, 10, 0.5],
+          [60, 60, 0.5],
+        ],
+      },
+    });
+  });
+
+  it('is not taken for a pinch when a palm rests beside the pen', () => {
+    const page = document.createElement('div');
+    document.body.append(page);
+    const begin = vi.fn(() => true);
+    const { unmount } = renderHook(() => {
+      usePinch(page, 'test', { begin, move: vi.fn(), end: vi.fn() });
+    });
+    const twoTouches = () => {
+      const event = new Event('touchstart', { bubbles: true, cancelable: true });
+      const touches = [100, 200].map((at) => ({ clientX: at, clientY: at, target: page }));
+      page.dispatchEvent(Object.assign(event, { touches }));
+    };
+    fireEvent.pointerDown(page, init({ x: 100, y: 100, type: 'pen' }));
+    twoTouches();
+    expect(begin).not.toHaveBeenCalled();
+    fireEvent.pointerUp(page, init({ x: 100, y: 100, type: 'pen' }));
+    twoTouches();
+    expect(begin).toHaveBeenCalledTimes(1);
+    unmount();
+    page.remove();
   });
 
   it('is not stopped by a palm on the page, and draws again after a lost release', () => {

@@ -280,6 +280,7 @@ export function AnnotationLayer(props: Props) {
     if (event.button !== 0 || !svgRef.current || props.readOnly) return;
     if (!draws(event.pointerType, fingerDraws)) return;
     if (event.pointerType === 'touch' && !event.isPrimary) return;
+    if (drawnBy.current?.type === 'touch' && event.pointerType === 'pen') drop('a pen landed');
     if (drawnBy.current && drawnBy.current.type !== event.pointerType) return;
     const svg = svgRef.current;
     drawnBy.current = { id: event.pointerId, type: event.pointerType };

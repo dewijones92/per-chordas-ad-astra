@@ -28,13 +28,16 @@ score drew on it, and the stroke was saved.
    sheet, then distraction-free.
 4. **The bar at the bottom always shows the same things**: tools, the views, and for Play-along play, the bars before and after, and the
    place. It is the same height while music plays. Notices float over the music, so nothing above the score comes or goes.
-5. **A phone has no Both view.** A piece kept on Both opens in Notes there, and Both stays kept for the laptop. A tablet stacks the
+5. **A phone has no Both view.** A piece kept on Both opens in Notes there, and Both stays kept for the laptop, with
+   the music file chosen on the phone. A tablet stacks the
    two when upright and puts them side by side on its side.
 6. **A small screen changes no choice of the laptop.** It starts with fewer controls without saving that, and keeps its own zoom for each
    score (`file@phone`, `file@tablet`), because the zoom that suits a laptop does not suit a phone.
 7. **One rule says who draws** (`annotate/who-draws.ts`), for the score, the notes, the falling notes and distraction-free: a mouse and a
    pen always, a finger only while ✏️ Draw is on. Otherwise a finger scrolls, two fingers zoom, and a tap at the left or right quarter of the
-   score turns the page. A second finger drops the unfinished stroke.
+   score turns the page. A second finger drops the unfinished stroke, and so does a pen that lands beside a palm:
+   the pen then draws, and the two are not taken for a pinch. In distraction-free the controls come back a moment after a finger's stroke,
+   because a finger that draws has no other way to call them.
 8. **A stroke the browser cuts off**: a finger's is dropped, because the browser took it for a scroll. A pen's is kept when it is at least
    24 pixels long, because losing real writing is worse than a short stray line, which Undo removes.
 9. **We handle the pinch ourselves** (`score/use-pinch.ts`). The browser's own would zoom the buttons too, and leave the page

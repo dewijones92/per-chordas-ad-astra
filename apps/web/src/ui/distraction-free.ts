@@ -2,6 +2,7 @@ import { draws } from '../annotate/who-draws.ts';
 import { ownsKey } from './shortcuts.ts';
 
 export const REST_MS = 2500;
+export const LIFT_MS = 600;
 export const MOVE_PX = 4;
 export const EDGE_PX = 40;
 
@@ -117,6 +118,8 @@ export class DistractionFree {
     this.inFullScreen = this.screen.active();
     window.addEventListener('pointermove', this.onMove, true);
     window.addEventListener('pointerdown', this.onPress, true);
+    window.addEventListener('pointerup', this.onLift, true);
+    window.addEventListener('pointercancel', this.onLift, true);
     window.addEventListener('keydown', this.onKey, true);
     window.addEventListener('focusin', this.onFocus, true);
     document.addEventListener('fullscreenchange', this.onFullScreen);
@@ -145,6 +148,8 @@ export class DistractionFree {
     window.clearTimeout(this.timer);
     window.removeEventListener('pointermove', this.onMove, true);
     window.removeEventListener('pointerdown', this.onPress, true);
+    window.removeEventListener('pointerup', this.onLift, true);
+    window.removeEventListener('pointercancel', this.onLift, true);
     window.removeEventListener('keydown', this.onKey, true);
     window.removeEventListener('focusin', this.onFocus, true);
     document.removeEventListener('fullscreenchange', this.onFullScreen);
@@ -255,6 +260,15 @@ export class DistractionFree {
     }
     if (e.pointerType !== 'mouse' || closestTo(e.target, CONTROLS))
       this.wake('the pointer was pressed');
+  };
+
+  private readonly onLift = (e: PointerEvent): void => {
+    if (!this.drawing || e.pointerType !== 'touch') return;
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => {
+      this.drawing = false;
+      this.wake('the finger stopped drawing');
+    }, LIFT_MS);
   };
 
   private readonly onKey = (e: KeyboardEvent): void => {
