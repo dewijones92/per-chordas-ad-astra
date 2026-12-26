@@ -685,8 +685,15 @@ export function PiecePage({ id }: { id: string }) {
   const distractionFree = useDistractionFree();
   const layout = useLayout();
   const small = useSmallScreen();
-  const tools = useToolsSheet(small);
-  useDistractionFreeKeys(tools.closeFirst);
+  const {
+    open: toolsOpen,
+    setSheet,
+    setButton: setToolsButton,
+    toggle: toggleTools,
+    close: closeTools,
+    closeFirst,
+  } = useToolsSheet(small);
+  useDistractionFreeKeys(closeFirst);
   const [viewSlot, setViewSlot] = useState<HTMLDivElement | null>(null);
   const [essentialsSlot, setEssentialsSlot] = useState<HTMLDivElement | null>(null);
   const headExtras = useMovableHost();
@@ -1076,13 +1083,13 @@ export function PiecePage({ id }: { id: string }) {
             {small && <MiniMetronome />}
           </DistractionFreeNotices>
           <aside
-            ref={tools.setSheet}
+            ref={setSheet}
             id={TOOLS_ID}
             className={small ? 'dock dock-sheet' : 'dock distraction-free-part'}
             aria-label={tips.piece.dock}
             data-testid="piece-tools"
-            data-open={small ? tools.open : undefined}
-            inert={small && !tools.open}
+            data-open={small ? toolsOpen : undefined}
+            inert={small && !toolsOpen}
           >
             {headInDock && (
               <div className="dock-head row" data-testid="dock-head">
@@ -1092,7 +1099,7 @@ export function PiecePage({ id }: { id: string }) {
                     className="btn small ghost"
                     data-testid="piece-tools-close"
                     onClick={() => {
-                      tools.close('its own button');
+                      closeTools('its own button');
                     }}
                   >
                     {strings.piece.closeTools}
@@ -1317,14 +1324,14 @@ export function PiecePage({ id }: { id: string }) {
           data-testid="piece-bar"
         >
           <button
-            ref={tools.setButton}
+            ref={setToolsButton}
             type="button"
             className="btn small sun"
-            aria-expanded={tools.open}
+            aria-expanded={toolsOpen}
             aria-controls={TOOLS_ID}
             title={tips.piece.tools}
             data-testid="piece-tools-button"
-            onClick={tools.toggle}
+            onClick={toggleTools}
           >
             {strings.tools.title}
           </button>
