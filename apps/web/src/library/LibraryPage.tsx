@@ -14,6 +14,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api } from '../api/client.ts';
 import { formatMinutes } from '../practice/timer.ts';
+import { InstallApp } from '../pwa/InstallApp.tsx';
 import {
   lastOpenedAt,
   readResume,
@@ -703,6 +704,7 @@ export function LibraryPage() {
         {pieces.data && pieces.data.length > 0 && shown.length === 0 && !active && (
           <p className="muted">{strings.library.noMatch}</p>
         )}
+        <InstallApp />
       </main>
       <NewPieceDialog
         open={creating}
