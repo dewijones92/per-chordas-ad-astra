@@ -18,8 +18,8 @@ its sign-in page and status 200, also for a script or an icon.
 1. **One manifest for both builds.** Its addresses are relative, so it works at `/` on the Pi and under `/per-chordas-ad-astra/` on GitHub
    Pages. It has no `id`, because a relative one is read from the root of the site, which GitHub Pages shares with other projects; without
    one, the start address is the id. The page asks for it with the sign-in cookie.
-2. **The worker answers only for the app's own files.** Never `/api`, `/healthz`, anything but GET, part of a file, or another site. So
-   nothing anyone wrote is kept by it. On the Pi the app opens without a connection, but a piece needs one. The public build keeps its
+2. **The worker answers only for the app's own files.** Never `/api`, `/healthz`, the gate's own `/oauth2`, anything but GET, part of a file, or
+   another site. So nothing anyone wrote is kept by it. On the Pi the app opens without a connection, but a piece needs one. The public build keeps its
    data in the browser, so there it all works.
 3. **It trusts what an answer is, not its status.** The page is kept only when it is ours: status 200, not redirected, HTML, with
    `<div id="root">` and the name of this build's main script. A file is kept only when it is not HTML. A sign-in page is handed to the

@@ -73,6 +73,7 @@ describe('what the worker touches', () => {
     expect(route('api/pieces')).toBe('ignore');
     expect(route('api/pieces/a/files/a.pdf', { mode: 'navigate' })).toBe('ignore');
     expect(route('healthz')).toBe('ignore');
+    expect(route('oauth2/callback?code=1', { mode: 'navigate' })).toBe('ignore');
     expect(route('assets/index-abc.js', { method: 'POST' })).toBe('ignore');
     expect(route('piano/C4v8.mp3', { range: true })).toBe('ignore');
     expect(route('privacy.html', { mode: 'navigate' })).toBe('ignore');

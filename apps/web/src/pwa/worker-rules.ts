@@ -30,7 +30,7 @@ export const buildCache = (builtAt: number): string => `${BUILD_PREFIX}${String(
 export function routeOf(asked: Asked, scope: string): Route {
   if (asked.method !== 'GET' || asked.range || !asked.url.startsWith(scope)) return 'ignore';
   const path = asked.url.slice(scope.length).split(/[?#]/)[0] ?? '';
-  if (/^(?:api|healthz)(?:\/|$)/.test(path)) return 'ignore';
+  if (/^(?:api|healthz|oauth2)(?:\/|$)/.test(path)) return 'ignore';
   if (asked.mode === 'navigate') return path.includes('.') ? 'ignore' : 'page';
   if (path.startsWith('assets/')) return 'asset';
   if (path.startsWith('piano/')) return 'sample';
