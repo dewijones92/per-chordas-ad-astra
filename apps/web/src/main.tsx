@@ -4,6 +4,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.tsx';
 import { listenForInstall } from './pwa/install-app.ts';
+import { registerWorker } from './pwa/register.ts';
 import { applySavedLanguage } from './resume/resume.ts';
 import { followDevice } from './ui/layout.ts';
 import './styles/global.css';
@@ -18,3 +19,4 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 );
+registerWorker();

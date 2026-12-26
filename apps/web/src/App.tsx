@@ -7,6 +7,7 @@ import { KeysHelp } from './ui/KeysHelp.tsx';
 import { MetronomeProvider } from './metronome/MetronomeProvider.tsx';
 import { MiniMetronome } from './metronome/MiniMetronome.tsx';
 import { PiecePage } from './piece/PiecePage.tsx';
+import { NewVersion } from './pwa/NewVersion.tsx';
 import { LogPage } from './practice/LogPage.tsx';
 import {
   SessionFloat,
@@ -163,6 +164,7 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
             )}
           </main>
           <SessionFloat />
+          <NewVersion />
           <DistractionFreeEndsOffPiece />
         </div>
       </TimedSessionProvider>
