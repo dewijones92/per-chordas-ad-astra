@@ -61,6 +61,8 @@ describe('HTTP API', () => {
     await mkdir(join(web, 'assets'), { recursive: true });
     await writeFile(join(web, 'index.html'), '<!doctype html><title>app</title>');
     await writeFile(join(web, 'assets', 'app-abc.js'), 'console.log(1)');
+    await writeFile(join(web, 'sw.js'), 'console.log(2)');
+    await writeFile(join(web, 'manifest.webmanifest'), '{}');
     const sync = engineFor(data, '', { idleMs: 60_000 });
     await sync.init();
     const repo = new DataRepo({ dir: data, changes: sync, log: silentLog });
@@ -392,6 +394,15 @@ describe('HTTP API', () => {
     expect(await deep.text()).toContain('<title>app</title>');
     expect(deep.headers.get('cache-control')).toBe('no-cache');
     expect((await app.request('/api/nope')).status).toBe(404);
+  });
+
+  it('gives the service worker and the manifest their type, and has them checked every time', async () => {
+    const worker = await app.request('/sw.js');
+    expect(worker.headers.get('content-type')).toContain('javascript');
+    expect(worker.headers.get('cache-control')).toBe('no-cache');
+    const manifest = await app.request('/manifest.webmanifest');
+    expect(manifest.headers.get('content-type')).toContain('application/manifest+json');
+    expect(manifest.headers.get('cache-control')).toBe('no-cache');
   });
 
   it('keeps resume state on the server, newest entry wins, and never commits it', async () => {

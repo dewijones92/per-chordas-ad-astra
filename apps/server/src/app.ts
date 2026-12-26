@@ -392,6 +392,12 @@ export function createApp(deps: AppDeps): Hono {
       },
       serveStatic({ root }),
     );
+    for (const path of ['/sw.js', '/manifest.webmanifest']) {
+      app.use(path, async (c, next) => {
+        await next();
+        c.header('Cache-Control', 'no-cache');
+      });
+    }
     app.use('*', serveStatic({ root }));
     app.get('*', async (c) => {
       const html = await readFile(join(root, 'index.html'), 'utf8');
