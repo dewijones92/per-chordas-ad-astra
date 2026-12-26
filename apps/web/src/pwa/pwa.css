@@ -35,6 +35,6 @@
 }
 
 html:not([data-layout='desktop']) .shell:has(.piece-page) .new-version {
-  top: calc(8px + env(safe-area-inset-top));
+  top: calc(64px + env(safe-area-inset-top));
   bottom: auto;
 }

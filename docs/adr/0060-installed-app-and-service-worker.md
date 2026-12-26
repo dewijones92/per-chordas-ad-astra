@@ -33,7 +33,7 @@ its sign-in page and status 200, also for a script or an icon.
 7. **Every cache name starts with `per-chordas-ad-astra/`**, and the worker deletes only its own. It keeps the build before this one, so
    an open page of that build can still load its parts.
 8. **A new version never reloads an open page.** The new worker takes over at once and names its build to the open pages. One that runs
-   another build shows a small floating "🆕 New version" with a reload button. An app that comes back to the front asks for a new version,
+   another build shows a small floating "🆕 New version" to reload or put off. An app that comes back to the front asks for a new version,
    at most every 10 minutes.
 9. **The build writes the list of files into the worker** (`workerBuild` in `apps/web/vite.config.ts`). It stops when the worker is not one
    file, which happens when it shares a module with the page.

@@ -40,7 +40,8 @@ The screen stays on while music, the metronome or a recording runs, and for 20 m
   Share, then Add to Home Screen. It is gone once the app is installed.
 - Without a connection the app opens. On the Pi a piece still needs the connection. In the public build your pieces are in the browser, so
   they open too.
-- When there is a new version, a small **🆕 New version** appears with a button to reload. The app never reloads by itself.
+- When there is a new version, a small **🆕 New version** appears with a button to reload and one to put it off. The app never reloads by
+  itself.
 
 ## Files
 
