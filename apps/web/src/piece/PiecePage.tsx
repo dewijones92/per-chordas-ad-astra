@@ -73,6 +73,7 @@ import {
 } from '../ui/DistractionFree.tsx';
 import { useLayout, useSmallScreen, useTouch } from '../ui/layout.ts';
 import { MovableSlot, useMovableHost } from '../ui/Movable.tsx';
+import { useStayAwake } from '../ui/stay-awake.ts';
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
 import { NotesEditor, TagsField, TargetTempoField } from './DraftFields.tsx';
@@ -798,6 +799,7 @@ export function PiecePage({ id }: { id: string }) {
   );
 
   const loaded = current !== undefined;
+  useStayAwake('open', loaded);
   useEffect(() => {
     if (!loaded) return;
     rememberOpened(id);

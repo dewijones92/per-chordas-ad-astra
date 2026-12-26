@@ -22,6 +22,7 @@ import { loadSettings, reconcile, saveSettings, type StampedSettings } from './s
 import { tapTempo } from './tap-tempo.ts';
 import { units } from '../strings/en.ts';
 import { shortcutOf } from '../ui/shortcuts.ts';
+import { useStayAwake } from '../ui/stay-awake.ts';
 
 export interface MetronomeApi {
   settings: MetronomeSettings;
@@ -70,6 +71,7 @@ export function MetronomeProvider({ children }: { children: ReactNode }) {
   const unsent = useRef<MetronomeSave | null>(null);
   const pushTimer = useRef<number | undefined>(undefined);
   const [running, setRunning] = useState(false);
+  useStayAwake('busy', running);
   const [tick, setTick] = useState<Tick | null>(null);
   const [played, setPlayed] = useState(0);
   const [ladder, setLadder] = useState<LadderState | null>(null);

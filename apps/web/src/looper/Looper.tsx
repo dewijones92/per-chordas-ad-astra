@@ -6,6 +6,7 @@ import { useMetronome } from '../metronome/MetronomeProvider.tsx';
 import { onResumeFlush, readResume, rememberLooper } from '../resume/resume.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { said, type Said } from '../ui/said.ts';
+import { useStayAwake } from '../ui/stay-awake.ts';
 import { useAsync } from '../ui/use-async.ts';
 import {
   computePeaks,
@@ -227,6 +228,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
     },
   });
   const { recording, keep } = recorder;
+  useStayAwake('busy', playing || recorder.phase.kind !== 'idle');
   const keptListed = keep.kind === 'saved' && tracks.some((t) => t.file === keep.file);
   const recordingAvailable = recording !== null && !keptListed;
   const openRecording = showRecording && recordingAvailable ? recording : null;

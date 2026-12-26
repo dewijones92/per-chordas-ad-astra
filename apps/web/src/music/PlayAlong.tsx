@@ -102,6 +102,7 @@ import {
   savedTrouble,
   scoreKey,
 } from '../resume/resume.ts';
+import { useStayAwake } from '../ui/stay-awake.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { useSessionBridge, type PlayAlongHandle } from '../practice/session-bridge.ts';
 import { staffColours } from './colours.ts';
@@ -835,6 +836,7 @@ export function PlayAlong({
     [perf, key],
   );
   const [playing, setPlaying] = useState(false);
+  useStayAwake('busy', playing);
   const [frames] = useState(() => new FrameFeed());
   const [armed, setArmed] = useState(false);
   const [recorder] = useState(() => new TakeRecorder());

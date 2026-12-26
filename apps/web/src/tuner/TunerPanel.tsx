@@ -4,6 +4,7 @@ import { useTuner } from './use-tuner.ts';
 import './tuner.css';
 import { useMetronome } from '../metronome/MetronomeProvider.tsx';
 import { strings, tips } from '../strings.ts';
+import { useStayAwake } from '../ui/stay-awake.ts';
 
 const IN_TUNE_CENTS = 5;
 
@@ -66,6 +67,7 @@ export function TunerPanel() {
   const [droneIndex, setDroneIndex] = useState<number | null>(null);
   const [droneError, setDroneError] = useState<string | null>(null);
   const hz = tuning && droneIndex !== null ? droneHz(tuning, droneIndex, a4) : null;
+  useStayAwake('open', tuner.listening || hz !== null);
 
   useEffect(() => {
     if (hz === null) return;
