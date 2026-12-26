@@ -2,6 +2,9 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  height: 100dvh;
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
 }
 
 .topbar {
@@ -9,6 +12,7 @@
   align-items: center;
   gap: 10px;
   padding: 8px 12px;
+  padding-top: calc(8px + env(safe-area-inset-top));
   border-bottom: 2px solid var(--ink);
   background: var(--bg);
 }
@@ -45,8 +49,10 @@
   font-weight: 800;
 }
 
-.nav-link:hover {
-  background: var(--violet-wash);
+@media (hover: hover) {
+  .nav-link:hover {
+    background: var(--violet-wash);
+  }
 }
 
 .nav-link.on {
@@ -59,6 +65,10 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+}
+
+.content:not(:has(.piece-page)) {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 .content:has(.piece-page) {
@@ -202,68 +212,72 @@
   }
 }
 
-@media (max-width: 1200px) {
-  .topbar {
-    flex-wrap: wrap;
-  }
-
-  .topbar .topbar-links {
-    order: 1;
-    flex: 0 0 100%;
-  }
-
-  .topbar .language-switch {
-    margin-right: auto;
-  }
+html:not([data-layout='desktop']) .topbar {
+  flex-wrap: wrap;
 }
 
-@media (max-width: 760px) {
-  .topbar {
-    padding: 6px 8px;
-  }
-
-  .topbar .topbar-links,
-  .topbar .nav {
-    flex-wrap: wrap;
-  }
-
-  .topbar .nav {
-    gap: 2px;
-  }
-
-  .topbar .nav-link {
-    padding-inline: 3px;
-  }
-
-  .topbar-links .spacer {
-    display: none;
-  }
-
-  .topbar .sync-pill {
-    min-height: 32px;
-  }
-
-  .topbar .drive-menu,
-  .topbar > .sync-pill {
-    order: 2;
-  }
-
-  .topbar .mini-metro,
-  .topbar .keys-help-anchor {
-    order: 3;
-    margin-left: auto;
-  }
-
-  .topbar .drive-popover {
-    right: auto;
-    left: 0;
-  }
+html:not([data-layout='desktop']) .topbar-links {
+  order: 1;
+  flex: 0 0 100%;
 }
 
-@media (max-width: 560px) {
-  .topbar .keys-help-anchor {
-    display: none;
-  }
+html:not([data-layout='desktop']) .topbar .language-switch {
+  margin-right: auto;
+}
+
+html[data-layout='phone'] .shell:not(:has(.piece-page)) {
+  height: auto;
+  min-height: 100dvh;
+}
+
+html[data-layout='phone'] .content:not(:has(.piece-page)) {
+  overflow: visible;
+}
+
+html[data-layout='phone'] .topbar {
+  padding: 6px 8px;
+  padding-top: calc(6px + env(safe-area-inset-top));
+}
+
+html[data-layout='phone'] .topbar-links {
+  display: contents;
+}
+
+html[data-layout='phone'] .topbar .nav {
+  order: 1;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+html[data-layout='phone'] .topbar .nav-link {
+  padding-inline: 3px;
+}
+
+html[data-layout='phone'] .topbar .spacer,
+html[data-layout='phone'] .topbar .keys-help-anchor {
+  display: none;
+}
+
+html[data-layout='phone'] .topbar .sync-pill {
+  min-height: 32px;
+}
+
+html[data-layout='phone'] .topbar .drive-menu,
+html[data-layout='phone'] .topbar > .sync-pill,
+html[data-layout='phone'] .topbar .build-badge,
+html[data-layout='phone'] .topbar-privacy {
+  order: 2;
+}
+
+html[data-layout='phone'] .topbar .mini-metro {
+  order: 3;
+  margin-left: auto;
+}
+
+html[data-layout='phone'] .topbar .drive-popover {
+  right: auto;
+  left: 0;
 }
 
 body.notes-focus .topbar {
