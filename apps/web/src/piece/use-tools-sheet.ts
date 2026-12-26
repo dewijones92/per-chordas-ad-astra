@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useCloseRequest } from '../ui/close-request.ts';
 import { SHOW_PANEL } from './show-panel.ts';
 
@@ -6,15 +6,15 @@ export function useToolsSheet(small: boolean) {
   const [wanted, setWanted] = useState(false);
   const open = small && wanted;
   const [sheet, setSheet] = useState<HTMLElement | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const [button, setButton] = useState<HTMLElement | null>(null);
 
   const close = useCallback(
     (why: string) => {
       console.info('dewidebug piece tools closed', { why });
-      if (sheet?.contains(document.activeElement)) button.current?.focus();
+      if (sheet?.contains(document.activeElement)) button?.focus();
       setWanted(false);
     },
-    [sheet],
+    [sheet, button],
   );
   const toggle = useCallback(() => {
     if (open) {
@@ -41,5 +41,5 @@ export function useToolsSheet(small: boolean) {
     };
   }, [sheet]);
 
-  return { open, setSheet, button, toggle, close, closeFirst };
+  return { open, setSheet, setButton, toggle, close, closeFirst };
 }
