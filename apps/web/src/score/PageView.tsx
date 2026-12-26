@@ -19,6 +19,7 @@ interface Props {
   onEditText: (request: TextEditRequest) => void;
   scrollRoot: HTMLElement | null;
   readOnly: boolean;
+  fingerDraws: boolean;
   hidePdfAnnotations: boolean;
   turn: QuarterTurn;
   onTurn?: (page: number) => void;
@@ -114,6 +115,7 @@ export function PageView(props: Props) {
           selected={props.selected}
           onSelect={props.onSelect}
           readOnly={props.readOnly}
+          fingerDraws={props.fingerDraws}
           onEditText={props.onEditText}
         />
         {props.children}

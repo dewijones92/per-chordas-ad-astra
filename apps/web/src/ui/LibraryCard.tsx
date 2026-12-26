@@ -4,6 +4,7 @@ import { IS_STATIC_MODE } from '../api/client.ts';
 import { staticStorage } from '../storage/static-backend.ts';
 import { tips as english } from '../strings/en.ts';
 import { names, strings, tips } from '../strings.ts';
+import { useAccept } from './accept.ts';
 import { said, type Said } from './said.ts';
 
 type Outcome = { kind: 'done' | 'failed'; said: Said } | null;
@@ -86,6 +87,7 @@ function DownloadLibrary() {
 }
 
 function ImportLibrary() {
+  const accept = useAccept('library');
   const snap = useSyncExternalStore(staticStorage.subscribe, staticStorage.getSnapshot);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -125,7 +127,7 @@ function ImportLibrary() {
         <input
           ref={input}
           type="file"
-          accept=".zip,application/zip"
+          accept={accept}
           hidden
           data-testid="library-import-file"
           onChange={(e) => {

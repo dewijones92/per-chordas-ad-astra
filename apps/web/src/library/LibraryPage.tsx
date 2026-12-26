@@ -4,10 +4,8 @@ import {
   LIBRARY_SORTS,
   formatStars,
   LibrarySort,
-  MUSIC_ACCEPT,
   newId,
   parseTags,
-  SCORE_ACCEPT,
   type Piece,
   type SortChoice,
   type Setlist,
@@ -24,6 +22,7 @@ import {
 } from '../resume/resume.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import { useSetlistEdits } from '../setlists/use-setlist-edits.ts';
+import { useAccept } from '../ui/accept.ts';
 import { said, type Said } from '../ui/said.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { FindScore } from './FindScore.tsx';
@@ -58,6 +57,8 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
   });
   const [busy, setBusy] = useState(false);
   const [learnKey, setLearnKey] = useLearnKey();
+  const scoreAccept = useAccept('score');
+  const musicAccept = useAccept('music');
   const [error, setError] = useState<string | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
 
@@ -179,7 +180,7 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
           <input
             className="input"
             type="file"
-            accept={SCORE_ACCEPT}
+            accept={scoreAccept}
             name="score"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
@@ -191,7 +192,7 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
           <input
             className="input"
             type="file"
-            accept={MUSIC_ACCEPT}
+            accept={musicAccept}
             name="music"
             onChange={(e) => {
               void chooseMusic(e.target.files?.[0] ?? null);

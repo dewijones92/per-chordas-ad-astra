@@ -75,6 +75,8 @@ import {
   type DrawingSurface,
 } from '../annotate/use-drawing.ts';
 import { defaultToolState, type ToolState } from '../annotate/tools.ts';
+import { pinchedLookAhead } from '../score/pinch.ts';
+import { usePinch } from '../score/use-pinch.ts';
 import { useRememberedZoom } from '../score/use-remembered-zoom.ts';
 import { useWheelZoom } from '../score/use-wheel-zoom.ts';
 import { wheelLookAhead } from '../score/zoom.ts';
@@ -86,6 +88,8 @@ import { said, type Said } from '../ui/said.ts';
 import { Choice } from '../ui/Choice.tsx';
 import { CountInput } from '../ui/CountInput.tsx';
 import { useHelp } from '../ui/Help.tsx';
+import { useSmallScreen } from '../ui/layout.ts';
+import { useLongPress } from '../ui/long-press.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { PercentInput } from '../ui/PercentInput.tsx';
 import {
@@ -193,6 +197,7 @@ import type { HitPop, NoteGrade } from './rhythm-session.ts';
 import { useWaitForMe } from './use-wait-for-me.ts';
 import { concealedFrom, playerSides } from './wait-for-me.ts';
 import { MidiStatusBar, WaitForMeBar, WaitResult } from './WaitForMePanel.tsx';
+import { PointerKeys } from './pointer-keys.ts';
 import type { PlayAlongPractice } from './practice-session.ts';
 import {
   clampSpeed,
@@ -341,6 +346,7 @@ function FallingCanvas({
   onFrame: (frame: Frame) => void;
 }) {
   const lastView = useRef<FallingView | null>(null);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const canvas = useRef<HTMLCanvasElement | null>(null);
   const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
   const canvasRef = useCallback((el: HTMLCanvasElement | null) => {
@@ -556,18 +562,65 @@ function FallingCanvas({
     const box = e.currentTarget.getBoundingClientRect();
     return beatPoint(perf, edgeTimeAt(view, e.clientY - box.top));
   };
-  const keyHeld = useRef<number | null>(null);
+  const [keysHeld] = useState(() => new PointerKeys());
   const keyUnder = (e: { clientX: number; clientY: number; currentTarget: HTMLElement }) => {
     const view = lastView.current;
     if (!view) return null;
     const box = e.currentTarget.getBoundingClientRect();
     return keyAt(view, e.clientX - box.left, e.clientY - box.top);
   };
-  const releaseKey = () => {
-    const held = keyHeld.current;
-    keyHeld.current = null;
-    if (held !== null) onKeyUp(held);
+  const letGo = useEffectEvent((pitch: number) => {
+    onKeyUp(pitch);
+  });
+  useEffect(
+    () => () => {
+      keysHeld.releaseAll((pitch) => {
+        letGo(pitch);
+      });
+    },
+    [keysHeld],
+  );
+  const openEdgeMenu = (x: number, y: number): boolean => {
+    if (!canvasEl) return false;
+    const at = { clientX: x, clientY: y, currentTarget: canvasEl };
+    const bar = edgeBar(at);
+    const beat = bar === null ? null : edgeBeatAt(at);
+    if (bar === null || !beat) return false;
+    console.info('dewidebug bar edge context menu', {
+      bar,
+      beat,
+      x: Math.round(x),
+      y: Math.round(y),
+    });
+    onEdgeContextMenu(beat, x, y);
+    return true;
   };
+  const longPress = useLongPress(openEdgeMenu);
+  const lookAheadAtPinch = useRef(prefs.lookAhead);
+  const stopDragging = () => {
+    drag.current = null;
+    edgeDrag.current = null;
+    setEdgeDraft(null);
+    longPress.cancel();
+  };
+  usePinch(stage, 'falling notes look-ahead', {
+    begin(_middle, fingers) {
+      if (!canvasEl) return false;
+      const onKeys = fingers.some(
+        (at) => keyUnder({ clientX: at.x, clientY: at.y, currentTarget: canvasEl }) !== null,
+      );
+      if (onKeys) return false;
+      stopDragging();
+      lookAheadAtPinch.current = prefs.lookAhead;
+      return true;
+    },
+    move(_middle, ratio) {
+      onLookAhead(pinchedLookAhead(lookAheadAtPinch.current, ratio));
+    },
+    end(_middle, ratio) {
+      onLookAhead(pinchedLookAhead(lookAheadAtPinch.current, ratio));
+    },
+  });
   const positionNow = useCallback(
     () => player?.position() ?? prefs.position,
     [player, prefs.position],
@@ -580,7 +633,7 @@ function FallingCanvas({
   }).pxPerSecond;
 
   return (
-    <div className="playalong-stage">
+    <div className="playalong-stage" ref={setStage}>
       {overlay}
       {pickedLabel && (
         <span className="finger-picked" data-testid="finger-picked">
@@ -604,17 +657,18 @@ function FallingCanvas({
           const bar = edgeBar(e);
           const beat = bar === null ? null : edgeBeatAt(e);
           if (bar !== null && beat) {
+            longPress.press(e);
             console.info('dewidebug bar edge pressed', { bar, beat });
             edgeDrag.current = { bar, anchor: beat, to: beat, y: e.clientY, moved: false };
             return;
           }
           const key = onKeyDown ? keyUnder(e) : null;
           if (key !== null && onKeyDown) {
-            console.info('dewidebug on-screen key down', { pitch: key });
-            keyHeld.current = key;
-            onKeyDown(key);
+            console.info('dewidebug on-screen key down', { pitch: key, pointer: e.pointerId });
+            keysHeld.press(e.pointerId, key, onKeyDown);
             return;
           }
+          if (!e.isPrimary) return;
           drag.current = {
             x: e.clientX,
             y: e.clientY,
@@ -623,6 +677,13 @@ function FallingCanvas({
           };
         }}
         onPointerMove={(e) => {
+          longPress.move(e);
+          if (keysHeld.holds(e.pointerId) && onKeyDown) {
+            const key = keyUnder(e);
+            if (key !== null) keysHeld.slide(e.pointerId, key, onKeyDown, onKeyUp);
+            return;
+          }
+          if (!e.isPrimary) return;
           const edge = edgeDrag.current;
           if (edge) {
             if (!edge.moved && Math.abs(e.clientY - edge.y) < CLICK_SLOP) return;
@@ -638,37 +699,32 @@ function FallingCanvas({
             e.currentTarget.style.cursor = over ? 'ns-resize' : '';
             e.currentTarget.title = over ? tips.playAlong.barEdge : '';
           }
-          if (keyHeld.current !== null && onKeyDown) {
-            const key = keyUnder(e);
-            if (key !== null && key !== keyHeld.current) {
-              onKeyUp(keyHeld.current);
-              keyHeld.current = key;
-              onKeyDown(key);
-            }
-            return;
-          }
           const d = drag.current;
           if (!d) return;
           if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < CLICK_SLOP) return;
           d.moved = true;
           onScrub(d.position + (e.clientY - d.y) / Math.max(1, pxPerSecond));
         }}
-        onPointerCancel={() => {
-          edgeDrag.current = null;
-          setEdgeDraft(null);
-          releaseKey();
+        onPointerCancel={(e) => {
+          keysHeld.release(e.pointerId, onKeyUp);
+          if (e.isPrimary) stopDragging();
         }}
         onPointerUp={(e) => {
+          if (keysHeld.holds(e.pointerId)) {
+            keysHeld.release(e.pointerId, onKeyUp);
+            return;
+          }
+          if (!e.isPrimary) return;
+          if (longPress.release()) {
+            stopDragging();
+            return;
+          }
           const edge = edgeDrag.current;
           if (edge) {
             edgeDrag.current = null;
             setEdgeDraft(null);
             if (edge.moved) onLoop(loopBetween(perf, edge.anchor, edge.to));
             else onSeekBar(edge.bar);
-            return;
-          }
-          if (keyHeld.current !== null) {
-            releaseKey();
             return;
           }
           const d = drag.current;
@@ -685,17 +741,8 @@ function FallingCanvas({
           onPick(hit);
         }}
         onContextMenu={(e) => {
-          const bar = edgeBar(e);
-          const beat = bar === null ? null : edgeBeatAt(e);
-          if (bar === null || !beat) return;
-          e.preventDefault();
-          console.info('dewidebug bar edge context menu', {
-            bar,
-            beat,
-            x: Math.round(e.clientX),
-            y: Math.round(e.clientY),
-          });
-          onEdgeContextMenu(beat, e.clientX, e.clientY);
+          const alreadyOpen = !longPress.opensMenu();
+          if (alreadyOpen || openEdgeMenu(e.clientX, e.clientY)) e.preventDefault();
         }}
       />
       <FallingMarks
@@ -724,6 +771,7 @@ export function PlayAlong({
   openBit = null,
   onBitOpened,
   controlsSlot = null,
+  essentialsSlot = null,
   onCompactChange,
   scoreBeside = false,
   distractionFree = false,
@@ -736,6 +784,7 @@ export function PlayAlong({
   openBit?: string | null;
   onBitOpened?: () => void;
   controlsSlot?: HTMLElement | null;
+  essentialsSlot?: HTMLElement | null;
   onCompactChange?: (compact: boolean) => void;
   scoreBeside?: boolean;
   distractionFree?: boolean;
@@ -996,7 +1045,10 @@ export function PlayAlong({
     removeBit(b.id);
   };
   const readout = useRef<HTMLSpanElement>(null);
-  const folded = prefs.compact || distractionFree;
+  const small = useSmallScreen();
+  const [settingsHere, setSettingsHere] = useState(false);
+  const [heightHere, setHeightHere] = useState<number | null>(null);
+  const folded = small || prefs.compact || distractionFree;
   const barDocked = folded && controlsSlot !== null;
   useEffect(() => {
     onCompactChange?.(barDocked);
@@ -1044,7 +1096,7 @@ export function PlayAlong({
   const [dragHeight, setDragHeight] = useState<number | null>(null);
   const checkedScore = loaded.data?.score;
   const fileCheck = useMemo(() => (checkedScore ? checkFile(checkedScore) : null), [checkedScore]);
-  const notationHeight = dragHeight ?? prefs.notationHeight;
+  const notationHeight = dragHeight ?? (small ? heightHere : prefs.notationHeight);
 
   const byHand =
     prefs.byHand ??
@@ -1757,7 +1809,7 @@ export function PlayAlong({
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [player, perf, playing, prefs.position, barDocked, positionText]);
+  }, [player, perf, playing, prefs.position, barDocked, essentialsSlot, positionText]);
 
   const toggle = useCallback(() => {
     if (!player) return;
@@ -2011,6 +2063,11 @@ export function PlayAlong({
 
   const toggleCompact = useCallback(
     (source: string) => {
+      if (small) {
+        console.info('dewidebug play-along settings in the tools', { source });
+        setSettingsHere((shown) => !shown);
+        return;
+      }
       if (distractionFree) {
         console.info('dewidebug play-along controls stay folded in distraction-free', { source });
         return;
@@ -2021,7 +2078,7 @@ export function PlayAlong({
         return { ...p, compact };
       });
     },
-    [updatePrefs, distractionFree],
+    [updatePrefs, distractionFree, small],
   );
 
   const setSpeed = useCallback(
@@ -2529,54 +2586,96 @@ export function PlayAlong({
     </span>
   );
 
+  const drawButton = (
+    <button
+      type="button"
+      className="btn small ghost"
+      data-testid="notation-draw"
+      aria-pressed={drawMode}
+      title={tips.notation.draw}
+      onClick={() => {
+        if (drawMode) {
+          console.info('dewidebug draw mode off');
+          setDrawMode(false);
+          return;
+        }
+        if (player?.active || player?.starting) toggle();
+        if (notatable && !prefs.notation) updatePrefs((p) => ({ ...p, notation: true }));
+        console.info('dewidebug draw mode on', {
+          file: music.file,
+          zoom: notationZoom,
+          notatable,
+          pickedLetGo: picked?.label ?? null,
+        });
+        if (notatable) setNotationZoom((z) => Math.max(z, DRAW_MIN_ZOOM));
+        chooseDrawSurface(notatable ? 'notation' : 'falling');
+        setPicked(null);
+        setDrawMode(true);
+      }}
+    >
+      {strings.notation.draw}
+    </button>
+  );
+
+  const essentialsOut = small && essentialsSlot !== null;
+  const toStart = (
+    <button
+      type="button"
+      className="btn small icon"
+      aria-label={tips.playAlong.toStart}
+      onClick={() => {
+        const on = activeLoop(prefs);
+        const from = on ? perf.bars[on.from] : undefined;
+        seekTo(from?.start ?? 0);
+      }}
+    >
+      ⏮
+    </button>
+  );
+  const essentials = (
+    <>
+      <button
+        type="button"
+        className={`btn small ${playing ? 'coral' : 'primary'}`}
+        data-testid="playalong-play"
+        aria-pressed={playing}
+        title={tips.playAlong.play}
+        onClick={toggle}
+      >
+        {playing ? strings.common.pause : strings.common.play}
+      </button>
+      {!essentialsOut && toStart}
+      <button
+        type="button"
+        className="btn small icon"
+        aria-label={tips.playAlong.previousBar}
+        title={tips.playAlong.previousBarTitle}
+        onClick={() => {
+          stepBar(-1);
+        }}
+      >
+        ‹
+      </button>
+      <button
+        type="button"
+        className="btn small icon"
+        aria-label={tips.playAlong.nextBar}
+        title={tips.playAlong.nextBarTitle}
+        onClick={() => {
+          stepBar(1);
+        }}
+      >
+        ›
+      </button>
+      <span className="playalong-readout" ref={readout} data-testid="playalong-position" />
+    </>
+  );
+
+  const settingsHidden = small ? !settingsHere : prefs.compact;
   const playBar = (
     <>
       <div className="playalong-bar">
-        <button
-          type="button"
-          className={`btn small ${playing ? 'coral' : 'primary'}`}
-          data-testid="playalong-play"
-          aria-pressed={playing}
-          title={tips.playAlong.play}
-          onClick={toggle}
-        >
-          {playing ? strings.common.pause : strings.common.play}
-        </button>
-        <button
-          type="button"
-          className="btn small icon"
-          aria-label={tips.playAlong.toStart}
-          onClick={() => {
-            const on = activeLoop(prefs);
-            const from = on ? perf.bars[on.from] : undefined;
-            seekTo(from?.start ?? 0);
-          }}
-        >
-          ⏮
-        </button>
-        <button
-          type="button"
-          className="btn small icon"
-          aria-label={tips.playAlong.previousBar}
-          title={tips.playAlong.previousBarTitle}
-          onClick={() => {
-            stepBar(-1);
-          }}
-        >
-          ‹
-        </button>
-        <button
-          type="button"
-          className="btn small icon"
-          aria-label={tips.playAlong.nextBar}
-          title={tips.playAlong.nextBarTitle}
-          onClick={() => {
-            stepBar(1);
-          }}
-        >
-          ›
-        </button>
-        <span className="playalong-readout" ref={readout} data-testid="playalong-position" />
+        {essentialsOut ? toStart : essentials}
         <button
           type="button"
           className="btn small ghost"
@@ -2910,18 +3009,18 @@ export function PlayAlong({
           </span>
         )}
         {folded && loopControls}
-        {!distractionFree && (
+        {(small || !distractionFree) && (
           <button
             type="button"
             className="btn small ghost"
-            aria-pressed={prefs.compact}
+            aria-pressed={settingsHidden}
             title={tips.playAlong.compact}
             data-testid="playalong-compact"
             onClick={() => {
               toggleCompact('button');
             }}
           >
-            {prefs.compact ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
+            {settingsHidden ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
           </button>
         )}
       </div>
@@ -2964,28 +3063,8 @@ export function PlayAlong({
     </>
   );
 
-  return (
-    <section
-      className={`playalong${drawMode ? ' is-drawing' : ''}${folded ? ' is-compact' : ''}`}
-      aria-label={tips.playAlong.panel}
-      data-testid="playalong"
-      onPointerDownCapture={() => {
-        if (drawMode) claimDrawing(activeSurface);
-        else releaseScore('click on the play-along');
-      }}
-    >
-      {barDocked ? createPortal(playBar, controlsSlot) : playBar}
-      <LostHardBitNotice
-        bit={lostOpened}
-        onClose={() => {
-          setLostOpened(null);
-        }}
-      />
-      {recording && (
-        <DistractionFreeNotice testId="distraction-free-take">
-          {strings.playAlong.recording(notesSoFar)}
-        </DistractionFreeNotice>
-      )}
+  const settingRows = (
+    <>
       <div className="playalong-bar playalong-settings" data-testid="playalong-loop-row">
         {!folded && loopControls}
         <label className="playalong-field" title={tips.playAlong.countIn}>
@@ -3490,34 +3569,7 @@ export function PlayAlong({
             {strings.playAlong.notation}
           </label>
         )}
-        <button
-          type="button"
-          className="btn small ghost"
-          data-testid="notation-draw"
-          aria-pressed={drawMode}
-          title={tips.notation.draw}
-          onClick={() => {
-            if (drawMode) {
-              console.info('dewidebug draw mode off');
-              setDrawMode(false);
-              return;
-            }
-            if (player?.active || player?.starting) toggle();
-            if (notatable && !prefs.notation) updatePrefs((p) => ({ ...p, notation: true }));
-            console.info('dewidebug draw mode on', {
-              file: music.file,
-              zoom: notationZoom,
-              notatable,
-              pickedLetGo: picked?.label ?? null,
-            });
-            if (notatable) setNotationZoom((z) => Math.max(z, DRAW_MIN_ZOOM));
-            chooseDrawSurface(notatable ? 'notation' : 'falling');
-            setPicked(null);
-            setDrawMode(true);
-          }}
-        >
-          {strings.notation.draw}
-        </button>
+        {!small && drawButton}
         <label className="playalong-field">
           <input
             type="checkbox"
@@ -3757,6 +3809,42 @@ export function PlayAlong({
           </span>
         )}
       </div>
+    </>
+  );
+
+  return (
+    <section
+      className={`playalong${drawMode ? ' is-drawing' : ''}${folded ? ' is-compact' : ''}`}
+      aria-label={tips.playAlong.panel}
+      data-testid="playalong"
+      onPointerDownCapture={() => {
+        if (drawMode) claimDrawing(activeSurface);
+        else releaseScore('click on the play-along');
+      }}
+    >
+      {essentialsOut &&
+        createPortal(
+          <>
+            {drawButton}
+            <span className="playalong-essentials">{essentials}</span>
+          </>,
+          essentialsSlot,
+        )}
+      {barDocked ? createPortal(playBar, controlsSlot) : playBar}
+      <LostHardBitNotice
+        bit={lostOpened}
+        onClose={() => {
+          setLostOpened(null);
+        }}
+      />
+      {recording && (
+        <DistractionFreeNotice testId="distraction-free-take">
+          {strings.playAlong.recording(notesSoFar)}
+        </DistractionFreeNotice>
+      )}
+      {small
+        ? settingsHere && controlsSlot && createPortal(settingRows, controlsSlot)
+        : settingRows}
       {drawMode && (
         <div className="distraction-free-top">
           <Toolbar
@@ -3829,7 +3917,8 @@ export function PlayAlong({
               onDrag={setDragHeight}
               onDone={(height) => {
                 setDragHeight(null);
-                updatePrefs((p) => ({ ...p, notationHeight: height }));
+                if (small) setHeightHere(height);
+                else updatePrefs((p) => ({ ...p, notationHeight: height }));
               }}
             />
           )}

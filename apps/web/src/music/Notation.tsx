@@ -1,8 +1,26 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
 import { AnnotationLayer } from '../annotate/AnnotationLayer.tsx';
 import { itemsOn, type History, type HistoryAction } from '../annotate/history.ts';
 import { useTextEditing } from '../annotate/TextEditor.tsx';
 import type { ToolState } from '../annotate/tools.ts';
+import {
+  gripAt,
+  pinchedZoom,
+  PinchPreview,
+  scrollGripTo,
+  type Grip,
+  type Spot,
+} from '../score/pinch.ts';
+import { usePinch } from '../score/use-pinch.ts';
 import { useWheelZoom } from '../score/use-wheel-zoom.ts';
 import { ZoomControl } from '../score/ZoomControl.tsx';
 import { strings, tips, units } from '../strings.ts';
@@ -171,6 +189,39 @@ export function Notation({
   const [boxes, setBoxes] = useState<Boxes | null>(null);
   const textEditing = useTextEditing(marks.dispatch, marks.tools, MARK_SIZE);
   useWheelZoom(scrollEl, onZoom, 'notation');
+  const paper = useRef<HTMLDivElement>(null);
+  const pinching = useRef<{ preview: PinchPreview; grip: Grip } | null>(null);
+  const pinched = useRef<{ preview: PinchPreview; grip: Grip; middle: Spot } | null>(null);
+  const settlePinch = useCallback(() => {
+    const done = pinched.current;
+    pinched.current = null;
+    if (!done) return;
+    done.preview.clear();
+    if (scroller.current) scrollGripTo(scroller.current, done.grip, done.middle);
+  }, []);
+  usePinch(scrollEl, 'notation', {
+    begin(middle) {
+      settlePinch();
+      const view = scroller.current;
+      const sheet = paper.current;
+      const grip = sheet && gripAt([sheet], middle);
+      if (!view || !grip) return false;
+      pinching.current = { preview: new PinchPreview(view, [grip.el], middle), grip };
+      return true;
+    },
+    move(middle, ratio) {
+      pinching.current?.preview.show(middle, pinchedZoom(zoom, ratio) / zoom);
+    },
+    end(middle, ratio) {
+      const held = pinching.current;
+      pinching.current = null;
+      if (!held) return;
+      const to = pinchedZoom(zoom, ratio);
+      pinched.current = { ...held, middle };
+      if (Math.round(BASE_SCALE * to) === shownScale) settlePinch();
+      onZoom(to);
+    },
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -250,6 +301,13 @@ export function Notation({
       for (const el of lit) el.classList.remove('pa-picked');
     };
   }, [current, staveNotes, pickedKey]);
+
+  useLayoutEffect(() => {
+    if (!current || !pinched.current) return;
+    const { measure } = lastScrolled.current;
+    lastScrolled.current = { key: `${key}@${String(shownScale)}`, measure };
+    settlePinch();
+  }, [current, key, shownScale, settlePinch]);
 
   const longest = useMemo(
     () => (current ? Math.max(0, ...current.notes.map((n) => n.off - n.on)) : 0),
@@ -339,7 +397,7 @@ export function Notation({
       >
         {!current && <p className="muted notation-message">{strings.notation.drawing}</p>}
         {current && (
-          <div className="notation-canvas">
+          <div className="notation-canvas" ref={paper}>
             <div
               ref={holder}
               className="notation-svg"
@@ -393,6 +451,7 @@ export function Notation({
                       onSelect={marks.onSelect}
                       onEditText={textEditing.start}
                       readOnly={!(drawing && marks.editable)}
+                      fingerDraws={drawing && marks.editable}
                       sizeScale={MARK_SIZE}
                       testId="notation-layer"
                       className="notation-layer"

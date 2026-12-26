@@ -17,6 +17,7 @@ export type HistoryAction =
   | { type: 'clear-page'; page: number }
   | { type: 'import'; pages: Annotations['pages']; pdfImport: PdfImport }
   | { type: 'end-group' }
+  | { type: 'cancel-group'; group: string }
   | { type: 'undo' }
   | { type: 'redo' };
 
@@ -105,6 +106,11 @@ export function historyReducer(history: History, action: HistoryAction): History
     }
     case 'end-group':
       return history.group === null ? history : { ...history, group: null };
+    case 'cancel-group': {
+      const before = history.group === action.group ? history.past.at(-1) : undefined;
+      if (before === undefined) return history;
+      return { past: history.past.slice(0, -1), present: before, future: [], group: null };
+    }
     case 'undo': {
       const previous = history.past.at(-1);
       if (previous === undefined) return history;

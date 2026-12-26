@@ -6,16 +6,24 @@ import {
   useImperativeHandle,
   useRef,
   useState,
+  type Dispatch,
   type Ref,
+  type SetStateAction,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { itemsOn, type HistoryAction, type History } from '../annotate/history.ts';
 import { useTextEditing } from '../annotate/TextEditor.tsx';
 import type { ToolState } from '../annotate/tools.ts';
 import { openPdf, turnedViewport, type PDFPageProxy } from './pdf.ts';
 import { PageView } from './PageView.tsx';
+import { gripAt, pinchedZoom, PinchPreview, scrollGripTo, type Grip } from './pinch.ts';
+import { TapWatch, tapZone } from './tap.ts';
 import { turnTarget } from './turn.ts';
 import type { PageBarsMap } from './turn-by-bars.ts';
+import { usePinch } from './use-pinch.ts';
 import './score.css';
+import { distractionFree } from '../ui/distraction-free.ts';
+import { ownsKey } from '../ui/shortcuts.ts';
 import { strings, units } from '../strings.ts';
 
 export type { ViewMode };
@@ -43,6 +51,8 @@ interface Props {
   handleRef: Ref<ScoreViewerHandle>;
   initialPosition?: ScorePosition | null;
   readOnly?: boolean;
+  fingerDraws?: boolean;
+  onZoom?: Dispatch<SetStateAction<number>>;
   onPositionChange?: (position: ScorePosition) => void;
   hidePdfAnnotations?: boolean;
   onPages?: (opened: { url: string; pages: PDFPageProxy[] } | null) => void;
@@ -52,7 +62,26 @@ interface Props {
 }
 
 const PAGE_GAP = 24;
+const UNDER_LAST_PAGE = 8;
 const TURN_SETTLE_MS = 700;
+const TAPS_OWN = 'button, input, textarea, select, a, label';
+
+interface Room {
+  width: number;
+  height: number;
+  gap: number;
+}
+
+function roomIn(el: HTMLElement): Room {
+  const style = getComputedStyle(el);
+  const side = (padding: string) => Number.parseFloat(padding) || 0;
+  const top = side(style.paddingTop);
+  return {
+    width: el.clientWidth - side(style.paddingLeft) - side(style.paddingRight),
+    height: el.clientHeight - top - side(style.paddingBottom) - UNDER_LAST_PAGE,
+    gap: top,
+  };
+}
 
 export function ScoreViewer(props: Props) {
   const { url, history, dispatch, tools, zoom, mode, selected, onSelect, pageBars } = props;
@@ -72,8 +101,12 @@ export function ScoreViewer(props: Props) {
     pages: PDFPageProxy[] | null;
     error: string | null;
   } | null>(null);
-  const [available, setAvailable] = useState({ width: 800, height: 900 });
+  const [available, setAvailable] = useState<Room>({ width: 800, height: 900, gap: PAGE_GAP });
   const [measured, setMeasured] = useState(false);
+  const pageGap = available.gap;
+  const pinching = useRef<{ preview: PinchPreview; grip: Grip } | null>(null);
+  const placedByPinch = useRef(false);
+  const [taps] = useState(() => new TapWatch());
   const textEditing = useTextEditing(dispatch, tools);
 
   useEffect(() => {
@@ -116,7 +149,7 @@ export function ScoreViewer(props: Props) {
     mode === 'width'
       ? Math.min(available.width, 1100)
       : mode === 'spread'
-        ? Math.min((available.width - PAGE_GAP) / 2, available.height / aspect)
+        ? Math.min((available.width - pageGap) / 2, available.height / aspect)
         : Math.min(available.width, available.height / aspect);
   const cssWidth = Math.max(200, Math.round(fitted * zoom));
 
@@ -132,7 +165,7 @@ export function ScoreViewer(props: Props) {
     const el = scroller.current;
     if (!el || !pages) return null;
     const atBottom = from >= el.scrollHeight - el.clientHeight - 2;
-    const top = from + (atBottom ? el.clientHeight / 2 : PAGE_GAP);
+    const top = from + (atBottom ? el.clientHeight / 2 : pageGap);
     const elements = pageElements();
     const current = [...elements].reverse().find((p) => p.offsetTop <= top) ?? elements[0];
     if (!current) return null;
@@ -140,7 +173,7 @@ export function ScoreViewer(props: Props) {
     const page = pages[number - 1];
     if (!page) return null;
     const scale = cssWidth / shownSize(page, number).width;
-    const anchor = from + PAGE_GAP;
+    const anchor = from + pageGap;
     return { page: number, y: Math.max(0, Math.round((anchor - current.offsetTop) / scale)) };
   };
 
@@ -150,7 +183,7 @@ export function ScoreViewer(props: Props) {
     const proxy = pages?.[page - 1];
     if (!el || !target || !proxy) return null;
     const scale = cssWidth / shownSize(proxy, page).width;
-    const top = target.offsetTop + y * scale - PAGE_GAP;
+    const top = target.offsetTop + y * scale - pageGap;
     return Math.max(0, Math.min(el.scrollHeight - el.clientHeight, top));
   };
 
@@ -168,22 +201,24 @@ export function ScoreViewer(props: Props) {
     if (moves || headingTo.current !== null) headingTo.current = position;
   };
 
+  const turn = (direction: 1 | -1) => {
+    const el = scroller.current;
+    if (!el) return;
+    const rows = pageElements().map((p) => ({ top: p.offsetTop, height: p.offsetHeight }));
+    const pendingTop = turnInFlight();
+    const inFlight = pendingTop !== null;
+    const from = pendingTop ?? el.scrollTop;
+    const view = { top: from, height: el.clientHeight, scrollHeight: el.scrollHeight };
+    const top = turnTarget(rows, view, direction, pageGap);
+    pendingTurn.current = { top, until: performance.now() + TURN_SETTLE_MS };
+    headFor(positionOf(top), top);
+    userDriven.current = true;
+    console.info('dewidebug score turn', { direction, from, to: top, inFlight, mode });
+    el.scrollTo({ top, behavior: 'smooth' });
+  };
+
   useImperativeHandle(props.handleRef, () => ({
-    turn(direction) {
-      const el = scroller.current;
-      if (!el) return;
-      const rows = pageElements().map((p) => ({ top: p.offsetTop, height: p.offsetHeight }));
-      const pendingTop = turnInFlight();
-      const inFlight = pendingTop !== null;
-      const from = pendingTop ?? el.scrollTop;
-      const view = { top: from, height: el.clientHeight, scrollHeight: el.scrollHeight };
-      const top = turnTarget(rows, view, direction, PAGE_GAP);
-      pendingTurn.current = { top, until: performance.now() + TURN_SETTLE_MS };
-      headFor(positionOf(top), top);
-      userDriven.current = true;
-      console.info('dewidebug score turn', { direction, from, to: top, inFlight, mode });
-      el.scrollTo({ top, behavior: 'smooth' });
-    },
+    turn,
     position: () => positionOf(),
     goTo({ page, y }) {
       userDriven.current = true;
@@ -194,6 +229,14 @@ export function ScoreViewer(props: Props) {
 
   const restoreTo = useEffectEvent(() => {
     placedFor.current = cssWidth;
+    if (placedByPinch.current) {
+      placedByPinch.current = false;
+      const position = positionOf();
+      if (!position) return;
+      lastPosition.current = position;
+      props.onPositionChange?.(position);
+      return;
+    }
     const target = lastPosition.current ?? props.initialPosition ?? null;
     if (!target) return;
     userDriven.current = false;
@@ -226,7 +269,7 @@ export function ScoreViewer(props: Props) {
     if (!el) return;
     const observer = new ResizeObserver(() => {
       arriveBeforeResize();
-      setAvailable({ width: el.clientWidth - 48, height: el.clientHeight - 56 });
+      setAvailable(roomIn(el));
       setMeasured(true);
     });
     observer.observe(el);
@@ -269,6 +312,45 @@ export function ScoreViewer(props: Props) {
     };
   }, [ready]);
 
+  usePinch(scrollRoot, 'score', {
+    begin(middle) {
+      const el = scroller.current;
+      const elements = pageElements();
+      const grip = gripAt(elements, middle);
+      if (!el || !grip || !props.onZoom) return false;
+      taps.drop();
+      pinching.current = { preview: new PinchPreview(el, elements, middle), grip };
+      return true;
+    },
+    move(middle, ratio) {
+      pinching.current?.preview.show(middle, pinchedZoom(zoom, ratio) / zoom);
+    },
+    end(middle, ratio) {
+      const el = scroller.current;
+      const pinched = pinching.current;
+      pinching.current = null;
+      if (!el || !pinched) return;
+      const { preview, grip } = pinched;
+      const before = grip.el.style.width;
+      flushSync(() => {
+        props.onZoom?.(pinchedZoom(zoom, ratio));
+      });
+      preview.clear();
+      userDriven.current = true;
+      placedByPinch.current = grip.el.style.width !== before;
+      scrollGripTo(el, grip, middle);
+    },
+  });
+
+  const onTap = (x: number) => {
+    const box = scroller.current?.getBoundingClientRect();
+    if (!box) return;
+    const zone = tapZone(x - box.left, box.width);
+    console.info('dewidebug score tapped', { zone });
+    if (zone === 'middle') distractionFree.tapped();
+    else turn(zone === 'next' ? 1 : -1);
+  };
+
   if (error)
     return (
       <div className="score-message error">
@@ -282,6 +364,18 @@ export function ScoreViewer(props: Props) {
       ref={attachScroller}
       data-testid="score-scroller"
       data-mode={mode}
+      onPointerDown={(e) => {
+        const onControl = e.target instanceof Element && e.target.closest(TAPS_OWN) !== null;
+        if (props.fingerDraws || onControl || ownsKey(document.activeElement, 'a')) taps.drop();
+        else taps.press(e);
+      }}
+      onPointerUp={(e) => {
+        const at = taps.release(e);
+        if (at) onTap(at.x);
+      }}
+      onPointerCancel={() => {
+        taps.drop();
+      }}
     >
       {!pages && <div className="score-message">{strings.score.opening}</div>}
       {pages?.map((page, index) => {
@@ -299,6 +393,7 @@ export function ScoreViewer(props: Props) {
             selected={selected}
             onSelect={onSelect}
             readOnly={props.readOnly ?? false}
+            fingerDraws={props.fingerDraws ?? false}
             hidePdfAnnotations={props.hidePdfAnnotations ?? false}
             scrollRoot={scrollRoot}
             onEditText={textEditing.start}

@@ -140,6 +140,44 @@ body.distraction-free:not(.distraction-free-awake) .distraction-free-part {
     visibility 0s 150ms;
 }
 
+html:not([data-layout='desktop']) body.distraction-free .distraction-free-side {
+  display: contents;
+}
+
+html:not([data-layout='desktop']) .distraction-free-notices {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 12;
+  max-width: calc(100% - 16px);
+}
+
+html:not([data-layout='desktop']) body.distraction-free .dock-sheet {
+  border: 2px solid var(--ink);
+  padding-bottom: 64px;
+}
+
+html:not([data-layout='desktop']) body.distraction-free .piece-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 25;
+}
+
+html:not([data-layout='desktop']) body.distraction-free .jump-bar.row {
+  bottom: calc(60px + env(safe-area-inset-bottom));
+}
+
+html:not([data-layout='desktop']) body.distraction-free .view-score .distraction-free-top,
+html:not([data-layout='desktop']) body.distraction-free .playalong .distraction-free-top {
+  right: 0;
+}
+
+html:not([data-layout='desktop']) body.distraction-free .notation-zoom {
+  right: 8px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   body.distraction-free .distraction-free-part,
   body.distraction-free:not(.distraction-free-awake) .distraction-free-part {

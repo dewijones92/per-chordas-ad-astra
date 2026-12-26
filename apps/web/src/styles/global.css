@@ -35,6 +35,11 @@ body,
   height: 100%;
 }
 
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 body {
   margin: 0;
   background: var(--bg);
@@ -102,8 +107,10 @@ textarea {
   white-space: nowrap;
 }
 
-.btn:hover {
-  background: var(--panel);
+@media (hover: hover) {
+  .btn:hover {
+    background: var(--panel);
+  }
 }
 
 .btn:active {
@@ -123,8 +130,10 @@ textarea {
   color: #fff;
 }
 
-.btn.primary:hover {
-  background: var(--violet-deep);
+@media (hover: hover) {
+  .btn.primary:hover {
+    background: var(--violet-deep);
+  }
 }
 
 .btn.coral {
@@ -147,8 +156,10 @@ textarea {
   background: transparent;
 }
 
-.btn.ghost:hover {
-  background: var(--violet-wash);
+@media (hover: hover) {
+  .btn.ghost:hover {
+    background: var(--violet-wash);
+  }
 }
 
 .btn.small {
@@ -274,4 +285,63 @@ kbd {
   font: 12px var(--font-body);
   font-weight: 800;
   background: var(--bg);
+}
+
+@media (pointer: coarse) {
+  .btn,
+  .btn.small,
+  .chip,
+  .nav-link,
+  .setlist-btn,
+  .language-choice,
+  .sync-pill:is(button, summary),
+  .loop-menu-item,
+  summary {
+    min-height: 40px;
+  }
+
+  .btn,
+  .card-pin {
+    min-width: 40px;
+  }
+
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .btn,
+  .chip,
+  .nav-link {
+    touch-action: manipulation;
+  }
+
+  .card-pin,
+  .swatch {
+    width: 40px;
+    height: 40px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    flex: none;
+    width: 26px;
+    height: 26px;
+  }
+
+  label:has(> input:is([type='checkbox'], [type='radio'])) {
+    min-height: 40px;
+  }
+
+  input[type='range'] {
+    height: 40px;
+  }
+
+  :is(input, select, textarea):not(.text-editor) {
+    font-size: 16px !important;
+  }
+
+  .playalong-resize {
+    height: 28px;
+  }
 }

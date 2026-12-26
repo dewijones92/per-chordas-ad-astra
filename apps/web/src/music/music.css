@@ -119,6 +119,8 @@
   display: block;
   touch-action: none;
   cursor: ns-resize;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .playalong-loading {
@@ -143,6 +145,7 @@
 .barstrip {
   overflow-x: auto;
   overflow-y: hidden;
+  overscroll-behavior-x: contain;
   border-bottom: 2px solid var(--ink);
   background: var(--bg);
   flex: 0 0 auto;
@@ -151,7 +154,8 @@
 .barstrip-canvas {
   display: block;
   cursor: pointer;
-  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .playalong-part .part-toggle {
@@ -180,6 +184,8 @@
   min-height: 0;
   border-bottom: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
 }
 
 .notation-frame.is-drawing {
@@ -547,4 +553,23 @@
   position: absolute;
   top: 0;
   left: 0;
+}
+
+html:not([data-layout='desktop']) .notation-frame {
+  flex-shrink: 1;
+  min-height: 60px;
+}
+
+@media (orientation: landscape) {
+  html[data-layout='phone'] .notation-frame {
+    max-height: 34%;
+  }
+
+  html[data-layout='phone'] .playalong-stage {
+    min-height: 110px;
+  }
+
+  html[data-layout='phone'] .playalong-resize {
+    height: 16px;
+  }
 }
