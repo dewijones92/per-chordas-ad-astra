@@ -228,11 +228,11 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
     },
   });
   const { recording, keep } = recorder;
-  useStayAwake('busy', playing || recorder.phase.kind !== 'idle');
   const keptListed = keep.kind === 'saved' && tracks.some((t) => t.file === keep.file);
   const recordingAvailable = recording !== null && !keptListed;
   const openRecording = showRecording && recordingAvailable ? recording : null;
   const [playing, setPlaying] = useState(false);
+  useStayAwake('busy', playing || recorder.phase.kind !== 'idle');
   const [position, setPosition] = useState(0);
   const [duration, setDuration] = useState(0);
   const loop = openRecording ? recordingLoop : trackLoop;

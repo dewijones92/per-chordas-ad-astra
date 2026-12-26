@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Architecture
@@ -49,6 +49,10 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Design tokens                                                | `apps/web/src/styles/global.css` `:root`                                        |
 | Every word on screen, English and Mandarin                   | `apps/web/src/strings/` (read through `apps/web/src/strings.ts`, ADR 0058)      |
 | The languages there are                                      | `packages/shared/src/prefs.ts` (`Language`)                                     |
+| Phone, tablet or laptop, and the widths that decide it       | `apps/web/src/ui/layout.ts` (ADR 0059)                                          |
+| Who draws: mouse, pen or finger                              | `apps/web/src/annotate/who-draws.ts` (ADR 0059)                                 |
+| What the service worker answers and keeps                    | `apps/web/src/pwa/worker-rules.ts` (ADR 0060)                                   |
+| The star of the app, in the header and in every icon         | `apps/web/public/favicon.svg` (icons built by `tools/build-icons.mjs`)          |
 
 ## Server
 
@@ -75,6 +79,11 @@ pushing → clean | push-failed`.
 - `strings.ts` holds the words in use as live bindings and swaps them on `setLanguage`; `App` subscribes and renders again without
   mounting anything. Text that outlives a render is a `Said` (`ui/said.ts`), and messages that come in English go through
   `units.message` or a strings function, which translate them in Mandarin only (ADR 0058).
+- `ui/layout.ts` decides phone, tablet or laptop and puts it on `<html data-layout>`; stylesheets and `useLayout()` read it. On a small
+  screen `PiecePage` puts the same parts in other slots: the side panel is a sheet (`piece/use-tools-sheet.ts`) and
+  `PlayAlong` sends its play button to the bar at the bottom (ADR 0059).
+- `pwa/`: `sw.ts` (wiring only) starts `app-worker.ts`, whose rules are in `worker-rules.ts` (pure); `register.ts`, `new-version.ts` and
+  `install-app.ts` are the page's side. `sw.ts` shares no module with the page; the build stops if it does (ADR 0060).
 - `library/FindScore.tsx`: the 🔍 Find a score panel in the New piece dialog; `find-view.ts` holds its pure text.
 - `piece/ladder.ts` (pure) builds a hard spot's tempo-ladder settings on the speed trainer; `piece/SpotLadder.tsx`
   is its control and `MetronomeProvider` runs it as an unsaved override (ADR 0044).

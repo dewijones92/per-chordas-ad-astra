@@ -181,9 +181,12 @@ async function spilledText(page: Page): Promise<string[]> {
   });
 }
 
-for (const size of [
-  { width: 1440, height: 900 },
-  { width: 390, height: 844 },
+const HEADER = ['.language-switch', '.nav', '.topbar-sponsor'];
+const PHONE_PIECE = ['.piece-head a', '[data-testid="piece-title"]', '[data-testid="piece-bar"]'];
+
+for (const { size, onPiece, both } of [
+  { size: { width: 1440, height: 900 }, onPiece: HEADER, both: true },
+  { size: { width: 390, height: 844 }, onPiece: PHONE_PIECE, both: false },
 ]) {
   test(`every page fits in both languages at ${String(size.width)} pixels wide`, async ({
     page,
@@ -198,8 +201,8 @@ for (const size of [
       ['en-GB', 'language-en'],
       ['zh-Hant-TW', 'language-zh'],
     ] as const) {
-      const check = async (name: string) => {
-        for (const part of ['.language-switch', '.nav', '.topbar-sponsor']) {
+      const check = async (name: string, parts = HEADER) => {
+        for (const part of parts) {
           const box = await page.locator(part).boundingBox();
           const where = `${name} ${part}`;
           expect(box, where).not.toBeNull();
@@ -209,40 +212,60 @@ for (const size of [
         }
         expect(await spilledText(page), `${code} ${name}`).toEqual([]);
       };
-      const checkAndShow = async (name: string) => {
-        await check(name);
+      const checkAndShow = async (name: string, parts = HEADER) => {
+        await check(name, parts);
         await page.screenshot({
           path: `evidence/${testId}-${String(size.width)}-${name}.png`,
         });
       };
 
-      await page.goto(`/piece/${id}`);
+      await page.goto('/tools');
       await page.getByTestId(testId).click();
       await expect(html(page)).toHaveAttribute('lang', code);
-      await expect(page.getByTestId('playalong-canvas')).toBeVisible();
       await page.locator('.topbar').screenshot({
         path: `evidence/${testId}-${String(size.width)}-header.png`,
       });
-      await checkAndShow('piece-both');
-      await page.locator('[data-piece-view="notes"]').click();
-      await check('piece-notes');
+      await page.goto(`/piece/${id}`);
+      await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+      if (both) {
+        await checkAndShow('piece-both', onPiece);
+        await page.locator('[data-piece-view="notes"]').click();
+        await check('piece-notes', onPiece);
+      } else {
+        await expect(page.locator('[data-piece-view="split"]')).toHaveCount(0);
+        await expect(page.locator('[data-piece-view="notes"]')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        await checkAndShow('piece-notes', onPiece);
+        await page.getByTestId('piece-tools-button').click();
+        await expect(page.getByTestId('piece-tools')).toBeVisible();
+        await check('piece-tools', [...onPiece, '[data-testid="piece-tools"]']);
+        await page.getByTestId('piece-tools-button').click();
+        await expect(page.getByTestId('piece-tools')).toBeHidden();
+      }
       await page.locator('[data-piece-view="score"]').click();
       const sheet = page.locator('.page[data-page="1"]');
       await expect(sheet).toBeVisible();
-      await checkAndShow('piece-score');
+      await checkAndShow('piece-score', onPiece);
 
       const sheetTop = async () => (await sheet.boundingBox())?.y;
       const before = await sheetTop();
       expect(before).toBeDefined();
       await page.keyboard.press('m');
-      await expect(page.locator('.mini-metro')).toBeVisible();
+      await expect(page.locator('.mini-metro:visible')).toHaveCount(1);
       expect(await sheetTop()).toBe(before);
       await page.keyboard.press('m');
       await expect(page.locator('.mini-metro')).toHaveCount(0);
       expect(await sheetTop()).toBe(before);
 
-      await page.locator('[data-piece-view="split"]').click();
-      await navLink(page, '/').click();
+      if (both) {
+        await page.locator('[data-piece-view="split"]').click();
+        await navLink(page, '/').click();
+      } else {
+        await page.locator('[data-piece-view="notes"]').click();
+        await page.locator('.piece-head a').click();
+      }
       await expect(page.getByTestId('new-piece')).toBeVisible();
       await checkAndShow('library');
       await page.getByTestId('new-piece').click();

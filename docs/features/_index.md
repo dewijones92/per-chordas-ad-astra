@@ -1,6 +1,6 @@
 ---
 title: Features
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Features
@@ -18,3 +18,4 @@ updated: 2026-12-25
 | Resume where you left off              | shipped     | [resume.md](resume.md)                     |
 | Play-along (MuseScore, MusicXML, MIDI) | shipped     | [play-along.md](play-along.md)             |
 | English and Taiwanese Mandarin         | shipped     | [language.md](language.md)                 |
+| Phone, tablet and the installed app    | shipped     | [phone-and-tablet.md](phone-and-tablet.md) |

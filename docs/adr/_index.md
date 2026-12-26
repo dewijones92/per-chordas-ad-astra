@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # ADRs
@@ -64,6 +64,8 @@ updated: 2026-12-25
 | [0056](0056-guitar-fretboard.md)                            | Guitar fretboard: the file's positions in red, the app's own in grey, the capo as hinted   | accepted           |
 | [0057](0057-a-stale-save-is-refused.md)                     | A stale save is refused and the person chooses; a hard bit is checked by its bar numbers   | accepted           |
 | [0058](0058-english-and-taiwanese-mandarin.md)              | English and Taiwanese Mandarin, switched live in the header and kept for each person       | accepted           |
+| [0059](0059-phone-tablet-and-laptop-are-one-app.md)         | Phone, tablet and laptop are one app: one layout rule, a tools sheet, one rule who draws   | accepted           |
+| [0060](0060-installed-app-and-service-worker.md)            | The installed app: a service worker keeps the app's own files, never a sign-in page        | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as
