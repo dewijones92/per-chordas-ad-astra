@@ -88,7 +88,7 @@ import {
 } from './bookmark-status.ts';
 import { readRemovalFacts, REMOVAL_IDLE, runRemoval, type RemovalStatus } from './file-removal.ts';
 import { holdsSpotData, spotLinkOf } from './hard-spots.ts';
-import { savesView, shownView } from './piece-view.ts';
+import { shownView, viewToKeep } from './piece-view.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { TurnByBarsControl } from './TurnByBarsControl.tsx';
 import { useToolsSheet } from './use-tools-sheet.ts';
@@ -887,10 +887,10 @@ export function PiecePage({ id }: { id: string }) {
     distractionFree || (!small && (viewMode === 'score' ? scoreFocus : playAlongFocus));
   const headInDock = small || notesFocus;
   const chooseView = (mode: PieceView, file: string | null) => {
-    const saved = savesView(mode, savedPieceView(id)?.mode ?? null, layout);
-    console.info('dewidebug piece view chosen', { id, mode, file, saved });
+    const kept = viewToKeep(mode, savedPieceView(id)?.mode ?? null, layout);
+    console.info('dewidebug piece view chosen', { id, mode, file, kept });
     setChosenView({ mode, file });
-    if (saved) rememberPieceView(id, mode, file);
+    rememberPieceView(id, kept, file);
   };
   const transposeMusic = (file: string, semitones: number) => {
     const music = current.music.map((m) => (m.file === file ? { ...m, transpose: semitones } : m));

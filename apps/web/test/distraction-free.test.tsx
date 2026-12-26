@@ -12,6 +12,7 @@ import {
   browserFullScreen,
   DistractionFree,
   distractionFree,
+  LIFT_MS,
   REST_MS,
 } from '../src/ui/distraction-free.ts';
 
@@ -194,7 +195,7 @@ describe('the controls in distraction-free mode', () => {
     expect(shown()).toBe(false);
   });
 
-  it('come back when a finger taps the page, unless that finger draws', () => {
+  it('come back when a finger taps the page, and only after its stroke when that finger draws', () => {
     const page = byId('page');
     rest();
     pointer('pointerdown', page, 300, 300, 1, 'touch');
@@ -204,6 +205,14 @@ describe('the controls in distraction-free mode', () => {
     page.setAttribute('data-finger-draws', 'true');
     pointer('pointerdown', page, 300, 300, 1, 'touch');
     expect(shown()).toBe(false);
+    pointer('pointerup', page, 340, 300, 0, 'touch');
+    expect(shown()).toBe(false);
+    pointer('pointerdown', page, 350, 300, 1, 'touch');
+    vi.advanceTimersByTime(LIFT_MS);
+    expect(shown()).toBe(false);
+    pointer('pointerup', page, 380, 300, 0, 'touch');
+    vi.advanceTimersByTime(LIFT_MS);
+    expect(shown()).toBe(true);
   });
 
   it('go at once when a stroke starts, and stay away until the pointer leaves the page or nears an edge', () => {

@@ -1,6 +1,6 @@
 import { AUDIO_ACCEPT, MUSIC_ACCEPT, SCORE_ACCEPT } from '@pcaa/shared';
 import { describe, expect, it } from 'vitest';
-import { savesView, shownView } from '../src/piece/piece-view.ts';
+import { shownView, viewToKeep } from '../src/piece/piece-view.ts';
 import { zoomPlace } from '../src/score/use-remembered-zoom.ts';
 import { acceptFor } from '../src/ui/accept.ts';
 
@@ -13,12 +13,12 @@ describe('the view of a piece', () => {
   });
 
   it('chosen on a phone never takes the place of Both, which a phone cannot show', () => {
-    expect(savesView('notes', 'split', 'phone')).toBe(false);
-    expect(savesView('score', null, 'phone')).toBe(false);
-    expect(savesView('score', 'notes', 'phone')).toBe(true);
-    expect(savesView('split', null, 'phone')).toBe(true);
-    expect(savesView('notes', 'split', 'tablet')).toBe(true);
-    expect(savesView('notes', 'split', 'desktop')).toBe(true);
+    expect(viewToKeep('notes', 'split', 'phone')).toBe('split');
+    expect(viewToKeep('score', null, 'phone')).toBe('split');
+    expect(viewToKeep('score', 'notes', 'phone')).toBe('score');
+    expect(viewToKeep('split', 'notes', 'phone')).toBe('split');
+    expect(viewToKeep('notes', 'split', 'tablet')).toBe('notes');
+    expect(viewToKeep('notes', 'split', 'desktop')).toBe('notes');
   });
 });
 

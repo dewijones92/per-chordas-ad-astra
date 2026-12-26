@@ -5,7 +5,6 @@ export function shownView(wanted: PieceView, layout: Layout): PieceView {
   return layout === 'phone' && wanted === 'split' ? 'notes' : wanted;
 }
 
-export function savesView(chosen: PieceView, saved: PieceView | null, layout: Layout): boolean {
-  if (layout !== 'phone' || chosen === 'split') return true;
-  return saved === 'score' || saved === 'notes';
+export function viewToKeep(chosen: PieceView, kept: PieceView | null, layout: Layout): PieceView {
+  return layout === 'phone' && (kept ?? 'split') === 'split' ? 'split' : chosen;
 }
