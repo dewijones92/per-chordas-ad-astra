@@ -2,6 +2,8 @@
   position: relative;
   height: 100%;
   overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
   padding: 24px;
   background:
     radial-gradient(circle at 20px 20px, #ded6ff 2px, transparent 2.5px) 0 0 / 40px 40px,
@@ -9,7 +11,13 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  align-items: safe center;
   gap: 24px;
+}
+
+html:not([data-layout='desktop']) .score-scroller {
+  padding: 10px;
+  gap: 10px;
 }
 
 .page {
@@ -49,9 +57,14 @@
   opacity: 0.55;
 }
 
-.page-turn:hover,
 .page-turn:focus-visible {
   opacity: 1;
+}
+
+@media (hover: hover) {
+  .page-turn:hover {
+    opacity: 1;
+  }
 }
 
 .page-bars {
@@ -87,6 +100,11 @@
   font-weight: 800;
   font-size: 13px;
   color: var(--ink-soft);
+}
+
+html:not([data-layout='desktop']) .page-number {
+  right: 6px;
+  bottom: 2px;
 }
 
 .score-message {
@@ -160,8 +178,13 @@
   flex-direction: row;
   flex-wrap: wrap;
   justify-content: center;
+  justify-content: safe center;
   align-content: flex-start;
   row-gap: 40px;
+}
+
+html:not([data-layout='desktop']) .score-scroller.mode-spread {
+  row-gap: 10px;
 }
 
 .view-modes {
@@ -174,4 +197,32 @@
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
+}
+
+html[data-layout='tablet'] .tool-group {
+  flex-wrap: wrap;
+}
+
+html[data-layout='phone'] .toolbar {
+  flex-flow: column nowrap;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px 6px;
+}
+
+html[data-layout='phone'] .tool-group,
+html[data-layout='phone'] .toolbar.stamp-picker {
+  flex-flow: row nowrap;
+  overflow: auto hidden;
+  padding: 2px 4px 4px 2px;
+  scrollbar-width: thin;
+}
+
+html[data-layout='phone'] .tool-group > *,
+html[data-layout='phone'] .stamp-picker > * {
+  flex: none;
+}
+
+html[data-layout='phone'] .tool-group > .btn.primary {
+  order: -1;
 }

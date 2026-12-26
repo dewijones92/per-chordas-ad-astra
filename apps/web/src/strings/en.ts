@@ -279,6 +279,7 @@ export const strings = {
   },
   piece: {
     library: '⬅️ Library',
+    closeTools: '✖️ Close',
     renamePrompt: '✏️ Title',
     pinned: '⭐ Pinned',
     pin: '📌 Pin',
@@ -967,6 +968,9 @@ export const tips = {
     pin: 'Pin to the top of the library',
     unpin: 'Unpin from the top of the library',
     dock: 'Practice tools',
+    tools: 'Show or hide the practice tools',
+    bar: 'Tools, view and playing',
+    fingerDraws: 'Draw with a finger; when this is off, a finger scrolls, pinches and turns pages',
     remove: (name: string) => `Remove ${name}`,
   },
   playAlong: {

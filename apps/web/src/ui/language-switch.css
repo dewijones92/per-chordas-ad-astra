@@ -26,8 +26,10 @@
   border-left: 2px solid var(--ink);
 }
 
-.language-choice:hover {
-  background: var(--violet-wash);
+@media (hover: hover) {
+  .language-choice:hover {
+    background: var(--violet-wash);
+  }
 }
 
 .language-choice[aria-pressed='true'] {

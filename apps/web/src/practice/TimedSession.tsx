@@ -46,6 +46,7 @@ import {
 } from './timed-session.ts';
 import { formatDuration } from './timer.ts';
 import { DistractionFreeNotice } from '../ui/DistractionFree.tsx';
+import { useSmallScreen } from '../ui/layout.ts';
 import './practice.css';
 
 const EXPIRY_CHECK_MS = 250;
@@ -365,6 +366,7 @@ function useNow(active: boolean): number {
 
 export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
   const session = useContext(SessionContext);
+  const small = useSmallScreen();
   const state = session?.state ?? null;
   const now = useNow(isLive(state));
   if (!session || !state) return null;
@@ -461,6 +463,11 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
       </p>
       {status !== '' && (
         <DistractionFreeNotice testId="distraction-free-session">{status}</DistractionFreeNotice>
+      )}
+      {status === '' && small && (
+        <DistractionFreeNotice testId="session-clock-small" quiet>
+          {strings.session.left(formatDuration(remainingMs(state, now)))}
+        </DistractionFreeNotice>
       )}
       {state.gone && (
         <p className="timed-line error" data-testid="session-gone" role="status">

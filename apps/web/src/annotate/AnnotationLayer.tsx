@@ -1,5 +1,11 @@
 import { newId, type AnnotationItem, type ShapeItem, type StrokeItem } from '@pcaa/shared';
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 import {
   arrowHead,
   boundsOf,
@@ -13,6 +19,7 @@ import {
 } from './geometry.ts';
 import type { HistoryAction } from './history.ts';
 import { SIZES, type ToolState } from './tools.ts';
+import { draws, keepsWhenCancelled } from './who-draws.ts';
 
 export interface TextEditRequest {
   page: number;
@@ -33,6 +40,7 @@ interface Props {
   onSelect: (id: string | null) => void;
   onEditText: (request: TextEditRequest) => void;
   readOnly?: boolean;
+  fingerDraws?: boolean;
   originY?: number;
   sizeScale?: number;
   groupOf?: (id: string) => string;
@@ -44,6 +52,7 @@ type Gesture =
   | { kind: 'stroke'; item: StrokeItem }
   | { kind: 'shape'; item: ShapeItem }
   | { kind: 'erase'; group: string }
+  | { kind: 'stamp'; group: string }
   | { kind: 'move'; group: string; item: AnnotationItem; from: Point; moved: boolean }
   | null;
 
@@ -52,6 +61,16 @@ function toPoint(svg: SVGSVGElement, event: ReactPointerEvent | PointerEvent): P
   if (!matrix) return { x: 0, y: 0 };
   const p = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse());
   return { x: round2(p.x), y: round2(p.y) };
+}
+
+function drawnLength(gesture: Gesture): number {
+  if (gesture?.kind === 'shape')
+    return Math.hypot(gesture.item.x2 - gesture.item.x1, gesture.item.y2 - gesture.item.y1);
+  if (gesture?.kind !== 'stroke') return 0;
+  return gesture.item.points.reduce((length, point, i, points) => {
+    const before = points[i - 1];
+    return before ? length + Math.hypot(point[0] - before[0], point[1] - before[1]) : length;
+  }, 0);
 }
 
 function ShapeView({ item }: { item: ShapeItem }) {
@@ -179,14 +198,18 @@ export function AnnotationLayer(props: Props) {
   const originY = props.originY ?? 0;
   const sizeScale = props.sizeScale ?? 1;
   const groupOf = props.groupOf ?? ((id: string) => id);
+  const fingerDraws = props.fingerDraws ?? false;
   const svgRef = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture>(null);
+  const drawnBy = useRef<{ id: number; type: string } | null>(null);
+  const lastPointer = useRef('');
   const [draft, setDraft] = useState<AnnotationItem | null>(null);
   const tolerance = 6 / scale;
 
   const finish = () => {
     const g = gesture.current;
     gesture.current = null;
+    drawnBy.current = null;
     setDraft(null);
     if (!g) return;
     if (g.kind === 'stroke') {
@@ -204,9 +227,62 @@ export function AnnotationLayer(props: Props) {
     }
   };
 
-  const onPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
-    if (event.button !== 0 || !svgRef.current || props.readOnly) return;
+  const drop = (why: string) => {
+    const g = gesture.current;
+    gesture.current = null;
+    drawnBy.current = null;
+    setDraft(null);
+    if (!g) return;
+    console.info('dewidebug annotate gesture dropped', { page, kind: g.kind, why });
+    if (g.kind !== 'stroke' && g.kind !== 'shape')
+      dispatch({ type: 'cancel-group', group: g.group });
+  };
+
+  const onPointerCancel = () => {
+    const by = drawnBy.current;
+    if (!by) return;
+    const drawnPx = drawnLength(gesture.current) * scale;
+    if (keepsWhenCancelled(by.type, drawnPx)) finish();
+    else drop('the browser took the pointer');
+  };
+
+  const onSecondFinger = useEffectEvent((event: PointerEvent) => {
+    const by = drawnBy.current;
+    if (by?.type !== 'touch' || event.pointerType !== 'touch' || event.pointerId === by.id) return;
+    drop('a second finger landed');
+  });
+  const keepPenFromScrolling = useEffectEvent((event: TouchEvent) => {
+    if (props.readOnly) return;
+    const byStylus = [...event.changedTouches].some(
+      (touch) => (touch as Touch & { touchType?: string }).touchType === 'stylus',
+    );
+    if ((lastPointer.current === 'pen' || byStylus) && event.cancelable) event.preventDefault();
+  });
+  useEffect(() => {
     const svg = svgRef.current;
+    if (!svg) return;
+    const onDown = (event: PointerEvent) => {
+      onSecondFinger(event);
+    };
+    const onTouch = (event: TouchEvent) => {
+      keepPenFromScrolling(event);
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    svg.addEventListener('touchstart', onTouch, { passive: false });
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      svg.removeEventListener('touchstart', onTouch);
+    };
+  }, []);
+
+  const onPointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
+    lastPointer.current = event.pointerType;
+    if (event.button !== 0 || !svgRef.current || props.readOnly) return;
+    if (!draws(event.pointerType, fingerDraws)) return;
+    if (event.pointerType === 'touch' && !event.isPrimary) return;
+    if (drawnBy.current && drawnBy.current.type !== event.pointerType) return;
+    const svg = svgRef.current;
+    drawnBy.current = { id: event.pointerId, type: event.pointerType };
     const p = toPoint(svg, event);
     const pressure = event.pointerType === 'mouse' ? 0.5 : round2(event.pressure || 0.5);
     svg.setPointerCapture(event.pointerId);
@@ -233,10 +309,13 @@ export function AnnotationLayer(props: Props) {
         if (hit) dispatch({ type: 'remove', page, ids: [hit.id], group });
         return;
       }
-      case 'stamp':
+      case 'stamp': {
+        const group = `stamp-${newId()}`;
+        gesture.current = { kind: 'stamp', group };
         dispatch({
           type: 'add',
           page,
+          group,
           item: {
             kind: 'stamp',
             id: newId(),
@@ -248,6 +327,7 @@ export function AnnotationLayer(props: Props) {
           },
         });
         return;
+      }
       case 'text': {
         const hit = topHit(items, p, tolerance);
         onEditText({ page, x: p.x, y: p.y, item: hit?.kind === 'text' ? hit : null });
@@ -290,7 +370,7 @@ export function AnnotationLayer(props: Props) {
 
   const onPointerMove = (event: ReactPointerEvent<SVGSVGElement>) => {
     const g = gesture.current;
-    if (!g || !svgRef.current) return;
+    if (!g || !svgRef.current || event.pointerId !== drawnBy.current?.id) return;
     const svg = svgRef.current;
     const coalesced =
       'getCoalescedEvents' in event.nativeEvent ? event.nativeEvent.getCoalescedEvents() : [];
@@ -317,7 +397,7 @@ export function AnnotationLayer(props: Props) {
         if (hit) ids.add(hit.id);
       }
       if (ids.size > 0) dispatch({ type: 'remove', page, ids: [...ids], group: g.group });
-    } else {
+    } else if (g.kind === 'move') {
       const p = toPoint(svg, event);
       const dx = p.x - g.from.x;
       const dy = p.y - g.from.y;
@@ -356,14 +436,19 @@ export function AnnotationLayer(props: Props) {
       className={props.className ?? 'annotation-layer'}
       viewBox={`0 ${String(originY)} ${String(width)} ${String(height)}`}
       preserveAspectRatio="none"
-      style={{ cursor, touchAction: 'none' }}
+      style={{ cursor, touchAction: fingerDraws ? 'none' : 'pan-x pan-y' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={finish}
-      onPointerCancel={finish}
+      onPointerUp={(event) => {
+        if (event.pointerId === drawnBy.current?.id) finish();
+      }}
+      onPointerCancel={(event) => {
+        if (event.pointerId === drawnBy.current?.id) onPointerCancel();
+      }}
       onDoubleClick={onDoubleClick}
       data-testid={`${props.testId ?? 'annotation-layer'}-${String(page)}`}
       data-items={items.length}
+      data-finger-draws={fingerDraws}
     >
       {items.map((item) => (
         <ItemView key={item.id} item={item} selected={groupOf(item.id) === selected} />

@@ -141,6 +141,7 @@ export function FallingMarks(props: Props) {
         onSelect={marks.onSelect}
         onEditText={textEditing.start}
         readOnly={!marks.editable}
+        fingerDraws={marks.editable}
         groupOf={groupOf}
         testId="falling-layer"
         className="falling-layer"

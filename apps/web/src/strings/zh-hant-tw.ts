@@ -285,6 +285,7 @@ export const strings: Strings = {
   },
   piece: {
     library: '⬅️ 曲庫',
+    closeTools: '✖️ 關閉',
     renamePrompt: '✏️ 曲名',
     pinned: '⭐ 已釘選',
     pin: '📌 釘選',
@@ -940,6 +941,9 @@ export const tips: Tips = {
     pin: '釘選在曲庫最上面',
     unpin: '從曲庫最上面取消釘選',
     dock: '練習工具',
+    tools: '顯示或收起練習工具',
+    bar: '工具、檢視方式和播放',
+    fingerDraws: '用手指畫記；關閉時，手指用來捲動、縮放和翻頁',
     remove: (name) => `移除 ${name}`,
   },
   playAlong: {

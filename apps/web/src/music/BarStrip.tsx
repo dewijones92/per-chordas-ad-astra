@@ -14,6 +14,7 @@ import {
 import { heatLevel, type HeatLevel } from './pass-record.ts';
 import type { PerfBar } from './performance.ts';
 import { tips, units } from '../strings.ts';
+import { useLongPress } from '../ui/long-press.ts';
 
 export const CELL_WIDTH = 22;
 const HEIGHT = 30;
@@ -108,7 +109,14 @@ export function BarStrip({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
-  const [drag, setDrag] = useState<{ anchor: number; to: number; moved: boolean } | null>(null);
+  const [drag, setDrag] = useState<{
+    anchor: number;
+    to: number;
+    moved: boolean;
+    tapOnly: boolean;
+  } | null>(null);
+  const [scrolls, setScrolls] = useState(false);
+  const touched = useRef<DrawnRibbon | null>(null);
   const [hovered, setHovered] = useState<number | null>(null);
   const [hoveredRibbon, setHoveredRibbon] = useState<DrawnRibbon | null>(null);
   const width = bars.length * CELL_WIDTH;
@@ -200,6 +208,18 @@ export function BarStrip({
     }
   }, [current, drag]);
 
+  useEffect(() => {
+    const box = scroller.current;
+    if (!box) return;
+    const observer = new ResizeObserver(() => {
+      setScrolls(width > box.clientWidth);
+    });
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+    };
+  }, [width]);
+
   const indexAt = (clientX: number): number => {
     const rect = canvas.current?.getBoundingClientRect();
     const x = clientX - (rect?.left ?? 0);
@@ -212,6 +232,38 @@ export function BarStrip({
     if (!rect) return null;
     return ribbonAt(ribbons.drawn, clientX - rect.left, clientY - rect.top - HEIGHT);
   };
+
+  const chooseRibbon = (ribbon: DrawnRibbon) => {
+    console.info('dewidebug ribbon clicked', {
+      key: ribbon.key,
+      passes: ribbon.passes,
+      loop: ribbon.loop,
+    });
+    onRibbon?.(ribbon);
+  };
+
+  const openMenu = (x: number, y: number): boolean => {
+    const ribbon = ribbonUnder(x, y);
+    if (ribbon && onRibbonContextMenu) {
+      console.info('dewidebug ribbon context menu', {
+        key: ribbon.key,
+        x: Math.round(x),
+        y: Math.round(y),
+      });
+      onRibbonContextMenu(ribbon, x, y);
+      return true;
+    }
+    if (!onContextMenu) return false;
+    const at = indexAt(x);
+    console.info('dewidebug bar strip context menu', {
+      bar: at,
+      x: Math.round(x),
+      y: Math.round(y),
+    });
+    onContextMenu(at, x, y);
+    return true;
+  };
+  const longPress = useLongPress(openMenu);
 
   return (
     <div className="barstrip" ref={scroller}>
@@ -236,17 +288,16 @@ export function BarStrip({
           width: `${String(width)}px`,
           height: `${String(height)}px`,
           cursor: shownRibbon ? 'pointer' : undefined,
+          touchAction: scrolls ? 'pan-x' : 'none',
         }}
         onPointerDown={(e) => {
+          longPress.press(e);
+          touched.current = null;
           if (e.button !== 0) return;
           const ribbon = ribbonUnder(e.clientX, e.clientY);
           if (ribbon) {
-            console.info('dewidebug ribbon clicked', {
-              key: ribbon.key,
-              passes: ribbon.passes,
-              loop: ribbon.loop,
-            });
-            onRibbon?.(ribbon);
+            if (e.pointerType === 'touch') touched.current = ribbon;
+            else chooseRibbon(ribbon);
             return;
           }
           const rect = e.currentTarget.getBoundingClientRect();
@@ -266,38 +317,26 @@ export function BarStrip({
             );
             return;
           }
-          setDrag({ anchor: at, to: at, moved: false });
+          setDrag({
+            anchor: at,
+            to: at,
+            moved: false,
+            tapOnly: scrolls && e.pointerType === 'touch',
+          });
         }}
         onContextMenu={(e) => {
-          const ribbon = ribbonUnder(e.clientX, e.clientY);
-          if (ribbon && onRibbonContextMenu) {
-            e.preventDefault();
-            console.info('dewidebug ribbon context menu', {
-              key: ribbon.key,
-              x: Math.round(e.clientX),
-              y: Math.round(e.clientY),
-            });
-            onRibbonContextMenu(ribbon, e.clientX, e.clientY);
-            return;
-          }
-          if (!onContextMenu) return;
-          e.preventDefault();
-          const at = indexAt(e.clientX);
-          console.info('dewidebug bar strip context menu', {
-            bar: at,
-            x: Math.round(e.clientX),
-            y: Math.round(e.clientY),
-          });
-          onContextMenu(at, e.clientX, e.clientY);
+          const alreadyOpen = !longPress.opensMenu();
+          if (alreadyOpen || openMenu(e.clientX, e.clientY)) e.preventDefault();
         }}
         onPointerMove={(e) => {
+          longPress.move(e);
           const at = indexAt(e.clientX);
           setHovered(at);
           const under = drag ? null : ribbonUnder(e.clientX, e.clientY);
           setHoveredRibbon((prev) =>
             prev?.key === under?.key && prev?.x0 === under?.x0 ? prev : under,
           );
-          if (!drag) return;
+          if (!drag || drag.tapOnly) return;
           if (at !== drag.to) setDrag({ ...drag, to: at, moved: true });
         }}
         onPointerLeave={() => {
@@ -305,13 +344,19 @@ export function BarStrip({
           setHoveredRibbon(null);
         }}
         onPointerUp={(e) => {
-          if (!drag) return;
-          const at = indexAt(e.clientX);
+          const ribbon = touched.current;
+          touched.current = null;
           setDrag(null);
+          if (longPress.release()) return;
+          if (ribbon) chooseRibbon(ribbon);
+          if (!drag) return;
+          const at = drag.tapOnly ? drag.anchor : indexAt(e.clientX);
           if (drag.moved || at !== drag.anchor) onLoop(rangeBetween(drag.anchor, at));
           else onSeek(at);
         }}
         onPointerCancel={() => {
+          longPress.cancel();
+          touched.current = null;
           setDrag(null);
         }}
       />

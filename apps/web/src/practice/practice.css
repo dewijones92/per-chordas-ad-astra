@@ -215,3 +215,16 @@
   justify-content: space-between;
   gap: 8px;
 }
+
+html[data-layout='phone'] .log-page {
+  padding: 16px 12px;
+}
+
+html[data-layout='phone'] .session-list li {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+html:not([data-layout='desktop']) .timed-float {
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}

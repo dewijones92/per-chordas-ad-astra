@@ -1,12 +1,9 @@
 import { LearnKeyToggle, useLearnKey } from '../music/LearnKeyToggle.tsx';
 import { startInLearnKey } from '../music/learn-key.ts';
 import {
-  AUDIO_ACCEPT,
   kindOfFile,
-  MUSIC_ACCEPT,
   newId,
   PIECE_VIEWS,
-  SCORE_ACCEPT,
   VIEW_MODES,
   type BookmarkMark,
   type PieceView,
@@ -16,6 +13,7 @@ import {
   type PracticeSession,
 } from '@pcaa/shared';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useSearch } from 'wouter';
 import { SyncPill } from '../sync/SyncPill.tsx';
 import { api, ApiError, IS_STATIC_MODE, removalReads, useFileUrl } from '../api/client.ts';
@@ -25,10 +23,12 @@ import { shortcutOf } from '../ui/shortcuts.ts';
 import { claimDrawing, useDrawing } from '../annotate/use-drawing.ts';
 import { useRememberedZoom } from '../score/use-remembered-zoom.ts';
 import { useWheelZoom } from '../score/use-wheel-zoom.ts';
+import { ZoomControl } from '../score/ZoomControl.tsx';
 import { useAnnotations } from '../annotate/use-annotations.ts';
 import { usePdfMarks } from '../annotate/use-pdf-marks.ts';
 import { Looper } from '../looper/Looper.tsx';
 import { MetronomePanel } from '../metronome/MetronomePanel.tsx';
+import { MiniMetronome } from '../metronome/MiniMetronome.tsx';
 import { PlayAlong } from '../music/PlayAlong.tsx';
 import { PlayAlongPractice } from '../music/practice-session.ts';
 import { useMetronome, useSpaceForMetronome } from '../metronome/MetronomeProvider.tsx';
@@ -62,6 +62,7 @@ import {
   scoreKey,
   takeResumedTo,
 } from '../resume/resume.ts';
+import { useAccept, type Picked } from '../ui/accept.ts';
 import { changedElsewhereStore } from '../sync/changed-elsewhere.ts';
 import { membershipStatusText, useSetlistMembership } from '../setlists/membership.ts';
 import {
@@ -70,6 +71,8 @@ import {
   useDistractionFree,
   useDistractionFreeKeys,
 } from '../ui/DistractionFree.tsx';
+import { useLayout, useSmallScreen, useTouch } from '../ui/layout.ts';
+import { MovableSlot, useMovableHost } from '../ui/Movable.tsx';
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
 import { NotesEditor, TagsField, TargetTempoField } from './DraftFields.tsx';
@@ -84,8 +87,10 @@ import {
 } from './bookmark-status.ts';
 import { readRemovalFacts, REMOVAL_IDLE, runRemoval, type RemovalStatus } from './file-removal.ts';
 import { holdsSpotData, spotLinkOf } from './hard-spots.ts';
+import { savesView, shownView } from './piece-view.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { TurnByBarsControl } from './TurnByBarsControl.tsx';
+import { useToolsSheet } from './use-tools-sheet.ts';
 import { fileIcons, names, strings, tips, units } from '../strings.ts';
 
 const KEEPS_HISTORY = !IS_STATIC_MODE;
@@ -123,6 +128,7 @@ function FocusBody({ on }: { on: boolean }) {
 }
 
 const NO_BARS: PageBarsMap = {};
+const TOOLS_ID = 'piece-tools';
 
 function ScoreArea({
   piece,
@@ -134,6 +140,7 @@ function ScoreArea({
   onFocus,
   turnRun,
   turnOn,
+  viewSlot,
 }: {
   piece: Piece;
   file: string;
@@ -144,6 +151,7 @@ function ScoreArea({
   onFocus: (on: boolean) => void;
   turnRun: TurnByBarsRun;
   turnOn: boolean;
+  viewSlot: HTMLElement | null;
 }) {
   const { history, dispatch, load, error, reload, adopt, turns, turnPage } = useAnnotations(
     piece.id,
@@ -162,7 +170,25 @@ function ScoreArea({
   const { tools, selected, setSelected, toolbar } = useDrawing('score', history, dispatch);
   const spot = scoreKey(piece.id, file);
   const [zoom, setZoom] = useRememberedZoom(spot);
-  const [mode, setMode] = useState<ViewMode>(savedViewMode);
+  const layout = useLayout();
+  const small = useSmallScreen();
+  const touch = useTouch();
+  const [fingerDraws, setFingerDraws] = useState(false);
+  const [savedMode, setSavedMode] = useState<ViewMode>(savedViewMode);
+  const [phoneMode, setPhoneMode] = useState<ViewMode>('width');
+  const mode = layout === 'phone' ? phoneMode : savedMode;
+  const chooseMode = (next: ViewMode) => {
+    if (layout === 'phone') {
+      setPhoneMode(next);
+      return;
+    }
+    setSavedMode(next);
+    rememberViewMode(next);
+  };
+  const chooseFingerDraws = (on: boolean) => {
+    console.info('dewidebug score finger drawing', { on });
+    setFingerDraws(on);
+  };
   const [initialPosition] = useState(() => {
     const linked = openSpot === null ? undefined : piece.bookmarks.find((b) => b.id === openSpot);
     const target = linked?.score === file ? { page: linked.page, y: linked.y } : null;
@@ -230,6 +256,66 @@ function ScoreArea({
     onSpotOpened();
   }, [openSpot, onSpotOpened]);
 
+  const viewModes = (
+    <span className="view-modes" role="group" aria-label={tips.piece.layoutGroup}>
+      {VIEW_MODES.filter((view) => layout !== 'phone' || view !== 'spread').map((view) => (
+        <button
+          key={view}
+          type="button"
+          className="btn small"
+          aria-pressed={mode === view}
+          title={tips.piece.layouts[view]}
+          data-view={view}
+          onClick={() => {
+            chooseMode(view);
+          }}
+        >
+          {strings.piece.layouts[view]}
+        </button>
+      ))}
+      {focus !== null && (
+        <button
+          type="button"
+          className="btn small ghost"
+          aria-pressed={focus}
+          title={tips.piece.scoreCompact}
+          data-testid="score-compact"
+          onClick={() => {
+            onFocus(!focus);
+          }}
+        >
+          {focus ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
+        </button>
+      )}
+    </span>
+  );
+  const drawToggle = (small || touch) && (
+    <button
+      type="button"
+      className="btn small ghost"
+      aria-pressed={fingerDraws}
+      title={tips.piece.fingerDraws}
+      data-testid="score-draw"
+      onClick={() => {
+        chooseFingerDraws(!fingerDraws);
+      }}
+    >
+      {strings.notation.draw}
+    </button>
+  );
+  const drawDone = (
+    <button
+      type="button"
+      className="btn small primary"
+      data-testid="score-draw-done"
+      onClick={() => {
+        chooseFingerDraws(false);
+      }}
+    >
+      {strings.common.done}
+    </button>
+  );
+
   return (
     <div
       className="score-area"
@@ -237,46 +323,33 @@ function ScoreArea({
         claimDrawing('score');
       }}
     >
+      {small &&
+        viewSlot &&
+        createPortal(
+          <>
+            {!fingerDraws && <ZoomControl zoom={zoom} onZoom={setZoom} />}
+            {viewModes}
+          </>,
+          viewSlot,
+        )}
       <div className="distraction-free-top">
-        <Toolbar
-          {...toolbar}
-          zoom={zoom}
-          onZoom={setZoom}
-          extra={
-            <span className="view-modes" role="group" aria-label={tips.piece.layoutGroup}>
-              {VIEW_MODES.map((layout) => (
-                <button
-                  key={layout}
-                  type="button"
-                  className="btn small"
-                  aria-pressed={mode === layout}
-                  title={tips.piece.layouts[layout]}
-                  data-view={layout}
-                  onClick={() => {
-                    setMode(layout);
-                    rememberViewMode(layout);
-                  }}
-                >
-                  {strings.piece.layouts[layout]}
-                </button>
-              ))}
-              {focus !== null && (
-                <button
-                  type="button"
-                  className="btn small ghost"
-                  aria-pressed={focus}
-                  title={tips.piece.scoreCompact}
-                  data-testid="score-compact"
-                  onClick={() => {
-                    onFocus(!focus);
-                  }}
-                >
-                  {focus ? strings.playAlong.moreControls : strings.playAlong.fewerControls}
-                </button>
-              )}
-            </span>
-          }
-        />
+        {(!small || fingerDraws) && (
+          <Toolbar
+            {...toolbar}
+            zoom={zoom}
+            onZoom={setZoom}
+            extra={
+              small ? (
+                drawDone
+              ) : (
+                <>
+                  {viewModes}
+                  {drawToggle}
+                </>
+              )
+            }
+          />
+        )}
         <DrawingStatusSlot>
           <DrawingStatus load={load} error={error} reload={reload} />
         </DrawingStatusSlot>
@@ -287,6 +360,8 @@ function ScoreArea({
         ) : (
           <ScoreViewer
             readOnly={load !== 'ready'}
+            fingerDraws={fingerDraws}
+            onZoom={setZoom}
             hidePdfAnnotations={pdfMarks.hidePdfAnnotations}
             turns={turns}
             {...(load === 'ready' ? { onTurn: turnPage } : {})}
@@ -309,6 +384,7 @@ function ScoreArea({
         )}
       </div>
       <JumpTargets
+        lead={small && drawToggle}
         piece={piece}
         file={file}
         tempo={metronome.settings.bpm}
@@ -413,6 +489,7 @@ function BookmarkButton({
 }
 
 function JumpTargets({
+  lead,
   piece,
   file,
   tempo,
@@ -420,6 +497,7 @@ function JumpTargets({
   onJump,
   getPosition,
 }: {
+  lead: ReactNode;
   piece: Piece;
   file: string;
   tempo: number;
@@ -462,6 +540,7 @@ function JumpTargets({
       aria-label={tips.piece.bookmarks}
       data-testid="jump-bar"
     >
+      {lead}
       <BookmarkButton
         file={file}
         onAdd={(mark) => {
@@ -518,16 +597,17 @@ function JumpTargets({
 
 function UploadButton({
   label,
-  accept,
+  picks,
   onFile,
   testId,
 }: {
   label: string;
-  accept: string;
+  picks: Picked;
   onFile: (f: File) => Promise<void>;
   testId: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const accept = useAccept(picks);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -602,7 +682,13 @@ export function PiecePage({ id }: { id: string }) {
   const [playAlongFocus, setPlayAlongFocus] = useState(false);
   const [scoreFocus, setScoreFocus] = useState(savedScoreFocus);
   const distractionFree = useDistractionFree();
-  useDistractionFreeKeys();
+  const layout = useLayout();
+  const small = useSmallScreen();
+  const tools = useToolsSheet(small);
+  useDistractionFreeKeys(tools.closeFirst);
+  const [viewSlot, setViewSlot] = useState<HTMLDivElement | null>(null);
+  const [essentialsSlot, setEssentialsSlot] = useState<HTMLDivElement | null>(null);
+  const headExtras = useMovableHost();
   const chooseScoreFocus = useCallback((on: boolean) => {
     console.info('dewidebug piece score fewer controls', { on });
     setScoreFocus(on);
@@ -780,18 +866,22 @@ export function PiecePage({ id }: { id: string }) {
     : settledView;
   const musicRef =
     current.music.find((m) => m.file === wantedView?.file) ?? current.music[0] ?? null;
-  const viewMode: PieceView = !musicRef
+  const wantedMode: PieceView = !musicRef
     ? 'score'
     : !scoreFile
       ? 'notes'
       : spotFile !== null
         ? 'score'
         : (wantedView?.mode ?? 'split');
-  const notesFocus = distractionFree || (viewMode === 'score' ? scoreFocus : playAlongFocus);
+  const viewMode = shownView(wantedMode, layout);
+  const notesFocus =
+    distractionFree || (!small && (viewMode === 'score' ? scoreFocus : playAlongFocus));
+  const headInDock = small || notesFocus;
   const chooseView = (mode: PieceView, file: string | null) => {
-    console.info('dewidebug piece view chosen', { id, mode, file });
+    const saved = savesView(mode, savedPieceView(id)?.mode ?? null, layout);
+    console.info('dewidebug piece view chosen', { id, mode, file, saved });
     setChosenView({ mode, file });
-    rememberPieceView(id, mode, file);
+    if (saved) rememberPieceView(id, mode, file);
   };
   const transposeMusic = (file: string, semitones: number) => {
     const music = current.music.map((m) => (m.file === file ? { ...m, transpose: semitones } : m));
@@ -800,39 +890,66 @@ export function PiecePage({ id }: { id: string }) {
     stablePatch({ transposeFile: { file, transpose: semitones } });
   };
 
+  const viewsOffered = PIECE_VIEWS.filter(
+    (view) => (scoreFile !== null || view === 'notes') && (view !== 'split' || layout !== 'phone'),
+  );
+  const viewButtons =
+    musicRef &&
+    viewsOffered.map((view) => (
+      <button
+        key={view}
+        type="button"
+        className="btn small"
+        aria-pressed={viewMode === view}
+        data-piece-view={view}
+        title={tips.piece.views[view]}
+        onClick={() => {
+          if (small && view === viewMode) return;
+          chooseView(view, musicRef.file);
+        }}
+      >
+        {strings.piece.views[view]}
+      </button>
+    ));
+  const musicChoice = musicRef && current.music.length > 1 && (
+    <select
+      className="input mini"
+      aria-label={tips.piece.musicFile}
+      value={musicRef.file}
+      onChange={(e) => {
+        chooseView(wantedMode === 'score' ? 'split' : wantedMode, e.target.value);
+      }}
+    >
+      {current.music.map((m) => (
+        <option key={m.file} value={m.file}>
+          {m.name}
+        </option>
+      ))}
+    </select>
+  );
   const viewSwitch = musicRef && (
     <div className="row piece-views" role="group" aria-label={tips.piece.viewGroup}>
-      {PIECE_VIEWS.filter((view) => scoreFile !== null || view === 'notes').map((view) => (
+      {viewButtons}
+      {!small && musicChoice}
+    </div>
+  );
+  const scoreTabs = current.scores.length > 1 && (
+    <div className="row score-tabs" role="tablist">
+      {current.scores.map((s) => (
         <button
-          key={view}
+          key={s.file}
           type="button"
+          role="tab"
+          aria-selected={s.file === scoreFile}
           className="btn small"
-          aria-pressed={viewMode === view}
-          data-piece-view={view}
-          title={tips.piece.views[view]}
+          aria-pressed={s.file === scoreFile}
           onClick={() => {
-            chooseView(view, musicRef.file);
+            setScoreFile(s.file);
           }}
         >
-          {strings.piece.views[view]}
+          {s.name}
         </button>
       ))}
-      {current.music.length > 1 && (
-        <select
-          className="input mini"
-          aria-label={tips.piece.musicFile}
-          value={musicRef.file}
-          onChange={(e) => {
-            chooseView(viewMode === 'score' ? 'split' : viewMode, e.target.value);
-          }}
-        >
-          {current.music.map((m) => (
-            <option key={m.file} value={m.file}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      )}
     </div>
   );
 
@@ -854,6 +971,14 @@ export function PiecePage({ id }: { id: string }) {
             {current.title}
           </h1>
           {current.artist && <span className="muted">{current.artist}</span>}
+          {!small && <MovableSlot host={headExtras} />}
+        </div>
+        {!small && scoreTabs}
+        {!headInDock && viewSwitch}
+        {!headInDock && <DistractionFreeButton />}
+      </header>
+      {createPortal(
+        <>
           <button
             type="button"
             className="btn small ghost pin-toggle"
@@ -872,29 +997,9 @@ export function PiecePage({ id }: { id: string }) {
               setData(() => next);
             }}
           />
-        </div>
-        {current.scores.length > 1 && (
-          <div className="row score-tabs" role="tablist">
-            {current.scores.map((s) => (
-              <button
-                key={s.file}
-                type="button"
-                role="tab"
-                aria-selected={s.file === scoreFile}
-                className="btn small"
-                aria-pressed={s.file === scoreFile}
-                onClick={() => {
-                  setScoreFile(s.file);
-                }}
-              >
-                {s.name}
-              </button>
-            ))}
-          </div>
-        )}
-        {!notesFocus && viewSwitch}
-        {!notesFocus && <DistractionFreeButton />}
-      </header>
+        </>,
+        headExtras,
+      )}
 
       <div className="piece-body">
         <div className={`piece-main view-${viewMode}`}>
@@ -909,10 +1014,11 @@ export function PiecePage({ id }: { id: string }) {
                 }}
                 openSpot={spotFile === scoreFile ? (linkedSpot?.spot ?? null) : null}
                 onSpotOpened={spotOpened}
-                focus={viewMode === 'score' && !distractionFree ? scoreFocus : null}
+                focus={viewMode === 'score' && !distractionFree && !small ? scoreFocus : null}
                 onFocus={chooseScoreFocus}
                 turnRun={turnRun}
                 turnOn={turnOn}
+                viewSlot={viewSlot}
               />
             ) : (
               <div className="no-score">
@@ -921,7 +1027,7 @@ export function PiecePage({ id }: { id: string }) {
                   <p>{strings.piece.addScoreHint}</p>
                   <UploadButton
                     label={strings.piece.uploadPdf}
-                    accept={SCORE_ACCEPT}
+                    picks="score"
                     testId="upload-score-empty"
                     onFile={async (f) => {
                       await api.uploadScore(current.id, f);
@@ -943,6 +1049,7 @@ export function PiecePage({ id }: { id: string }) {
               }}
               openBit={linkedBit?.bit ?? null}
               controlsSlot={playBarSlot}
+              essentialsSlot={essentialsSlot}
               onCompactChange={setPlayAlongFocus}
               distractionFree={distractionFree}
               scoreBeside={viewMode === 'split'}
@@ -952,7 +1059,7 @@ export function PiecePage({ id }: { id: string }) {
                   file: musicRef.file,
                   mode: viewMode,
                 });
-                chooseView(viewMode, musicRef.file);
+                chooseView(wantedMode, musicRef.file);
                 setLinkedBit(null);
                 navigate(`/piece/${id}`, { replace: true });
               }}
@@ -964,18 +1071,50 @@ export function PiecePage({ id }: { id: string }) {
         <div className="distraction-free-side">
           <DistractionFreeNotices>
             <SyncPill testId="distraction-free-sync" onlyTrouble />
+            {small && <MiniMetronome />}
           </DistractionFreeNotices>
-          <aside className="dock distraction-free-part" aria-label={tips.piece.dock}>
-            {notesFocus && (
+          <aside
+            ref={tools.setSheet}
+            id={TOOLS_ID}
+            className={small ? 'dock dock-sheet' : 'dock distraction-free-part'}
+            aria-label={tips.piece.dock}
+            data-testid="piece-tools"
+            data-open={small ? tools.open : undefined}
+            inert={small && !tools.open}
+          >
+            {headInDock && (
               <div className="dock-head row" data-testid="dock-head">
-                <Link href="/" className="btn small ghost">
-                  {strings.piece.library}
-                </Link>
-                {viewSwitch}
+                {small ? (
+                  <button
+                    type="button"
+                    className="btn small ghost"
+                    data-testid="piece-tools-close"
+                    onClick={() => {
+                      tools.close('its own button');
+                    }}
+                  >
+                    {strings.piece.closeTools}
+                  </button>
+                ) : (
+                  <>
+                    <Link href="/" className="btn small ghost">
+                      {strings.piece.library}
+                    </Link>
+                    {viewSwitch}
+                  </>
+                )}
                 <SyncPill testId="sync-pill-docked" />
                 <DistractionFreeButton />
               </div>
             )}
+            {small && (
+              <div className="dock-piece row">
+                <MovableSlot host={headExtras} />
+                {scoreTabs}
+                {musicChoice}
+              </div>
+            )}
+            {small && <div ref={setViewSlot} className="dock-view row" />}
             <div ref={setPlayBarSlot} className="dock-playbar" data-testid="dock-playbar" />
             <SessionCard variant="dock" />
             <NextTimeNotes pieceId={current.id} />
@@ -1016,7 +1155,7 @@ export function PiecePage({ id }: { id: string }) {
               <div className="row">
                 <UploadButton
                   label={strings.piece.addTrack}
-                  accept={AUDIO_ACCEPT}
+                  picks="audio"
                   testId="upload-track"
                   onFile={async (f) => {
                     await api.uploadTrack(current.id, f);
@@ -1061,7 +1200,7 @@ export function PiecePage({ id }: { id: string }) {
               <div className="row">
                 <UploadButton
                   label={strings.piece.addMusic}
-                  accept={MUSIC_ACCEPT}
+                  picks="music"
                   testId="upload-music"
                   onFile={async (f) => {
                     const ref = await api.uploadMusic(current.id, f);
@@ -1140,7 +1279,7 @@ export function PiecePage({ id }: { id: string }) {
               <div className="row">
                 <UploadButton
                   label={strings.piece.addPdf}
-                  accept={SCORE_ACCEPT}
+                  picks="score"
                   testId="upload-score"
                   onFile={async (f) => {
                     const ref = await api.uploadScore(current.id, f);
@@ -1168,6 +1307,29 @@ export function PiecePage({ id }: { id: string }) {
           </aside>
         </div>
       </div>
+      {small && (
+        <div
+          className="piece-bar distraction-free-part"
+          role="toolbar"
+          aria-label={tips.piece.bar}
+          data-testid="piece-bar"
+        >
+          <button
+            ref={tools.button}
+            type="button"
+            className="btn small sun"
+            aria-expanded={tools.open}
+            aria-controls={TOOLS_ID}
+            title={tips.piece.tools}
+            data-testid="piece-tools-button"
+            onClick={tools.toggle}
+          >
+            {strings.tools.title}
+          </button>
+          {viewSwitch}
+          <div ref={setEssentialsSlot} className="piece-bar-play" />
+        </div>
+      )}
     </div>
   );
 }

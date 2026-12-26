@@ -4,7 +4,8 @@ import { useHashLocation } from 'wouter/use-hash-location';
 import { IS_STATIC_MODE } from './api/client.ts';
 import { LibraryPage } from './library/LibraryPage.tsx';
 import { KeysHelp } from './ui/KeysHelp.tsx';
-import { MetronomeProvider, useMetronome } from './metronome/MetronomeProvider.tsx';
+import { MetronomeProvider } from './metronome/MetronomeProvider.tsx';
+import { MiniMetronome } from './metronome/MiniMetronome.tsx';
 import { PiecePage } from './piece/PiecePage.tsx';
 import { LogPage } from './practice/LogPage.tsx';
 import {
@@ -42,22 +43,6 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
     <Link href={href} className={`nav-link${active ? ' on' : ''}`}>
       {children}
     </Link>
-  );
-}
-
-function MiniMetronome() {
-  const m = useMetronome();
-  if (!m.running) return null;
-  return (
-    <button
-      type="button"
-      className="btn small coral mini-metro"
-      onClick={m.toggle}
-      title={tips.nav.stopMetronome}
-    >
-      <span className={`mini-beat${m.tick?.beat === 0 ? ' accent' : ''}`} key={m.played} />
-      {strings.nav.metronomeRunning(m.tick?.bpm ?? m.settings.bpm)}
-    </button>
   );
 }
 
@@ -112,16 +97,7 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
         <div className="shell">
           <header className={`topbar${IS_STATIC_MODE ? ' topbar-public' : ''}`}>
             <Link href="/" className="brand" aria-label={tips.nav.brand}>
-              <svg viewBox="0 0 64 64" width="34" height="34" aria-hidden="true">
-                <rect width="64" height="64" rx="14" fill="#6d3df2" />
-                <path
-                  d="M32 9l6.6 14.2 15.4 1.8-11.4 10.6 3.1 15.3L32 43.2l-13.7 7.7 3.1-15.3L10 25l15.4-1.8z"
-                  fill="#ffc53d"
-                  stroke="#1d1533"
-                  strokeWidth="3"
-                  strokeLinejoin="round"
-                />
-              </svg>
+              <img src={`${import.meta.env.BASE_URL}favicon.svg`} width="34" height="34" alt="" />
               <span className="brand-words">
                 <span>{names.app.first}</span> <em>{names.app.second}</em>
               </span>

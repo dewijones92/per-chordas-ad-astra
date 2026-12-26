@@ -1,8 +1,9 @@
-import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useRoute } from 'wouter';
 import { strings, tips } from '../strings.ts';
 import { distractionFree } from './distraction-free.ts';
+import { useSmallScreen } from './layout.ts';
 import { shortcutOf } from './shortcuts.ts';
 import './distraction-free.css';
 
@@ -17,7 +18,8 @@ export function useDistractionFree(): boolean {
   return useSyncExternalStore(distractionFree.subscribe, isOn);
 }
 
-export function useDistractionFreeKeys(): void {
+export function useDistractionFreeKeys(closeFirst: () => boolean = () => false): void {
+  const closedSomething = useEffectEvent(closeFirst);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
@@ -25,9 +27,13 @@ export function useDistractionFreeKeys(): void {
       if (shortcut === 'distractionFree') {
         e.preventDefault();
         if (!e.repeat) distractionFree.toggle('key');
-      } else if (shortcut === 'leaveDistractionFree' && isOn()) {
-        e.preventDefault();
-        distractionFree.leave('Esc');
+      } else if (shortcut === 'leaveDistractionFree') {
+        if (closedSomething()) {
+          e.preventDefault();
+        } else if (isOn()) {
+          e.preventDefault();
+          distractionFree.leave('Esc');
+        }
       }
     };
     const hearLast = () => {
@@ -68,7 +74,9 @@ export function DistractionFreeButton() {
 }
 
 export function DistractionFreeNotices({ children }: { children?: ReactNode }) {
-  if (!useDistractionFree()) return null;
+  const small = useSmallScreen();
+  const on = useDistractionFree();
+  if (!on && !small) return null;
   return (
     <div
       ref={holdNotices}
@@ -83,14 +91,20 @@ export function DistractionFreeNotices({ children }: { children?: ReactNode }) {
 export function DistractionFreeNotice({
   children,
   testId,
+  quiet = false,
 }: {
   children: ReactNode;
   testId: string;
+  quiet?: boolean;
 }) {
   const notices = useSyncExternalStore(distractionFree.subscribe, noticesSlot);
   if (!notices) return null;
   return createPortal(
-    <div className="distraction-free-notice" role="status" data-testid={testId}>
+    <div
+      className="distraction-free-notice"
+      {...(quiet ? {} : { role: 'status' })}
+      data-testid={testId}
+    >
       {children}
     </div>,
     notices,

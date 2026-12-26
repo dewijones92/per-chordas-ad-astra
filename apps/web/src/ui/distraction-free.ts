@@ -1,3 +1,4 @@
+import { draws } from '../annotate/who-draws.ts';
 import { ownsKey } from './shortcuts.ts';
 
 export const REST_MS = 2500;
@@ -153,6 +154,10 @@ export class DistractionFree {
     this.closeFullScreen();
   }
 
+  tapped(): void {
+    if (this.state.on) this.wake('the music was tapped');
+  }
+
   private closeFullScreen(): void {
     if (!this.screen.active()) return;
     this.screen.exit().catch((error: unknown) => {
@@ -241,7 +246,9 @@ export class DistractionFree {
     this.focusByKeys = false;
     this.hovering = e.pointerType !== 'touch';
     this.wokenAt = { x: e.clientX, y: e.clientY };
-    if (closestTo(e.target, DRAWABLE)) {
+    const drawable = closestTo(e.target, DRAWABLE);
+    if (drawable) {
+      if (!draws(e.pointerType, drawable.getAttribute('data-finger-draws') === 'true')) return;
       this.drawing = true;
       this.sleep('drawing started');
       return;

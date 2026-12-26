@@ -238,6 +238,11 @@
   grid-column: 1 / -1;
 }
 
+html[data-layout='phone'] .tools-page {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 16px 12px;
+}
+
 .piece-main.view-split {
   flex-direction: row;
 }
@@ -314,6 +319,145 @@
 
 body.notes-focus .piece-head {
   display: none;
+}
+
+html:not([data-layout='desktop']) .shell:has(.piece-page) .topbar {
+  display: none;
+}
+
+html:not([data-layout='desktop']) .piece-head {
+  gap: 8px;
+  padding: 4px 10px;
+  padding-top: calc(4px + env(safe-area-inset-top));
+}
+
+html:not([data-layout='desktop']) .piece-title {
+  flex: 1;
+}
+
+html:not([data-layout='desktop']) .piece-title h1 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+html:not([data-layout='desktop']) .piece-body {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.piece-bar {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom));
+  border-top: 2px solid var(--ink);
+  background: var(--violet-wash);
+}
+
+.piece-bar-play {
+  display: contents;
+}
+
+.playalong-essentials {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.playalong-essentials .playalong-readout {
+  flex: 1;
+  min-width: 13ch;
+}
+
+.playalong-essentials [data-testid='playalong-play'] {
+  min-width: 100px;
+}
+
+@media (orientation: portrait) {
+  html[data-layout='phone'] .playalong-essentials {
+    flex: 1 0 100%;
+  }
+}
+
+@media (orientation: landscape) {
+  html[data-layout='phone'] .piece-head {
+    padding-block: 0;
+  }
+
+  html[data-layout='phone'] .piece-bar {
+    padding-top: 3px;
+  }
+}
+
+.dock-sheet {
+  position: absolute;
+  z-index: 20;
+  overscroll-behavior: contain;
+}
+
+.dock-sheet[data-open='false'] {
+  visibility: hidden;
+}
+
+html[data-layout='tablet'] .dock-sheet {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(380px, 80%);
+  box-shadow: -4px 0 0 var(--line);
+}
+
+html[data-layout='phone'] .dock-sheet {
+  right: 0;
+  bottom: 0;
+  left: 0;
+  max-height: 62%;
+  border-top: 2px solid var(--ink);
+  border-left: 0;
+  border-radius: 16px 16px 0 0;
+  box-shadow: 0 -4px 0 var(--line);
+}
+
+.dock-sheet .dock-head {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--bg);
+}
+
+.dock-sheet .drive-menu[open] {
+  flex-basis: 100%;
+}
+
+.dock-sheet .drive-popover {
+  position: static;
+  min-width: 0;
+  margin-top: 8px;
+}
+
+.dock-piece,
+.dock-view {
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-bottom: 2px solid var(--line);
+}
+
+.dock-view:empty {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  html[data-layout='tablet'] .piece-main.view-split {
+    flex-direction: column;
+  }
+
+  html[data-layout='tablet'] .piece-main.view-split > .playalong {
+    border-top: 2px solid var(--ink);
+    border-left: 0;
+  }
 }
 
 .next-time-notes {

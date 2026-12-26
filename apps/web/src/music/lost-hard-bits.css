@@ -31,3 +31,7 @@
   overflow-wrap: anywhere;
   transform: translateX(-50%);
 }
+
+html:not([data-layout='desktop']) .lost-hard-bit-notice {
+  bottom: calc(124px + env(safe-area-inset-bottom));
+}
