@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Tests
@@ -563,6 +563,41 @@ Each heading is a suite; each bullet is something it covers.
 - the kept language is on before the server is asked; a newer choice from another device applies and an older one does not; a switch made
   while the server is answering wins, for the same person and for another; another person on the same browser gets their own
 
+### `apps/web/test/layout.test.tsx`
+
+- phone, tablet or desktop for real sizes, upright and on their side; a change is followed without mounting anything again; no `matchMedia` means desktop
+
+### `apps/web/test/touch-rules.test.ts`
+
+- who draws; what is kept of a stroke the browser cut off; pinch maths (the grabbed point stays under the fingers); what counts as a tap and
+  which way it turns; a long press opens once, also when Android sends `contextmenu`; several fingers on the keys
+
+### `apps/web/test/annotation-touch.test.tsx`
+
+- a finger draws only while drawing is on, a pen always; a second finger or a cancel by the browser leaves nothing; a palm does not stop a pen
+
+### `apps/web/test/small-screen-rules.test.ts`
+
+- Both becomes Notes on a phone and is never saved over; zoom is kept apart per kind of screen; the music picker shows all files on a phone
+
+### `apps/web/test/play-along-practice.test.tsx` (on a small screen)
+
+- the tools are `inert` when shut; Esc and the back gesture close them; music, half-typed text and the same elements survive every turn
+
+### `apps/web/test/stay-awake.test.ts`
+
+- the screen lock: held while something plays, let go 20 minutes after the last touch, asked for again when the page comes back, quiet
+  where the browser has none
+
+### `apps/web/test/app-worker.test.ts`
+
+- what the service worker answers for and what it keeps, with fake caches: a sign-in page with status 200 is never kept, also not half-way
+  through an install; offline, slow and broken servers; the build before this one keeps its files; other apps' caches are left alone; switching it off
+
+### `apps/web/test/pwa-notices.test.tsx`
+
+- which way each device installs the app, the button comes and goes with the browser's offer; the new-version notice
+
 ### `apps/web/test/shortcuts.test.ts`
 
 - each key maps to one action in the shortcut table
@@ -937,11 +972,33 @@ answer arrives.
   it; after a reload the first paint is already Mandarin; another device of the same person opens in Mandarin and another person's in
   English (25 Dec 2026, ADR 0058)
 - a switch with a stroke drawn, notes half typed, the play-along playing and the timer running keeps all of them, and the page in view
-- in both languages at 1440 and 390 pixels: the switch, the page links and Support are inside the window, no button, label or heading on any page has text outside its box, and
+- in both languages at 1440 and 390 pixels (at 390 the piece page has the way back, the title and the bar at the bottom instead of the
+  header, no Both, and its tools are opened too): the switch, the page links and Support are inside the window, no button, label or heading on any page has text outside its box, and
   the metronome button in the header does not move the score. Pictures of the header, a piece, its
   score, the library, the new-piece window and the tools go to `evidence/language-*.png`, few enough for the 50 a pull request may hold
 - each test waits until the server holds English again, because the tests share one data repo
 - not covered: whether the Chinese reads well, and how it looks in the fonts of a Mac, a phone or Windows
+
+### `touch.spec.ts`
+
+Chromium imitates a phone (390 × 844) and a tablet (820 × 1180); touches and the pen go in through the DevTools protocol, so
+the browser itself decides what is a scroll (26 Dec 2026, ADR 0059).
+
+- phone: nothing outside the window and no sideways scroll, upright and on its side; the tools open and close while the music plays, the bar
+  at the bottom keeps its size; a piece kept on Both shows Notes and is still `split` on the server
+- phone: a finger scrolls the score and saves no stroke, a tap at the side turns the page, a pinch zooms; a pen draws with ✏️ Draw off, a
+  finger with it on, a pinch with it on leaves no mark; exactly the two strokes reach the data repo
+- tablet: Both stacked upright and side by side on its side, two fingers hold two keys, a long press on the bar strip opens the loop menu once
+- not covered: a real iPhone, iPad, Android device or stylus, and the back gesture (a unit test uses a fake `CloseWatcher`)
+
+### `installed-app.spec.ts`
+
+The only spec that lets the service worker run (ADR 0060); `playwright.config.ts` blocks it elsewhere, because `page.route` does not see
+what a worker fetches.
+
+- the Pi's server gives `sw.js` and the manifest their type and `no-cache`
+- public build: the manifest and icons load with the sizes they claim, the worker takes over, a sign-in page served with 200 for
+  every address is shown but never kept, and with the server gone the app still opens
 
 ### `resume.spec.ts`
 

@@ -41,13 +41,25 @@ export function ensureStaticBuild(
   return dist;
 }
 
-export function startStaticServer(dist: string): Promise<{ server: Server; url: string }> {
+export interface Gate {
+  page: string | null;
+}
+
+export function startStaticServer(
+  dist: string,
+  gate: Gate = { page: null },
+): Promise<{ server: Server; url: string }> {
   return new Promise((resolvePromise, reject) => {
     const server = createServer((req, res) => {
       const reqUrl = new URL(req.url ?? '/', 'http://127.0.0.1');
       if (!reqUrl.pathname.startsWith(BASE_PATH)) {
         res.writeHead(404);
         res.end('Not found');
+        return;
+      }
+      if (gate.page !== null) {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(gate.page);
         return;
       }
       const rel = reqUrl.pathname.slice(BASE_PATH.length) || 'index.html';

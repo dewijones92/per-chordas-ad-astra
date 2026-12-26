@@ -36,6 +36,7 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     permissions: ['microphone'],
+    serviceWorkers: 'block',
     viewport: { width: 1440, height: 900 },
   },
   projects: [

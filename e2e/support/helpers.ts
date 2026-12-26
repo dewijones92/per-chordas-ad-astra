@@ -169,10 +169,12 @@ export async function openLibrary(page: Page): Promise<void> {
   await expect(page.locator('.boot')).toHaveCount(0);
   const nav = page.locator('.nav').getByRole('link', { name: strings.nav.library, exact: true });
   const docked = page.getByTestId('dock-head').getByRole('link', { name: strings.piece.library });
+  const inHead = page.locator('.piece-head').getByRole('link', { name: strings.piece.library });
   const heading = page.getByRole('heading', { name: 'Your library' });
   await expect(async () => {
     if (await docked.isVisible()) await docked.click({ timeout: 2_000 });
-    else await nav.click({ timeout: 2_000 });
+    else if (await nav.isVisible()) await nav.click({ timeout: 2_000 });
+    else await inHead.click({ timeout: 2_000 });
     await expect(heading).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 }

@@ -18,7 +18,7 @@ works.
   in `.nvmrc`, test fixtures only in `packages/fixtures`.
 - **A data file from an older version must still parse.** The app reads files it saved months ago.
 - **The siblings to check** after a change: the Score, Both and Notes views, the library card and the piece page, the metronome
-  page and the dock, Dewi's session and his wife's.
+  page and the dock, a laptop, a tablet and a phone, Dewi's session and his wife's.
 - **Every UI string is in both `apps/web/src/strings/en.ts` and `zh-hant-tw.ts`, read through `strings.ts`, and visible text starts
   with an emoji** (ADR 0017, ADR 0058). Read it when it is shown: a constant made from `strings` when a module loads, or text
   kept in state, stays in the old language after a switch (use `Said`). Visible text goes in
@@ -28,7 +28,13 @@ works.
 - **What is stored is in English** (log lines, commit messages, sync errors; import from `strings/en.ts`) and translated when shown. A new
   error message needs a line in `strings/zh-hant-tw-messages.ts`.
 - **Text wraps; nothing truncates.** No `text-overflow: ellipsis`; a row grows to fit its title.
-- **The look:** bold and playful, light theme only, sticker-style buttons. Laptop first: mouse, trackpad and keyboard.
+- **The look:** bold and playful, light theme only, sticker-style buttons. One app for laptop, tablet and phone: mouse, trackpad,
+  keyboard, finger and pen.
+- **No widths in a stylesheet or a component.** `ui/layout.ts` decides phone, tablet or desktop; use `html[data-layout='…']` or
+  `useLayout()` (ADR 0059). Hover looks go inside `@media (hover: hover)`.
+- **A small screen never saves its own defaults** (fewer controls, Notes instead of Both, page width) over the laptop's.
+- **`apps/web/src/pwa/sw.ts` and the page share no module**, and a status of 200 proves nothing: signed out, the Pi's gate answers every
+  address with its sign-in page (ADR 0060, which also says how to switch the worker off).
 - **`apps/drive-auth` holds the Google client secret.** It never logs a secret or a token, never returns the client secret
   or an unsealed refresh token, stores nothing, and answers only the app's own origin. The app gets a short-lived access token
   and the sealed key.
