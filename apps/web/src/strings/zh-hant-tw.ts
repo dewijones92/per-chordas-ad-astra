@@ -839,6 +839,7 @@ export const strings: Strings = {
     draw: '✏️ 畫記',
     drawFailed: '❌ 無法繪製五線譜：',
     drawing: '⏳ 正在繪製五線譜…',
+    zoom: '🔍 五線譜',
     barsDiffer: '⚠️ 這個檔案不能畫記：五線譜和音樂的小節對不起來。',
   },
   storage: {

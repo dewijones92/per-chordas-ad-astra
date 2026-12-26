@@ -76,6 +76,7 @@ test.describe('on a phone', () => {
     await page.getByTestId('piece-tools-button').tap();
     await expect(tools(page)).toBeVisible();
     await expect(page.getByTestId('playalong-wait')).toBeVisible();
+    await expect(tools(page).getByTestId('notation-zoom-level')).toHaveText('100%');
     expect(await outsideTheWindow(page, ['[data-testid="piece-tools"]', ...PARTS])).toEqual([]);
     const sheet = await boxOf(tools(page));
     expect(sheet.y + sheet.height).toBeLessThanOrEqual(barAtRest.y + 1);
