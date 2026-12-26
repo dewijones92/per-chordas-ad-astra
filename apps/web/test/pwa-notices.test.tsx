@@ -68,7 +68,7 @@ describe('a new version', () => {
     expect(newerBuild('build-ready', running)).toBe(false);
   });
 
-  it('is told once it is ready, and waits for the person to reload', () => {
+  it('is told once it is ready, and waits for the person to reload or to put it off', () => {
     render(<NewVersion />);
     expect(screen.queryByTestId('new-version')).toBeNull();
     act(() => {
@@ -77,6 +77,8 @@ describe('a new version', () => {
     });
     expect(screen.getByRole('status')).toHaveTextContent(strings.pwa.newVersion);
     expect(screen.getByTestId('new-version-reload')).toHaveTextContent(strings.pwa.reload);
+    fireEvent.click(screen.getByTestId('new-version-later'));
+    expect(screen.queryByTestId('new-version')).toBeNull();
   });
 
   it('is not looked for outside a real build', () => {

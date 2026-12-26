@@ -780,6 +780,7 @@ export const strings = {
     installIos: '💡 In Safari, tap Share, then “Add to Home Screen”.',
     newVersion: '🆕 New version',
     reload: '🔄 Reload',
+    later: '⏰ Later',
   },
   libraryZip: {
     title: '📦 Your library',
@@ -944,6 +945,7 @@ export const tips = {
   pwa: {
     install: 'Put the app on this device',
     reload: 'Loads the new version; what you saved stays',
+    later: 'Hides this; the new version comes the next time the app opens',
   },
   piece: {
     layoutGroup: 'Page layout',

@@ -657,7 +657,7 @@ function FallingCanvas({
           e.currentTarget.setPointerCapture(e.pointerId);
           const bar = edgeBar(e);
           const beat = bar === null ? null : edgeBeatAt(e);
-          if (bar !== null && beat) {
+          if (e.isPrimary && bar !== null && beat) {
             longPress.press(e);
             console.info('dewidebug bar edge pressed', { bar, beat });
             edgeDrag.current = { bar, anchor: beat, to: beat, y: e.clientY, moved: false };

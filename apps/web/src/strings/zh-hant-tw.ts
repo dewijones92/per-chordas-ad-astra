@@ -760,6 +760,7 @@ export const strings: Strings = {
     installIos: '💡 在 Safari 裡點「分享」，再點「加入主畫面」。',
     newVersion: '🆕 有新版本',
     reload: '🔄 重新載入',
+    later: '⏰ 稍後',
   },
   libraryZip: {
     title: '📦 你的曲庫',
@@ -918,6 +919,7 @@ export const tips: Tips = {
   pwa: {
     install: '把 App 安裝到這台裝置',
     reload: '載入新版本，已存好的內容都會留著',
+    later: '先隱藏，下次打開 App 時就是新版本',
   },
   piece: {
     layoutGroup: '頁面排版',
