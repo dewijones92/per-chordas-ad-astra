@@ -98,6 +98,23 @@ describe('annotation history', () => {
     expect(h.past).toEqual([]);
   });
 
+  it('takes a cancelled gesture back as if it had never been, with nothing to redo', () => {
+    const before = run([{ type: 'add', page: 1, item: stamp('a') }, { type: 'end-group' }]);
+    const during = run(
+      [
+        { type: 'add', page: 1, item: stamp('b'), group: 'g' },
+        { type: 'update', page: 1, item: stamp('a', 9), group: 'g' },
+      ],
+      before,
+    );
+    const after = historyReducer(during, { type: 'cancel-group', group: 'g' });
+    expect(after.present).toEqual(before.present);
+    expect(after.past).toEqual(before.past);
+    expect(after.future).toEqual([]);
+    expect(historyReducer(during, { type: 'cancel-group', group: 'other' })).toBe(during);
+    expect(historyReducer(before, { type: 'cancel-group', group: 'g' })).toBe(before);
+  });
+
   it('caps history length', () => {
     let h = initialHistory({ version: 1, pages: {} });
     for (let i = 0; i < 250; i++)

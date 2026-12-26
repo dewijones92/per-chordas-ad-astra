@@ -1317,7 +1317,7 @@ export function PiecePage({ id }: { id: string }) {
           data-testid="piece-bar"
         >
           <button
-            ref={tools.button}
+            ref={tools.setButton}
             type="button"
             className="btn small sun"
             aria-expanded={tools.open}

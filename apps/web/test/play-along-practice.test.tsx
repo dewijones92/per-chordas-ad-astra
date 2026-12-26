@@ -164,6 +164,9 @@ vi.mock('../src/metronome/MetronomeProvider.tsx', () => ({
 
 import { api } from '../src/api/client.ts';
 import { PiecePage } from '../src/piece/PiecePage.tsx';
+import { rememberPieceView, savedPieceView } from '../src/resume/resume.ts';
+import { followDevice } from '../src/ui/layout.ts';
+import { fakeScreen, type FakeScreen } from './support/screen.ts';
 
 describe('PiecePage with Play-along', () => {
   afterEach(() => {
@@ -307,5 +310,104 @@ describe('PiecePage with Play-along', () => {
     fireEvent.click(await findByRole('button', { name: 'Last bar' }));
 
     expect(getByTestId('playalong-loop')).toHaveTextContent('Bars 3–3');
+  });
+
+  describe('on a small screen', () => {
+    const PHONE: FakeScreen = { width: 390, height: 844, coarse: true };
+    const PHONE_ON_ITS_SIDE: FakeScreen = { width: 844, height: 390, coarse: true };
+    const TABLET: FakeScreen = { width: 820, height: 1180, coarse: true };
+    let unfollow: () => void = () => undefined;
+
+    afterEach(() => {
+      unfollow();
+    });
+
+    async function openOn(first: FakeScreen) {
+      const turnTo = fakeScreen(first);
+      unfollow = followDevice();
+      const page = await openWaltz();
+      return {
+        ...page,
+        tools: page.getByTestId('piece-tools'),
+        toolsButton: page.getByTestId('piece-tools-button'),
+        views: () =>
+          [...page.container.querySelectorAll<HTMLElement>('[data-piece-view]')].map(
+            (button) =>
+              `${button.dataset['pieceView'] ?? ''}${button.getAttribute('aria-pressed') === 'true' ? ' on' : ''}`,
+          ),
+        turnTo: (next: FakeScreen) => {
+          act(() => {
+            turnTo(next);
+          });
+        },
+      };
+    }
+
+    it('shows Notes on a phone for a piece kept on Both, and leaves Both kept for the laptop', async () => {
+      rememberPieceView('waltz', 'split', 'waltz.musicxml');
+      const { container, views, turnTo } = await openOn(PHONE);
+      expect(views()).toEqual(['score', 'notes on']);
+      fireEvent.click(container.querySelector('[data-piece-view="score"]')!);
+      expect(views()).toEqual(['score on', 'notes']);
+      expect(savedPieceView('waltz')?.mode).toBe('split');
+      fireEvent.click(container.querySelector('[data-piece-view="notes"]')!);
+      expect(savedPieceView('waltz')?.mode).toBe('split');
+      turnTo(TABLET);
+      expect(views()).toEqual(expect.arrayContaining([expect.stringContaining('split')]));
+    });
+
+    it('keeps the tools shut and out of reach of the keyboard until they are asked for', async () => {
+      const { tools, toolsButton } = await openOn(PHONE);
+      expect(tools).toHaveAttribute('inert');
+      fireEvent.click(toolsButton);
+      expect(tools).not.toHaveAttribute('inert');
+      expect(toolsButton).toHaveAttribute('aria-expanded', 'true');
+      const esc = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      act(() => {
+        document.body.dispatchEvent(esc);
+      });
+      expect(esc.defaultPrevented).toBe(true);
+      expect(tools).toHaveAttribute('inert');
+    });
+
+    it('closes the tools at the back gesture of the phone', async () => {
+      const made: { onclose: (() => void) | null; destroy: () => void }[] = [];
+      vi.stubGlobal(
+        'CloseWatcher',
+        class {
+          onclose: (() => void) | null = null;
+          destroy = vi.fn();
+          constructor() {
+            made.push(this);
+          }
+        },
+      );
+      const { tools, toolsButton } = await openOn(PHONE);
+      expect(made).toHaveLength(0);
+      fireEvent.click(toolsButton);
+      const watcher = made.at(-1);
+      act(() => {
+        watcher?.onclose?.();
+      });
+      expect(tools).toHaveAttribute('inert');
+      expect(watcher?.destroy).toHaveBeenCalled();
+    });
+
+    it('plays on, and keeps a half-typed text, when the tools close and the device turns', async () => {
+      const { getByTestId, tools, toolsButton, turnTo } = await openOn(PHONE);
+      fireEvent.click(getByTestId('playalong-play'));
+      expect(getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'true');
+      fireEvent.click(toolsButton);
+      fireEvent.click(getByTestId('piece-source-add'));
+      const typed = tools.querySelector<HTMLInputElement>('[data-testid="source-form"] input')!;
+      fireEvent.change(typed, { target: { value: 'https://imslp.org/half' } });
+      fireEvent.click(getByTestId('piece-tools-close'));
+      for (const next of [PHONE_ON_ITS_SIDE, TABLET, { width: 1440, height: 900 }, PHONE])
+        turnTo(next);
+      expect(getByTestId('playalong-play')).toHaveAttribute('aria-pressed', 'true');
+      expect(getByTestId('piece-tools')).toBe(tools);
+      expect(tools.contains(typed)).toBe(true);
+      expect(typed.value).toBe('https://imslp.org/half');
+    });
   });
 });

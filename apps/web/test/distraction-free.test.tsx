@@ -194,6 +194,18 @@ describe('the controls in distraction-free mode', () => {
     expect(shown()).toBe(false);
   });
 
+  it('come back when a finger taps the page, unless that finger draws', () => {
+    const page = byId('page');
+    rest();
+    pointer('pointerdown', page, 300, 300, 1, 'touch');
+    expect(shown()).toBe(false);
+    mode.tapped();
+    expect(shown()).toBe(true);
+    page.setAttribute('data-finger-draws', 'true');
+    pointer('pointerdown', page, 300, 300, 1, 'touch');
+    expect(shown()).toBe(false);
+  });
+
   it('go at once when a stroke starts, and stay away until the pointer leaves the page or nears an edge', () => {
     pointer('pointermove', byId('page'), 400, 400);
     pointer('pointerdown', byId('page'), 400, 400, 1);
