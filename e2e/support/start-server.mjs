@@ -25,6 +25,8 @@ const child = spawn(process.execPath, [join(root, 'apps', 'server', 'dist', 'ser
     STATIC_DIR: join(root, 'apps', 'web', 'dist'),
     COMMIT_IDLE_MS: '400',
     PUSH_RETRY_DELAYS_MS: '500',
+    PULL_EVERY_MS: '0',
+    PULL_GAP_MS: '1000',
     APP_VERSION: 'e2e',
     OWNER_PERSON: 'dewi',
     FIND_MUTOPIA_BASE: stub.origin,

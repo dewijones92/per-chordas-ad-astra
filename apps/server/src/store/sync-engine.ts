@@ -15,11 +15,16 @@ export interface SyncEngineOptions {
   log: Logger;
   now?: () => Date;
   gate?: RepoGate;
+  pullEveryMs?: number;
+  pullGapMs?: number;
 }
+
+export type PullOutcome = 'updated' | 'nothing-new' | 'skipped' | 'failed';
 
 type Activity = 'idle' | 'committing' | 'pushing';
 
 const IGNORED = '.state/';
+const DEFAULT_PULL_GAP_MS = 60_000;
 
 export function commitMessage(descriptions: readonly string[]): string {
   if (descriptions.length === 0) return 'Save changes';
@@ -61,6 +66,8 @@ export class SyncEngine {
   private retryAttempt = 0;
   private idleTimer: NodeJS.Timeout | undefined;
   private retryTimer: NodeJS.Timeout | undefined;
+  private pullTimer: NodeJS.Timeout | undefined;
+  private lastPullAt: number | null = null;
   private chain: Promise<unknown> = Promise.resolve();
   private closed = false;
   private commitError: string | null = null;
@@ -139,6 +146,25 @@ export class SyncEngine {
       'dewidebug sync init: ready',
     );
     if (this.unpushed > 0) void this.enqueue(() => this.push('startup'));
+    this.pullRegularly();
+  }
+
+  pull(reason: string): Promise<PullOutcome> {
+    this.lastPullAt = this.now().getTime();
+    return this.enqueue(() => this.pullNow(reason));
+  }
+
+  pullIfDue(reason: string): void {
+    const gapMs = this.opts.pullGapMs ?? DEFAULT_PULL_GAP_MS;
+    const sinceMs = this.lastPullAt === null ? null : this.now().getTime() - this.lastPullAt;
+    if (sinceMs !== null && sinceMs < gapMs) {
+      this.log.debug(
+        { reason, sinceMs, gapMs },
+        'dewidebug sync pull not asked for: the last one was moments ago',
+      );
+      return;
+    }
+    void this.pull(reason);
   }
 
   markDirty(description: string): void {
@@ -186,6 +212,81 @@ export class SyncEngine {
     await final;
     clearTimeout(this.retryTimer);
     clearTimeout(this.idleTimer);
+    clearInterval(this.pullTimer);
+  }
+
+  private pullRegularly(): void {
+    const everyMs = this.opts.pullEveryMs ?? 0;
+    this.log.info(
+      { everyMs, hasRemote: this.hasRemote },
+      'dewidebug sync init: how often GitHub is asked for new commits (0 is never)',
+    );
+    if (everyMs === 0 || !this.hasRemote) return;
+    this.pullTimer = setInterval(() => {
+      void this.pull('timer');
+    }, everyMs);
+    this.pullTimer.unref();
+  }
+
+  private whyNotPull(): string | null {
+    if (!this.hasRemote) return 'there is no copy on GitHub';
+    if (this.closed) return 'the server is stopping';
+    if (this.commitError !== null) return 'a commit is failing';
+    if (this.pending.length > 0) return 'changes are waiting to be committed';
+    if (this.unpushed > 0) return 'commits are waiting to be pushed, and a push fetches too';
+    return null;
+  }
+
+  private skipPull(reason: string, why: string): PullOutcome {
+    this.log.info({ reason, why }, 'dewidebug sync pull skipped');
+    return 'skipped';
+  }
+
+  private async pullNow(reason: string): Promise<PullOutcome> {
+    const why = this.whyNotPull();
+    if (why !== null) return this.skipPull(reason, why);
+    const { branch } = this.opts;
+    try {
+      await this.git(['fetch', '-q', 'origin', branch]);
+      const commits = await this.countCommits(`HEAD..origin/${branch}`);
+      if (commits === 0) {
+        this.log.info({ reason }, 'dewidebug sync pull: GitHub has nothing new');
+        return 'nothing-new';
+      }
+      return await this.gate.exclusive(async () => {
+        const whyNow = this.whyNotPull();
+        if (whyNow !== null) return this.skipPull(reason, whyNow);
+        if ((await this.git(['status', '--porcelain'])).stdout.trim() !== '')
+          return this.skipPull(reason, 'files here changed without a save');
+        await this.rebaseHeld();
+        this.log.info({ reason, commits }, 'dewidebug sync pull: new commits from GitHub are here');
+        return 'updated';
+      });
+    } catch (error) {
+      this.log.warn(
+        { err: error, reason },
+        'dewidebug sync pull failed; the files here are as they were, and the next pull tries again',
+      );
+      return 'failed';
+    }
+  }
+
+  private async rebaseHeld(): Promise<void> {
+    this.log.info('dewidebug sync rebase holding the repo gate; saves wait');
+    try {
+      await this.git(['rebase', '-q', '--autostash', `origin/${this.opts.branch}`]);
+    } catch (rebaseError) {
+      await this.git(['rebase', '--abort']).catch(() => undefined);
+      throw rebaseError;
+    }
+    const conflict = await this.autostashConflict();
+    if (conflict) {
+      this.log.error(
+        { conflict },
+        'dewidebug sync rebase finished but the autostash could not be re-applied; edits kept in the git stash',
+      );
+      throw new Error(conflict);
+    }
   }
 
   private phase(): SyncPhase {
@@ -282,23 +383,7 @@ export class SyncEngine {
         if (!isNonFastForward(error)) throw error;
         this.log.warn('dewidebug sync push rejected as non-fast-forward, rebasing onto GitHub');
         await this.git(['fetch', '-q', 'origin', branch]);
-        await this.gate.exclusive(async () => {
-          this.log.info('dewidebug sync rebase holding the repo gate; saves wait');
-          try {
-            await this.git(['rebase', '-q', '--autostash', `origin/${branch}`]);
-          } catch (rebaseError) {
-            await this.git(['rebase', '--abort']).catch(() => undefined);
-            throw rebaseError;
-          }
-          const conflict = await this.autostashConflict();
-          if (conflict) {
-            this.log.error(
-              { conflict },
-              'dewidebug sync rebase finished but the autostash could not be re-applied; edits kept in the git stash',
-            );
-            throw new Error(conflict);
-          }
-        });
+        await this.gate.exclusive(() => this.rebaseHeld());
         await this.git(['push', '-q', 'origin', `HEAD:${branch}`]);
       }
       this.unpushed = await this.countUnpushed();
@@ -392,7 +477,12 @@ export class SyncEngine {
 
   private async countUnpushed(): Promise<number> {
     if (!this.hasRemote) return 0;
-    const range = (await this.remoteBranchExists()) ? `origin/${this.opts.branch}..HEAD` : 'HEAD';
+    return this.countCommits(
+      (await this.remoteBranchExists()) ? `origin/${this.opts.branch}..HEAD` : 'HEAD',
+    );
+  }
+
+  private async countCommits(range: string): Promise<number> {
     const { stdout } = await this.git(['rev-list', '--count', range]);
     return Number.parseInt(stdout.trim(), 10) || 0;
   }

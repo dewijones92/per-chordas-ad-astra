@@ -408,4 +408,148 @@ describe('SyncEngine against a bare remote', () => {
     expect(gitIn(remote, 'show', 'main:tracked.txt')).toBe('v2');
     await engine.close();
   });
+
+  describe('picking up commits made on GitHub', () => {
+    const commitOnGitHub = async (file: string, text: string, subject: string) => {
+      const other = join(root, `other-${subject.replaceAll(' ', '-')}`);
+      gitIn(root, 'clone', '-q', remote, other);
+      await writeFile(join(other, file), text);
+      gitIn(other, 'add', '-A');
+      gitIn(other, 'commit', '-q', '-m', subject);
+      gitIn(other, 'push', '-q', 'origin', 'main');
+    };
+    const here = (file: string) => readFile(join(dir, file), 'utf8');
+    const ready = async (engine: SyncEngine) => {
+      await engine.init();
+      await waitFor(() => engine.status().phase === 'clean');
+    };
+
+    it('brings a new commit into the working tree, and says when there is none', async () => {
+      const engine = engineFor(dir, remote);
+      await ready(engine);
+      expect(await engine.pull('test')).toBe('nothing-new');
+      await commitOnGitHub('new.txt', 'from GitHub', 'Add new');
+      expect(await engine.pull('test')).toBe('updated');
+      expect(await here('new.txt')).toBe('from GitHub');
+      expect(engine.status()).toMatchObject({ phase: 'clean', unpushedCommits: 0 });
+      await engine.close();
+    });
+
+    it('does so by itself every so often', async () => {
+      const engine = engineFor(dir, remote, { pullEveryMs: 50 });
+      await ready(engine);
+      await commitOnGitHub('timed.txt', 'on time', 'Add timed');
+      await waitFor(async () => (await here('timed.txt').catch(() => '')) === 'on time');
+      await engine.close();
+    });
+
+    it('when asked again and again, asks GitHub only once in a while', async () => {
+      let fetches = 0;
+      const engine = engineFor(
+        dir,
+        remote,
+        { idleMs: 60_000, pullGapMs: 60_000 },
+        undefined,
+        (git) => (args) => {
+          if (args[0] === 'fetch') fetches += 1;
+          return git(args);
+        },
+      );
+      await ready(engine);
+      engine.pullIfDue('library opened');
+      engine.pullIfDue('library opened');
+      await engine.flush('test');
+      engine.pullIfDue('library opened');
+      await engine.flush('test');
+      expect(fetches).toBe(1);
+      await engine.close();
+    });
+
+    it('leaves a change that is waiting to be committed alone, and both arrive later', async () => {
+      const engine = engineFor(dir, remote, { idleMs: 60_000 });
+      await ready(engine);
+      await commitOnGitHub('theirs.txt', 'theirs', 'Add theirs');
+      await writeFile(join(dir, 'mine.txt'), 'mine');
+      engine.markDirty('Add mine');
+      expect(await engine.pull('test')).toBe('skipped');
+      expect(await here('mine.txt')).toBe('mine');
+      expect(engine.status()).toMatchObject({ phase: 'dirty', pendingChanges: 1 });
+
+      expect((await engine.flush('test')).phase).toBe('clean');
+      expect(await here('theirs.txt')).toBe('theirs');
+      expect(gitIn(remote, 'show', 'main:mine.txt')).toBe('mine');
+      await engine.close();
+    });
+
+    it('steps aside for a save that lands while it is fetching', async () => {
+      let armed = false;
+      const engine: SyncEngine = engineFor(
+        dir,
+        remote,
+        { idleMs: 60_000 },
+        undefined,
+        (git) => async (args) => {
+          const result = await git(args);
+          if (armed && args[0] === 'fetch') {
+            armed = false;
+            await writeFile(join(dir, 'shared.txt'), 'local edit\n');
+            engine.markDirty('Edit shared locally');
+          }
+          return result;
+        },
+      );
+      await ready(engine);
+      await commitOnGitHub('other.txt', 'theirs', 'Add other');
+      armed = true;
+      expect(await engine.pull('test')).toBe('skipped');
+      expect(await here('shared.txt')).toBe('local edit\n');
+      expect((await engine.flush('test')).phase).toBe('clean');
+      expect(await here('other.txt')).toBe('theirs');
+      expect(gitIn(remote, 'show', 'main:shared.txt')).toBe('local edit\n');
+      await engine.close();
+    });
+
+    it('stays quiet when GitHub cannot be reached, and catches up afterwards', async () => {
+      const engine = engineFor(dir, remote);
+      await ready(engine);
+      await commitOnGitHub('late.txt', 'late', 'Add late');
+      const parked = `${remote}.parked`;
+      await rename(remote, parked);
+      expect(await engine.pull('test')).toBe('failed');
+      expect(engine.status()).toMatchObject({ phase: 'clean', lastError: null, nextRetryAt: null });
+      await rename(parked, remote);
+      expect(await engine.pull('test')).toBe('updated');
+      expect(await here('late.txt')).toBe('late');
+      await engine.close();
+    });
+
+    it('touches nothing when files here changed without a save, or the two copies have diverged', async () => {
+      const engine = engineFor(dir, remote, { idleMs: 60_000 });
+      await ready(engine);
+      await commitOnGitHub('schema-version', '2\n', 'Change the version');
+      await writeFile(join(dir, 'schema-version'), 'by hand\n');
+      expect(await engine.pull('test')).toBe('skipped');
+      expect(await here('schema-version')).toBe('by hand\n');
+      expect(gitIn(dir, 'stash', 'list')).toBe('');
+      await engine.close();
+
+      const reopened = engineFor(dir, remote, { idleMs: 60_000, retryDelaysMs: [60_000] });
+      await reopened.init();
+      const before = await here('schema-version');
+      expect(await reopened.pull('test')).toBe('skipped');
+      expect(await here('schema-version')).toBe(before);
+      await reopened.close();
+    });
+
+    it('does nothing without a remote, or once it is closing', async () => {
+      const local = engineFor(join(root, 'local'), '');
+      await local.init();
+      expect(await local.pull('test')).toBe('skipped');
+      await local.close();
+      const engine = engineFor(dir, remote);
+      await ready(engine);
+      await engine.close();
+      expect(await engine.pull('test')).toBe('skipped');
+    });
+  });
 });

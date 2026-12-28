@@ -29,6 +29,8 @@ const sync = new SyncEngine({
   branch: config.DATA_BRANCH,
   idleMs: config.COMMIT_IDLE_MS,
   retryDelaysMs: config.PUSH_RETRY_DELAYS_MS,
+  pullEveryMs: config.PULL_EVERY_MS,
+  pullGapMs: config.PULL_GAP_MS,
   log,
   gate,
 });

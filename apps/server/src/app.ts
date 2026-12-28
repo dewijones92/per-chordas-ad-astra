@@ -34,6 +34,7 @@ import {
 export interface SyncControl {
   status(): SyncStatus;
   flush(reason: string): Promise<SyncStatus>;
+  pullIfDue(reason: string): void;
 }
 
 export interface AppDeps {
@@ -161,9 +162,11 @@ export function createApp(deps: AppDeps): Hono {
     personOf(c.req.header(PERSON_HEADER), deps.ownerPerson ?? '');
   const file = (c: Context) => FileName.parse(c.req.param('file'));
 
-  api.get('/pieces', async (c) =>
-    c.json((await repo.listPieces()).map((piece) => pieceFor(person(c), piece))),
-  );
+  api.get('/pieces', async (c) => {
+    const pieces = await repo.listPieces();
+    sync.pullIfDue('library opened');
+    return c.json(pieces.map((piece) => pieceFor(person(c), piece)));
+  });
   api.post('/pieces', async (c) => c.json(await repo.createPiece(await c.req.json()), 201));
   api.get('/pieces/:id', async (c) => c.json(pieceFor(person(c), await repo.getPiece(slug(c)))));
   api.patch('/pieces/:id', async (c) =>

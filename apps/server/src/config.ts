@@ -20,6 +20,8 @@ const Env = z.object({
     .transform((parts) => parts.map(Number))
     .pipe(z.array(z.number().int().positive()).min(1))
     .default([5_000, 30_000, 120_000, 300_000]),
+  PULL_EVERY_MS: z.coerce.number().int().min(0).max(86_400_000).default(300_000),
+  PULL_GAP_MS: z.coerce.number().int().min(0).max(86_400_000).default(60_000),
   GIT_AUTHOR_NAME: z.string().default('per-chordas-ad-astra'),
   GIT_AUTHOR_EMAIL: z.string().default('per-chordas-ad-astra@users.noreply.github.com'),
   TRUSTED_CIDRS: csv.default(['127.0.0.0/8', '::1/128']),

@@ -11,6 +11,7 @@ describe('loadConfig', () => {
       TRUSTED_CIDRS: ['127.0.0.0/8', '::1/128'],
     });
     expect(c.PUSH_RETRY_DELAYS_MS).toEqual([5000, 30_000, 120_000, 300_000]);
+    expect(c).toMatchObject({ PULL_EVERY_MS: 300_000, PULL_GAP_MS: 60_000 });
   });
 
   it('parses lists and numbers from the environment', () => {
