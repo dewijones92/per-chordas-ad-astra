@@ -30,6 +30,8 @@ const goesWithFile: Readonly<Record<Removable, { its: (n: number) => string; any
   fingering: { its: () => '指法', any: '指法' },
   hands: { its: () => '換手設定', any: '換手設定' },
   transpose: { its: () => '移調設定', any: '移調設定' },
+  described: { its: () => '為它寫的說明、難度和檢查紀錄', any: '為它寫的說明' },
+  recordingOf: { its: (n) => `${String(n)} 個版本的錄音連結`, any: '版本的錄音連結' },
   source: { its: () => '來源連結', any: '來源連結' },
 };
 
@@ -308,7 +310,7 @@ export const strings: Strings = {
       looper: '🔁 慢速循環播放',
       playAlong: '🎹 跟彈',
       notes: '📝 筆記',
-      tags: '🏷 標籤和曲目單',
+      tags: '🏷 簡介、資料夾、標籤和曲目單',
       files: '📁 檔案',
     },
     useTarget: (bpm) => `🎯 使用目標速度（${String(bpm)} bpm）`,
@@ -336,6 +338,12 @@ export const strings: Strings = {
       `🔥 ${name}：${best > 0 ? String(best) : '–'} / ${String(target)} bpm`,
     sessionsTotal: (count, total) => `📊 練了 ${String(count)} 次 · 共 ${total}`,
     targetTempo: '🎯 目標速度',
+    about: '💬 簡介',
+    aboutLabel: '💬 這首曲目的簡介',
+    folder: '📁 資料夾（用 / 表示資料夾裡的資料夾）',
+    folderClear: '✖️ 不放資料夾',
+    folderInvalid: (levels, letters) =>
+      `⚠️ 還沒儲存：資料夾最多 ${String(levels)} 層，每個名稱最多 ${String(letters)} 個字。`,
     draftNotSaved: '❌ 還沒儲存，正在重試。',
     addTrack: '➕ 加入伴奏音軌',
     addMusic: '➕ 加入 MuseScore／MusicXML／MIDI',
@@ -360,6 +368,40 @@ export const strings: Strings = {
         ? `🗑️ 要刪除「${title}」嗎？它會從你的曲庫消失，但仍會保留在 GitHub 的歷史紀錄裡。`
         : `🗑️ 要刪除「${title}」，連同存在裡面的所有內容嗎？這個動作無法復原。`,
     deletePiece: '🗑️ 刪除曲目',
+  },
+  versions: {
+    levels: {
+      first: '🌱 剛起步',
+      easy: '🟢 簡單',
+      middle: '🟡 中等',
+      hard: '🔴 困難',
+    },
+    listen: '🎧 聽聽看',
+    stopListening: '⏸️ 停止聆聽',
+    recordingLoading: '⏳ 正在載入錄音…',
+    recordingFailed: '❌ 無法播放這個錄音。再按一次「聽聽看」試試。',
+    aboutLabel: '💬 這個版本的特色',
+    levelLabel: '🎚️ 難度',
+    noLevel: '➖ 沒有寫',
+    save: '💾 儲存',
+    saving: '⏳ 儲存中…',
+    cancel: '✖️ 取消',
+    saveFailed: (why) => `❌ 還沒儲存：${inMandarin(why)}`,
+    checks: (n, day) => `🔍 檢查過 ${String(n)} 次 · 最近一次 ${day}`,
+    latest: (note) => `📝 ${note}`,
+    stillOpen: (note) => `⚠️ 還沒解決：${note}`,
+    allChecks: '📋 誰檢查過，發現了什麼',
+    results: {
+      passed: '✅ 通過',
+      fixed: '🛠️ 發現問題並改好了',
+      open: '⚠️ 還沒解決',
+    },
+    kinds: {
+      program: (by) => `⚙️ ${by}（程式）`,
+      agent: (by) => `🤖 ${by}（AI）`,
+      person: (by) => `🧑 ${by}（真人）`,
+    },
+    checkedOn: (day) => `📅 ${day}`,
   },
   playAlong: {
     couldNotRead: (name, error) => `❌ 無法讀取 ${name}：${inMandarin(error)}`,
@@ -611,6 +653,10 @@ export const strings: Strings = {
       tags: '⚠️ 你在這裡打開之後，這些標籤在另一個分頁或裝置上被更改了。你輸入的內容還在上面的欄位裡，但還沒有儲存。',
       targetBpm:
         '⚠️ 你在這裡打開之後，這個目標速度在另一個分頁或裝置上被更改了。你輸入的內容還在上面的欄位裡，但還沒有儲存。',
+      folder:
+        '⚠️ 你在這裡打開之後，這個資料夾在另一個分頁或裝置上被更改了。你輸入的內容還在上面的欄位裡，但還沒有儲存。',
+      about:
+        '⚠️ 你在這裡打開之後，這段說明在另一個分頁或裝置上被更改了。你輸入的內容還在上面的欄位裡，但還沒有儲存。',
     },
     theirs: '📄 另一個版本：',
     nothing: '🫥 空白：內容已被清空。',
@@ -626,6 +672,8 @@ export const strings: Strings = {
       notes: '📝 你輸入的筆記：',
       tags: '🏷️ 你輸入的標籤：',
       targetBpm: '🎯 你輸入的目標速度：',
+      folder: '📁 你輸入的資料夾：',
+      about: '💬 你輸入的簡介：',
     },
     throwAway: '🗑️ 丟掉這些內容',
   },
@@ -931,6 +979,10 @@ export const tips: Tips = {
   },
   piece: {
     layoutGroup: '頁面排版',
+    about: '這首曲目的簡介',
+    aboutPlaceholder: '分成兩段的慢華爾滋，適合晚上彈',
+    folderPlaceholder: '吉他改編鋼琴/塔雷加',
+    folderPicks: '你的資料夾',
     scoreCompact: '隱藏或顯示最上面的選單和標題列，讓樂譜有更多空間（C）',
     turnPage: '把這一頁順時針旋轉四分之一圈，每個打開這份樂譜的人都會看到旋轉後的樣子',
     layouts: {
@@ -966,6 +1018,14 @@ export const tips: Tips = {
     bar: '工具、檢視方式和播放',
     fingerDraws: '用手指畫記；關閉時，手指用來捲動、縮放和翻頁',
     remove: (name) => `移除 ${name}`,
+  },
+  versions: {
+    open: '在跟彈裡打開這個版本',
+    edit: '寫下這個版本的特色和難度',
+    listen: '播放這個版本的錄音',
+    seek: '錄音的播放位置',
+    form: '這個版本的特色',
+    aboutPlaceholder: '右手彈旋律，沒有大跨度',
   },
   playAlong: {
     panel: '跟彈',

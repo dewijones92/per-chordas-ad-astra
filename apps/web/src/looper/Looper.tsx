@@ -3,6 +3,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api, useFileUrl } from '../api/client.ts';
 import { metronomeCountIn } from '../metronome/count-in.ts';
 import { useMetronome } from '../metronome/MetronomeProvider.tsx';
+import { pauseRecording } from '../piece/version-recording.ts';
 import { onResumeFlush, readResume, rememberLooper } from '../resume/resume.ts';
 import { LoopSwitch } from '../ui/LoopSwitch.tsx';
 import { said, type Said } from '../ui/said.ts';
@@ -462,6 +463,7 @@ export function Looper({ pieceId, tracks, onTrackAdded }: Props) {
         }}
         onPlay={() => {
           setPlaying(true);
+          pauseRecording('the looper started');
         }}
         onPause={() => {
           setPlaying(false);

@@ -20,6 +20,8 @@ export type Removable =
   | 'fingering'
   | 'hands'
   | 'transpose'
+  | 'described'
+  | 'recordingOf'
   | 'source';
 
 export type RemovalFacts = Partial<Record<Removable, number | null>>;
@@ -85,11 +87,14 @@ function onThePiece(piece: Piece, file: string): RemovalFacts {
   const hardSpots = spotsOnScore(piece.bookmarks, file);
   const music = piece.music.find((ref) => ref.file === file);
   const ref = music ?? [...piece.scores, ...piece.tracks].find((r) => r.file === file);
+  const written = [music?.about, music?.level, music?.checks?.[0]];
   return {
     hardSpots,
     bookmarks: piece.bookmarks.filter((mark) => mark.score === file).length - hardSpots,
     pageBars: sizeOf(piece.pageBars?.[file]),
     transpose: (music?.transpose ?? 0) === 0 ? 0 : 1,
+    described: written.some((said) => said !== undefined) ? 1 : 0,
+    recordingOf: piece.music.filter((version) => version.recording === file).length,
     source: ref?.source ? 1 : 0,
   };
 }

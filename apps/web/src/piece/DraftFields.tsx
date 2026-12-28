@@ -1,4 +1,14 @@
-import { MAX_BPM, MIN_BPM, parseTags, type Piece, type PiecePatch } from '@pcaa/shared';
+import {
+  MAX_ABOUT,
+  MAX_BPM,
+  MAX_FOLDER_LEVELS,
+  MAX_FOLDER_NAME,
+  MIN_BPM,
+  parseTags,
+  readFolderText,
+  type Piece,
+  type PiecePatch,
+} from '@pcaa/shared';
 import { useState } from 'react';
 import { z } from 'zod';
 import { changedElsewhereStore, useUnsettled, type Unsettled } from '../sync/changed-elsewhere.ts';
@@ -46,6 +56,29 @@ const TARGET_TEMPO: DraftRules<number | null> = {
     return parsed.kind === 'tempo' ? parsed.bpm : null;
   },
   patch: (targetBpm, basedOn) => ({ targetBpm, basedOn: { targetBpm: basedOn } }),
+};
+
+const FOLDER: DraftRules<string | null> = {
+  field: 'folder',
+  stored: z.string().nullable(),
+  read: (piece) => piece.folder ?? null,
+  show: (folder) => folder ?? '',
+  parse: (text) => {
+    const reading = readFolderText(text);
+    console.info('dewidebug piece folder judged', { value: text, kind: reading.kind });
+    if (reading.kind === 'none') return null;
+    return reading.kind === 'folder' ? reading.path : undefined;
+  },
+  patch: (folder, basedOn) => ({ folder, basedOn: { folder: basedOn } }),
+};
+
+const ABOUT: DraftRules<string | null> = {
+  field: 'about',
+  stored: z.string().nullable(),
+  read: (piece) => piece.about ?? null,
+  show: (about) => about ?? '',
+  parse: (text) => (text.trim() === '' ? null : text),
+  patch: (about, basedOn) => ({ about, basedOn: { about: basedOn } }),
 };
 
 function useGuardedDraft<T>({ piece, onPatch }: FieldProps, rules: DraftRules<T>) {
@@ -180,6 +213,89 @@ export function TagsField(props: FieldProps) {
         />
         <DraftNotSaved failed={draft.failed} />
       </label>
+      <Settle draft={draft} />
+    </>
+  );
+}
+
+export function AboutField(props: FieldProps) {
+  const draft = useGuardedDraft(props, ABOUT);
+  return (
+    <>
+      <label className="field">
+        {strings.piece.aboutLabel}
+        <textarea
+          className="input"
+          rows={3}
+          maxLength={MAX_ABOUT}
+          value={draft.text}
+          placeholder={tips.piece.aboutPlaceholder}
+          onChange={(e) => {
+            draft.change(e.target.value);
+          }}
+          data-testid="piece-about"
+        />
+        <DraftNotSaved failed={draft.failed} />
+      </label>
+      <Settle draft={draft} />
+    </>
+  );
+}
+
+export function FolderField({ folders, ...props }: FieldProps & { folders: readonly string[] }) {
+  const draft = useGuardedDraft(props, FOLDER);
+  const reading = readFolderText(draft.text);
+  const typed = reading.kind === 'folder' ? reading.path : null;
+  return (
+    <>
+      <label className="field">
+        {strings.piece.folder}
+        <input
+          className="input"
+          value={draft.text}
+          placeholder={tips.piece.folderPlaceholder}
+          onChange={(e) => {
+            draft.change(e.target.value);
+          }}
+          data-testid="piece-folder-input"
+        />
+        {draft.invalid && (
+          <span className="error" role="status" data-testid="piece-folder-status">
+            {strings.piece.folderInvalid(MAX_FOLDER_LEVELS, MAX_FOLDER_NAME)}
+          </span>
+        )}
+        <DraftNotSaved failed={draft.failed} />
+      </label>
+      {(folders.length > 0 || draft.text !== '') && (
+        <div className="row folder-picks" role="group" aria-label={tips.piece.folderPicks}>
+          {folders.map((folder) => (
+            <button
+              key={folder}
+              type="button"
+              className="chip"
+              aria-pressed={folder === typed}
+              data-testid="folder-pick"
+              onClick={() => {
+                draft.change(folder);
+              }}
+            >
+              {strings.library.folder(folder)}
+            </button>
+          ))}
+          {draft.text !== '' && (
+            <button
+              type="button"
+              className="chip"
+              data-testid="folder-clear"
+              onClick={() => {
+                draft.change('');
+              }}
+            >
+              {strings.piece.folderClear}
+            </button>
+          )}
+        </div>
+      )}
       <Settle draft={draft} />
     </>
   );
