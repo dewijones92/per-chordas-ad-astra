@@ -64,6 +64,7 @@ describe('what the worker touches', () => {
   it('is the app and its own files', () => {
     expect(route('', { mode: 'navigate' })).toBe('page');
     expect(route('piece/romanza?bit=1', { mode: 'navigate' })).toBe('page');
+    expect(route('folder/Op.%2060/No.%201', { mode: 'navigate' })).toBe('page');
     expect(route('assets/index-abc.js')).toBe('asset');
     expect(route('piano/C4v8.mp3')).toBe('sample');
     expect(route('pdfjs/cmaps/H.bcmap')).toBe('file');

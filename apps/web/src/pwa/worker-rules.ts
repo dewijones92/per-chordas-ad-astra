@@ -31,7 +31,8 @@ export function routeOf(asked: Asked, scope: string): Route {
   if (asked.method !== 'GET' || asked.range || !asked.url.startsWith(scope)) return 'ignore';
   const path = asked.url.slice(scope.length).split(/[?#]/)[0] ?? '';
   if (/^(?:api|healthz|oauth2)(?:\/|$)/.test(path)) return 'ignore';
-  if (asked.mode === 'navigate') return path.includes('.') ? 'ignore' : 'page';
+  if (asked.mode === 'navigate')
+    return path.startsWith('folder/') || !path.includes('.') ? 'page' : 'ignore';
   if (path.startsWith('assets/')) return 'asset';
   if (path.startsWith('piano/')) return 'sample';
   if (path.startsWith('pdfjs/') || path === 'favicon.svg') return 'file';
