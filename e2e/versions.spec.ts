@@ -179,6 +179,10 @@ test.describe('on a phone', () => {
     await expect(listen(easy)).toHaveAttribute('data-phase', 'playing');
     await listen(easy).tap();
     await expect(listen(easy)).toHaveAttribute('data-phase', 'idle');
+    await easy.evaluate((card) => {
+      card.scrollIntoView({ block: 'start' });
+    });
+    await page.screenshot({ path: 'evidence/phone-version-cards.png' });
     await easy.getByTestId('version-edit').tap();
     await expect(easy.getByTestId('version-about-input')).toBeVisible();
 
@@ -186,6 +190,5 @@ test.describe('on a phone', () => {
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
     expect(await outsideTheWindow(page, ['[data-testid="piece-tools"]'])).toEqual([]);
-    await page.screenshot({ path: 'evidence/phone-version-cards.png' });
   });
 });
