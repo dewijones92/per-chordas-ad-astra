@@ -43,6 +43,8 @@ export function VersionRecording({ pieceId, file }: { pieceId: string; file: str
     };
   }, [pause]);
 
+  const isWanted = () => wanted.current;
+
   const play = async () => {
     const element = audio.current;
     if (!element) return;
@@ -53,7 +55,7 @@ export function VersionRecording({ pieceId, file }: { pieceId: string; file: str
     try {
       if (element.error !== null || !element.hasAttribute('src')) {
         const url = await api.resolveFileUrl(pieceId, file);
-        if (!wanted.current) return;
+        if (!isWanted()) return;
         element.setAttribute('src', url);
       }
       await element.play();
