@@ -12,6 +12,7 @@ export * from './find.ts';
 export * from './find-commons.ts';
 export * from './source.ts';
 export * from './today.ts';
+export * from './folders.ts';
 export * from './annotation-changes.ts';
 export * from './note-overlay.ts';
 export * from './store/file-store.ts';
