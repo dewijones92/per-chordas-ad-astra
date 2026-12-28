@@ -66,7 +66,7 @@ updated: 2026-12-28
 | [0058](0058-english-and-taiwanese-mandarin.md)              | English and Taiwanese Mandarin, switched live in the header and kept for each person       | accepted           |
 | [0059](0059-phone-tablet-and-laptop-are-one-app.md)         | Phone, tablet and laptop are one app: one layout rule, a tools sheet, one rule who draws   | accepted           |
 | [0060](0060-installed-app-and-service-worker.md)            | The installed app: a service worker keeps the app's own files, never a sign-in page        | accepted           |
-| [0061](0061-folders-and-version-notes.md)                   | Folders are a text on the piece, versions carry notes and checks, GitHub commits are pulled| accepted           |
+| [0061](0061-folders-and-version-notes.md)                   | Folders are a text on a piece, versions carry notes and checks, GitHub commits are pulled  | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as
