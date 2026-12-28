@@ -134,6 +134,7 @@ export const strings = {
   },
   newPiece: {
     title: '✨ New piece',
+    intoFolder: (folder: string) => `📁 It goes into the folder ${folder}`,
     pieceTitle: '🏷️ Title',
     artist: '🎤 Artist / composer',
     tags: '🔖 Tags (comma separated)',
@@ -240,6 +241,10 @@ export const strings = {
       '💡 Add your first piece: give it a title and drop in a PDF score or a MuseScore file.',
     setlistEmpty: '📭 This setlist is empty. Open a piece and tick this setlist to add it.',
     noMatch: '🔍 No pieces match.',
+    allFolders: '📚 All folders',
+    folder: (name: string) => `📁 ${name}`,
+    folderPieces: (n: number) => `🎼 ${String(n)} ${n === 1 ? 'piece' : 'pieces'}`,
+    folderEmpty: '📭 There is nothing in this folder.',
     notPractised: '🌱 Not practised yet',
     added: (ago: string) => `🆕 Added ${ago}`,
     edited: (ago: string) => `✏️ Edited ${ago}`,
@@ -936,6 +941,8 @@ export const tips = {
     reverse: 'Reverse order',
     pickForMe: 'Open a piece at random, favouring ones you have not practised lately',
     tagFilter: 'Filter by tag',
+    folders: 'Folders',
+    folderTrail: 'Where you are in the folders',
     today: {
       list: 'Suggestions for what to practise today',
       doneFor: (what: string) => `Hide ${what} until tomorrow`,

@@ -2,10 +2,13 @@ import { LearnKeyToggle, useLearnKey } from '../music/LearnKeyToggle.tsx';
 import { startInLearnKey } from '../music/learn-key.ts';
 import {
   LIBRARY_SORTS,
+  foldersAt,
   formatStars,
+  isInside,
   LibrarySort,
   newId,
   parseTags,
+  piecesAt,
   type Piece,
   type SortChoice,
   type Setlist,
@@ -27,6 +30,8 @@ import { useAccept } from '../ui/accept.ts';
 import { said, type Said } from '../ui/said.ts';
 import { useAsync } from '../ui/use-async.ts';
 import { FindScore } from './FindScore.tsx';
+import { folderAt } from './folder-route.ts';
+import { FolderCards, FolderTrail } from './Folders.tsx';
 import { HeldEdits } from './HeldEdits.tsx';
 import { allTags, buildPieceIndex, filterPieces } from './search.ts';
 import {
@@ -43,7 +48,15 @@ import { TodaySection } from './TodaySection.tsx';
 import './library.css';
 import { strings, tips, units } from '../strings.ts';
 
-function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function NewPieceDialog({
+  open,
+  folder,
+  onClose,
+}: {
+  open: boolean;
+  folder: string;
+  onClose: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   const [, navigate] = useLocation();
   const [title, setTitle] = useState('');
@@ -97,7 +110,8 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
     setBusy(true);
     setError(null);
     try {
-      const id = createdId ?? (await api.createPiece({ title, artist, tags: parseTags(tags) })).id;
+      const draft = { title, artist, tags: parseTags(tags), ...(folder === '' ? {} : { folder }) };
+      const id = createdId ?? (await api.createPiece(draft)).id;
       setCreatedId(id);
       if (file && uploaded.score !== file) {
         await api.uploadScore(id, file);
@@ -139,6 +153,11 @@ function NewPieceDialog({ open, onClose }: { open: boolean; onClose: () => void 
         }}
       >
         <h2>{strings.newPiece.title}</h2>
+        {folder !== '' && (
+          <p className="muted small-print" data-testid="new-piece-folder">
+            {strings.newPiece.intoFolder(folder)}
+          </p>
+        )}
         <label className="field">
           {strings.newPiece.pieceTitle}
           <input
@@ -258,6 +277,7 @@ function PieceCard({
   now,
   practiceKnown,
   setlist,
+  folder,
   onPin,
   onMove,
   onRemove,
@@ -268,6 +288,7 @@ function PieceCard({
   now: number;
   practiceKnown: boolean;
   setlist: Setlist | null;
+  folder: string | null;
   onPin: () => void;
   onMove: ((delta: -1 | 1) => void) | null;
   onRemove: () => void;
@@ -289,6 +310,11 @@ function PieceCard({
       <Link href={`/piece/${piece.id}`} className="piece-link">
         <h3>{piece.title}</h3>
         {piece.artist && <p className="muted">{piece.artist}</p>}
+        {folder !== null && (
+          <p className="piece-folder" data-testid="piece-folder">
+            {strings.library.folder(folder)}
+          </p>
+        )}
         <div className="row piece-meta">
           {piece.scores.length > 0 && (
             <span title={tips.library.scores}>📄 {piece.scores.length}</span>
@@ -407,7 +433,8 @@ export function LibraryPage() {
   const [resume] = useState(readResume);
   const [now] = useState(() => Date.now());
   const searchRef = useRef<HTMLInputElement>(null);
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
+  const folder = folderAt(location);
 
   const selectSetlist = (id: string | null) => {
     setSetlistId(id);
@@ -446,9 +473,16 @@ export function LibraryPage() {
     pieces.data && index
       ? filterPieces(pieces.data, { query, tags, pieceIds: active ? active.pieceIds : null }, index)
       : [];
-  const shown = searching ? filtered : sortPieces(filtered, choice, stats);
-  const continueItems =
-    !active && !searching && tags.length === 0 ? recentlyOpened(pieces.data ?? [], stats, 4) : [];
+  const flat = active !== null || searching || tags.length > 0;
+  const folders = flat ? [] : foldersAt(filtered, folder);
+  const here = flat ? filtered : piecesAt(filtered, folder);
+  const shown = searching ? here : sortPieces(here, choice, stats);
+  const pickable = flat ? shown : filtered.filter((p) => isInside(p, folder));
+  const atTop = !flat && folder === '';
+  const folderName = folder.split('/').at(-1) ?? folder;
+  const heading =
+    active?.name ?? (flat || atTop ? strings.library.title : strings.library.folder(folderName));
+  const continueItems = atTop ? recentlyOpened(pieces.data ?? [], stats, 4) : [];
   const sortOptions: readonly SortKey[] = active ? ['setlist', ...LIBRARY_SORTS] : LIBRARY_SORTS;
 
   const chooseSort = (next: { sort: SortKey; reversed: boolean }) => {
@@ -480,9 +514,10 @@ export function LibraryPage() {
   };
 
   const pick = () => {
-    const chosen = pickForMe(shown, stats, now);
+    const chosen = pickForMe(pickable, stats, now);
     console.info('dewidebug library pick for me', {
-      from: shown.length,
+      from: pickable.length,
+      folder,
       chosen: chosen?.id ?? null,
     });
     if (chosen) navigate(`/piece/${chosen.id}`);
@@ -497,6 +532,7 @@ export function LibraryPage() {
           className={`setlist-btn${setlistId === null ? ' on' : ''}`}
           onClick={() => {
             selectSetlist(null);
+            if (folder !== '') navigate('/');
           }}
         >
           {strings.library.allPieces}
@@ -566,7 +602,7 @@ export function LibraryPage() {
 
       <main className="library-main">
         <div className="row library-head">
-          <h1>{active ? active.name : strings.library.title}</h1>
+          <h1>{heading}</h1>
           <span className="spacer" />
           <input
             ref={searchRef}
@@ -590,7 +626,8 @@ export function LibraryPage() {
             {strings.library.newPiece}
           </button>
         </div>
-        {!active && !searching && tags.length === 0 && <TodaySection />}
+        {!flat && folder !== '' && <FolderTrail folder={folder} />}
+        {atTop && <TodaySection />}
         <ContinueRow items={continueItems} now={now} />
         <div className="row library-sort">
           <label className="row sort-field">
@@ -630,7 +667,7 @@ export function LibraryPage() {
             type="button"
             className="btn small sun"
             data-testid="pick-for-me"
-            disabled={shown.length === 0}
+            disabled={pickable.length === 0}
             title={tips.library.pickForMe}
             onClick={pick}
           >
@@ -674,6 +711,7 @@ export function LibraryPage() {
           </div>
         )}
         {active?.pieceIds.length === 0 && <p className="muted">{strings.library.setlistEmpty}</p>}
+        <FolderCards folders={folders} />
         <ul className="piece-grid">
           {shown.map((piece) => (
             <PieceCard
@@ -684,6 +722,7 @@ export function LibraryPage() {
               now={now}
               practiceKnown={sessions.data !== undefined}
               setlist={active}
+              folder={flat ? (piece.folder ?? null) : null}
               onPin={() => {
                 togglePin(piece);
               }}
@@ -701,13 +740,14 @@ export function LibraryPage() {
             />
           ))}
         </ul>
-        {pieces.data && pieces.data.length > 0 && shown.length === 0 && !active && (
-          <p className="muted">{strings.library.noMatch}</p>
+        {pieces.data && pieces.data.length > 0 && pickable.length === 0 && !active && (
+          <p className="muted">{flat ? strings.library.noMatch : strings.library.folderEmpty}</p>
         )}
         <InstallApp />
       </main>
       <NewPieceDialog
         open={creating}
+        folder={flat ? '' : folder}
         onClose={() => {
           setCreating(false);
         }}

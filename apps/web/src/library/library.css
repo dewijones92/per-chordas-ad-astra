@@ -102,10 +102,75 @@
 }
 
 @media (hover: hover) {
-  .piece-card:hover {
+  .piece-card:hover,
+  .folder-card:hover {
     transform: translate(-2px, -2px);
     box-shadow: 5px 5px 0 var(--ink);
   }
+}
+
+.folder-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  padding: 14px 16px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--sun-wash);
+  box-shadow: var(--pop);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: transform 80ms ease;
+}
+
+li:nth-child(4n + 2) > .folder-card {
+  background: var(--teal-wash);
+}
+
+li:nth-child(4n + 3) > .folder-card {
+  background: var(--coral-wash);
+}
+
+li:nth-child(4n + 4) > .folder-card {
+  background: var(--violet-wash);
+}
+
+.folder-card h3,
+.folder-card p {
+  margin: 0;
+}
+
+.folder-card p,
+.piece-folder {
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.piece-folder {
+  overflow-wrap: anywhere;
+}
+
+.folder-trail ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.folder-trail li + li::before {
+  content: '›';
+  padding: 0 10px;
+  color: var(--ink-soft);
+}
+
+.folder-trail a {
+  color: var(--violet);
 }
 
 .piece-link {

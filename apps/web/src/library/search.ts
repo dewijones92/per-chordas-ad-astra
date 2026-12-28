@@ -15,7 +15,7 @@ export type PieceIndex = MiniSearch<Piece>;
 
 export function buildPieceIndex(pieces: readonly Piece[]): PieceIndex {
   const index = new MiniSearch<Piece>({
-    fields: ['title', 'artist', 'tagText', 'notes'],
+    fields: ['title', 'artist', 'tagText', 'notes', 'folder', 'aboutText'],
     storeFields: ['id'],
     extractField: (doc, field) => {
       switch (field) {
@@ -27,6 +27,10 @@ export function buildPieceIndex(pieces: readonly Piece[]): PieceIndex {
           return doc.artist;
         case 'notes':
           return doc.notes;
+        case 'folder':
+          return doc.folder ?? '';
+        case 'aboutText':
+          return [doc.about, ...doc.music.map((m) => m.about)].filter(Boolean).join(' ');
         default:
           return doc.id;
       }
