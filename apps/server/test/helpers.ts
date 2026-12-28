@@ -39,7 +39,12 @@ export function makeBareRemote(root: string, name = 'remote.git'): string {
 export function engineFor(
   dir: string,
   remote: string,
-  overrides: Partial<{ idleMs: number; retryDelaysMs: number[] }> = {},
+  overrides: Partial<{
+    idleMs: number;
+    retryDelaysMs: number[];
+    pullEveryMs: number;
+    pullGapMs: number;
+  }> = {},
   gate?: RepoGate,
   wrapGit: (git: Git) => Git = (git) => git,
 ): SyncEngine {
@@ -51,6 +56,8 @@ export function engineFor(
     idleMs: overrides.idleMs ?? 30,
     retryDelaysMs: overrides.retryDelaysMs ?? [50],
     log: silentLog,
+    ...(overrides.pullEveryMs === undefined ? {} : { pullEveryMs: overrides.pullEveryMs }),
+    ...(overrides.pullGapMs === undefined ? {} : { pullGapMs: overrides.pullGapMs }),
     ...(gate ? { gate } : {}),
   });
 }
