@@ -1,7 +1,7 @@
 ---
 title: GitHub sync, Google Drive storage and the status pill
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # Sync
@@ -120,6 +120,13 @@ offers 🚪 Switch to browser storage.
 
 Files: `apps/web/src/sync/changed-elsewhere.ts` (the unsaved text), `kept-list.ts` (a list kept in the tab's session storage, also
 used for held setlist changes), `own-versions.ts`, `use-drive-first.ts`, `use-where-to-settle.ts`, `apps/web/src/piece/draft-guard.ts`, `ChangedElsewhere.tsx` and `KeptDrafts.tsx`.
+
+**Commits made on GitHub arrive by themselves** (28 Dec 2026, [ADR 0061](../adr/0061-folders-and-version-notes.md)). The server
+used to fetch only at start or when a push was refused. Now it also asks every 5 minutes (`PULL_EVERY_MS`) and when the
+library is opened, at most once a minute (`PULL_GAP_MS`), and only when no save is waiting to be committed or pushed. The
+library does not wait for the answer: what is new shows the next time it is opened or refreshed. When GitHub cannot be
+reached the files stay as they were and the pill says nothing, because nothing made here is at risk. Every pull, and
+every one left out, says why in the log (`dewidebug sync pull …`).
 
 If a save lands while a push is being rebased over a newer GitHub copy of the same file, git cannot always put the save
 back; the pill shows `Not committed` with the conflicting files in its tooltip, nothing more is committed (so conflict

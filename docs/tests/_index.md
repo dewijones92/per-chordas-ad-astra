@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Tests
@@ -41,6 +41,16 @@ Each heading is a suite; each bullet is something it covers.
 - an edit saved between a commit and the rebase that conflicts with GitHub's copy of the same file is reported as a conflict, the next commit is refused (`commit-failed`) and the remote never gets conflict markers (red first)
 - autostash conflict advice and recovery, a hand-made stash, the startup message (red first)
 - a failed commit is still retried when the push in the same flush succeeds, because an earlier push had failed and left a commit unpushed (red first: the push cancelled the retry and the edits stayed uncommitted)
+- commits made on GitHub (ADR 0061), against real git: a new one arrives, by itself every so often and when asked, though not more often than the gap; a save waiting here is left alone and both arrive later; a save that lands during the fetch goes first; GitHub out of reach is quiet and is caught up with; nothing is touched when files changed without a save or the copies have diverged
+
+### `apps/server/test/piece-versions.test.ts` (ADR 0061)
+
+- a piece's folder and description and a version's level, recording and checks survive every other kind of edit, also a whole `music` list from an older page, and are not written until used
+- one version is described at a time; a description or folder typed over a newer one is refused with what is stored; a removed track is dropped as a recording
+
+### `packages/shared/test/folders.test.ts` (ADR 0061)
+
+- a piece saved before folders reads as it was; what a folder, a level, a check and a recording may be; the text a person types; the folders and pieces of a level
 
 ### `apps/server/test/data-repo.test.ts`
 
@@ -195,6 +205,17 @@ Each heading is a suite; each bullet is something it covers.
 ### `apps/web/test/search.test.ts`
 
 - fuzzy search, tags, setlist ordering
+- words in a folder, in what a piece is about and in what a version is about (ADR 0061)
+
+### `apps/web/test/folder-route.test.ts` (ADR 0061)
+
+- a folder to its address and back, accents, spaces and a percent sign too; an address that is no folder is the library itself
+
+### `apps/web/test/version-checks.test.ts` and `version-cards.test.tsx` (ADR 0061)
+
+- checks newest first; the last day, the latest note and every open one; a recording that is not there is ignored
+- a card says it all, a plain file stays plain; the form sends only what changed, asks when the text was changed elsewhere and keeps what was typed when a save fails
+- recordings play one at a time and stop when something else starts or the page is left; one that cannot be played says so
 
 ### `apps/web/test/settings-store.test.ts`
 
@@ -732,6 +753,19 @@ answer arrives.
 - Continue row and Recently opened follow what you open
 - practice badges, Needs practice and a weighted Pick for me
 - search pauses the sort
+
+### `folders.spec.ts` (ADR 0061)
+
+- folder cards, a folder inside a folder, back, a reload inside a folder, and the way back to the top
+- a search finds a piece in any folder, by its folder's name and by its description, and the card names the folder
+- a piece is put in a folder, moved, described and taken out on its own page; the score does not move
+- on a phone the folders open with a tap and nothing is wider than the screen
+
+### `versions.spec.ts` (ADR 0061)
+
+- a piece committed straight to the stand-in for GitHub is picked up without a save (`commitOnGitHub` in `e2e/support/helpers.ts`); its cards show level, description, checks and recordings, an open check without a press; recordings play one at a time and stop for the play-along
+- a version's description and level are changed; its checks and recording stay
+- on a phone the cards fit the tools sheet and work by finger
 
 ### `hard-spots.spec.ts`
 

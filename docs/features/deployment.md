@@ -1,7 +1,7 @@
 ---
 title: Deployment to the Pi and GitHub Pages
 status: shipped
-updated: 2026-12-17
+updated: 2026-12-28
 ---
 
 # Deployment
@@ -27,6 +27,8 @@ See [ADR 0005](../adr/0005-ci-cd-to-the-pi.md), [ADR 0051](../adr/0051-changes-r
 
 Container environment: `DATA_REMOTE`, `DATA_SSH_KEY_FILE`, `DATA_KNOWN_HOSTS_FILE`, `TRUSTED_CIDRS`,
 `COMMIT_IDLE_MS` (ms), `PUSH_RETRY_DELAYS_MS` (comma-separated ms), `GIT_AUTHOR_NAME/EMAIL`, `LOG_LEVEL`,
+`PULL_EVERY_MS` (ms between looks for new commits on GitHub, 300000 when unset, 0 for never), `PULL_GAP_MS` (the least ms
+between two looks when the library is opened, 60000 when unset; ADR 0061),
 `OWNER_PERSON` (the owner's person key, e.g. `dewijones92`; unset = single user, ADR 0019).
 
 For more than one person (ADR 0019) the Pi's nginx block needs, in `location /`:

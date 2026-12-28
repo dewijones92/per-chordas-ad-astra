@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Architecture
@@ -53,6 +53,8 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Who draws: mouse, pen or finger                              | `apps/web/src/annotate/who-draws.ts` (ADR 0059)                                 |
 | What the service worker answers and keeps                    | `apps/web/src/pwa/worker-rules.ts` (ADR 0060)                                   |
 | The star of the app, in the header and in every icon         | `apps/web/public/favicon.svg` (icons built by `tools/build-icons.mjs`)          |
+| The folder tree, worked out from the pieces (ADR 0061)       | `packages/shared/src/folders.ts`                                                |
+| Which check of a version is shown first (ADR 0061)           | `apps/web/src/piece/version-checks.ts`                                          |
 
 ## Server
 
@@ -60,7 +62,8 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 - `store/git.ts`: `execFile` wrapper (no shell), SSH key and pinned known_hosts through `GIT_SSH_COMMAND`; 120 s per
   command, 15 minutes for a push.
 - `store/sync-engine.ts`: one serial queue of git operations; phases `clean → dirty → committing →
-pushing → clean | push-failed`.
+pushing → clean | push-failed`. It also asks GitHub for commits made elsewhere, on a timer and when the library is
+  opened, and only when nothing is waiting here (ADR 0061).
 - `store/data-repo.ts` (a thin wrapper over `CoreRepo` in `packages/shared`): domain operations with per-key locks, each
   taking the repo gate's write once and never nested (a second write inside the first deadlocks against a waiting
   commit); each mutation calls `markDirty(description)`. A save of notes, tags, the target tempo or the setlists names the
@@ -84,6 +87,11 @@ pushing → clean | push-failed`.
   `PlayAlong` sends its play button to the bar at the bottom (ADR 0059).
 - `pwa/`: `sw.ts` (wiring only) starts `app-worker.ts`, whose rules are in `worker-rules.ts` (pure); `register.ts`, `new-version.ts` and
   `install-app.ts` are the page's side. `sw.ts` shares no module with the page; the build stops if it does (ADR 0060).
+- `library/`: `folder-route.ts` turns a folder into an address and back, `Folders.tsx` draws the folder cards and the way back
+  (ADR 0061).
+- `piece/VersionCards.tsx`: a card for each music file, with its edit form (`VersionForm.tsx`) and its recording
+  (`VersionRecording.tsx`). `version-recording.ts` is the one place that knows which recording sounds, so the play-along and the
+  looper can stop it (ADR 0061).
 - `library/FindScore.tsx`: the 🔍 Find a score panel in the New piece dialog; `find-view.ts` holds its pure text.
 - `piece/ladder.ts` (pure) builds a hard spot's tempo-ladder settings on the speed trainer; `piece/SpotLadder.tsx`
   is its control and `MetronomeProvider` runs it as an unsaved override (ADR 0044).
