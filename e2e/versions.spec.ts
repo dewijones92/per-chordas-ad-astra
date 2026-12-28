@@ -179,9 +179,12 @@ test.describe('on a phone', () => {
     await expect(listen(easy)).toHaveAttribute('data-phase', 'playing');
     await listen(easy).tap();
     await expect(listen(easy)).toHaveAttribute('data-phase', 'idle');
-    await easy.evaluate((card) => {
+    const head = await page.getByTestId('dock-head').boundingBox();
+    const room = (head?.height ?? 0) + 8;
+    await easy.evaluate((card, px) => {
+      card.style.scrollMarginTop = `${String(px)}px`;
       card.scrollIntoView({ block: 'start' });
-    });
+    }, room);
     await page.screenshot({ path: 'evidence/phone-version-cards.png' });
     await easy.getByTestId('version-edit').tap();
     await expect(easy.getByTestId('version-about-input')).toBeVisible();
