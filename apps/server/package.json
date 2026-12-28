@@ -9,9 +9,9 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@pcaa/shared": "workspace:*",
-    "hono": "^5.0.4",
+    "hono": "^5.0.5",
     "pino": "^10.4.0",
     "zod": "^4.6.7"
   },
