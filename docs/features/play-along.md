@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-24
+updated: 2026-12-28
 ---
 
 # Play-along
@@ -385,7 +385,8 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   place is used, and otherwise the chip becomes a `⚠️` line that names the bars and does not loop. Practise today and the
   timed session say the same in a box over the page. A `dewidebug` line records both, and the saved file is not changed.
   **Removing a music file** (the ✕ in a piece's Files list) takes its drawings, its hard bits with everyone's best
-  speeds, its ✋ fingering, its 🔁 hand moves, its key change and its source link with it (ADR 0019, ADR 0050). The
+  speeds, its ✋ fingering, its 🔁 hand moves, its key change, what is written about it (description, level and checks,
+  [ADR 0061](../adr/0061-folders-and-version-notes.md)) and its source link with it (ADR 0019, ADR 0050). The
   question names each of these that this file really has, and nothing else (24 Dec 2026; the same question serves PDFs
   and audio tracks). It reads them first, and the button shows ⏳ meanwhile. What could not be read is named as "any
   hard bits it has (this could not be checked just now)", never as none, and removal is still offered. It ends with

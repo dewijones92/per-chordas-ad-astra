@@ -1,7 +1,7 @@
 ---
 title: Library, search, tags and setlists
 status: shipped
-updated: 2026-12-25
+updated: 2026-12-28
 ---
 
 # Library
@@ -39,7 +39,20 @@ updated: 2026-12-25
 IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says which file
   (`Source for 'Gran Vals' (gran-vals.pdf): IMSLP`). Renaming or reordering files never drops a file's source: the
   server keeps what it holds, and only the For form changes it.
-- **Search** (`/` focuses it): MiniSearch over title, artist, tags and notes, with prefix matching and
+- **📁 Folders** (28 Dec 2026, ADR [0061](../adr/0061-folders-and-version-notes.md)): a piece can sit in a folder, up to three
+  deep (`Guitar to piano/Tárrega`). The library shows the folders of the open level first, each with how many pieces are in it
+  and below it, then the pieces of that level. Inside a folder a line above the pieces leads back, and the address names the
+  folder, so back, reload and a link work. A new piece made there goes into that folder; one from Find a score does not. A
+  search, a tag or a setlist shows one flat list from every folder, and each card names its folder. With no folders the
+  library looks as before. Set it on the piece page, under 🏷 About, folder, tags & setlists: pick one, type a new one, or
+  ✖️ No folder. A folder is gone when its last piece leaves it. The piece page's library button goes back to the piece's folder.
+- **💬 About a piece**: a description of up to 2000 characters, typed in the same place, opened with 💬 beside the title.
+- **🎹 Version cards** (piece page, Play-along section, ADR 0061): each music file has a card with its name, its key change, how
+  hard it is (🌱 🟢 🟡 🔴), what it is like, 🎧 Listen when it has a recording, and its checks: how many, the day of the last, the
+  latest note, and every check that is ⚠️ Still open. 📋 opens the rest. ✏️ changes the description and the level. Checks and
+  the choice of recording are written in the data repo, not in the app. One recording sounds at a time, and it stops for
+  Play-along, for the looper and when the page is left. A file with none of this is a plain line, as before.
+- **Search** (`/` focuses it): MiniSearch over title, artist, tags, notes, folder and descriptions (the piece's and its versions'), with prefix matching and
   small typos forgiven; title matches rank first.
 - **Tag chips**: a piece must have every selected tag.
 - **Sort**: Title A–Z, Artist A–Z, Recently added, Recently edited (drawings and loops count),
@@ -94,10 +107,10 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
 - **Continue** row: the four most recently opened pieces, shown on All pieces with no search or tag.
 - **Card badges**: when it was last practised and the total time (or "Not practised yet"), plus the
   added/edited/opened time when that is the sort.
-- **🎲 Pick for me** opens a random piece from what is shown, weighted by days since it was last
+- **🎲 Pick for me** opens a random piece from what is shown and the folders below it, weighted by days since it was last
   practised (capped at 60; never practised counts as 60).
 - **Setlists**: ordered lists in `setlists.json`. Create, rename and delete from the sidebar; reorder
-  and remove on the cards; add a piece from its page (Tags & setlists). Deleting a piece removes it
+  and remove on the cards; add a piece from its page (About, folder, tags & setlists). Deleting a piece removes it
   from every setlist. Ticking a setlist on a piece page, and removing a piece from a setlist on its card, send only
   that one change (`POST /api/setlists/:setlist/pieces`, `DELETE /api/setlists/:setlist/pieces/:id`), so a page opened
   earlier never drops what another device ticked since. It shows `⏳ Adding to “Warm-ups”…`, then `✅`, or puts the
@@ -123,4 +136,5 @@ Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts
 `apps/server/test/data-repo.test.ts`, `e2e/library.spec.ts`, `e2e/hard-spots.spec.ts`, `apps/server/test/find-*.test.ts`,
 `apps/web/test/find-view.test.ts`, `e2e/find.spec.ts`, `apps/web/test/timed-session.test.ts`,
 `apps/web/test/timed-session-provider.test.tsx`, `apps/web/test/chime.test.ts`, `e2e/timed-session.spec.ts`,
-`packages/shared/test/warm-up.test.ts`, `e2e/warm-up.spec.ts`, `apps/web/test/next-time.test.ts`, `e2e/next-time.spec.ts`.
+`packages/shared/test/warm-up.test.ts`, `e2e/warm-up.spec.ts`, `apps/web/test/next-time.test.ts`, `e2e/next-time.spec.ts`,
+`packages/shared/test/folders.test.ts`, `apps/server/test/piece-versions.test.ts`, `e2e/folders.spec.ts`, `e2e/versions.spec.ts`.

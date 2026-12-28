@@ -2,7 +2,7 @@
 title: Autosave immediately, commit in batches, push with backoff
 status: accepted
 date: 2026-10-07
-updated: 2026-12-08
+updated: 2026-12-28
 ---
 
 # 0002 · Batched autosave commits
@@ -25,6 +25,7 @@ make an unreadable history; a Save button loses work.
 - A failed commit (a stale lock, conflicting edits) keeps its edits pending and arms the same retry. A push that runs
   in the same flush, because an earlier commit was still unpushed, leaves that retry armed when it succeeds and keeps
   the backoff step (8 Dec 2026: it used to cancel the timer, so the edits sat uncommitted until the next save).
+- Commits made on GitHub are also fetched when nothing is waiting here ([ADR 0061](0061-folders-and-version-notes.md)).
 - Every git command is cut off after 120 s, except a **push, which gets 15 minutes** (`pushTimeoutMs`, 4 Dec 2026):
   a backlog of 50 to 100 MB tracks on a slow uplink used to be killed at 120 s and restart from nothing on every retry.
 - The rebase uses `--autostash`, because a save can land between a commit and the rebase. If git cannot re-apply that

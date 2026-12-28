@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { join } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { makePdf, makeToneWav, type FixtureMark } from '../../packages/fixtures/src/index.ts';
 import { expect, type Page } from '@playwright/test';
 import { TodayFacts } from '../../packages/shared/src/index.ts';
@@ -43,6 +44,29 @@ export async function eventuallyInRemote(
     )
     .toBe(true);
   return seen.text;
+}
+
+export async function commitOnGitHub(
+  message: string,
+  change: (dir: string) => void,
+): Promise<void> {
+  await expect(() => {
+    const dir = mkdtempSync(join(dirname(remote), 'outside-'));
+    const git = (...args: string[]) => {
+      execFileSync('git', ['-C', dir, ...args], { stdio: 'pipe' });
+    };
+    try {
+      git('clone', '-q', '--branch', 'main', remote, '.');
+      git('config', 'user.name', 'Someone outside');
+      git('config', 'user.email', 'outside@example.invalid');
+      change(dir);
+      git('add', '-A');
+      git('commit', '-q', '-m', message);
+      git('push', '-q', 'origin', 'main');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }).toPass({ timeout: 20_000 });
 }
 
 export const pdfFile = (
