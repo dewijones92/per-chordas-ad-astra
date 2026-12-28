@@ -2,7 +2,13 @@ import { Piece, versionOf } from '@pcaa/shared';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, ChangedApiError } from '../src/api/errors.ts';
-import { NotesEditor, TagsField, TargetTempoField } from '../src/piece/DraftFields.tsx';
+import {
+  AboutField,
+  FolderField,
+  NotesEditor,
+  TagsField,
+  TargetTempoField,
+} from '../src/piece/DraftFields.tsx';
 import { strings } from '../src/strings.ts';
 import { changedElsewhereStore } from '../src/sync/changed-elsewhere.ts';
 
@@ -12,6 +18,8 @@ const piece = Piece.parse({
   notes: 'old notes',
   tags: ['study'],
   targetBpm: 100,
+  folder: 'Guitar',
+  about: 'old words',
   createdAt: '2026-10-07T12:00:00.000Z',
   updatedAt: '2026-10-07T12:00:00.000Z',
 });
@@ -58,6 +66,27 @@ const fields = [
     shown: '80',
     render: (onPatch: PatchMock) => render(<TargetTempoField piece={piece} onPatch={onPatch} />),
   },
+  {
+    name: 'folder',
+    testId: 'piece-folder-input',
+    text: 'Guitar/Tárrega',
+    patch: { folder: 'Guitar/Tárrega' },
+    old: 'Guitar',
+    theirs: 'Waltzes',
+    shown: 'Waltzes',
+    render: (onPatch: PatchMock) =>
+      render(<FolderField piece={piece} onPatch={onPatch} folders={[]} />),
+  },
+  {
+    name: 'about',
+    testId: 'piece-about',
+    text: 'new words',
+    patch: { about: 'new words' },
+    old: 'old words',
+    theirs: 'their words',
+    shown: 'their words',
+    render: (onPatch: PatchMock) => render(<AboutField piece={piece} onPatch={onPatch} />),
+  },
 ];
 
 describe('the piece page draft fields when a save fails', () => {
@@ -103,6 +132,57 @@ describe('the piece page draft fields when a save fails', () => {
       expect(screen.queryByTestId('draft-not-saved')).toBeNull();
     },
   );
+});
+
+describe('the folder of a piece', () => {
+  const folders = ['Guitar', 'Waltzes', 'Waltzes/Slow'];
+  const box = () => screen.getByTestId<HTMLInputElement>('piece-folder-input');
+  const lastPatch = (onPatch: ReturnType<typeof vi.fn<PatchMock>>) => onPatch.mock.lastCall?.[0];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('is picked from the ones there are, or cleared, and saved as null when there is none', async () => {
+    const onPatch = vi.fn<PatchMock>().mockResolvedValue(undefined);
+    render(<FolderField piece={piece} onPatch={onPatch} folders={folders} />);
+    const picks = screen.getAllByTestId('folder-pick');
+    expect(picks.map((pick) => pick.getAttribute('aria-pressed'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+
+    fireEvent.click(screen.getByText(strings.library.folder('Waltzes/Slow')));
+    await settle(DRAFT_PAUSE_MS);
+    expect(box()).toHaveValue('Waltzes/Slow');
+    expect(lastPatch(onPatch)).toMatchObject({ folder: 'Waltzes/Slow' });
+
+    fireEvent.click(screen.getByTestId('folder-clear'));
+    await settle(DRAFT_PAUSE_MS);
+    expect(box()).toHaveValue('');
+    expect(lastPatch(onPatch)).toMatchObject({ folder: null });
+  });
+
+  it('is tidied up before it is saved, and one that cannot be saved says why', async () => {
+    const onPatch = vi.fn<PatchMock>().mockResolvedValue(undefined);
+    render(<FolderField piece={piece} onPatch={onPatch} folders={folders} />);
+    fireEvent.change(box(), { target: { value: ' Bach / Suites / ' } });
+    await settle(DRAFT_PAUSE_MS);
+    expect(lastPatch(onPatch)).toMatchObject({ folder: 'Bach/Suites' });
+
+    fireEvent.change(box(), { target: { value: 'a/b/c/d' } });
+    await settle(DRAFT_PAUSE_MS);
+    expect(onPatch).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('piece-folder-status')).toHaveTextContent(
+      strings.piece.folderInvalid(3, 60),
+    );
+  });
 });
 
 describe('the piece page draft fields when the piece was changed elsewhere', () => {

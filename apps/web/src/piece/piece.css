@@ -29,6 +29,60 @@
   flex-basis: 100%;
 }
 
+.piece-about {
+  position: relative;
+  display: inline-block;
+}
+
+.piece-about > summary {
+  list-style: none;
+}
+
+.piece-about > summary::-webkit-details-marker {
+  display: none;
+}
+
+.piece-about-room {
+  visibility: hidden;
+}
+
+.piece-about-text {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: max-content;
+  max-width: min(460px, 60vw);
+  max-height: 50vh;
+  margin: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.dock-piece .piece-about[open] {
+  flex-basis: 100%;
+}
+
+.dock-piece .piece-about-text {
+  position: static;
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin-top: 8px;
+}
+
+.folder-picks {
+  flex-wrap: wrap;
+}
+
+.folder-picks .chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
 .source-for {
   align-items: center;
 }

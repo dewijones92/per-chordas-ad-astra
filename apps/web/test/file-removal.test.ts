@@ -115,6 +115,22 @@ describe('the question before a file is removed', () => {
     );
   });
 
+  it('says what is written about a version, and which versions a track is the recording of', async () => {
+    const described = Piece.parse({
+      ...piece,
+      music: [
+        { file: 'full.mscz', name: 'Full', level: 'hard', recording: 'bare.wav' },
+        { file: 'bare.mscz', name: 'Bare' },
+      ],
+    });
+    const using = { ...reads, getPiece: () => Promise.resolve(described) };
+    expect(await asked('full.mscz', using)).toContain('what is written about it');
+    expect(await asked('bare.mscz', using)).not.toContain('what is written about it');
+    expect(await asked('bare.wav', using)).toBe(
+      '🗑️ Remove “bare.wav” and its place as the recording of 1 version? It stays in the GitHub history.',
+    );
+  });
+
   it('names the saved loops of an audio track', async () => {
     expect(await asked('full.wav')).toBe(
       '🗑️ Remove “full.wav” and its 2 saved loops? It stays in the GitHub history.',

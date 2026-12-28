@@ -1,6 +1,7 @@
 import { LearnKeyToggle, useLearnKey } from '../music/LearnKeyToggle.tsx';
 import { startInLearnKey } from '../music/learn-key.ts';
 import {
+  allFolders,
   kindOfFile,
   newId,
   PIECE_VIEWS,
@@ -27,6 +28,7 @@ import { ZoomControl } from '../score/ZoomControl.tsx';
 import { useAnnotations } from '../annotate/use-annotations.ts';
 import { usePdfMarks } from '../annotate/use-pdf-marks.ts';
 import { Looper } from '../looper/Looper.tsx';
+import { folderHref } from '../library/folder-route.ts';
 import { MetronomePanel } from '../metronome/MetronomePanel.tsx';
 import { MiniMetronome } from '../metronome/MiniMetronome.tsx';
 import { PlayAlong } from '../music/PlayAlong.tsx';
@@ -76,9 +78,16 @@ import { MovableSlot, useMovableHost } from '../ui/Movable.tsx';
 import { useStayAwake } from '../ui/stay-awake.ts';
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
-import { NotesEditor, TagsField, TargetTempoField } from './DraftFields.tsx';
+import {
+  AboutField,
+  FolderField,
+  NotesEditor,
+  TagsField,
+  TargetTempoField,
+} from './DraftFields.tsx';
 import { KeptDrafts } from './KeptDrafts.tsx';
 import { NextTimeNotes } from './NextTimeNotes.tsx';
+import { PieceAbout } from './PieceAbout.tsx';
 import { SourceLine } from './SourceLine.tsx';
 import {
   BOOKMARK_IDLE,
@@ -92,6 +101,7 @@ import { shownView, viewToKeep } from './piece-view.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { TurnByBarsControl } from './TurnByBarsControl.tsx';
 import { useToolsSheet } from './use-tools-sheet.ts';
+import { VersionCards } from './VersionCards.tsx';
 import { fileIcons, names, strings, tips, units } from '../strings.ts';
 
 const KEEPS_HISTORY = !IS_STATIC_MODE;
@@ -101,14 +111,23 @@ function Section({
   children,
   open = true,
   testId,
+  onOpened,
 }: {
   title: string;
   children: ReactNode;
   open?: boolean;
   testId?: string;
+  onOpened?: () => void;
 }) {
   return (
-    <details className="dock-section" open={open} data-testid={testId}>
+    <details
+      className="dock-section"
+      open={open}
+      data-testid={testId}
+      onToggle={(e) => {
+        if (e.currentTarget.open) onOpened?.();
+      }}
+    >
       <summary>
         <h3>{title}</h3>
       </summary>
@@ -665,6 +684,11 @@ export function PiecePage({ id }: { id: string }) {
   const [learnKey, setLearnKey] = useLearnKey();
   const freshResume = useAsync(() => pullResume(800), `resume:${id}`);
   const sessions = useAsync(() => api.listSessions(id), `sessions:${id}`);
+  const [tagsOpened, setTagsOpened] = useState(false);
+  const library = useAsync<Piece[]>(
+    () => (tagsOpened ? api.listPieces() : Promise.resolve([])),
+    `folders:${String(tagsOpened)}`,
+  );
   const setlists = useAsync(() => api.getSetlists(), 'setlists');
   const membership = useSetlistMembership(setlists);
   const [chosenScore, setChosenScore] = useState<string | null>(null);
@@ -863,6 +887,7 @@ export function PiecePage({ id }: { id: string }) {
     ? preferredScore
     : (current.scores[0]?.file ?? null);
   const lists = setlists.data?.setlists ?? [];
+  const backTo = folderHref(current.folder ?? '');
   const membershipText = membershipStatusText(membership.status);
   const pieceSessions = sessions.data ?? [];
   const totalSec = pieceSessions.reduce((sum, s) => sum + s.durationSec, 0);
@@ -965,7 +990,7 @@ export function PiecePage({ id }: { id: string }) {
   return (
     <div className="piece-page">
       <header className="piece-head">
-        <Link href="/" className="btn small ghost">
+        <Link href={backTo} className="btn small ghost">
           {strings.piece.library}
         </Link>
         <div className="piece-title">
@@ -1000,6 +1025,7 @@ export function PiecePage({ id }: { id: string }) {
           >
             {current.pinned ? strings.piece.pinned : strings.piece.pin}
           </button>
+          <PieceAbout about={current.about} small={small} />
           <SourceLine
             piece={current}
             onSaved={(next) => {
@@ -1106,7 +1132,7 @@ export function PiecePage({ id }: { id: string }) {
                   </button>
                 ) : (
                   <>
-                    <Link href="/" className="btn small ghost">
+                    <Link href={backTo} className="btn small ghost">
                       {strings.piece.library}
                     </Link>
                     {viewSwitch}
@@ -1183,28 +1209,16 @@ export function PiecePage({ id }: { id: string }) {
                 <p className="muted">{strings.piece.playAlongEmpty}</p>
               )}
               {current.music.length > 0 && (
-                <ul className="file-list">
-                  {current.music.map((m) => (
-                    <li key={m.file} className="row">
-                      <span>🎹</span>
-                      <button
-                        type="button"
-                        className="btn small ghost"
-                        onClick={() => {
-                          chooseView(scoreFile ? 'split' : 'notes', m.file);
-                        }}
-                      >
-                        {m.name}
-                      </button>
-                      {m.transpose !== 0 && (
-                        <span className="muted">
-                          {m.transpose > 0 ? '+' : '−'}
-                          {Math.abs(m.transpose)}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <VersionCards
+                  piece={current}
+                  openFile={viewMode === 'score' ? null : (musicRef?.file ?? null)}
+                  onOpen={(file) => {
+                    chooseView(scoreFile ? 'split' : 'notes', file);
+                  }}
+                  onSaved={(next) => {
+                    setData(() => next);
+                  }}
+                />
               )}
               <div className="row">
                 <UploadButton
@@ -1241,7 +1255,21 @@ export function PiecePage({ id }: { id: string }) {
               <NotesEditor piece={current} onPatch={patchPiece} />
             </Section>
 
-            <Section title={strings.piece.sections.tags} open={false}>
+            <Section
+              title={strings.piece.sections.tags}
+              testId="dock-tags"
+              open={false}
+              onOpened={() => {
+                setTagsOpened(true);
+              }}
+            >
+              <AboutField piece={current} onPatch={patchPiece} />
+              <FolderField
+                piece={current}
+                onPatch={patchPiece}
+                folders={allFolders([...(library.data ?? []), current])}
+              />
+              {library.error !== null && <p className="error">{units.message(library.error)}</p>}
               <TagsField piece={current} onPatch={patchPiece} />
               {lists.length === 0 && <p className="muted">{strings.piece.noSetlists}</p>}
               {lists.map((s) => (

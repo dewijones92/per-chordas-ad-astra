@@ -1,0 +1,135 @@
+.version-list {
+  gap: 10px;
+}
+
+.version-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--pop);
+  overflow-wrap: anywhere;
+}
+
+.version-card.version-plain {
+  padding: 0;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.version-card p {
+  margin: 0;
+}
+
+.version-card .version-name {
+  justify-content: flex-start;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+}
+
+.version-name[aria-current='true'] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 4px;
+}
+
+.version-level {
+  padding: 0 8px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--teal-wash);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.version-level[data-level='middle'] {
+  background: var(--sun-wash);
+}
+
+.version-level[data-level='hard'] {
+  background: var(--coral-wash);
+}
+
+.version-about {
+  white-space: pre-wrap;
+}
+
+.version-recording {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.version-seek {
+  flex: 1 1 100px;
+  min-width: 0;
+}
+
+.version-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 2px dashed var(--line);
+  font-size: 14px;
+}
+
+.version-checks-summary {
+  font-weight: 800;
+}
+
+.version-open-check {
+  padding: 6px 10px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--coral-wash);
+  font-weight: 700;
+}
+
+.dock-section .version-card .version-all-checks > summary {
+  display: flex;
+  align-items: center;
+  padding: 2px 0;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--violet);
+  font-weight: 800;
+}
+
+.version-all-checks ol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.version-check {
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
+.version-check[data-result='open'] {
+  background: var(--coral-wash);
+}
+
+.version-check-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-weight: 800;
+}
+
+.version-form {
+  padding: 10px 12px;
+  border: 2px dashed var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--violet-wash);
+}

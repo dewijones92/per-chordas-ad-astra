@@ -75,6 +75,7 @@ import {
   type DrawingSurface,
 } from '../annotate/use-drawing.ts';
 import { defaultToolState, type ToolState } from '../annotate/tools.ts';
+import { pauseRecording } from '../piece/version-recording.ts';
 import { pinchedLookAhead } from '../score/pinch.ts';
 import { usePinch } from '../score/use-pinch.ts';
 import { useRememberedZoom } from '../score/use-remembered-zoom.ts';
@@ -1205,6 +1206,7 @@ export function PlayAlong({
     const onEvent = (event: PlayerEvent) => {
       if (event.kind === 'state') {
         setPlaying(event.playing);
+        if (event.playing) pauseRecording('the play-along started');
         setReplaying(event.playing && instance.replayingTake);
         if (!event.playing) sessionBridge.playbackStopped();
       }

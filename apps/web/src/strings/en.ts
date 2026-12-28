@@ -39,6 +39,17 @@ const goesWithFile: Readonly<Record<Removable, { its: (n: number) => string; any
   fingering: { its: () => 'its fingering', any: 'fingering' },
   hands: { its: () => 'its hand moves', any: 'hand moves' },
   transpose: { its: () => 'its key change', any: 'key change' },
+  described: {
+    its: () => 'what is written about it (description, level and checks)',
+    any: 'words about it',
+  },
+  recordingOf: {
+    its: (n) =>
+      n === 1
+        ? 'its place as the recording of 1 version'
+        : `its place as the recording of ${String(n)} versions`,
+    any: 'versions it is the recording of',
+  },
   source: { its: () => 'its source link', any: 'source link' },
 };
 
@@ -302,7 +313,7 @@ export const strings = {
       looper: '🔁 Slow-down looper',
       playAlong: '🎹 Play-along',
       notes: '📝 Notes',
-      tags: '🏷 Tags & setlists',
+      tags: '🏷 About, folder, tags & setlists',
       files: '📁 Files',
     },
     useTarget: (bpm: number) => `🎯 Use target (${String(bpm)} bpm)`,
@@ -333,6 +344,12 @@ export const strings = {
     sessionsTotal: (count: number, total: string) =>
       `📊 ${String(count)} sessions · ${total} in total`,
     targetTempo: '🎯 Target tempo',
+    about: '💬 About',
+    aboutLabel: '💬 About this piece',
+    folder: '📁 Folder (a / makes a folder inside a folder)',
+    folderClear: '✖️ No folder',
+    folderInvalid: (levels: number, letters: number) =>
+      `⚠️ Not saved: at most ${String(levels)} folders inside each other, and ${String(letters)} letters in a name.`,
     draftNotSaved: '❌ Not saved yet. Trying again.',
     addTrack: '➕ Add backing track',
     addMusic: '➕ Add MuseScore / MusicXML / MIDI',
@@ -358,6 +375,41 @@ export const strings = {
         ? `🗑️ Delete “${title}”? It stays in the GitHub history, but leaves your library.`
         : `🗑️ Delete “${title}”, with everything saved on it? This cannot be undone.`,
     deletePiece: '🗑️ Delete piece',
+  },
+  versions: {
+    levels: {
+      first: '🌱 First steps',
+      easy: '🟢 Easy',
+      middle: '🟡 Middle',
+      hard: '🔴 Hard',
+    },
+    listen: '🎧 Listen',
+    stopListening: '⏸️ Stop listening',
+    recordingLoading: '⏳ Loading the recording…',
+    recordingFailed: '❌ The recording could not be played. Press Listen to try again.',
+    aboutLabel: '💬 What this version is like',
+    levelLabel: '🎚️ How hard it is',
+    noLevel: '➖ Not said',
+    save: '💾 Save',
+    saving: '⏳ Saving…',
+    cancel: '✖️ Cancel',
+    saveFailed: (why: string) => `❌ Not saved: ${why}`,
+    checks: (n: number, day: string) =>
+      `🔍 ${String(n)} ${n === 1 ? 'check' : 'checks'} · last ${day}`,
+    latest: (note: string) => `📝 ${note}`,
+    stillOpen: (note: string) => `⚠️ Still open: ${note}`,
+    allChecks: '📋 Who checked it, and what they found',
+    results: {
+      passed: '✅ Passed',
+      fixed: '🛠️ Found and fixed',
+      open: '⚠️ Still open',
+    },
+    kinds: {
+      program: (by: string) => `⚙️ ${by} (a program)`,
+      agent: (by: string) => `🤖 ${by} (an AI)`,
+      person: (by: string) => `🧑 ${by} (a person)`,
+    },
+    checkedOn: (day: string) => `📅 ${day}`,
   },
   playAlong: {
     couldNotRead: (name: string, error: string) => `❌ Could not read ${name}: ${error}`,
@@ -626,6 +678,10 @@ export const strings = {
       tags: '⚠️ These tags were changed in another tab or on another device after you opened them here. What you typed is still in the box above, but it is not saved yet.',
       targetBpm:
         '⚠️ This target tempo was changed in another tab or on another device after you opened it here. What you typed is still in the box above, but it is not saved yet.',
+      folder:
+        '⚠️ This folder was changed in another tab or on another device after you opened it here. What you typed is still in the box above, but it is not saved yet.',
+      about:
+        '⚠️ This description was changed in another tab or on another device after you opened it here. What you typed is still in the box above, but it is not saved yet.',
     },
     theirs: '📄 The other version:',
     nothing: '🫥 Nothing: it was emptied.',
@@ -638,6 +694,8 @@ export const strings = {
     keptInBrowser:
       '💾 You typed this while the app used browser storage, so the piece may be kept there and not on Google Drive. Switch to browser storage to open it. Pieces that are only in this browser are copied to Google Drive when you connect it again.',
     keptWhat: {
+      folder: '📁 Folder you typed:',
+      about: '💬 Description you typed:',
       notes: '📝 Notes you typed:',
       tags: '🏷️ Tags you typed:',
       targetBpm: '🎯 Target tempo you typed:',
@@ -957,6 +1015,10 @@ export const tips = {
   },
   piece: {
     layoutGroup: 'Page layout',
+    about: 'What this piece is about',
+    aboutPlaceholder: 'A slow waltz in two halves, good for evenings',
+    folderPlaceholder: 'Guitar to piano/Tárrega',
+    folderPicks: 'Your folders',
     scoreCompact: 'Hide or show the top menu and the title bar, to give the score more room (C)',
     turnPage: 'Turn this page a quarter turn clockwise, for everyone who opens this score',
     layouts: {
@@ -994,6 +1056,14 @@ export const tips = {
     bar: 'Tools, view and playing',
     fingerDraws: 'Draw with a finger; when this is off, a finger scrolls, pinches and turns pages',
     remove: (name: string) => `Remove ${name}`,
+  },
+  versions: {
+    open: 'Open this version in Play-along',
+    edit: 'Say what this version is like and how hard it is',
+    listen: 'Plays the recording of this version',
+    seek: 'Place in the recording',
+    form: 'What this version is like',
+    aboutPlaceholder: 'The tune in the right hand, no big stretches',
   },
   playAlong: {
     panel: 'Play-along',
