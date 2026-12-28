@@ -19,7 +19,8 @@ keep about 5 minutes above the slowest green run.
 **Evidence for a pull request** (ADR 0052). CI keeps the results of every unit and e2e test, and every picture in `evidence/`,
 so a claim under "📸 Evidence" can point at a test by a part of its name, or at a picture by its id. For a new picture, add
 `await page.screenshot({ path: 'evidence/<id>.png' })` to a test that already has the screen open. The id is small letters,
-digits and dashes. The repo is public, so a picture holds only test data.
+digits and dashes. The repo is public, so a picture holds only test data. A run may keep 50 files, the test reports included: when
+it is full, take out pictures no open pull request names, and keep the checks around them.
 
 **Exempt from the unit coverage gate, covered by e2e instead** (listed in `vitest.config.ts`): React
 components (`*.tsx`), the Web Audio metronome engine, the microphone hook and its shared pitch stream (`pitch-stream.ts`, whose pure helpers are unit tested), the `MediaRecorder` wrapper for Record myself (`mic-recording.ts`, covered by `record-myself.spec.ts`), the Play-along sample player, the annotation autosave hook,
@@ -1009,8 +1010,8 @@ answer arrives.
 - a switch with a stroke drawn, notes half typed, the play-along playing and the timer running keeps all of them, and the page in view
 - in both languages at 1440 and 390 pixels (at 390 the piece page has the way back, the title and the bar at the bottom instead of the
   header, no Both, and its tools are opened too): the switch, the page links and Support are inside the window, no button, label or heading on any page has text outside its box, and
-  the metronome button in the header does not move the score. Pictures of the header, a piece, its
-  score, the library, the new-piece window and the tools go to `evidence/language-*.png`, few enough for the 50 a pull request may hold
+  the metronome button in the header does not move the score. Pictures of the header and a piece
+  go to `evidence/language-*.png`; the other pages are only checked, because a pull request may hold 50 files
 - each test waits until the server holds English again, because the tests share one data repo
 - not covered: whether the Chinese reads well, and how it looks in the fonts of a Mac, a phone or Windows
 

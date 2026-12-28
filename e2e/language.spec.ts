@@ -247,7 +247,7 @@ for (const { size, onPiece, both } of [
       await page.locator('[data-piece-view="score"]').click();
       const sheet = page.locator('.page[data-page="1"]');
       await expect(sheet).toBeVisible();
-      await checkAndShow('piece-score', onPiece);
+      await check('piece-score', onPiece);
 
       const sheetTop = async () => (await sheet.boundingBox())?.y;
       const before = await sheetTop();
@@ -267,17 +267,17 @@ for (const { size, onPiece, both } of [
         await page.locator('.piece-head a').click();
       }
       await expect(page.getByTestId('new-piece')).toBeVisible();
-      await checkAndShow('library');
+      await check('library');
       await page.getByTestId('new-piece').click();
       await expect(page.getByTestId('new-piece-dialog')).toBeVisible();
-      await checkAndShow('new-piece');
+      await check('new-piece');
       await page.keyboard.press('Escape');
       await navLink(page, '/log').click();
       await expect(page.getByTestId('streak')).toBeVisible();
       await check('log');
       await navLink(page, '/tools').click();
       await expect(page.getByTestId('library-card')).toBeVisible();
-      await checkAndShow('tools');
+      await check('tools');
     }
   });
 }
