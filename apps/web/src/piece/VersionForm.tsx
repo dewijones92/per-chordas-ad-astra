@@ -27,6 +27,17 @@ export function VersionForm({
   const [error, setError] = useState<Said | null>(null);
   const [saving, setSaving] = useState(false);
 
+  const showStored = async () => {
+    try {
+      onSaved(await api.getPiece(pieceId));
+    } catch (e) {
+      console.warn('dewidebug version description: the stored piece could not be read again', {
+        id: pieceId,
+        why: String(e),
+      });
+    }
+  };
+
   const send = async (basedOn: string) => {
     const typed = about.trim();
     const isAboutNew = about !== basedOn && typed !== basedOn;
@@ -61,6 +72,7 @@ export function VersionForm({
           id: pieceId,
           file: version.file,
         });
+        await showStored();
         setTheirs(held ?? '');
         return;
       }

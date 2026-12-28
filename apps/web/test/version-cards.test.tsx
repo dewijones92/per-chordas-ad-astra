@@ -5,11 +5,13 @@ import type * as Client from '../src/api/client.ts';
 import { ChangedApiError } from '../src/api/errors.ts';
 
 const patchPiece = vi.hoisted(() => vi.fn());
+const getPiece = vi.hoisted(() => vi.fn());
 
 vi.mock('../src/api/client.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof Client>()),
   api: {
     patchPiece,
+    getPiece,
     resolveFileUrl: vi.fn((id: string, file: string) => Promise.resolve(`/files/${id}/${file}`)),
   },
 }));
@@ -45,6 +47,11 @@ const piece = Piece.parse({
   updatedAt: '2026-10-07T12:00:00.000Z',
 });
 
+const theirs: Piece = {
+  ...piece,
+  music: piece.music.map((m) => (m.file === 'easy.mxl' ? { ...m, about: 'Their words' } : m)),
+};
+
 const card = (name: string) => {
   const found = screen
     .getAllByTestId('version-card')
@@ -71,10 +78,12 @@ describe('the version cards', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
     patchPiece.mockResolvedValue(piece);
+    getPiece.mockResolvedValue(theirs);
   });
   afterEach(() => {
     vi.restoreAllMocks();
     patchPiece.mockReset();
+    getPiece.mockReset();
     onOpen.mockReset();
     onSaved.mockReset();
   });
@@ -139,13 +148,30 @@ describe('the version cards', () => {
     await press(easy.getByTestId('version-save'));
     expect(easy.getByTestId('changed-elsewhere-theirs')).toHaveTextContent('Their words');
     expect(easy.getByTestId('version-about-input')).toHaveValue('My words');
-    expect(onSaved).not.toHaveBeenCalled();
+    expect(patchPiece).toHaveBeenCalledTimes(1);
 
     await press(easy.getByTestId('changed-elsewhere-mine'));
     expect(patchPiece).toHaveBeenLastCalledWith('waltz', {
       describeFile: { file: 'easy.mxl', about: 'My words', basedOn: [versionOf('Their words')] },
     });
-    expect(onSaved).toHaveBeenCalledTimes(1);
+    expect(onSaved).toHaveBeenLastCalledWith(piece);
+  });
+
+  it('show the other text when that is the one chosen', async () => {
+    patchPiece.mockRejectedValueOnce(new ChangedApiError('changed', { about: 'Their words' }));
+    const { rerender } = show();
+    onSaved.mockImplementation((next: Piece) => {
+      rerender(<VersionCards piece={next} openFile="easy.mxl" onOpen={onOpen} onSaved={onSaved} />);
+    });
+    const easy = card('Easy version');
+    await press(easy.getByTestId('version-edit'));
+    fireEvent.change(easy.getByTestId('version-about-input'), { target: { value: 'My words' } });
+    await press(easy.getByTestId('version-save'));
+    await press(easy.getByTestId('changed-elsewhere-take'));
+    await press(easy.getByTestId('version-save'));
+    expect(patchPiece).toHaveBeenCalledTimes(1);
+    expect(easy.queryByTestId('version-form')).toBeNull();
+    expect(easy.getByTestId('version-about')).toHaveTextContent('Their words');
   });
 
   it('keep what was typed and say so when a save fails', async () => {
