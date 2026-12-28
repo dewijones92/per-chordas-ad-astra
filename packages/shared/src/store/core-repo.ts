@@ -53,6 +53,7 @@ import {
   Setlists,
   SetlistsSave,
   Slug,
+  type DescribeFile,
   type FileFingering,
   type FileHandMoves,
   type FileName,
@@ -246,6 +247,39 @@ function keepFileSources<T extends Sourced>(
   });
 }
 
+function editedOr<T>(sent: T | null | undefined, stored: T | undefined): T | undefined {
+  return sent === undefined ? stored : (sent ?? undefined);
+}
+
+function keepMusicFacts(
+  list: readonly MusicRef[],
+  stored: readonly MusicRef[],
+  edit: DescribeFile | undefined,
+): MusicRef[] {
+  return list.map((ref) => {
+    const kept = stored.find((s) => s.file === ref.file);
+    const sent = edit?.file === ref.file ? edit : undefined;
+    return {
+      ...ref,
+      about: editedOr(sent?.about, kept?.about),
+      level: editedOr(sent?.level, kept?.level),
+      recording: kept?.recording,
+      checks: kept?.checks,
+    };
+  });
+}
+
+function withoutRecording(ref: MusicRef, track: FileName): MusicRef {
+  const { recording, ...rest } = ref;
+  return recording === track ? rest : ref;
+}
+
+function describeFolder(title: string, folder: string | undefined): string {
+  return folder === undefined
+    ? `Take ${quote(title)} out of its folder`
+    : `Move ${quote(title)} to the folder ${quote(folder)}`;
+}
+
 function fileSourceOf(piece: Piece, file: FileName): PieceSource | undefined {
   return [...piece.scores, ...piece.tracks, ...piece.music].find((r) => r.file === file)?.source;
 }
@@ -384,6 +418,7 @@ export class CoreRepo {
     return this.locked(`piece:${id}`, async () => {
       const current = await this.getPiece(id, FRESH);
       this.refuseStaleDrafts(current, patch, basedOn ?? {});
+      if (patch.describeFile) this.refuseStaleDescription(current, patch.describeFile);
       for (const [key, list] of [
         ['scores', patch.scores],
         ['tracks', patch.tracks],
@@ -397,7 +432,15 @@ export class CoreRepo {
         }
       }
       const pinOnly = patch.pinned !== undefined && Object.keys(patch).length === 1;
-      const { source: sourceEdit, transposeFile, fileSource, ...rest } = patch;
+      const {
+        source: sourceEdit,
+        transposeFile,
+        fileSource,
+        describeFile,
+        folder,
+        about,
+        ...rest
+      } = patch;
       if (
         fileSource &&
         ![...current.scores, ...current.tracks, ...current.music].some(
@@ -432,13 +475,19 @@ export class CoreRepo {
         ...rest,
         ...(transposeFile ? { music } : {}),
         source,
+        folder: editedOr(folder, current.folder),
+        about: editedOr(about, current.about),
         updatedAt: pinOnly ? current.updatedAt : now,
       });
       const next = Piece.parse({
         ...merged,
         scores: keepFileSources(merged.scores, current.scores, fileSource, today),
         tracks: keepFileSources(merged.tracks, current.tracks, fileSource, today),
-        music: keepFileSources(merged.music, current.music, fileSource, today),
+        music: keepMusicFacts(
+          keepFileSources(merged.music, current.music, fileSource, today),
+          current.music,
+          describeFile,
+        ),
       });
       await writeJsonToStore(this.store, ['pieces', id, 'piece.json'], next);
       this.log.info(
@@ -463,9 +512,13 @@ export class CoreRepo {
             ? describeSource(next.title, next.source)
             : fileSource !== undefined && Object.keys(patch).length === 1
               ? describeSource(next.title, fileSourceOf(next, fileSource.file), fileSource.file)
-              : transposed
-                ? `${transposed} in ${quote(next.title)}`
-                : `Edit ${quote(next.title)}`,
+              : describeFile !== undefined && Object.keys(patch).length === 1
+                ? `Describe ${describeFile.file} in ${quote(next.title)}`
+                : folder !== undefined && Object.keys(patch).length === 1
+                  ? describeFolder(next.title, next.folder)
+                  : transposed
+                    ? `${transposed} in ${quote(next.title)}`
+                    : `Edit ${quote(next.title)}`,
       );
       return next;
     });
@@ -473,7 +526,7 @@ export class CoreRepo {
 
   private refuseStaleDrafts(
     current: Piece,
-    patch: { [F in PieceDraftField]?: Piece[F] | undefined },
+    patch: { [F in PieceDraftField]?: Piece[F] | null | undefined },
     basedOn: Partial<Record<PieceDraftField, BasedOn | undefined>>,
   ): void {
     const sent = PIECE_DRAFTS.filter((field) => patch[field] !== undefined);
@@ -494,8 +547,22 @@ export class CoreRepo {
     );
     throw new ChangedElsewhereError(
       quote(current.title),
-      Object.fromEntries(stale.map((field) => [field, current[field]])),
+      Object.fromEntries(stale.map((field) => [field, current[field] ?? null])),
     );
+  }
+
+  private refuseStaleDescription(current: Piece, edit: DescribeFile): void {
+    const stored = current.music.find((m) => m.file === edit.file);
+    if (!stored) throw new RejectedError(`Unknown music file: ${edit.file}`);
+    if (edit.about === undefined) return;
+    if (!changedElsewhere(stored.about, edit.about, edit.basedOn)) return;
+    this.log.info(
+      { id: current.id, file: edit.file },
+      'dewidebug repo file description refused: it started from an older version',
+    );
+    throw new ChangedElsewhereError(`${edit.file} in ${quote(current.title)}`, {
+      about: stored.about ?? null,
+    });
   }
 
   private async touch(piece: Piece, reason: string): Promise<void> {
@@ -606,7 +673,7 @@ export class CoreRepo {
         ...(Object.keys(keptBars).length === 0 ? {} : { pageBars: keptBars }),
         scores: piece.scores.filter((r) => r.file !== file),
         tracks: piece.tracks.filter((r) => r.file !== file),
-        music: piece.music.filter((r) => r.file !== file),
+        music: piece.music.filter((r) => r.file !== file).map((r) => withoutRecording(r, file)),
         bookmarks: piece.bookmarks.filter((b) => b.score !== file),
         updatedAt: this.now().toISOString(),
       });

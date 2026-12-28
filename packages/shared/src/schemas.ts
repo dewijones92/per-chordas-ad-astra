@@ -10,8 +10,13 @@ export const MAX_TRACK_BYTES = 50 * 1024 * 1024;
 export const MAX_MUSIC_BYTES = 20 * 1024 * 1024;
 export const MAX_TRANSPOSE = 24;
 export const MAX_NOTES = 20_000;
+export const MAX_ABOUT = 2000;
+export const MAX_CHECKS = 20;
+export const MAX_FOLDER_LEVELS = 3;
+export const MAX_FOLDER_NAME = 60;
 
 const isoTimestamp = z.iso.datetime();
+const Day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const Slug = z
   .string()
@@ -56,7 +61,7 @@ export const SourceRatingInput = SourceRatingFacts.refine(hasAFigure, NEEDS_A_FI
 export type SourceRatingInput = z.infer<typeof SourceRatingInput>;
 
 export const SourceRating = SourceRatingFacts.extend({
-  notedOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  notedOn: Day,
 }).refine(hasAFigure, NEEDS_A_FIGURE);
 export type SourceRating = z.infer<typeof SourceRating>;
 
@@ -86,11 +91,40 @@ export const TrackRef = z.object({
 });
 export type TrackRef = z.infer<typeof TrackRef>;
 
+export const About = z.string().min(1).max(MAX_ABOUT);
+
+export const FolderPath = z
+  .string()
+  .transform((path) => path.split('/').map((name) => name.trim()))
+  .refine((names) => names.length <= MAX_FOLDER_LEVELS, 'A folder path has at most 3 levels')
+  .refine(
+    (names) => names.every((name) => name.length >= 1 && name.length <= MAX_FOLDER_NAME),
+    'Each folder name needs 1 to 60 characters',
+  )
+  .transform((names) => names.join('/'));
+
+export const LEVELS = ['first', 'easy', 'middle', 'hard'] as const;
+export const Level = z.enum(LEVELS);
+export type Level = z.infer<typeof Level>;
+
+export const Check = z.object({
+  on: Day,
+  by: z.string().trim().min(1).max(80),
+  kind: z.enum(['program', 'agent', 'person']),
+  result: z.enum(['passed', 'fixed', 'open']),
+  note: z.string().trim().min(1).max(1000),
+});
+export type Check = z.infer<typeof Check>;
+
 export const MusicRef = z.object({
   file: FileName,
   name: z.string().min(1).max(200),
   transpose: z.int().min(-MAX_TRANSPOSE).max(MAX_TRANSPOSE).default(0),
   source: PieceSource.optional(),
+  about: About.optional(),
+  level: Level.optional(),
+  recording: FileName.optional(),
+  checks: z.array(Check).max(MAX_CHECKS).optional(),
 });
 export type MusicRef = z.infer<typeof MusicRef>;
 
@@ -143,6 +177,8 @@ export const Piece = z.object({
   pageBars: z.record(z.string().min(1).max(100), PageBars).optional(),
   pinned: z.boolean().default(false),
   source: PieceSource.optional(),
+  folder: FolderPath.optional(),
+  about: About.optional(),
   createdAt: isoTimestamp,
   updatedAt: isoTimestamp,
 });
@@ -155,6 +191,8 @@ export const PieceDraft = Piece.pick({
   notes: true,
   targetBpm: true,
   source: true,
+  folder: true,
+  about: true,
 }).partial({ artist: true, tags: true, notes: true, targetBpm: true });
 export type PieceDraft = z.input<typeof PieceDraft>;
 
@@ -167,21 +205,43 @@ export type TransposeFile = z.infer<typeof TransposeFile>;
 export const FileSourceEdit = z.object({ file: FileName, source: SourceEdit.nullable() });
 export type FileSourceEdit = z.infer<typeof FileSourceEdit>;
 
-export const PIECE_DRAFTS = ['notes', 'tags', 'targetBpm'] as const;
+export const DescribeFile = z
+  .object({
+    file: FileName,
+    about: About.nullable().optional(),
+    level: Level.nullable().optional(),
+    basedOn: BasedOn.optional(),
+  })
+  .strict();
+export type DescribeFile = z.infer<typeof DescribeFile>;
+
+export const PIECE_DRAFTS = ['notes', 'tags', 'targetBpm', 'folder', 'about'] as const;
 export type PieceDraftField = (typeof PIECE_DRAFTS)[number];
 
 export const PiecePatch = z
   .object({
-    basedOn: z.object({ notes: BasedOn, tags: BasedOn, targetBpm: BasedOn }).partial().strict(),
+    basedOn: z
+      .object({
+        notes: BasedOn,
+        tags: BasedOn,
+        targetBpm: BasedOn,
+        folder: BasedOn,
+        about: BasedOn,
+      })
+      .partial()
+      .strict(),
     title: z.string().trim().min(1).max(200),
     artist: z.string().trim().max(200),
     tags: z.array(z.string().trim().min(1).max(40)).max(30),
     notes: z.string().max(MAX_NOTES),
     targetBpm: Bpm.nullable(),
+    folder: FolderPath.nullable(),
+    about: About.nullable(),
     scores: z.array(ScoreRef),
     tracks: z.array(TrackRef),
     music: z.array(MusicRef),
     transposeFile: TransposeFile,
+    describeFile: DescribeFile,
     pinned: z.boolean(),
     source: SourceEdit.nullable(),
     fileSource: FileSourceEdit,
