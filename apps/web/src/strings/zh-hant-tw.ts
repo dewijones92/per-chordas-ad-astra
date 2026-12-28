@@ -146,6 +146,7 @@ export const strings: Strings = {
   },
   newPiece: {
     title: '✨ 新增曲目',
+    intoFolder: (folder) => `📁 會放進資料夾「${folder}」`,
     pieceTitle: '🏷️ 曲名',
     artist: '🎤 演出者／作曲者',
     tags: '🔖 標籤（用逗號分隔）',
@@ -246,6 +247,10 @@ export const strings: Strings = {
     emptyHint: '💡 加入你的第一首曲目：輸入曲名，再放入 PDF 樂譜或 MuseScore 檔案。',
     setlistEmpty: '📭 這個曲目單是空的。打開一首曲目，勾選這個曲目單就能加入。',
     noMatch: '🔍 沒有符合的曲目。',
+    allFolders: '📚 所有資料夾',
+    folder: (name) => `📁 ${name}`,
+    folderPieces: (n) => `🎼 ${String(n)} 首曲目`,
+    folderEmpty: '📭 這個資料夾裡沒有曲目。',
     notPractised: '🌱 還沒練過',
     added: (ago) => `🆕 ${ago}加入`,
     edited: (ago) => `✏️ ${ago}編輯`,
@@ -911,6 +916,8 @@ export const tips: Tips = {
     reverse: '反向排序',
     pickForMe: '隨機打開一首曲目，比較久沒練的更容易選到',
     tagFilter: '用標籤篩選',
+    folders: '資料夾',
+    folderTrail: '目前在哪個資料夾',
     today: {
       list: '今天的練習建議',
       doneFor: (what) => `隱藏「${what}」，明天再出現`,

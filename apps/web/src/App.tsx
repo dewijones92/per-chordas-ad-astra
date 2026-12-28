@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Link, Route, Router, Switch, useLocation, useRoute } from 'wouter';
 import { useHashLocation } from 'wouter/use-hash-location';
 import { IS_STATIC_MODE } from './api/client.ts';
+import { FOLDER_ROUTE, isLibrary } from './library/folder-route.ts';
 import { LibraryPage } from './library/LibraryPage.tsx';
 import { KeysHelp } from './ui/KeysHelp.tsx';
 import { MetronomeProvider } from './metronome/MetronomeProvider.tsx';
@@ -39,7 +40,9 @@ const SPONSOR_URL =
     : DEFAULT_SPONSOR_URL;
 
 function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
-  const [active] = useRoute(href === '/' ? '/' : `${href}/*?`);
+  const [location] = useLocation();
+  const [under] = useRoute(`${href}/*?`);
+  const active = href === '/' ? isLibrary(location) : under;
   return (
     <Link href={href} className={`nav-link${active ? ' on' : ''}`}>
       {children}
@@ -85,7 +88,7 @@ function ResumeTracker() {
         return;
       }
     }
-    rememberPath(location);
+    rememberPath(isLibrary(location) ? '/' : location);
   }, [location, navigate]);
   return null;
 }
@@ -145,6 +148,9 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
             {ready && (
               <Switch>
                 <Route path="/">
+                  <LibraryPage />
+                </Route>
+                <Route path={FOLDER_ROUTE}>
                   <LibraryPage />
                 </Route>
                 <Route path="/piece/:id">{(params) => <PieceRoute id={params.id} />}</Route>
