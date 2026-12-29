@@ -23,7 +23,7 @@ said in words which key a version was in. Dewi is a beginner at the piano and le
    loud for each key and layer, how a note is let go, left to right, the room, the overall level, and the limiter as a line of points.
    `e2e/exact-sound.spec.ts` renders an invented performance through the app's own graph and compares it with a recording of it: on each
    channel a correlation of at least 0.99 and a loudness within 0.5 dB. If it fails, find the difference; do not lower the bar.
-3. **Play-along plays like a person too**, unless **🤖 Exactly as written** is chosen (`playStyle`, kept with its other settings). A
+3. **Play-along plays like a person too**, unless **🤖 As written** is chosen (`playStyle`, kept with its other settings). A
    performance file gives each note its loudness, its moment and its ringing. Notes are paired per pitch and in order, not by the nearest
    time, because a performance drifts up to a second from the score's clock. That drift is taken out bar by bar, so a note sounds where
    it falls on the screen and only the small differences stay: hands apart, rolled chords.
