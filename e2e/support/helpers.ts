@@ -188,6 +188,14 @@ export async function languageSaved(page: Page, code: 'en-GB' | 'zh-Hant-TW'): P
     .toBe(code);
 }
 
+export async function backToEnglish(page: Page): Promise<void> {
+  const reset = await page.request.put('/api/resume', {
+    data: { language: { code: 'en-GB', at: Date.now() } },
+  });
+  expect(reset.status()).toBe(200);
+  await languageSaved(page, 'en-GB');
+}
+
 export async function openLibrary(page: Page): Promise<void> {
   await page.goto('/');
   await expect(page.locator('.boot')).toHaveCount(0);

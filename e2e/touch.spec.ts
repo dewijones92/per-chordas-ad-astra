@@ -1,7 +1,13 @@
 import { makeMusicXml, PIANO_WALTZ } from '../packages/fixtures/src/index.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { createPiece, eventuallyInRemote, settledBox } from './support/helpers.ts';
-import { outsideTheWindow, touches, type Box } from './support/touch.ts';
+import { backToEnglish, createPiece, eventuallyInRemote, settledBox } from './support/helpers.ts';
+import {
+  crampedControls,
+  outsideTheWindow,
+  rowsOfControls,
+  touches,
+  type Box,
+} from './support/touch.ts';
 
 const waltz = {
   name: 'Fixture Waltz.musicxml',
@@ -41,12 +47,53 @@ const PARTS = [
   '[data-testid="playalong-position"]',
 ];
 
+const TOOLS = '[data-testid="piece-tools"]';
+const HEAD = '[data-testid="dock-head"]';
+const BAR = '[data-testid="piece-bar"]';
+const LANGUAGES = [
+  ['zh-Hant-TW', 'language-zh'],
+  ['en-GB', 'language-en'],
+] as const;
+
+async function pieceWithScoreAndVersions(page: Page, title: string): Promise<string> {
+  const id = await createPiece(page, title);
+  for (const name of ['Easy Waltz.musicxml', 'Full Waltz.musicxml']) {
+    const uploaded = page.waitForResponse(
+      (response) => response.request().method() !== 'GET' && response.url().includes('/music'),
+    );
+    await page.getByTestId('upload-music').setInputFiles({ ...waltz, name });
+    expect((await uploaded).ok()).toBe(true);
+    await expect(page.getByTestId('playalong-canvas')).toBeVisible();
+  }
+  await expect(page.getByTestId('piece-versions')).toBeVisible();
+  return id;
+}
+
+async function openEveryTool(
+  page: Page,
+  id: string,
+  [code, language]: (typeof LANGUAGES)[number],
+): Promise<void> {
+  await page.goto('/tools');
+  await page.getByTestId(language).tap();
+  await expect(page.locator('html')).toHaveAttribute('lang', code);
+  await page.goto(`/piece/${id}`);
+  await page.getByTestId('piece-tools-button').tap();
+  await page.getByTestId('playalong-compact').tap();
+  await expect(page.getByTestId('playalong-play-on')).toBeVisible();
+  await expect(tools(page).getByTestId('version-card')).toHaveCount(2);
+}
+
 async function savedView(page: Page, id: string): Promise<string | undefined> {
   const resume = (await (await page.request.get('/api/resume')).json()) as {
     pieceView: Record<string, { mode: string } | undefined>;
   };
   return resume.pieceView[id]?.mode;
 }
+
+test.afterEach(async ({ page }) => {
+  await backToEnglish(page);
+});
 
 test.describe('on a phone', () => {
   test.use({ viewport: PHONE, hasTouch: true, isMobile: true });
@@ -97,6 +144,38 @@ test.describe('on a phone', () => {
     expect(await outsideTheWindow(page, PARTS)).toEqual([]);
     await page.screenshot({ path: 'evidence/phone-on-its-side.png' });
     expect(await savedView(page, id)).toBe('split');
+  });
+
+  test('every button and label in the tools has room for its words, in both languages, and the bar has two rows', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const id = await pieceWithScoreAndVersions(page, 'Roomy Pocket Etude');
+    for (const spoken of LANGUAGES) {
+      const [code] = spoken;
+      await openEveryTool(page, id, spoken);
+      expect(await crampedControls(page, TOOLS), code).toEqual([]);
+      expect(await crampedControls(page, BAR), code).toEqual([]);
+      expect(await rowsOfControls(page, BAR), code).toBe(2);
+      expect(await rowsOfControls(page, HEAD), code).toBe(1);
+      expect((await boxOf(page.locator(HEAD))).height).toBeLessThan(70);
+      for (const button of await bar(page).getByRole('button').all())
+        expect((await boxOf(button)).height).toBeGreaterThanOrEqual(40);
+      await expect(tools(page).getByTestId('distraction-free-toggle')).toBeVisible();
+    }
+
+    const scrollTo = (share: number) =>
+      tools(page).evaluate((sheet, part) => {
+        sheet.scrollTo(0, (sheet.scrollHeight - sheet.clientHeight) * part);
+      }, share);
+    await scrollTo(0.5);
+    await page.screenshot({ path: 'evidence/phone-tools-middle.png' });
+    await scrollTo(1);
+    await page.screenshot({ path: 'evidence/phone-tools-end.png' });
+    await expect(page.getByTestId('piece-tools-close')).toBeInViewport();
+    await page.getByTestId('piece-tools-close').tap();
+    await expect(tools(page)).toBeHidden();
+    await page.screenshot({ path: 'evidence/phone-bar-versions.png' });
   });
 
   test('a finger scrolls, pinches and turns the score without drawing on it, and a pen or ✏️ Draw does draw', async ({
@@ -159,6 +238,20 @@ test.describe('on a phone', () => {
 
 test.describe('on a tablet', () => {
   test.use({ viewport: TABLET, hasTouch: true, isMobile: true });
+
+  test('every button and label in the tools has room for its words, in both languages', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const id = await pieceWithScoreAndVersions(page, 'Roomy Tablet Etude');
+    for (const spoken of LANGUAGES) {
+      const [code] = spoken;
+      await openEveryTool(page, id, spoken);
+      expect(await crampedControls(page, TOOLS), code).toEqual([]);
+      expect(await crampedControls(page, BAR), code).toEqual([]);
+      expect(await rowsOfControls(page, HEAD), code).toBe(1);
+    }
+  });
 
   test('Both is stacked upright and side by side on its side, chords sound under two fingers, and a long press offers the loops', async ({
     page,

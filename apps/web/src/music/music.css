@@ -24,18 +24,32 @@
 
 .playalong-field {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   font-weight: 800;
   font-size: 14px;
 }
 
+.playalong-field:has(> input[type='checkbox']) {
+  flex-wrap: nowrap;
+}
+
+.playalong-field select {
+  max-width: 100%;
+}
+
 .playalong-field input[type='range'] {
   width: 110px;
 }
 
+html:not([data-layout='desktop']) .playalong-field:has(> .btn) > .small-print {
+  flex: 1 1 calc(100% - 52px);
+}
+
 .playalong-speed {
   flex: 1 1 260px;
+  flex-wrap: nowrap;
   justify-content: flex-end;
 }
 
@@ -80,6 +94,13 @@
 .playalong-bits .playalong-part {
   flex-wrap: wrap;
   row-gap: 2px;
+}
+
+.playalong-bits .playalong-part > .btn:not(.icon) {
+  flex-shrink: 1;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
 }
 
 .hard-bit-best {

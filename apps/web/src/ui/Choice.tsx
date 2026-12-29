@@ -31,7 +31,11 @@ export function Choice<T extends string>({
         aria-disabled={disabled || undefined}
         data-testid={testId}
       >
-        {label && <span title={title}>{label}</span>}
+        {label && (
+          <span className="playalong-label" title={title}>
+            {label}
+          </span>
+        )}
         {options.map((o) => (
           <button
             key={o.value}

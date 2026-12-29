@@ -1,6 +1,6 @@
 import { makeMscx, PIANO_WALTZ, zipScore } from '../packages/fixtures/src/index.ts';
 import { expect, test, type Page } from '@playwright/test';
-import { createPiece, languageSaved, settledBox } from './support/helpers.ts';
+import { backToEnglish, createPiece, languageSaved, settledBox } from './support/helpers.ts';
 import { strings as mandarin } from '../apps/web/src/strings/zh-hant-tw.ts';
 import { strings as english } from '../apps/web/src/strings.ts';
 
@@ -25,11 +25,7 @@ const pageInView = (page: Page) =>
   });
 
 test.afterEach(async ({ page }) => {
-  const reset = await page.request.put('/api/resume', {
-    data: { language: { code: 'en-GB', at: Date.now() } },
-  });
-  expect(reset.status()).toBe(200);
-  await languageSaved(page, 'en-GB');
+  await backToEnglish(page);
 });
 
 test('one press turns every page to Mandarin, it stays for the next visit, and another person keeps English', async ({

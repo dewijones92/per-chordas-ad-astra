@@ -1208,11 +1208,12 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
                   </>
                 )}
                 <SyncPill testId="sync-pill-docked" />
-                {!choosing && <DistractionFreeButton />}
+                {!small && !choosing && <DistractionFreeButton />}
               </div>
             )}
             {small && (
               <div className="dock-piece row">
+                {!choosing && <DistractionFreeButton />}
                 <MovableSlot host={headExtras} />
                 {scoreTabs}
                 {musicChoice}

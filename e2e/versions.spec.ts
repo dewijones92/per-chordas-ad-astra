@@ -4,7 +4,7 @@ import { makeMusicXml, makeToneWav, PIANO_WALTZ } from '../packages/fixtures/src
 import { Piece } from '../packages/shared/src/index.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { commitOnGitHub, eventuallyInRemote, openLibrary } from './support/helpers.ts';
-import { outsideTheWindow } from './support/touch.ts';
+import { crampedControls, outsideTheWindow } from './support/touch.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
 const made: string[] = [];
@@ -296,6 +296,7 @@ test.describe('on a phone', () => {
     await expect(choice.getByTestId('key-line').first()).toContainText('G major');
     await page.screenshot({ path: 'evidence/phone-choose-version.png' });
     expect(await outsideTheWindow(page, ['[data-testid="choose-version"] h2'])).toEqual([]);
+    expect(await crampedControls(page, '[data-testid="choose-version"]')).toEqual([]);
 
     const full = version(page, 'full.musicxml');
     await listen(full).tap();
