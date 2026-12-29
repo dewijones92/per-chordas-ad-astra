@@ -79,6 +79,10 @@ describe('what a piece can say about its folder and its versions', () => {
     expect(ok({ level: 'expert' })).toBe(false);
     expect(ok({ recording: '../x.mp3' })).toBe(false);
     expect(ok({ performance: '../x.performance.json' })).toBe(false);
+    expect(ok({ performance: 'x.performance.json' })).toBe(true);
+    expect(ok({ performance: 'x.mxl' })).toBe(false);
+    expect(ok({ file: 'x.performance.json' })).toBe(false);
+    expect(ok({ recording: 'x.performance.json' })).toBe(false);
     expect(ok({ about: '' })).toBe(false);
     expect(ok({ checks: [{ ...check, on: '28 Dec' }] })).toBe(false);
     expect(ok({ checks: [{ ...check, kind: 'robot' }] })).toBe(false);

@@ -2,6 +2,7 @@ export const SCORE_EXTENSIONS = ['pdf'] as const;
 export const AUDIO_EXTENSIONS = ['mp3', 'm4a', 'ogg', 'wav', 'flac'] as const;
 export const MIDI_EXTENSIONS = ['mid', 'midi'] as const;
 export const MUSIC_EXTENSIONS = ['mscz', 'mscx', 'mxl', 'musicxml', ...MIDI_EXTENSIONS] as const;
+export const PERFORMANCE_EXTENSION = 'performance.json';
 export const ZIPPED_MUSIC_EXTENSIONS = ['mscz', 'mxl'] as const;
 
 export type FileKind = 'scores' | 'tracks' | 'music';

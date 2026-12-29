@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { AUDIO_EXTENSIONS, MUSIC_EXTENSIONS, SCORE_EXTENSIONS } from './files.ts';
+import {
+  AUDIO_EXTENSIONS,
+  MUSIC_EXTENSIONS,
+  PERFORMANCE_EXTENSION,
+  SCORE_EXTENSIONS,
+} from './files.ts';
 import { PLAY_ALONG_MAX_SPEED, PLAY_ALONG_MIN_SPEED } from './prefs.ts';
 import { BasedOn } from './versions.ts';
 
@@ -25,17 +30,23 @@ export const Slug = z
   .brand<'Slug'>();
 export type Slug = z.infer<typeof Slug>;
 
+const FILE_ENDINGS = [
+  ...SCORE_EXTENSIONS,
+  ...AUDIO_EXTENSIONS,
+  ...MUSIC_EXTENSIONS,
+  PERFORMANCE_EXTENSION.replace('.', '\\.'),
+].join('|');
+
 export const FileName = z
   .string()
-  .regex(
-    new RegExp(
-      `^[a-z0-9]+(?:-[a-z0-9]+)*\\.(${[...SCORE_EXTENSIONS, ...AUDIO_EXTENSIONS, ...MUSIC_EXTENSIONS].join('|')})$`,
-    ),
-    'safe file name',
-  )
+  .regex(new RegExp(`^[a-z0-9]+(?:-[a-z0-9]+)*\\.(${FILE_ENDINGS})$`), 'safe file name')
   .max(100)
   .brand<'FileName'>();
 export type FileName = z.infer<typeof FileName>;
+
+const isPerformanceName = (name: string): boolean => name.endsWith(`.${PERFORMANCE_EXTENSION}`);
+const PerformanceName = FileName.refine(isPerformanceName, 'safe file name');
+const ListedName = FileName.refine((name) => !isPerformanceName(name), 'safe file name');
 
 export const Colour = z.string().regex(/^#[0-9a-f]{6}$/i);
 
@@ -78,14 +89,14 @@ export const SourceEdit = z.object({ url: HttpUrl, rating: SourceRatingInput.nul
 export type SourceEdit = z.infer<typeof SourceEdit>;
 
 export const ScoreRef = z.object({
-  file: FileName,
+  file: ListedName,
   name: z.string().min(1).max(200),
   source: PieceSource.optional(),
 });
 export type ScoreRef = z.infer<typeof ScoreRef>;
 
 export const TrackRef = z.object({
-  file: FileName,
+  file: ListedName,
   name: z.string().min(1).max(200),
   source: PieceSource.optional(),
 });
@@ -117,14 +128,14 @@ export const Check = z.object({
 export type Check = z.infer<typeof Check>;
 
 export const MusicRef = z.object({
-  file: FileName,
+  file: ListedName,
   name: z.string().min(1).max(200),
   transpose: z.int().min(-MAX_TRANSPOSE).max(MAX_TRANSPOSE).default(0),
   source: PieceSource.optional(),
   about: About.optional(),
   level: Level.optional(),
-  recording: FileName.optional(),
-  performance: FileName.optional(),
+  recording: ListedName.optional(),
+  performance: PerformanceName.optional(),
   checks: z.array(Check).max(MAX_CHECKS).optional(),
 });
 export type MusicRef = z.infer<typeof MusicRef>;
