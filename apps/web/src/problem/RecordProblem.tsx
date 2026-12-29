@@ -27,11 +27,12 @@ export function SendAgain() {
 }
 
 function WaitingReports() {
-  const { keys, why } = useWaitingReports();
+  const { keys, notStored, why } = useWaitingReports();
   if (keys.length === 0) return null;
   return (
     <div className="problem-waiting" role="status" data-testid="problem-waiting">
       <p>{strings.problem.waiting(keys.length)}</p>
+      {notStored.length > 0 && <p>{strings.problem.notStored}</p>}
       {why !== null && <p>{strings.problem.why(why)}</p>}
       <div className="problem-buttons">
         <SendAgain />

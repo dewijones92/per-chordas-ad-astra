@@ -7,6 +7,7 @@ import { AppLog } from '../src/problem/log-lines.ts';
 import { MAX_RECORDING_MS, ProblemRecorder } from '../src/problem/recorder.ts';
 import { ReportBox } from '../src/problem/report-box.ts';
 import { ReportQueue } from '../src/problem/report-queue.ts';
+import { FIRST_RETRY_MS, LONGEST_RETRY_MS } from '../src/problem/retry.ts';
 import { MemoryFileStore } from '../src/storage/idb-store.ts';
 import { strings } from '../src/strings.ts';
 
@@ -96,6 +97,22 @@ describe('a recording of a problem', () => {
     expect(recorder.now()).toMatchObject({ kind: 'waiting', stoppedBy: 'page-closed' });
     expect(await store.list([])).toHaveLength(1);
   });
+
+  it.each(['person', 'time-limit', 'page-closed'] as const)(
+    'stopped by %s arrives when the page goes away before it is written down',
+    async (stoppedBy) => {
+      const { recorder, store, sent } = recorderWith(took);
+      vi.spyOn(store, 'writeText').mockReturnValue(new Promise(() => undefined));
+      recorder.start();
+      await vi.advanceTimersByTimeAsync(1000);
+      void recorder.stop(stoppedBy);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(sent).not.toHaveBeenCalled();
+      const next = recorderWith(took);
+      await next.queue.sendAll();
+      expect(next.report()).toMatchObject({ stoppedBy, installId: DEVICE });
+    },
+  );
 
   it('that could not be sent changes to sent as soon as a later try works', async () => {
     let online = false;
@@ -242,5 +259,47 @@ describe('on the screen', () => {
     await settle();
     expect(screen.getByTestId('problem-sent')).toHaveTextContent(strings.problem.sent('r-8'));
     expect(screen.queryByTestId('problem-waiting')).toBeNull();
+  });
+
+  it('tries again by itself while the page is looked at, each time after a longer wait', async () => {
+    let full = true;
+    const fetched = await open(true, () =>
+      full ? new Response(null, { status: 503 }) : Response.json({ id: 'r-9' }, { status: 202 }),
+    );
+    const tries = () => fetched.mock.calls.filter(([, init]) => init?.method === 'POST').length;
+    const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    fireEvent.click(screen.getByTestId('problem-record'));
+    fireEvent.click(screen.getByTestId('problem-stop'));
+    await settle();
+    expect(tries()).toBe(1);
+    await wait(FIRST_RETRY_MS);
+    expect(tries()).toBe(2);
+    await wait(FIRST_RETRY_MS);
+    expect(tries()).toBe(2);
+    await wait(FIRST_RETRY_MS);
+    expect(tries()).toBe(3);
+    const eyes = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    await wait(4 * FIRST_RETRY_MS);
+    expect(tries()).toBe(3);
+    eyes.mockRestore();
+    full = false;
+    await wait(8 * FIRST_RETRY_MS);
+    expect(tries()).toBe(4);
+    expect(screen.getByTestId('problem-sent')).toHaveTextContent(strings.problem.sent('r-9'));
+    await wait(2 * LONGEST_RETRY_MS);
+    expect(tries()).toBe(4);
+  });
+
+  it('does not call a recording safe that this device could not store', async () => {
+    await open(true, () => new Response(null, { status: 503 }));
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('full');
+    });
+    fireEvent.click(screen.getByTestId('problem-record'));
+    fireEvent.click(screen.getByTestId('problem-stop'));
+    await settle();
+    for (const place of ['problem-float', 'problem-waiting'])
+      expect(screen.getByTestId(place)).toHaveTextContent(strings.problem.notStored);
+    expect(screen.queryByText(strings.problem.kept)).toBeNull();
   });
 });

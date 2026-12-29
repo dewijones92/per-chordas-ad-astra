@@ -924,6 +924,8 @@ export const strings = {
     sent: (id: string) => `✅ Sent. This is report ${id}; tell the agent that number.`,
     atTheLimit: (minutes: number) => `⏱️ It stopped by itself after ${String(minutes)} minutes.`,
     kept: '📴 Not sent yet, but safe: it is kept on this device and goes by itself when it can.',
+    notStored:
+      '⚠️ Not sent yet, and this device could not store it. Keep this page open until it is sent: closing or reloading the page loses the recording.',
     waiting: (n: number) =>
       n === 1
         ? '📴 1 recording of a problem is waiting on this device. It goes by itself when it can.'
@@ -933,8 +935,8 @@ export const strings = {
     throwAway: '🗑️ Throw away',
     throwAwayConfirm: (n: number) =>
       n === 1
-        ? '🗑️ Throw away the recording that is waiting? Nobody will see it.'
-        : `🗑️ Throw away the ${String(n)} recordings that are waiting? Nobody will see them.`,
+        ? '🗑️ Throw away the recording that is waiting? This removes only the copy on this device. If it has already arrived, the agent keeps it.'
+        : `🗑️ Throw away the ${String(n)} recordings that are waiting? This removes only the copies on this device. Any that have already arrived, the agent keeps.`,
     close: '👌 Close',
   },
   libraryZip: {

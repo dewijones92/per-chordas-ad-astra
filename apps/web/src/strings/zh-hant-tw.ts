@@ -890,11 +890,14 @@ export const strings: Strings = {
     sent: (id) => `✅ 已送出。這是第 ${id} 號回報，請把這個號碼告訴助理。`,
     atTheLimit: (minutes) => `⏱️ 滿 ${String(minutes)} 分鐘，已自動停止。`,
     kept: '📴 還沒送出，但不會不見：它留在這台裝置上，可以送的時候會自動送出。',
+    notStored:
+      '⚠️ 還沒送出，而且這台裝置存不下來。送出之前請讓這一頁開著：關掉或重新整理，這份紀錄就會不見。',
     waiting: (n) => `📴 有 ${String(n)} 份紀錄留在這台裝置上等著送出，可以送的時候會自動送出。`,
     why: (message) => `⚠️ ${inMandarin(message)}`,
     sendAgain: '📤 再送一次',
     throwAway: '🗑️ 丟掉',
-    throwAwayConfirm: (n) => `🗑️ 要丟掉等著送出的 ${String(n)} 份紀錄嗎？這樣就沒有人會看到了。`,
+    throwAwayConfirm: (n) =>
+      `🗑️ 要丟掉等著送出的 ${String(n)} 份紀錄嗎？這只會刪掉這台裝置上的那一份；如果已經送到，助理那邊的會留著。`,
     close: '👌 關閉',
   },
   libraryZip: {

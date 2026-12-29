@@ -1,10 +1,10 @@
 import type { ProblemEvent, ProblemMark, ProblemSample, StoppedBy } from '@pcaa/shared';
 import { bodyOf, reportOf } from './build-report.ts';
 import { DeviceFacts } from './device-facts.ts';
+import { LAST_MOMENT_BYTES } from './last-moment.ts';
 import { LogLines, type AppLog } from './log-lines.ts';
 import { rounded } from './numbers.ts';
 import { PageWatch } from './page-watch.ts';
-import { LAST_MOMENT_BYTES } from './last-moment.ts';
 import type { ReportQueue } from './report-queue.ts';
 import { Sampler } from './sampler.ts';
 
@@ -135,15 +135,16 @@ export class ProblemRecorder {
     this.log.say('recording', `recording stopped: ${stoppedBy}`);
     run.finish();
     this.show({ kind: 'sending', stoppedBy });
-    const held =
-      stoppedBy === 'page-closed' &&
-      this.queue.keepAtTheLastMoment(run.key, this.bodyOf(run, stoppedBy, LAST_MOMENT_BYTES));
-    if (!held) await this.queue.keep(run.key, this.bodyOf(run, stoppedBy));
+    await this.queue.keep(
+      run.key,
+      this.bodyOf(run, stoppedBy, stoppedBy === 'page-closed' ? LAST_MOMENT_BYTES : undefined),
+    );
     await this.queue.sendAll();
     const id = this.queue.receiptFor(run.key);
     this.show(
       id === null ? { kind: 'waiting', stoppedBy, key: run.key } : { kind: 'sent', stoppedBy, id },
     );
+    this.followQueue();
   }
 
   readonly close = (): void => {
