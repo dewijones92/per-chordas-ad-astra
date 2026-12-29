@@ -1,6 +1,6 @@
 import { onThePiano } from './keys.ts';
 import { gainFor } from './samples.ts';
-import type { Performance } from './performance.ts';
+import type { PerfNote } from './performance.ts';
 import type { Scheduled, Timed } from './transport.ts';
 
 export interface Playable extends Timed {
@@ -75,7 +75,7 @@ export function voiceToDrop<T extends Sounding>(voices: Iterable<T>, at: number)
   );
 }
 
-export function pianoLevel(perf: Pick<Performance, 'notes' | 'duration'>): number {
+export function pianoLevel(perf: { notes: readonly PerfNote[]; duration: number }): number {
   const energy = perf.notes.reduce((sum, n) => {
     const seconds = Math.min(COUNTED_SECONDS, (n.soundEnd ?? n.end) - n.start);
     return sum + (gainFor(n.velocity) * SAMPLE_LOUDNESS) ** 2 * seconds;
