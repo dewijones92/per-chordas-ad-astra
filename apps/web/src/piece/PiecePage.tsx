@@ -12,6 +12,7 @@ import {
   type PiecePatch,
   type NewPracticeSession,
   type PracticeSession,
+  type TransposeFile,
 } from '@pcaa/shared';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -78,6 +79,7 @@ import { MovableSlot, useMovableHost } from '../ui/Movable.tsx';
 import { useStayAwake } from '../ui/stay-awake.ts';
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
+import { OriginalKeyField } from './OriginalKeyField.tsx';
 import { ChooseVersion } from './ChooseVersion.tsx';
 import {
   AboutField,
@@ -918,6 +920,12 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
         ? 'score'
         : (wantedView?.mode ?? 'split');
   const viewMode = shownView(wantedMode, layout);
+  const lastOpened =
+    settledView === null
+      ? null
+      : viewMode === 'score'
+        ? (current.scores.find((s) => s.file === scoreFile)?.name ?? null)
+        : (musicRef?.name ?? null);
   const notesFocus =
     !choosing &&
     (distractionFree || (!small && (viewMode === 'score' ? scoreFocus : playAlongFocus)));
@@ -937,6 +945,15 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
     console.info('dewidebug transpose', { id, file, semitones });
     setData((p) => (p ? { ...p, music } : p));
     stablePatch({ transposeFile: { file, transpose: semitones } });
+  };
+  const transposeTogether = (moves: TransposeFile[]) => {
+    const wanted = new Map(moves.map(({ file, transpose }) => [file, transpose]));
+    const music = current.music.map((m) => ({
+      ...m,
+      transpose: wanted.get(m.file) ?? m.transpose,
+    }));
+    setData((p) => (p ? { ...p, music } : p));
+    stablePatch({ transposeFiles: moves });
   };
 
   const viewsOffered = PIECE_VIEWS.filter(
@@ -1069,6 +1086,11 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
         {choosing ? (
           <ChooseVersion
             piece={current}
+            lastOpened={lastOpened}
+            onCarryOn={() => {
+              navigate(pieceHref(id));
+            }}
+            onTranspose={transposeTogether}
             onOpen={openVersion}
             onOpenScore={(file) => {
               setScoreFile(file);
@@ -1119,6 +1141,7 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
                 key={musicRef.file}
                 pieceId={current.id}
                 music={musicRef}
+                originalKey={current.originalKey}
                 practice={playAlongPractice}
                 onPracticeFlushed={recordPlayAlongSession}
                 onTranspose={(semitones) => {
@@ -1307,6 +1330,7 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
               }}
             >
               <AboutField piece={current} onPatch={patchPiece} />
+              <OriginalKeyField piece={current} onPatch={patchPiece} />
               <FolderField
                 piece={current}
                 onPatch={patchPiece}

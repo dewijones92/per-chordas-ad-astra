@@ -40,6 +40,12 @@ describe('striking the keys', () => {
     ]);
   });
 
+  it('moves the keys to another key, and never off the end of the piano', () => {
+    const low = [scheduled(22, 1, 50, 1), scheduled(60, 1, 50, 1), scheduled(107, 1, 50, 1)];
+    expect(strikesOf(low, -3).map((s) => s.pitch)).toEqual([31, 57, 104]);
+    expect(strikesOf(low, 3).map((s) => s.pitch)).toEqual([25, 63, 98]);
+  });
+
   it('lets a held note die away slower than a short one', () => {
     expect(releaseFor(0.4)).toBe(0.28);
     expect(releaseFor(0.41)).toBe(0.5);

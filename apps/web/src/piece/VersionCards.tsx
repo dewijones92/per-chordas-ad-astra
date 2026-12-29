@@ -1,5 +1,7 @@
 import type { Check, FileName, MusicRef, Piece } from '@pcaa/shared';
 import { useState } from 'react';
+import { KeyLine } from '../music/KeyLine.tsx';
+import { useWrittenKeys } from '../music/written-keys.ts';
 import { strings, tips, units } from '../strings.ts';
 import { checksAtAGlance } from './version-checks.ts';
 import { VersionForm } from './VersionForm.tsx';
@@ -58,6 +60,7 @@ function VersionCard({
 }) {
   const [editing, setEditing] = useState(false);
   const { about, level, checks = [], transpose } = version;
+  const [written] = useWrittenKeys(piece.id, [version], true);
   return (
     <li className="version-card" data-testid="version-card" data-file={version.file}>
       <div className="row version-head">
@@ -71,12 +74,6 @@ function VersionCard({
         >
           {version.name}
         </button>
-        {transpose !== 0 && (
-          <span className="muted">
-            {transpose > 0 ? '+' : '−'}
-            {Math.abs(transpose)}
-          </span>
-        )}
         {level && (
           <span className="version-level" data-level={level} data-testid="version-level">
             {strings.versions.levels[level]}
@@ -113,6 +110,7 @@ function VersionCard({
           </p>
         )
       )}
+      <KeyLine written={written} transpose={transpose} original={piece.originalKey} />
       <div className="row version-actions">
         <button
           type="button"

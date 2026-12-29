@@ -97,7 +97,7 @@ describe('the version cards', () => {
     const easy = card('Easy version');
     expect(easy.getByTestId('version-level')).toHaveTextContent(strings.versions.levels.easy);
     expect(easy.getByTestId('version-about')).toHaveTextContent('No big stretches');
-    expect(easy.getByText('−2')).toBeInTheDocument();
+    expect(easy.getByTestId('key-line-fingers')).toHaveTextContent(strings.keys.fingers);
     expect(easy.getByTestId('version-checks-summary')).toHaveTextContent(
       strings.versions.checks(2, '28 Dec 2026'),
     );

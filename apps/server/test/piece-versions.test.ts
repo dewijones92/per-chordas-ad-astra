@@ -185,6 +185,35 @@ describe('what is written about a piece and its versions', () => {
     expect((await repo.getPiece(id)).about).toBe('Mine');
   });
 
+  it('moves several versions to another key in one save, and leaves the rest of each alone', async () => {
+    const before = await repo.getPiece(id);
+    const moved = await repo.updatePiece(id, {
+      transposeFiles: [
+        { file: easy, transpose: 3 },
+        { file: full, transpose: -2 },
+      ],
+    });
+    expect(moved.music).toEqual(
+      before.music.map((m) => ({ ...m, transpose: m.file === easy ? 3 : -2 })),
+    );
+    await expect(
+      repo.updatePiece(id, {
+        transposeFiles: [
+          { file: easy, transpose: 0 },
+          { file: 'ghost.mxl', transpose: 1 },
+        ],
+      }),
+    ).rejects.toThrow(/Unknown music file/);
+    expect((await repo.getPiece(id)).music.map((m) => m.transpose)).toEqual([3, -2]);
+  });
+
+  it('keeps the key the composer wrote a piece in until it is cleared', async () => {
+    const originalKey = { fifths: 3, minor: false };
+    expect((await repo.updatePiece(id, { originalKey })).originalKey).toEqual(originalKey);
+    expect((await repo.updatePiece(id, { pinned: true })).originalKey).toEqual(originalKey);
+    expect(await repo.updatePiece(id, { originalKey: null })).not.toHaveProperty('originalKey');
+  });
+
   it('describes one version and leaves the others, its checks and its key alone', async () => {
     await repo.updatePiece(id, { transposeFile: { file: easy, transpose: 3 } });
     await repo.updatePiece(id, {

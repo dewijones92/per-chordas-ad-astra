@@ -826,9 +826,9 @@ export class PianoPlayer {
   private strike(scheduled: readonly Scheduled<Playable>[], transpose: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    for (const { pitch, velocity, when, duration } of strikesOf(scheduled)) {
+    for (const { pitch, velocity, when, duration } of strikesOf(scheduled, transpose)) {
       const start = Math.max(when, ctx.currentTime);
-      this.sound(pitch + transpose, velocity, start, start + duration, this.voices);
+      this.sound(pitch, velocity, start, start + duration, this.voices);
     }
   }
 

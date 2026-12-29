@@ -27,6 +27,8 @@ works.
   e2e tests read labels from the same file.
 - **What is stored is in English** (log lines, commit messages, sync errors; import from `strings/en.ts`) and translated when shown. A new
   error message needs a line in `strings/zh-hant-tw-messages.ts`.
+- **Say it on the screen; wordy is fine.** What the app knows and Dewi would want to know (the key a piece is in and where it
+  was moved from, what makes the sound) is written out where the piece is, in words, not only in a tooltip.
 - **Text wraps; nothing truncates.** No `text-overflow: ellipsis`; a row grows to fit its title.
 - **The look:** bold and playful, light theme only, sticker-style buttons. One app for laptop, tablet and phone: mouse, trackpad,
   keyboard, finger and pen.

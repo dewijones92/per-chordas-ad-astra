@@ -436,6 +436,8 @@ export class CoreRepo {
       const {
         source: sourceEdit,
         transposeFile,
+        transposeFiles,
+        originalKey,
         fileSource,
         describeFile,
         folder,
@@ -450,15 +452,18 @@ export class CoreRepo {
       ) {
         throw new RejectedError(`Unknown file: ${fileSource.file}`);
       }
-      const music = transposeFile
-        ? (patch.music ?? current.music).map((m) =>
-            m.file === transposeFile.file ? { ...m, transpose: transposeFile.transpose } : m,
-          )
-        : patch.music;
-      if (transposeFile && !current.music.some((m) => m.file === transposeFile.file)) {
-        throw new RejectedError(`Unknown music file: ${transposeFile.file}`);
-      }
-      const transposed = transposeFile
+      const moves = [...(transposeFiles ?? []), ...(transposeFile ? [transposeFile] : [])];
+      const music =
+        moves.length > 0
+          ? (patch.music ?? current.music).map((m) => {
+              const move = moves.findLast(({ file }) => file === m.file);
+              return move ? { ...m, transpose: move.transpose } : m;
+            })
+          : patch.music;
+      const unknown = moves.find(({ file }) => !current.music.some((m) => m.file === file));
+      if (unknown) throw new RejectedError(`Unknown music file: ${unknown.file}`);
+      const isTransposed = moves.length > 0;
+      const transposed = isTransposed
         ? Object.keys(patch).length === 1
           ? describeTransposition(current.music, { music })
           : null
@@ -474,10 +479,11 @@ export class CoreRepo {
       const merged = Piece.parse({
         ...current,
         ...rest,
-        ...(transposeFile ? { music } : {}),
+        ...(isTransposed ? { music } : {}),
         source,
         folder: editedOr(folder, current.folder),
         about: editedOr(about, current.about),
+        originalKey: editedOr(originalKey, current.originalKey),
         updatedAt: pinOnly ? current.updatedAt : now,
       });
       const next = Piece.parse({

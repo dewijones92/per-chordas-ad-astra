@@ -171,6 +171,30 @@
   background: var(--bg);
 }
 
+.key-switch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.key-switch p,
+.key-switch-same {
+  margin: 0;
+  font-weight: 800;
+}
+
+.key-switch-choices {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.carry-on {
+  align-self: flex-start;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+}
+
 .version-how {
   padding: 8px 12px;
   border: 2px solid var(--ink);
