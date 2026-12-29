@@ -5,7 +5,7 @@ import {
 } from '../../src/music/performance-file.ts';
 import { loadLayer, loadManifest, loadRoom, pianoSamples } from '../../src/music/piano-samples.ts';
 
-export interface Sameness {
+interface Sameness {
   correlation: number;
   loudnessDb: number;
   offsetMs: number;
