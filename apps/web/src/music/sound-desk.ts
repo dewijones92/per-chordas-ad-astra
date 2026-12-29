@@ -69,6 +69,7 @@ export function makeSoundDesk(
   const piano = makePianoGraph(ctx, samples, { room: ROOM, level });
   const master = ctx.createGain();
   const limiter = ctx.createDynamicsCompressor();
+  const ceiling = makeCeiling(ctx);
   master.gain.value = MASTER / limiterMakeup(LIMIT_FROM_DB, LIMIT_RATIO);
   limiter.threshold.value = LIMIT_FROM_DB;
   limiter.knee.value = 0;
@@ -77,14 +78,15 @@ export function makeSoundDesk(
   limiter.release.value = LIMIT_RELEASE_SECONDS;
   piano.out.connect(master);
   master.connect(limiter);
-  limiter.connect(ctx.destination);
+  limiter.connect(ceiling.input);
+  ceiling.output.connect(ctx.destination);
   return {
     clicks: master,
     piano,
     follow: () => undefined,
     steady: () => undefined,
     unplug: () => {
-      limiter.disconnect();
+      ceiling.output.disconnect();
     },
   };
 }

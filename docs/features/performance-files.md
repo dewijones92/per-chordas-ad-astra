@@ -37,7 +37,7 @@ may make each side quieter by the square root of two; its level is then that muc
 
 The limiter's points fit the key the music was written in. In another key the notes can add up to more: of 10 versions
 measured in a moved key, 7 went over, up to 1.33. So in another key the app follows the same points at 0.8 of their level, a little softer
-all the way through. The last thing the sound passes is a ceiling: nothing changes up to 0.95, and above that it bends and never passes 1 (`ceiling.ts`).
+all the way through. The last thing the sound passes is a ceiling: nothing changes up to 0.95, and above that it bends and never passes 1 (`ceiling.ts`). Music played straight from the score passes the same ceiling.
 
 ## Where you hear it
 

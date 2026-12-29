@@ -54,7 +54,8 @@ key, and levels that jumped. The sound of a version in its own key is meant to s
 2. **A ceiling at the very end** (`ceiling.ts`). Up to 0.95 it changes nothing. Above that it bends, and never passes 1. The limiter's points
    were worked out for the written key. Measured on 10 versions in a moved key: none passed 0.90 in its own key, and 7 went over
    full strength in the new one, the loudest at 1.33. It is a `WaveShaper` and not a compressor,
-   because a compressor adds a delay and colours the sound that has to stay the same.
+   because a compressor adds a delay and colours the sound that has to stay the same. Music played straight from the score has a
+   compressor already, but that lets the first milliseconds of a loud chord through, so the same ceiling comes after it.
 3. **In another key the whole is played at 0.8 of the limiter's points**, so that the loudest is 1.06 and the ceiling bends at most about 6%.
    In the written key at full speed nothing is turned down.
 4. **Levels glide** (`gain-line.ts`). A change of level while sound is playing takes 20 ms, also when the key is changed. Playback from the start follows the points exactly.

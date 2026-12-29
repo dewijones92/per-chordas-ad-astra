@@ -4,7 +4,9 @@ import {
   renderPerformance,
   WRITTEN_RATE,
 } from '../../src/music/performance-file.ts';
+import type { PianoSamples } from '../../src/music/piano-graph.ts';
 import { loadLayer, loadManifest, loadRoom, pianoSamples } from '../../src/music/piano-samples.ts';
+import { makeExactDesk, makeSoundDesk } from '../../src/music/sound-desk.ts';
 
 interface Sameness {
   correlation: number;
@@ -25,6 +27,8 @@ interface CeilingHeard {
 
 const FARTHEST_SECONDS = 0.005;
 const LOUDEST_TRIED = 3;
+const FAR_TOO_LOUD = 50;
+const BIG_CHORD = [36, 43, 48, 52, 55, 60, 64, 67, 72, 76, 79, 84];
 
 async function fetchBytes(url: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
@@ -106,4 +110,39 @@ async function measureCeiling(): Promise<CeilingHeard> {
   return { mostChangedBelow, loudest };
 }
 
-Object.assign(globalThis, { measureExactSound, measureCeiling });
+async function loudestOfBigChord(desk: 'exact' | 'score'): Promise<number> {
+  const ctx = new OfflineAudioContext(2, WRITTEN_RATE, WRITTEN_RATE);
+  const tone = ctx.createBuffer(1, WRITTEN_RATE, WRITTEN_RATE);
+  tone.getChannelData(0).forEach((_, i, wave) => {
+    wave[i] = Math.sin((2 * Math.PI * 261.6 * i) / WRITTEN_RATE);
+  });
+  const samples: PianoSamples = {
+    manifest: () => ({
+      name: 'tone',
+      author: '',
+      licence: '',
+      pitches: [60],
+      layers: [{ name: 'mf', velocity: 80 }],
+      file: '{pitch}-{layer}',
+    }),
+    levels: () => null,
+    buffer: () => tone,
+  };
+  const { piano } =
+    desk === 'exact'
+      ? makeExactDesk(ctx, samples, { room: 0, level: FAR_TOO_LOUD, limiter: [] })
+      : makeSoundDesk(ctx, samples, FAR_TOO_LOUD);
+  for (const pitch of BIG_CHORD) piano.strike(pitch, 127, 0, 0.9);
+  const heard = await ctx.startRendering();
+  return Math.max(
+    ...[0, 1].map((side) =>
+      heard.getChannelData(side).reduce((most, level) => Math.max(most, Math.abs(level)), 0),
+    ),
+  );
+}
+
+async function measureBigChord(): Promise<{ exact: number; score: number }> {
+  return { exact: await loudestOfBigChord('exact'), score: await loudestOfBigChord('score') };
+}
+
+Object.assign(globalThis, { measureExactSound, measureCeiling, measureBigChord });

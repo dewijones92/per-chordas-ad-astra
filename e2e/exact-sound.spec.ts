@@ -14,6 +14,7 @@ interface MeasuringPage {
     referenceUrl: string,
   ) => Promise<{ sides: Sameness[]; musicSeconds: number; renderSeconds: number }>;
   measureCeiling: () => Promise<{ mostChangedBelow: number; loudest: number }>;
+  measureBigChord: () => Promise<{ exact: number; score: number }>;
 }
 
 const root = join(import.meta.dirname, '..');
@@ -82,4 +83,19 @@ test('the ceiling at the end of the sound changes nothing below 0.95, adds no de
   expect(mostChangedBelow).toBeLessThan(ROUNDING);
   expect(loudest).toBeGreaterThan(0.99);
   expect(loudest).toBeLessThanOrEqual(1);
+});
+
+test('a far too loud chord reaches the ceiling and never clips, from a performance file and straight from the score', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.addScriptTag({ path: bundle });
+  const loudest = await page.evaluate(() =>
+    (globalThis as unknown as MeasuringPage).measureBigChord(),
+  );
+  console.info('dewidebug the loudest of a far too loud chord', loudest);
+  for (const level of [loudest.exact, loudest.score]) {
+    expect(level).toBeGreaterThan(0.95);
+    expect(level).toBeLessThanOrEqual(1);
+  }
 });
