@@ -92,6 +92,7 @@ export const strings: Strings = {
     delete: '🗑️ 刪除',
     metronome: '⏱️ 節拍器',
     practiceLog: '📝 練習紀錄',
+    stuttered: (times) => `⚠️ 聲音卡頓了 ${String(times)} 次`,
   },
   fileCheck: {
     label: '🔎 檔案檢查',

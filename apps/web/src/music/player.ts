@@ -18,6 +18,7 @@ import { fadeOut, type Voice } from './piano-graph.ts';
 import { loadLayer, loadManifest, loadRoom, pianoSamples, samplesLoaded } from './piano-samples.ts';
 import type { SampleManifest } from './samples.ts';
 import { makeExactDesk, makeSoundDesk, type ExactSound, type SoundDesk } from './sound-desk.ts';
+import { StutterWatch } from './stutter.ts';
 import {
   KEY_RELEASE_SECONDS,
   pianoLevel,
@@ -40,6 +41,7 @@ import {
   type Scheduled,
   type WrapDecision,
 } from './transport.ts';
+import { layoutNow } from '../ui/layout.ts';
 
 const PUMP_MS = 25;
 const HORIZON_SECONDS = 0.15;
@@ -68,7 +70,8 @@ export type PlayerEvent =
   | { kind: 'state'; playing: boolean }
   | { kind: 'samples'; loaded: number; total: number; error?: string; waiting?: boolean }
   | { kind: 'ended' }
-  | { kind: 'loop'; position: number; speed: number };
+  | { kind: 'loop'; position: number; speed: number }
+  | { kind: 'stutter'; times: number };
 
 function keep(nodes: Set<AudioScheduledSourceNode>, node: AudioScheduledSourceNode): void {
   nodes.add(node);
@@ -87,6 +90,14 @@ function stopAll(nodes: Set<AudioScheduledSourceNode>, at: number): void {
     }
   }
   nodes.clear();
+}
+
+function wakeSound(): AudioContext {
+  const latencyHint = layoutNow() === 'desktop' ? 'interactive' : 'balanced';
+  const ctx = new AudioContext({ latencyHint });
+  const { baseLatency, sampleRate } = ctx;
+  console.info('dewidebug play-along sound opened', { latencyHint, baseLatency, sampleRate });
+  return ctx;
 }
 
 export class PianoPlayer {
@@ -136,6 +147,9 @@ export class PianoPlayer {
   private readonly sustainedKeys = new Set<number>();
   private readonly pendingKeys = new Map<number, symbol>();
   private readonly wantedKeys = new Set<number>();
+  private readonly stutter = new StutterWatch((times) => {
+    this.onEvent({ kind: 'stutter', times });
+  });
 
   constructor(
     perf: Performance,
@@ -285,7 +299,7 @@ export class PianoPlayer {
   }
 
   private async prepareOnce(): Promise<void> {
-    this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
+    this.ctx ??= wakeSound();
     const ctx = this.ctx;
     this.desk ??= this.makeDesk(ctx);
     const desk = this.desk;
@@ -437,6 +451,7 @@ export class PianoPlayer {
     const delay = count ? count.beats * count.seconds : 0;
     this.gapFromSong = this.transport.startPoint();
     this.gapWasSilent = false;
+    this.stutter.forget();
     this.both((t) => {
       t.play(now + delay);
     });
@@ -695,9 +710,11 @@ export class PianoPlayer {
 
   private startPump(): void {
     this.stopPump();
+    if (this.ctx) this.stutter.begin(this.ctx);
     const tick = () => {
       const ctx = this.ctx;
       if (!ctx) return;
+      this.stutter.look(ctx);
       const position = this.transport.songAt(ctx.currentTime);
       this.deliverDue(ctx.currentTime, 'pump');
       this.strike(
@@ -843,6 +860,7 @@ export class PianoPlayer {
   }
 
   private stopPump(): void {
+    if (this.timer !== undefined && this.ctx) this.stutter.look(this.ctx, true);
     window.clearInterval(this.timer);
     this.timer = undefined;
   }

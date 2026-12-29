@@ -33,6 +33,7 @@ import { folderHref } from '../library/folder-route.ts';
 import { MetronomePanel } from '../metronome/MetronomePanel.tsx';
 import { MiniMetronome } from '../metronome/MiniMetronome.tsx';
 import { PlayAlong } from '../music/PlayAlong.tsx';
+import { StutterLine } from '../music/StutterLine.tsx';
 import { PlayAlongPractice } from '../music/practice-session.ts';
 import { useMetronome, useSpaceForMetronome } from '../metronome/MetronomeProvider.tsx';
 import { BpmChart } from '../practice/BpmChart.tsx';
@@ -709,6 +710,7 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
   const search = useSearch();
   const [playBarSlot, setPlayBarSlot] = useState<HTMLDivElement | null>(null);
   const [playAlongFocus, setPlayAlongFocus] = useState(false);
+  const [stutters, setStutters] = useState(0);
   const [scoreFocus, setScoreFocus] = useState(savedScoreFocus);
   const distractionFree = useDistractionFree();
   const layout = useLayout();
@@ -1151,6 +1153,7 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
                 controlsSlot={playBarSlot}
                 essentialsSlot={essentialsSlot}
                 onCompactChange={setPlayAlongFocus}
+                onStutter={setStutters}
                 distractionFree={distractionFree}
                 scoreBeside={viewMode === 'split'}
                 onBitOpened={() => {
@@ -1305,6 +1308,7 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
                 />
                 <LearnKeyToggle on={learnKey} onChange={setLearnKey} />
               </div>
+              <StutterLine times={stutters} testId="playalong-stutter" />
               <p className="muted small-print">
                 {names.pianoCredit}{' '}
                 <a

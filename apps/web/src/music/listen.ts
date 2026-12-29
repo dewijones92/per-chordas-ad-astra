@@ -16,6 +16,7 @@ export interface ListenState {
   length: number | null;
   piano: { loaded: number; total: number } | null;
   plays: Plays | null;
+  stutters: number;
 }
 
 const TICK_MS = 200;
@@ -65,6 +66,7 @@ export class Listening {
       length: null,
       piano: null,
       plays: version.performance === undefined ? 'score' : null,
+      stutters: 0,
     };
   }
 
@@ -86,7 +88,7 @@ export class Listening {
     });
     this.dropPlayer(ROOM_FADES_MS);
     listenStarts(this.stop);
-    this.show({ phase: 'loading', piano: null });
+    this.show({ phase: 'loading', piano: null, stutters: 0 });
     try {
       this.begin(request, wakeSound()).catch((error: unknown) => {
         this.fail(request, String(error));
@@ -166,6 +168,7 @@ export class Listening {
       }, TICK_MS);
       return;
     }
+    if (event.kind === 'stutter') this.show({ stutters: event.times });
     if (event.kind !== 'ended') return;
     console.info('dewidebug listen reached the end', { file: this.version.file });
     this.request += 1;
