@@ -6,12 +6,18 @@ import {
   contentTypeFor,
   FileName,
   FindImportRequest,
+  MAX_PROBLEM_BYTES,
   NewPracticeSession,
   ownLibrary,
   personFromEmail,
+  PROBLEM_KEY_HEADER,
+  ProblemReport,
+  ProblemReportKey,
+  readUploadBytes,
   Slug,
   zipLibrary,
   type Health,
+  type ProblemReportsState,
   type SyncStatus,
 } from '@pcaa/shared';
 import { Hono, type Context } from 'hono';
@@ -22,6 +28,7 @@ import { isTrusted } from './http/ip.ts';
 import { serveFile } from './http/serve-file.ts';
 import type { Logger } from './log.ts';
 import { PERSON_HEADER, personOf, pieceFor, type Person } from './person.ts';
+import { ReportSinkError, type ReportSink } from './reports/report-sink.ts';
 import type { ResumeStore } from './store/resume-store.ts';
 import {
   ChangedElsewhereError,
@@ -41,6 +48,7 @@ export interface AppDeps {
   repo: DataRepo;
   find: FindService;
   resume: ResumeStore;
+  reports?: ReportSink;
   sync: SyncControl;
   log: Logger;
   version: string;
@@ -70,6 +78,22 @@ function uploadFrom(c: Context): { name: string; body: ReadableStream<Uint8Array
     throw new RejectedError('X-File-Name must be URI-encoded');
   }
   return { name, body };
+}
+
+class TooBigError extends Error {}
+
+async function jsonUpTo(c: Context, maxBytes: number): Promise<unknown> {
+  const { body } = c.req.raw;
+  if (!body) throw new RejectedError('The upload was empty');
+  const bytes = await readUploadBytes(body, {
+    maxBytes,
+    tooLarge: () => new TooBigError('The recording is too big to send'),
+  });
+  try {
+    return JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new RejectedError('The recording is not valid JSON');
+  }
 }
 
 export function createApp(deps: AppDeps): Hono {
@@ -120,6 +144,8 @@ export function createApp(deps: AppDeps): Hono {
     if (error instanceof ChangedElsewhereError) {
       return c.json({ error: error.message, current: error.current }, 409);
     }
+    if (error instanceof TooBigError) return c.json({ error: error.message }, 413);
+    if (error instanceof ReportSinkError) return c.json({ error: error.message }, error.status);
     if (error instanceof UpstreamError) {
       log.warn({ err: error, path: c.req.path }, 'dewidebug http upstream site failed');
       return c.json({ error: error.message }, 502);
@@ -377,6 +403,17 @@ export function createApp(deps: AppDeps): Hono {
     }
     await deps.resume.forgetPiece(id);
     return c.body(null, 204);
+  });
+
+  api.get('/problem-reports', (c) => {
+    const state: ProblemReportsState = { on: deps.reports?.on ?? false };
+    return c.json(state);
+  });
+  api.post('/problem-reports', async (c) => {
+    if (!deps.reports?.on) throw new NotFoundError('The report box');
+    const key = ProblemReportKey.parse(c.req.header(PROBLEM_KEY_HEADER));
+    const report = ProblemReport.parse(await jsonUpTo(c, MAX_PROBLEM_BYTES));
+    return c.json(await deps.reports.forward(report, key, person(c).key), 202);
   });
 
   api.get('/sync', (c) => c.json(sync.status()));

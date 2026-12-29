@@ -26,7 +26,8 @@ ENV NODE_ENV=production \
     PORT=8080 \
     HOST=0.0.0.0 \
     STATIC_DIR=/app/web \
-    DATA_DIR=/data
+    DATA_DIR=/data \
+    REPORTS_URL=http://totum-crashlog:9140
 RUN mkdir -p /data && chown node:node /data
 USER node
 EXPOSE 8080

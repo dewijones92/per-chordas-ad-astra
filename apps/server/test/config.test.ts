@@ -26,6 +26,13 @@ describe('loadConfig', () => {
     expect(c.PUSH_RETRY_DELAYS_MS).toEqual([100, 200]);
   });
 
+  it('sends problem reports nowhere unless it is told where', () => {
+    expect(loadConfig({ DATA_DIR: '/d' }).REPORTS_URL).toBe('');
+    const on = loadConfig({ DATA_DIR: '/d', REPORTS_URL: 'http://report-box:9140' });
+    expect(on.REPORTS_URL).toBe('http://report-box:9140');
+    expect(() => loadConfig({ DATA_DIR: '/d', REPORTS_URL: 'report box' })).toThrow(/REPORTS_URL/);
+  });
+
   it('names every invalid setting', () => {
     expect(() => loadConfig({ PORT: 'x', COMMIT_IDLE_MS: '1' })).toThrow(
       /DATA_DIR[\s\S]*PORT|PORT[\s\S]*DATA_DIR/,

@@ -3,6 +3,7 @@ import { createApp } from './app.ts';
 import { loadConfig } from './config.ts';
 import { createFindService } from './find/create.ts';
 import { createLogger } from './log.ts';
+import { ReportSink } from './reports/report-sink.ts';
 import { DataRepo } from './store/data-repo.ts';
 import { RepoGate } from './store/repo-gate.ts';
 import { ResumeStore } from './store/resume-store.ts';
@@ -43,6 +44,7 @@ log.info(
     idleMs: config.COMMIT_IDLE_MS,
     trusted: config.TRUSTED_CIDRS,
     ownerPerson: config.OWNER_PERSON || '(single user)',
+    reports: config.REPORTS_URL || '(off)',
   },
   'dewidebug starting',
 );
@@ -55,6 +57,11 @@ const app = createApp({
   repo,
   find: createFindService(config, repo, log),
   resume,
+  reports: new ReportSink({
+    url: config.REPORTS_URL,
+    serverVersion: config.APP_VERSION,
+    log,
+  }),
   sync,
   log,
   version: config.APP_VERSION,
