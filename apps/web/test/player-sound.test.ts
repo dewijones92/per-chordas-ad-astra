@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Performance } from '../src/music/performance.ts';
 import { PianoPlayer } from '../src/music/player.ts';
 import { followDevice } from '../src/ui/layout.ts';
-import { installFakeAudio, type FakeAudio } from './fake-audio.ts';
+import { installFakeAudio, ONE_KEY_PIANO, type FakeAudio } from './fake-audio.ts';
 import { fakeScreen, type FakeScreen } from './support/screen.ts';
 
 const SILENT: Performance = {
@@ -62,6 +62,33 @@ describe('the sound of the play-along', () => {
     const silentAt = ramps.filter(([level]) => level === 0).map(([, at]) => at);
     expect(silentAt).toHaveLength(1);
     expect(silentAt[0]).toBeCloseTo(2.06, 9);
+    player.dispose();
+  });
+
+  it('lets go of every node of a note when the browser says that the note has ended', async () => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    audio = installFakeAudio(1, ONE_KEY_PIANO);
+    vi.resetModules();
+    const fresh = await import('../src/music/player.ts');
+    const player = new fresh.PianoPlayer(SILENT, vi.fn());
+    await player.prepare();
+    const atRest = new Set(audio.gains);
+    player.keyDown(60, 90);
+    player.keyDown(84, 90);
+    await vi.waitFor(() => {
+      expect(audio.sources).toHaveLength(2);
+    });
+    const ofTheNotes = audio.gains.filter((gain) => !atRest.has(gain));
+    const letGo = () =>
+      ofTheNotes.filter((gain) => vi.mocked(gain.disconnect).mock.calls.length > 0).length;
+    expect(ofTheNotes).toHaveLength(3);
+    expect(letGo()).toBe(0);
+    audio.sources[0]?.onended?.();
+    expect(letGo()).toBe(1);
+    audio.sources[1]?.onended?.();
+    expect(letGo()).toBe(3);
     player.dispose();
   });
 });

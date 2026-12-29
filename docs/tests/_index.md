@@ -226,11 +226,11 @@ Each heading is a suite; each bullet is something it covers.
 - `apps/web/test/listen.test.ts`: every key starts exactly where the list says, a jump lands on a whole sample, the end leads back to the
   start, a stop while getting ready plays nothing; which address a library card opens
 - `apps/web/test/piano-graph.test.ts` also adds up a note's way to each ear (`test/support/wired-audio.ts`) and counts the nodes a note
-  makes, which go when it ends
+  makes, which go when it is unplugged
 - `apps/web/test/ceiling.test.ts`: nothing changes up to 0.95, and nothing passes 1
 - `apps/web/test/gain-line.test.ts`: a level that changes while sound plays glides, and playback from the start is exact; in another
   key the level is 0.8 of the same line, and in the written key it is untouched (also `piano-graph.test.ts` and `listen.test.ts`)
-- `apps/web/test/player-sound.test.ts`, `stutter.test.tsx`: the sound buffer on each kind of screen, live notes that fade, and a stutter that is
+- `apps/web/test/player-sound.test.ts`, `stutter.test.tsx`: the sound buffer on each kind of screen, live notes that fade, a note's nodes that go when the browser says it has ended, and a stutter that is
   counted, logged and said, or nothing at all where the browser does not count
 - `apps/web/test/expressive-playing.test.ts`: the pedal down, changed, up, repeated and jumped over, a key struck again, rolled chords, the
   loudness of single notes, and that none of it moves a written time
@@ -797,6 +797,7 @@ answer arrives.
 - an invented performance file rendered through the app's own graph in the browser against a recording of it: on each channel a correlation of at least 0.99 and a
   loudness within 0.5 dB, after a constant offset of at most 5 ms; the numbers are in the log, with the time it took to make the sound
 - the ceiling in the browser itself: quiet sound comes out as it went in, loud sound stays under full strength. The page's code is `apps/web/test/support/exact-sound-page.ts`
+- a chord far too loud, through each of the two ways the piano is wired (a performance file, and straight from the score): it reaches the ceiling and never passes 1
 
 ### `hard-spots.spec.ts`
 
@@ -1056,7 +1057,7 @@ the browser itself decides what is a scroll (26 Dec 2026, ADR 0059).
   finger with it on, a pinch with it on leaves no mark; exactly the two strokes reach the data repo
 - tablet: Both stacked upright and side by side on its side, two fingers hold two keys, a long press on the bar strip opens the loop menu once
 - phone and tablet: with every tool open, no button, link or label in the tools of a piece with a score and versions spills its words or
-  lies over another, in both languages; on the phone the bar at the bottom has two rows (`crampedControls`, `e2e/support/touch.ts`)
+  lies over another, in both languages and with every folded section open; on the phone the bar at the bottom has two rows (`crampedControls`, `e2e/support/touch.ts`)
 - not covered: a real iPhone, iPad, Android device or stylus, and the back gesture (a unit test uses a fake `CloseWatcher`)
 
 ### `installed-app.spec.ts`
