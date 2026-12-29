@@ -233,15 +233,17 @@ Each heading is a suite; each bullet is something it covers.
 - `apps/web/test/player-sound.test.ts`, `stutter.test.tsx`: the sound buffer on each kind of screen, live notes that fade, a note's nodes that go when the browser says it has ended, and a stutter that is
   counted, logged and said, or nothing at all where the browser does not count; a player says what it is doing to whoever measures it
 - Recording a sound problem ([ADR 0063](../adr/0063-recording-a-problem.md)):
-  - `packages/shared/test/problem-report.test.ts`: the shape and its bounds; sign-ins, tokens, email addresses and address queries are taken out
+  - `packages/shared/test/problem-report.test.ts`: the shape and its bounds; sign-ins, tokens, email addresses and address queries are taken out;
+    lines made to be slow (long runs of `/`, `a-`, `x@` and more), as many as fit in the greatest report, are cleaned quickly
   - `apps/server/test/problem-reports-http.test.ts`: passed on with the phone's key, the person key and never an email; another kind, a bad key
     and one that is too big are refused; the report box down, slow, full or without a number is an error in words; off without `REPORTS_URL`
   - `apps/web/test/problem-log.test.ts`: the console works as before, the oldest lines go first and are counted
   - `apps/web/test/problem-sampler.test.ts`: `not supported` where a browser cannot tell, the sound's clock falling behind, a late timer,
-    loudness from beside the signal, and players let go when the recording stops
+    loudness from beside the signal, heard from the moment a player sounds until it leaves or changes its output, and players let go at the end
   - `apps/web/test/problem-page.test.ts`: how often the page was stuck and by what, failed promises, and what the device tells about itself
   - `apps/web/test/problem-queue.test.ts`, `problem-recorder.test.tsx`: kept before it is sent, the same key again, a sign-in page is a
-    failure, the limit of 10 minutes, a closed or hidden page, another tab that sends the draft, too big means the oldest lines go
+    failure, the limit of 10 minutes, a closed or hidden page, a page that goes away before the report is written down, another tab that sends an older draft, never more than
+    five, a device that can store nothing (and says so), a new try by itself after a longer and longer wait, too big means the oldest lines go
 - `apps/web/test/expressive-playing.test.ts`: the pedal down, changed, up, repeated and jumped over, a key struck again, rolled chords, the
   loudness of single notes, and that none of it moves a written time
 - `apps/web/test/like-a-person.test.ts`: a performance's notes paired with the score's, its slow drift taken out and the hands left apart,

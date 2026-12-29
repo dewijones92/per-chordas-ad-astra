@@ -211,7 +211,8 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   single notes, dynamics, pedal. The tempo, the falling notes and all judging are the same in both. 💾 Exports use the written notes.
 - **When the sound stuttered** (29 Dec 2026), a line by the piano's small print says how often since you pressed Play, in browsers that
   count it. A phone or tablet uses a bigger sound buffer than a laptop to prevent it, so a pressed key sounds slightly later there.
-  **🐞 Record a sound problem** next to it sends the agent what is needed to find out why ([Recording a sound problem](problem-reports.md)).
+  **🐞 Record a sound problem** sends the agent what is needed to find out why ([Recording a sound problem](problem-reports.md)). It is
+  next to that line on a laptop, and in 🧰 Tools on a phone or tablet.
 - **The key in words** at the top: which key it is in, and where it was moved from. On a phone the remark about finger
   numbers is only on the version's card, so the notes keep the room.
 - **Local time signatures** (one staff showing, say, 18/16 stretched over another's 3/4, as in Goldberg
