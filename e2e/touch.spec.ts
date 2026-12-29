@@ -82,6 +82,11 @@ async function openEveryTool(
   await page.getByTestId('playalong-compact').tap();
   await expect(page.getByTestId('playalong-play-on')).toBeVisible();
   await expect(tools(page).getByTestId('version-card')).toHaveCount(2);
+  await tools(page).evaluate((sheet) => {
+    for (const section of sheet.querySelectorAll('details')) section.open = true;
+  });
+  await expect(tools(page).locator('.file-list')).toBeVisible();
+  await expect(tools(page).locator('details:not([open])')).toHaveCount(0);
 }
 
 async function savedView(page: Page, id: string): Promise<string | undefined> {

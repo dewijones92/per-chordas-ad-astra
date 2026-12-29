@@ -38,6 +38,7 @@ export interface FakeAudio {
   gains: FakeGain[];
   fetched: string[];
   sampleStarts: number[];
+  sources: { onended: (() => void) | null }[];
   opened: (AudioContextOptions | undefined)[];
   playbackStats: { underrunEvents: number; underrunDuration: number };
 }
@@ -108,6 +109,7 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
   const gains: FakeGain[] = [];
   const fetched: string[] = [];
   const sampleStarts: number[] = [];
+  const sources: FakeAudio['sources'] = [];
   const opened: FakeAudio['opened'] = [];
   const playbackStats = { underrunEvents: 0, underrunDuration: 0 };
   vi.stubGlobal(
@@ -154,16 +156,20 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
         gains.push(gain);
         return gain;
       };
-      createBufferSource = () => ({
-        buffer: null,
-        playbackRate: { value: 1 },
-        connect: vi.fn(),
-        start: vi.fn((at: number) => {
-          sampleStarts.push(at);
-        }),
-        stop: vi.fn(),
-        onended: null,
-      });
+      createBufferSource = () => {
+        const source = {
+          buffer: null,
+          playbackRate: { value: 1 },
+          connect: vi.fn(),
+          start: vi.fn((at: number) => {
+            sampleStarts.push(at);
+          }),
+          stop: vi.fn(),
+          onended: null,
+        };
+        sources.push(source);
+        return source;
+      };
       decodeAudioData = vi.fn(() => Promise.resolve(fakeBuffer(0.1)));
       close = vi.fn();
     },
@@ -184,6 +190,7 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
     gains,
     fetched,
     sampleStarts,
+    sources,
     opened,
     playbackStats,
   };
