@@ -159,6 +159,11 @@ export const RhythmVariation = z.enum(RHYTHM_VARIATIONS);
 export type RhythmVariation = z.infer<typeof RhythmVariation>;
 export const DEFAULT_RHYTHM_VARIATION: RhythmVariation = 'off';
 
+export const PLAY_STYLES = ['person', 'written'] as const;
+export const PlayStyle = z.enum(PLAY_STYLES);
+export type PlayStyle = z.infer<typeof PlayStyle>;
+export const DEFAULT_PLAY_STYLE: PlayStyle = 'person';
+
 export const SHUFFLE_MIN_PASSES = 1;
 export const SHUFFLE_MAX_PASSES = 20;
 export const DEFAULT_SHUFFLE_PASSES = 3;
@@ -266,6 +271,7 @@ export const PlayAlongPrefs = z.object({
   heat: z.boolean().default(true),
   ribbons: z.boolean().default(true),
   rhythmVariation: RhythmVariation.default(DEFAULT_RHYTHM_VARIATION),
+  playStyle: PlayStyle.default(DEFAULT_PLAY_STYLE),
 });
 export type PlayAlongPrefs = z.output<typeof PlayAlongPrefs>;
 export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
@@ -319,6 +325,7 @@ export const DEFAULT_PLAY_ALONG: PlayAlongPrefs = {
   heat: true,
   ribbons: true,
   rhythmVariation: DEFAULT_RHYTHM_VARIATION,
+  playStyle: DEFAULT_PLAY_STYLE,
 };
 
 export const VIEW_MODES = ['page', 'spread', 'width'] as const;

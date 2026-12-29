@@ -15,13 +15,7 @@ import {
 } from './performance.ts';
 import { layerLoadDecision, layersStillToLoad, middleLayerName } from './layer-loading.ts';
 import { fadeOut, type Voice } from './piano-graph.ts';
-import {
-  loadLayer,
-  loadManifest,
-  loadRoom,
-  pianoSamples,
-  samplesLoaded,
-} from './piano-samples.ts';
+import { loadLayer, loadManifest, loadRoom, pianoSamples, samplesLoaded } from './piano-samples.ts';
 import type { SampleManifest } from './samples.ts';
 import { makeExactDesk, makeSoundDesk, type ExactSound, type SoundDesk } from './sound-desk.ts';
 import {
@@ -52,6 +46,7 @@ const HORIZON_SECONDS = 0.15;
 const BEAT_VOLUME = 0.8;
 const HOLD_SLACK_SECONDS = 1e-3;
 const SILENCE_SECONDS = 0.06;
+const DESK_FADES_MS = 200;
 
 export interface PlayerOptions {
   ctx?: AudioContext;
@@ -118,6 +113,9 @@ export class PianoPlayer {
   private gapFromSong = 0;
   private gapWasSilent = false;
   private readonly perf: Performance;
+  private notes: readonly PerfNote[];
+  private exact: ExactSound | null;
+  private everythingPlays: boolean;
   private timer: number | undefined;
   private voices = new Set<Voice>();
   private countInClicks = new Set<AudioScheduledSourceNode>();
@@ -145,6 +143,9 @@ export class PianoPlayer {
     private readonly options: PlayerOptions = {},
   ) {
     this.perf = perf;
+    this.notes = perf.notes;
+    this.exact = options.exact ?? null;
+    this.everythingPlays = options.exact !== undefined;
     this.ctx = options.ctx ?? null;
     this.transport = new Transport(perf.notes, perf.duration);
     this.clicks = new Transport(perf.clicks, perf.duration);
@@ -299,18 +300,13 @@ export class PianoPlayer {
         await this.loadWholePiano(ctx, desk, manifest, total);
         return;
       }
-      this.hearTheRoom(ctx, desk).catch((error: unknown) => {
-        console.warn('dewidebug play-along plays without the room', { error: String(error) });
-      });
+      this.hearTheRoomSoon(ctx, desk);
       await loadLayer(ctx, manifest, middle);
       console.info('dewidebug play-along piano samples ready (middle layer)', {
         layer: middle,
         buffers: samplesLoaded(),
       });
-      const layers = layersStillToLoad(
-        manifest,
-        (file) => pianoSamples.buffer(file) !== undefined,
-      );
+      const layers = layersStillToLoad(manifest, (file) => pianoSamples.buffer(file) !== undefined);
       this.extraLayers = { ctx, manifest, layers, total };
       this.releaseExtraLayers('prepared');
     } catch (error) {
@@ -322,15 +318,20 @@ export class PianoPlayer {
   }
 
   private makeDesk(ctx: BaseAudioContext): SoundDesk {
-    const { exact } = this.options;
-    if (exact) return makeExactDesk(ctx, pianoSamples, exact);
-    const level = pianoLevel(this.perf);
+    if (this.exact) return makeExactDesk(ctx, pianoSamples, this.exact);
+    const level = pianoLevel({ notes: this.notes, duration: this.perf.duration });
     console.info('dewidebug piano level', { level: level.toFixed(2) });
     return makeSoundDesk(ctx, pianoSamples, level);
   }
 
   private async hearTheRoom(ctx: BaseAudioContext, desk: SoundDesk): Promise<void> {
     desk.piano.setRoom(await loadRoom(ctx));
+  }
+
+  private hearTheRoomSoon(ctx: BaseAudioContext, desk: SoundDesk): void {
+    this.hearTheRoom(ctx, desk).catch((error: unknown) => {
+      console.warn('dewidebug play-along plays without the room', { error: String(error) });
+    });
   }
 
   private async loadWholePiano(
@@ -510,8 +511,17 @@ export class PianoPlayer {
   }
 
   private followLevel(now: number): void {
-    const at = this.transport.resumesAt(now);
-    this.desk?.follow(this.transport.songAt(at), at);
+    const { desk, transport } = this;
+    if (!desk) return;
+    const at = transport.resumesAt(now);
+    const isWholePiece =
+      this.everythingPlays &&
+      transport.speed === 1 &&
+      !transport.loop &&
+      !this.clickOn &&
+      !this.replaying;
+    if (isWholePiece) desk.follow(transport.songAt(at), at);
+    else desk.steady(at);
   }
 
   setSpeed(speed: number): void {
@@ -526,7 +536,10 @@ export class PianoPlayer {
         at: at.toFixed(3),
         movesAt: this.transport.resumesAt(at).toFixed(3),
       });
-    if (changed && this.transport.playing) this.silence();
+    if (changed && this.transport.playing) {
+      this.silence();
+      this.followLevel(at);
+    }
   }
 
   setPassListener(listener: (speed: number, loop: Loop) => void): void {
@@ -564,7 +577,9 @@ export class PianoPlayer {
   setClick(on: boolean, perBeat: PerBeat, drums: boolean): void {
     if (on !== this.clickOn || perBeat !== this.perBeat || drums !== this.drums)
       console.info('dewidebug play-along click', { on, perBeat, drums });
+    const isSwitched = on !== this.clickOn;
     this.clickOn = on;
+    if (isSwitched && this.ctx && this.transport.playing) this.followLevel(this.ctx.currentTime);
     this.perBeat = perBeat;
     this.drums = drums;
   }
@@ -610,7 +625,10 @@ export class PianoPlayer {
       return;
     }
     if (!this.transport.loop) this.gapFromSong = this.position();
-    if (this.transport.playing) this.silence();
+    if (this.transport.playing) {
+      this.silence();
+      this.followLevel(at);
+    }
     if (this.heldAt !== null) this.release();
   }
 
@@ -632,6 +650,7 @@ export class PianoPlayer {
 
   setNotes(notes: readonly PerfNote[]): void {
     if (!this.transport.setNotes(notes)) return;
+    this.notes = notes;
     console.info('dewidebug play-along notes swapped', {
       notes: notes.length,
       playing: this.transport.playing,
@@ -639,8 +658,22 @@ export class PianoPlayer {
     if (this.transport.playing) this.moveTo(this.position());
   }
 
-  setInclude(include: (note: PerfNote) => boolean): void {
+  setSound(exact: ExactSound | null): void {
+    this.exact = exact;
+    const { ctx, desk } = this;
+    if (!ctx || !desk) return;
+    console.info('dewidebug play-along sound swapped', { exact: exact !== null });
+    this.silence();
+    this.silenceLive();
+    window.setTimeout(desk.unplug, DESK_FADES_MS);
+    this.desk = this.makeDesk(ctx);
+    this.hearTheRoomSoon(ctx, this.desk);
+    if (this.transport.playing) this.moveTo(this.position());
+  }
+
+  setInclude(include: (note: PerfNote) => boolean, everythingPlays = false): void {
     this.include = include;
+    this.everythingPlays = everythingPlays;
     if (this.transport.playing) this.moveTo(this.position());
   }
 

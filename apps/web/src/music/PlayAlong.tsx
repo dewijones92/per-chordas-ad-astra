@@ -17,6 +17,7 @@ import {
   PLAY_ALONG_MAX_SPEED,
   PLAY_ALONG_MIN_SPEED,
   PLAY_ALONG_SPEED_STEP,
+  PLAY_STYLES,
   RAMP_MAX_STEP,
   RAMP_MIN_STEP,
   RAMP_MODES,
@@ -186,7 +187,8 @@ import { NO_FINGERS, staveSourceXml, withUserFingers } from './stave-fingers.ts'
 import { toMusicXml } from './to-musicxml.ts';
 import { download, exportName, performanceToMidi, transposeMusicXml } from './export.ts';
 import { barAt, type Performance, type PerfNote } from './performance.ts';
-import { readPerformance } from './read-performance.ts';
+import { interpret, type PlayedBy } from './like-a-person.ts';
+import { readPerformance, readPlayedNotes } from './read-performance.ts';
 import { PianoPlayer, type PlayerEvent } from './player.ts';
 import { varyRhythm } from './rhythm-variation.ts';
 import { TakeRecorder, type Take, type TakeNote } from './take.ts';
@@ -247,8 +249,22 @@ function loopLabelText(perf: Performance, loop: LoopRange | null): string {
     : strings.playAlong.loopBeats(ends.fromBar, ends.fromBeat, ends.toBar, ends.toBeat);
 }
 
-function usePerformance(pieceId: string, file: string) {
-  return useAsync(() => readPerformance(pieceId, file), `music:${pieceId}/${file}`);
+function playedByLine(played: PlayedBy): string {
+  const { playedBy } = strings.playAlong;
+  if (played.by === 'performance') return playedBy.performance(played.matched, played.notes);
+  if (played.by === 'app') return playedBy.app(played.swell, played.pedal);
+  return playedBy[played.by];
+}
+
+function usePerformance(pieceId: string, file: string, performance: string | undefined) {
+  const wanted = `music:${pieceId}/${file}:${performance ?? ''}`;
+  return useAsync(async () => {
+    const [read, pressed] = await Promise.all([
+      readPerformance(pieceId, file),
+      performance === undefined ? null : readPlayedNotes(pieceId, performance),
+    ]);
+    return { ...read, pressed };
+  }, wanted);
 }
 
 function FallingCanvas({
@@ -778,11 +794,19 @@ export function PlayAlong({
   distractionFree?: boolean;
   originalKey?: PieceKey | undefined;
 }) {
-  const loaded = usePerformance(pieceId, music.file);
-  const basePerf = loaded.data?.perf;
+  const loaded = usePerformance(pieceId, music.file, music.performance);
+  const scorePerf = loaded.data?.perf;
   const key = scoreKey(pieceId, music.file);
   const sessionBridge = useSessionBridge();
   const [prefs, setPrefs] = useState<PlayAlongPrefs>(() => savedPlayAlong(key));
+  const interpreted = useMemo(
+    () =>
+      loaded.data
+        ? interpret(loaded.data.score, loaded.data.perf, loaded.data.pressed, prefs.playStyle)
+        : null,
+    [loaded.data, prefs.playStyle],
+  );
+  const basePerf = interpreted?.perf;
   const variation = useMemo(
     () => (basePerf ? varyRhythm(basePerf, prefs.rhythmVariation) : null),
     [basePerf, prefs.rhythmVariation],
@@ -1189,7 +1213,7 @@ export function PlayAlong({
   }, [handNow, handChoice]);
 
   const player = useMemo(() => {
-    if (!basePerf) return null;
+    if (!scorePerf) return null;
     const onEvent = (event: PlayerEvent) => {
       if (event.kind === 'state') {
         setPlaying(event.playing);
@@ -1221,21 +1245,21 @@ export function PlayAlong({
         });
       }
     };
-    const instance = new PianoPlayer(basePerf, onEvent);
+    const instance = new PianoPlayer(scorePerf, onEvent);
     return instance;
-  }, [basePerf, updatePrefs, recorder, sessionBridge]);
+  }, [scorePerf, updatePrefs, recorder, sessionBridge]);
 
   useEffect(() => {
-    if (!player || !basePerf) return;
+    if (!player || !scorePerf) return;
     const initial = savedPlayAlong(key);
     player.setSpeed(initial.speed);
-    player.seek(Math.min(initial.position, basePerf.duration));
+    player.seek(Math.min(initial.position, scorePerf.duration));
     return () => {
       const at = player.position();
       player.dispose();
       rememberPlayAlong(key, { ...savedPlayAlong(key), position: at });
     };
-  }, [player, basePerf, key]);
+  }, [player, scorePerf, key]);
 
   useEffect(() => {
     if (!player || !perf) return;
@@ -1245,6 +1269,12 @@ export function PlayAlong({
     });
     player.setNotes(perf.notes);
   }, [player, perf, variation, prefs.rhythmVariation]);
+
+  useEffect(() => {
+    if (!player || !interpreted) return;
+    console.info('dewidebug play-along played by', interpreted.played);
+    player.setSound(interpreted.sound);
+  }, [player, interpreted]);
 
   const playMode = playModeOf(prefs);
   const recordAllowed = playMode !== 'wait';
@@ -1399,11 +1429,16 @@ export function PlayAlong({
       leftOut: leftOut?.size ?? 0,
       waitForMe: waitMine !== null,
     });
+    const everythingPlays =
+      muted.size === 0 &&
+      (leftOut?.size ?? 0) === 0 &&
+      waitMine === null &&
+      prefs.rhythmVariation === 'off';
     player.setInclude((n) => {
       const lane = lanes.laneOf(n);
       return lane !== LEFT_OUT && !muted.has(lane) && !(waitMine?.(n) ?? false);
-    });
-  }, [player, lanes, mutedLanes, leftOut, waitMine]);
+    }, everythingPlays);
+  }, [player, lanes, mutedLanes, leftOut, waitMine, prefs.rhythmVariation]);
 
   const applied = growSpan ?? activeLoop(prefs);
   const appliedSpan = perf ? loopSpan(perf, applied) : null;
@@ -2445,7 +2480,7 @@ export function PlayAlong({
     );
   }
 
-  const writtenPerf = basePerf ?? perf;
+  const writtenPerf = scorePerf ?? perf;
   const varied = prefs.rhythmVariation !== 'off';
   const currentBeat = (): BeatPoint =>
     beatPoint(perf, (player?.position() ?? prefs.position) + 0.001) ?? { bar: 0, beat: 0 };
@@ -3526,6 +3561,22 @@ export function PlayAlong({
           }
           onChange={(next) => {
             updatePrefs((p) => ({ ...p, playOn: next === 'auto' ? null : next }));
+          }}
+        />
+        <Choice
+          label={strings.playAlong.playStyle}
+          title={tips.playAlong.playStyle}
+          value={prefs.playStyle}
+          options={PLAY_STYLES.map((style) => ({
+            value: style,
+            label: strings.playAlong.playStyles[style],
+            tip: tips.playAlong.playStyles[style],
+          }))}
+          testId="playalong-play-style"
+          help={strings.playAlong.playStyleHelp}
+          note={interpreted && playedByLine(interpreted.played)}
+          onChange={(playStyle) => {
+            updatePrefs((p) => ({ ...p, playStyle }));
           }}
         />
         {fileCheck && <FileCheckLine check={fileCheck} />}

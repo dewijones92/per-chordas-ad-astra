@@ -1,4 +1,5 @@
 import type { MusicRef, PerformanceFile, PerformanceOrigin } from '@pcaa/shared';
+import { interpret } from './like-a-person.ts';
 import { listenGone, listenStarts } from './one-at-a-time.ts';
 import { performanceOfFile, WRITTEN_RATE } from './performance-file.ts';
 import type { Performance } from './performance.ts';
@@ -126,7 +127,10 @@ export class Listening {
   }
 
   private async writtenNotes(): Promise<Performance> {
-    this.written ??= (await readPerformance(this.pieceId, this.version.file)).perf;
+    if (!this.written) {
+      const { score, perf } = await readPerformance(this.pieceId, this.version.file);
+      this.written = interpret(score, perf, null, 'person').perf;
+    }
     return this.written;
   }
 

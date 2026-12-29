@@ -395,7 +395,8 @@ export const strings = {
     learning: '🎹 Learning key (C major / A minor)',
     originalKey: '🎼 Original key',
     asWritten: '🎼 The key it is written in',
-    alreadyEasy: '🎵 This is already in the learning key: C major or A minor, nearly all white keys.',
+    alreadyEasy:
+      '🎵 This is already in the learning key: C major or A minor, nearly all white keys.',
     originalLabel: '🎼 Original key (the one the composer wrote it in)',
     notSaid: '➖ Not said',
   },
@@ -525,6 +526,24 @@ export const strings = {
       '🎹 Piano: no capo hints, and music written for guitar is split between your hands.',
       '🎸 Guitar: shows a fretboard with the notes on it, and when you transpose, the capo fret that keeps the written shapes. If the fretboard is below the window, 🔼 Fewer controls or 🧘 Distraction-free makes room for it.',
       '✨ Auto: Guitar when a part in the file is named guitar, otherwise Piano.',
+    ],
+    playStyle: '🎭 How it plays',
+    playStyles: { person: '🧑‍🎹 Like a person', written: '🤖 Exactly as written' },
+    playedBy: {
+      performance: (matched: number, notes: number) =>
+        `🎯 Now: played from this version's own list of key presses (${String(matched)} of ${String(notes)} notes), so each note is as loud and rings as long as in the performance.`,
+      app: (swell: boolean, pedal: boolean) =>
+        `💡 Now: this version has no list of key presses, so the app works out the human touch itself: the tune is brought out${swell ? ', phrases swell and fade' : ''}${pedal ? ' and the pedal is added' : ', with the pedal from the file'}.`,
+      file: '📄 Now: the file itself says how loud each note is, so the app plays it that way and adds nothing.',
+      'no-piano':
+        '🎼 Now: no piano part with two staves here, so nothing is added and it plays as written.',
+      plain:
+        '🤖 Now: only what the score says, with no human touch. Both hands are as loud as each other unless the score says otherwise.',
+    },
+    playStyleHelp: [
+      '🧑‍🎹 Like a person: loud and soft notes, chords that are not perfectly together, and the pedal. If the version comes with a list of key presses, that list is used. If not, the app works it out.',
+      '🤖 Exactly as written: every note exactly on time, as loud as the score says. Handy when you want to hear the plain notes.',
+      '✅ What you see, the speed, the click and how your playing is marked are the same in both.',
     ],
     tails: '🔔 Ringing tails',
     thinOctaves: '✂️ Thin octaves',
@@ -1277,6 +1296,11 @@ export const tips = {
       auto: 'Let the app choose',
       parts: "Use the file's own staves: treble is the right hand, bass the left",
       hands: 'Work out the hands so they never cross; for guitar music played on piano',
+    },
+    playStyle: 'How the app plays the notes: with a human touch, or only what the score says',
+    playStyles: {
+      person: 'Loud and soft, the hands a hair apart, and the pedal, like somebody at the piano',
+      written: 'Every note exactly on time and as loud as the score says, with nothing added',
     },
     playOnModes: {
       auto: 'Let the app choose from the part names',
