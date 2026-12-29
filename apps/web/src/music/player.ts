@@ -14,7 +14,23 @@ import {
   type Performance,
 } from './performance.ts';
 import { layerLoadDecision, layersStillToLoad, middleLayerName } from './layer-loading.ts';
-import { chooseSample, gainFor, SampleManifest, sampleFile } from './samples.ts';
+import { fadeOut, type Voice } from './piano-graph.ts';
+import {
+  loadLayer,
+  loadManifest,
+  loadRoom,
+  pianoSamples,
+  samplesLoaded,
+} from './piano-samples.ts';
+import type { SampleManifest } from './samples.ts';
+import { makeExactDesk, makeSoundDesk, type ExactSound, type SoundDesk } from './sound-desk.ts';
+import {
+  KEY_RELEASE_SECONDS,
+  pianoLevel,
+  strikesOf,
+  voiceToDrop,
+  type Playable,
+} from './strikes.ts';
 import { playClick } from '../metronome/click.ts';
 import { countInClicks, type CountInPlan } from '../metronome/count-in.ts';
 import { countInHits } from '../drums/grooves.ts';
@@ -27,69 +43,20 @@ import {
   type Loop,
   type PassAhead,
   type Ramp,
+  type Scheduled,
   type WrapDecision,
 } from './transport.ts';
 
-const SAMPLE_BASE = `${import.meta.env.BASE_URL}piano/`;
 const PUMP_MS = 25;
 const HORIZON_SECONDS = 0.15;
-const RELEASE_TIME_CONSTANT = 0.09;
 const BEAT_VOLUME = 0.8;
 const HOLD_SLACK_SECONDS = 1e-3;
+const SILENCE_SECONDS = 0.06;
 
-interface Voice {
-  source: AudioScheduledSourceNode;
-  gain: GainNode;
-  ends: number;
-}
-
-let manifestPromise: Promise<SampleManifest> | null = null;
-const buffers = new Map<string, AudioBuffer>();
-const loading = new Map<string, Promise<void>>();
-
-function loadManifest(): Promise<SampleManifest> {
-  manifestPromise ??= fetch(`${SAMPLE_BASE}manifest.json`)
-    .then((r) => {
-      if (!r.ok) throw new Error(`${String(r.status)} ${r.statusText}`);
-      return r.json();
-    })
-    .then((json: unknown) => SampleManifest.parse(json))
-    .catch((error: unknown) => {
-      manifestPromise = null;
-      throw error;
-    });
-  return manifestPromise;
-}
-
-async function loadLayer(
-  ctx: BaseAudioContext,
-  manifest: SampleManifest,
-  layer: string,
-): Promise<void> {
-  await Promise.all(
-    manifest.pitches.map(async (pitch) => {
-      const file = sampleFile(manifest, pitch, layer);
-      if (buffers.has(file)) return;
-      let pending = loading.get(file);
-      if (!pending) {
-        pending = fetch(`${SAMPLE_BASE}${file}`)
-          .then((r) => {
-            if (!r.ok) throw new Error(`${String(r.status)} ${file}`);
-            return r.arrayBuffer();
-          })
-          .then((data) => ctx.decodeAudioData(data))
-          .then((buffer) => {
-            buffers.set(file, buffer);
-          })
-          .catch((error: unknown) => {
-            loading.delete(file);
-            throw error;
-          });
-        loading.set(file, pending);
-      }
-      await pending;
-    }),
-  );
+export interface PlayerOptions {
+  ctx?: AudioContext;
+  wholePiano?: boolean;
+  exact?: ExactSound;
 }
 
 export interface PlayGate {
@@ -128,8 +95,8 @@ function stopAll(nodes: Set<AudioScheduledSourceNode>, at: number): void {
 }
 
 export class PianoPlayer {
-  private ctx: AudioContext | null = null;
-  private master: GainNode | null = null;
+  private ctx: AudioContext | null;
+  private desk: SoundDesk | null = null;
   private manifest: SampleManifest | null = null;
   private preparing: Promise<void> | null = null;
   private extraLayers: {
@@ -157,7 +124,6 @@ export class PianoPlayer {
   private trackClicks = new Set<AudioScheduledSourceNode>();
   private include: (note: PerfNote) => boolean = () => true;
   private transpose = 0;
-  private fallbackLogged = false;
   private startRequest = 0;
   private passListener: (speed: number, loop: Loop) => void = () => undefined;
   private wrapPlanner: WrapPlanner | null = null;
@@ -176,8 +142,10 @@ export class PianoPlayer {
   constructor(
     perf: Performance,
     private readonly onEvent: (event: PlayerEvent) => void,
+    private readonly options: PlayerOptions = {},
   ) {
     this.perf = perf;
+    this.ctx = options.ctx ?? null;
     this.transport = new Transport(perf.notes, perf.duration);
     this.clicks = new Transport(perf.clicks, perf.duration);
     const lead = (song: number, speed: number) => {
@@ -316,31 +284,34 @@ export class PianoPlayer {
   }
 
   private async prepareOnce(): Promise<void> {
-    if (!this.ctx) {
-      this.ctx = new AudioContext({ latencyHint: 'interactive' });
-      this.master = this.ctx.createGain();
-      this.master.gain.value = 0.8;
-      this.master.connect(this.ctx.destination);
-    }
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
+    const ctx = this.ctx;
+    this.desk ??= this.makeDesk(ctx);
+    const desk = this.desk;
+    if (ctx.state === 'suspended') await ctx.resume();
     if (this.manifest) return;
     try {
-      this.manifest = await loadManifest();
-      const manifest = this.manifest;
+      const manifest = await loadManifest();
+      this.manifest = manifest;
       const total = manifest.pitches.length * manifest.layers.length;
-      const ctx = this.ctx;
       const middle = middleLayerName(manifest);
+      if (this.options.wholePiano) {
+        await this.loadWholePiano(ctx, desk, manifest, total);
+        return;
+      }
+      this.hearTheRoom(ctx, desk).catch((error: unknown) => {
+        console.warn('dewidebug play-along plays without the room', { error: String(error) });
+      });
       await loadLayer(ctx, manifest, middle);
       console.info('dewidebug play-along piano samples ready (middle layer)', {
         layer: middle,
-        buffers: buffers.size,
+        buffers: samplesLoaded(),
       });
-      this.extraLayers = {
-        ctx,
+      const layers = layersStillToLoad(
         manifest,
-        layers: layersStillToLoad(manifest, (file) => buffers.has(file)),
-        total,
-      };
+        (file) => pianoSamples.buffer(file) !== undefined,
+      );
+      this.extraLayers = { ctx, manifest, layers, total };
       this.releaseExtraLayers('prepared');
     } catch (error) {
       console.warn('dewidebug play-along samples unavailable; using a simple synth', {
@@ -348,6 +319,34 @@ export class PianoPlayer {
       });
       this.onEvent({ kind: 'samples', loaded: 0, total: 0, error: String(error) });
     }
+  }
+
+  private makeDesk(ctx: BaseAudioContext): SoundDesk {
+    const { exact } = this.options;
+    if (exact) return makeExactDesk(ctx, pianoSamples, exact);
+    const level = pianoLevel(this.perf);
+    console.info('dewidebug piano level', { level: level.toFixed(2) });
+    return makeSoundDesk(ctx, pianoSamples, level);
+  }
+
+  private async hearTheRoom(ctx: BaseAudioContext, desk: SoundDesk): Promise<void> {
+    desk.piano.setRoom(await loadRoom(ctx));
+  }
+
+  private async loadWholePiano(
+    ctx: BaseAudioContext,
+    desk: SoundDesk,
+    manifest: SampleManifest,
+    total: number,
+  ): Promise<void> {
+    const progress = () => {
+      this.onEvent({ kind: 'samples', loaded: samplesLoaded(), total });
+    };
+    await Promise.all([
+      this.hearTheRoom(ctx, desk),
+      ...manifest.layers.map((layer) => loadLayer(ctx, manifest, layer.name, progress)),
+    ]);
+    console.info('dewidebug piano samples ready (whole piano)', { buffers: samplesLoaded() });
   }
 
   private releaseExtraLayers(moment: 'prepared' | 'paused' | 'ended' | 'key' | 'cancelled'): void {
@@ -363,22 +362,22 @@ export class PianoPlayer {
       playing: this.transport.playing,
       held: this.heldAt !== null,
       starting: this.startingNow,
-      loaded: buffers.size,
+      loaded: samplesLoaded(),
       total: extra.total,
     });
     if (decision === 'wait') {
-      this.onEvent({ kind: 'samples', loaded: buffers.size, total: extra.total, waiting: true });
+      this.onEvent({ kind: 'samples', loaded: samplesLoaded(), total: extra.total, waiting: true });
       return;
     }
     this.extraLayers = null;
-    this.onEvent({ kind: 'samples', loaded: buffers.size, total: extra.total });
+    this.onEvent({ kind: 'samples', loaded: samplesLoaded(), total: extra.total });
     if (decision === 'none') return;
     Promise.all(extra.layers.map((layer) => loadLayer(extra.ctx, extra.manifest, layer))).then(
       () => {
         console.info('dewidebug play-along piano samples ready (all layers)', {
-          buffers: buffers.size,
+          buffers: samplesLoaded(),
         });
-        this.onEvent({ kind: 'samples', loaded: buffers.size, total: extra.total });
+        this.onEvent({ kind: 'samples', loaded: samplesLoaded(), total: extra.total });
       },
       (error: unknown) => {
         console.warn('dewidebug play-along extra sample layers failed', { error: String(error) });
@@ -393,16 +392,16 @@ export class PianoPlayer {
 
   private countInAt(start: number, from: number, speed: number): CountInPlan | null {
     const ctx = this.ctx;
-    const master = this.master;
+    const desk = this.desk;
     const count = countInFor(this.perf, from, speed, this.countIn);
-    if (!ctx || !master || !count) return null;
+    if (!ctx || !desk || !count) return null;
     for (const click of countInClicks(start, count)) {
       if (this.drums)
         this.playHits(
           this.countInClicks,
           countInHits(click.index === 0).map((hit) => ({ hit, at: click.at })),
         );
-      else keep(this.countInClicks, playClick(ctx, master, click.at, click.kind));
+      else keep(this.countInClicks, playClick(ctx, desk.clicks, click.at, click.kind));
     }
     console.info('dewidebug play-along count-in clicks', {
       at: start.toFixed(3),
@@ -427,8 +426,7 @@ export class PianoPlayer {
       return;
     }
     const ctx = this.ctx;
-    const master = this.master;
-    if (!ctx || !master) return;
+    if (!ctx || !this.desk) return;
     const now = ctx.currentTime;
     const count = this.countInAt(
       now + START_LEAD_SECONDS,
@@ -442,6 +440,7 @@ export class PianoPlayer {
       t.play(now + delay);
     });
     this.startPump();
+    this.followLevel(now);
     console.info('dewidebug play-along play', {
       from: this.position().toFixed(2),
       speed: this.transport.speed,
@@ -503,8 +502,16 @@ export class PianoPlayer {
         at: at.toFixed(3),
         movesAt: this.transport.resumesAt(at).toFixed(3),
       });
-    if (this.transport.playing) this.silence();
+    if (this.transport.playing) {
+      this.silence();
+      this.followLevel(at);
+    }
     if (this.heldAt !== null) this.release();
+  }
+
+  private followLevel(now: number): void {
+    const at = this.transport.resumesAt(now);
+    this.desk?.follow(this.transport.songAt(at), at);
   }
 
   setSpeed(speed: number): void {
@@ -647,8 +654,10 @@ export class PianoPlayer {
     this.silenceLive();
     stopAll(this.countInClicks, this.ctx?.currentTime ?? 0);
     this.extraLayers = null;
-    void this.ctx?.close();
+    this.desk?.unplug();
+    if (!this.options.ctx) void this.ctx?.close();
     this.ctx = null;
+    this.desk = null;
   }
 
   private startPump(): void {
@@ -658,9 +667,10 @@ export class PianoPlayer {
       if (!ctx) return;
       const position = this.transport.songAt(ctx.currentTime);
       this.deliverDue(ctx.currentTime, 'pump');
-      for (const s of this.transport.pump(ctx.currentTime, HORIZON_SECONDS, this.include)) {
-        this.voice(s.note, s.when, s.duration);
-      }
+      this.strike(
+        this.transport.pump(ctx.currentTime, HORIZON_SECONDS, this.include),
+        this.transpose,
+      );
       if (this.clickOn) {
         const drums = this.drums;
         const speed = this.transport.speedAt(ctx.currentTime);
@@ -670,7 +680,7 @@ export class PianoPlayer {
           HORIZON_SECONDS,
           (c) => clickIsHeard(c, level(c), drums) && this.clickAllowed(c),
         )) {
-          if (!this.master) continue;
+          if (!this.desk) continue;
           const now = level(c.note);
           if (now !== this.lastLevel) {
             console.info('dewidebug play-along hits per beat', {
@@ -688,7 +698,10 @@ export class PianoPlayer {
               timeHits(hitsForClick(c.note, now), c.when, c.note, speed),
             );
           } else {
-            keep(this.trackClicks, playClick(ctx, this.master, c.when, c.note.kind, BEAT_VOLUME));
+            keep(
+              this.trackClicks,
+              playClick(ctx, this.desk.clicks, c.when, c.note.kind, BEAT_VOLUME),
+            );
           }
         }
       } else {
@@ -696,9 +709,10 @@ export class PianoPlayer {
       }
       if (this.replaying && this.takeTransport) {
         const mine = this.takeTransport;
-        for (const s of mine.pump(ctx.currentTime, HORIZON_SECONDS, () => true)) {
-          this.takeVoice(s.note, s.when, s.duration);
-        }
+        this.strike(
+          mine.pump(ctx.currentTime, HORIZON_SECONDS, () => true),
+          0,
+        );
         mine.takePasses(ctx.currentTime);
         mine.takeWrapped(ctx.currentTime);
       }
@@ -788,10 +802,10 @@ export class PianoPlayer {
 
   private playHits(nodes: Set<AudioScheduledSourceNode>, hits: readonly TimedHit[]): void {
     const ctx = this.ctx;
-    const master = this.master;
-    if (!ctx || !master) return;
+    const desk = this.desk;
+    if (!ctx || !desk) return;
     for (const { hit, at } of hits)
-      for (const node of playDrum(ctx, master, at, hit.voice, hit.level * BEAT_VOLUME))
+      for (const node of playDrum(ctx, desk.clicks, at, hit.voice, hit.level * BEAT_VOLUME))
         keep(nodes, node);
   }
 
@@ -804,31 +818,18 @@ export class PianoPlayer {
     const ctx = this.ctx;
     if (!ctx) return;
     const now = ctx.currentTime;
-    for (const v of this.voices) {
-      v.gain.gain.cancelScheduledValues(now);
-      v.gain.gain.setTargetAtTime(0, now, 0.015);
-      try {
-        v.source.stop(now + 0.08);
-      } catch (error) {
-        console.info('dewidebug play-along voice already stopped', { error: String(error) });
-      }
-    }
+    for (const voice of this.voices) fadeOut(voice, now, SILENCE_SECONDS);
     this.voices.clear();
     stopAll(this.trackClicks, now);
   }
 
-  private voice(note: PerfNote, when: number, duration: number): void {
+  private strike(scheduled: readonly Scheduled<Playable>[], transpose: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
-    const start = Math.max(when, ctx.currentTime);
-    this.sound(note.pitch + this.transpose, note.velocity, start, start + duration, this.voices);
-  }
-
-  private takeVoice(note: TakeNote, when: number, duration: number): void {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const start = Math.max(when, ctx.currentTime);
-    this.sound(note.pitch, note.velocity, start, start + duration, this.voices);
+    for (const { pitch, velocity, when, duration } of strikesOf(scheduled)) {
+      const start = Math.max(when, ctx.currentTime);
+      this.sound(pitch + transpose, velocity, start, start + duration, this.voices);
+    }
   }
 
   private silenceLive(): void {
@@ -900,14 +901,7 @@ export class PianoPlayer {
     const ctx = this.ctx;
     if (!voice || !ctx) return;
     this.liveKeys.delete(pitch);
-    const now = ctx.currentTime;
-    voice.gain.gain.cancelScheduledValues(now);
-    voice.gain.gain.setTargetAtTime(0, now, RELEASE_TIME_CONSTANT);
-    try {
-      voice.source.stop(now + RELEASE_TIME_CONSTANT * 6);
-    } catch (error) {
-      console.info('dewidebug play-along key voice already stopped', { error: String(error) });
-    }
+    fadeOut(voice, ctx.currentTime, KEY_RELEASE_SECONDS);
   }
 
   private startKey(pitch: number, velocity: number): void {
@@ -926,53 +920,15 @@ export class PianoPlayer {
     end: number | null,
     owner: Set<Voice>,
   ): Voice | null {
-    const ctx = this.ctx;
-    const master = this.master;
-    if (!ctx || !master) return null;
-    const gain = ctx.createGain();
-    const level = gainFor(velocity);
-    gain.connect(master);
-    let source: AudioScheduledSourceNode;
-    const manifest = this.manifest;
-    const choice = manifest ? chooseSample(manifest, pitch, velocity) : null;
-    const usable =
-      manifest && choice
-        ? [choice.layer, ...manifest.layers.map((l) => l.name)]
-            .map((layer) => buffers.get(sampleFile(manifest, choice.pitch, layer)))
-            .find((b) => b !== undefined)
-        : undefined;
-    if (usable && choice) {
-      const src = ctx.createBufferSource();
-      src.buffer = usable;
-      src.playbackRate.value = choice.rate;
-      gain.gain.setValueAtTime(level, start);
-      source = src;
-    } else {
-      if (!this.fallbackLogged) {
-        this.fallbackLogged = true;
-        console.info('dewidebug play-along playing with the fallback synth', { pitch });
-      }
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.value = 440 * 2 ** ((pitch - 69) / 12);
-      gain.gain.setValueAtTime(0, start);
-      gain.gain.linearRampToValueAtTime(level * 0.35, start + 0.005);
-      gain.gain.setTargetAtTime(level * 0.12, start + 0.005, 0.4);
-      source = osc;
-    }
-    source.connect(gain);
-    source.start(start);
-    let stopAt = Infinity;
-    if (end !== null) {
-      gain.gain.setTargetAtTime(0, end, RELEASE_TIME_CONSTANT);
-      stopAt = end + RELEASE_TIME_CONSTANT * 6;
-      source.stop(stopAt);
-    }
-    const voice: Voice = { source, gain, ends: stopAt };
+    const desk = this.desk;
+    if (!desk) return null;
+    const crowded = voiceToDrop(owner, start);
+    if (crowded) fadeOut(crowded, start, SILENCE_SECONDS);
+    const voice = desk.piano.strike(pitch, velocity, start, end);
     owner.add(voice);
-    source.onended = () => {
+    voice.source.onended = () => {
       owner.delete(voice);
-      gain.disconnect();
+      voice.gain.disconnect();
     };
     return voice;
   }

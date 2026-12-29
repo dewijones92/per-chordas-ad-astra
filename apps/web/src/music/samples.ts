@@ -16,6 +16,28 @@ export interface SampleChoice {
   rate: number;
 }
 
+export const LayerLevels = z.record(
+  z.string().regex(/^\d{1,3}$/),
+  z.record(z.string().min(1), z.number()),
+);
+export type LayerLevels = z.infer<typeof LayerLevels>;
+
+const FULL_VELOCITY_UP_TO = 85;
+const LOUDER_SHARE = 0.5;
+const SOFTEST = 14;
+const LOUDEST = 120;
+const MIDDLE_VELOCITY = 80;
+const LOUDNESS_CURVE = 1.7;
+const NEXT_LAYER_FROM: readonly number[] = [56, 96];
+
+function softened(velocity: number): number {
+  const eased =
+    velocity <= FULL_VELOCITY_UP_TO
+      ? velocity
+      : FULL_VELOCITY_UP_TO + (velocity - FULL_VELOCITY_UP_TO) * LOUDER_SHARE;
+  return Math.min(LOUDEST, Math.max(SOFTEST, eased));
+}
+
 export function chooseSample(
   manifest: SampleManifest,
   pitch: number,
@@ -24,15 +46,9 @@ export function chooseSample(
   let nearest = manifest.pitches[0] ?? pitch;
   for (const p of manifest.pitches)
     if (Math.abs(p - pitch) < Math.abs(nearest - pitch)) nearest = p;
-  let layer = manifest.layers[0]?.name ?? '';
-  let best = Infinity;
-  for (const l of manifest.layers) {
-    const distance = Math.abs(l.velocity - velocity);
-    if (distance < best) {
-      best = distance;
-      layer = l.name;
-    }
-  }
+  const struck = softened(velocity);
+  const step = NEXT_LAYER_FROM.filter((from) => struck >= from).length;
+  const layer = manifest.layers[Math.min(step, manifest.layers.length - 1)]?.name ?? '';
   return { pitch: nearest, layer, rate: 2 ** ((pitch - nearest) / 12) };
 }
 
@@ -41,6 +57,9 @@ export function sampleFile(manifest: SampleManifest, pitch: number, layer: strin
 }
 
 export function gainFor(velocity: number): number {
-  const v = Math.min(127, Math.max(1, velocity)) / 127;
-  return 0.25 + 0.75 * v * v;
+  return (softened(velocity) / MIDDLE_VELOCITY) ** LOUDNESS_CURVE;
+}
+
+export function levelGain(levels: LayerLevels | null, pitch: number, layer: string): number {
+  return 10 ** ((levels?.[String(pitch)]?.[layer] ?? 0) / 20);
 }

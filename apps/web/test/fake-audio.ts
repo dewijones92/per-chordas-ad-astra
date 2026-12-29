@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
 export const PUMP_MS = 25;
+export const FAKE_SAMPLE_RATE = 100;
 
 export interface StartedOscillator {
   hz: number;
@@ -36,6 +37,65 @@ export interface FakeAudio {
   oscillators: FakeOscillator[];
   gains: FakeGain[];
   fetched: string[];
+  sampleStarts: number[];
+}
+
+const param = () => ({ value: 0 });
+
+export function fakeBuffer(level = 0): AudioBuffer {
+  const samples = new Float32Array(FAKE_SAMPLE_RATE).fill(level);
+  return {
+    sampleRate: FAKE_SAMPLE_RATE,
+    duration: samples.length / FAKE_SAMPLE_RATE,
+    getChannelData: () => samples,
+    copyToChannel: () => undefined,
+  } as unknown as AudioBuffer;
+}
+
+export const deskParts = {
+  sampleRate: FAKE_SAMPLE_RATE,
+  destination: {},
+  createBuffer: () => fakeBuffer(),
+  createChannelSplitter: () => ({ connect: vi.fn() }),
+  createChannelMerger: () => ({ connect: vi.fn() }),
+  createConvolver: () => ({ normalize: true, buffer: null, connect: vi.fn() }),
+  createDynamicsCompressor: () => ({
+    threshold: param(),
+    knee: param(),
+    ratio: param(),
+    attack: param(),
+    release: param(),
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  }),
+};
+
+export const ONE_KEY_PIANO = {
+  name: 'x',
+  author: 'y',
+  licence: 'z',
+  pitches: [60],
+  layers: [{ name: 'mf', velocity: 80 }],
+  file: '{pitch}-{layer}.ogg',
+};
+
+const TUNING = {
+  room: { file: 'room.wav', gain: 1, sampleRate: FAKE_SAMPLE_RATE },
+  levels: { '60': { mf: 0 } },
+};
+
+export function servePiano(manifest: object, fetched: string[] = []): void {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn((url: string) => {
+      fetched.push(url);
+      return Promise.resolve({
+        ok: true,
+        json: () => Promise.resolve(url.endsWith('manifest.json') ? manifest : TUNING),
+        arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)),
+      });
+    }),
+  );
 }
 
 export function installFakeAudio(startAt: number, sampleManifest?: object): FakeAudio {
@@ -45,13 +105,19 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
   const oscillators: FakeOscillator[] = [];
   const gains: FakeGain[] = [];
   const fetched: string[] = [];
+  const sampleStarts: number[] = [];
   vi.stubGlobal(
     'AudioContext',
     class {
       state = 'running';
+      constructor() {
+        Object.assign(this, deskParts);
+      }
       get currentTime() {
         return clock.now;
       }
+      resume = vi.fn(() => Promise.resolve());
+      suspend = vi.fn(() => Promise.resolve());
       createOscillator = () => {
         const frequency = { value: 0 };
         const oscillator: FakeOscillator = {
@@ -87,32 +153,23 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
         buffer: null,
         playbackRate: { value: 1 },
         connect: vi.fn(),
-        start: vi.fn(),
+        start: vi.fn((at: number) => {
+          sampleStarts.push(at);
+        }),
         stop: vi.fn(),
         onended: null,
       });
-      decodeAudioData = vi.fn(() => Promise.resolve({}));
+      decodeAudioData = vi.fn(() => Promise.resolve(fakeBuffer(0.1)));
       close = vi.fn();
     },
   );
-  vi.stubGlobal(
-    'fetch',
-    sampleManifest
-      ? vi.fn((url: string) => {
-          fetched.push(url);
-          return Promise.resolve(
-            url.endsWith('manifest.json')
-              ? { ok: true, json: () => Promise.resolve(sampleManifest) }
-              : { ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(8)) },
-          );
-        })
-      : vi.fn().mockRejectedValue(new Error('no samples')),
-  );
+  if (sampleManifest) servePiano(sampleManifest, fetched);
+  else vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('no samples')));
   const realSetInterval = window.setInterval.bind(window);
   vi.spyOn(window, 'setInterval').mockImplementation(((fn: () => void, ms?: number) => {
     if (ms !== PUMP_MS) return realSetInterval(fn, ms);
     handle.pump = fn;
     return 1;
   }) as typeof window.setInterval);
-  return { clock, handle, starts, oscillators, gains, fetched };
+  return { clock, handle, starts, oscillators, gains, fetched, sampleStarts };
 }

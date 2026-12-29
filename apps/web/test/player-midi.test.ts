@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { PianoPlayer } from '../src/music/player.ts';
+import { deskParts } from './fake-audio.ts';
 
 function setup() {
   const stops: ReturnType<typeof vi.fn>[] = [];
@@ -13,10 +14,14 @@ function setup() {
     class {
       currentTime = 1;
       state = 'running';
+      constructor() {
+        Object.assign(this, deskParts);
+      }
       createOscillator = oscillator;
       createGain = () => ({
         connect: vi.fn(),
         gain: {
+          value: 1,
           cancelScheduledValues: vi.fn(),
           setValueAtTime: vi.fn(),
           linearRampToValueAtTime: vi.fn(),
