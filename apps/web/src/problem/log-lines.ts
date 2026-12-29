@@ -1,9 +1,8 @@
-import { MAX_LINE_CHARS, type ProblemEvent } from '@pcaa/shared';
+import { MAX_RAW_LINE_CHARS, type ProblemEvent } from '@pcaa/shared';
 
 const LEVELS = ['info', 'warn', 'error'] as const;
 const MAX_DEPTH = 3;
 const MAX_ENTRIES = 24;
-const MAX_RAW_CHARS = 4 * MAX_LINE_CHARS;
 
 function shown(value: unknown, depth: number): string {
   if (typeof value === 'string') return depth === 0 ? value : JSON.stringify(value);
@@ -28,7 +27,7 @@ export function lineOf(args: readonly unknown[]): string {
   return args
     .map((arg) => shown(arg, 0))
     .join(' ')
-    .slice(0, MAX_RAW_CHARS);
+    .slice(0, MAX_RAW_LINE_CHARS);
 }
 
 export class LogLines {
