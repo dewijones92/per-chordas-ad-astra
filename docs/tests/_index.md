@@ -225,6 +225,12 @@ Each heading is a suite; each bullet is something it covers.
   grid, the level of each key and layer, the fade, the level followed over time, octaves at the ends of the keyboard, which note gives way
 - `apps/web/test/listen.test.ts`: every key starts exactly where the list says, a jump lands on a whole sample, the end leads back to the
   start, a stop while getting ready plays nothing; which address a library card opens
+- `apps/web/test/piano-graph.test.ts` also adds up a note's way to each ear (`test/support/wired-audio.ts`) and counts the nodes a note
+  makes, which go when it ends
+- `apps/web/test/ceiling.test.ts`: nothing changes up to 0.95, and nothing passes 1
+- `apps/web/test/gain-line.test.ts`: a level that changes while sound plays glides, and playback from the start is exact
+- `apps/web/test/player-sound.test.ts`, `stutter.test.tsx`: the sound buffer on each kind of screen, live notes that fade, and a stutter that is
+  counted, logged and said, or nothing at all where the browser does not count
 - `apps/web/test/expressive-playing.test.ts`: the pedal down, changed, up, repeated and jumped over, a key struck again, rolled chords, the
   loudness of single notes, and that none of it moves a written time
 - `apps/web/test/like-a-person.test.ts`: a performance's notes paired with the score's, its slow drift taken out and the hands left apart,
@@ -788,7 +794,8 @@ answer arrives.
 ### `exact-sound.spec.ts` (ADR 0062)
 
 - an invented performance file rendered through the app's own graph in the browser against a recording of it: on each channel a correlation of at least 0.99 and a
-  loudness within 0.5 dB, after a constant offset of at most 5 ms; the numbers are in the log. The page's code is `apps/web/test/support/exact-sound-page.ts`
+  loudness within 0.5 dB, after a constant offset of at most 5 ms; the numbers are in the log, with the time it took to make the sound
+- the ceiling in the browser itself: quiet sound comes out as it went in, loud sound stays under full strength. The page's code is `apps/web/test/support/exact-sound-page.ts`
 
 ### `hard-spots.spec.ts`
 
@@ -1047,6 +1054,8 @@ the browser itself decides what is a scroll (26 Dec 2026, ADR 0059).
 - phone: a finger scrolls the score and saves no stroke, a tap at the side turns the page, a pinch zooms; a pen draws with ✏️ Draw off, a
   finger with it on, a pinch with it on leaves no mark; exactly the two strokes reach the data repo
 - tablet: Both stacked upright and side by side on its side, two fingers hold two keys, a long press on the bar strip opens the loop menu once
+- phone and tablet: with every tool open, no button, link or label in the tools of a piece with a score and versions spills its words or
+  lies over another, in both languages; on the phone the bar at the bottom has two rows (`crampedControls`, `e2e/support/touch.ts`)
 - not covered: a real iPhone, iPad, Android device or stylus, and the back gesture (a unit test uses a fake `CloseWatcher`)
 
 ### `installed-app.spec.ts`

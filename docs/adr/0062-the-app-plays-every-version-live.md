@@ -44,6 +44,23 @@ said in words which key a version was in. Dewi is a beginner at the piano and le
 9. **A file's written key is remembered on the device** (`pcaa.written-keys.v1`), so a library card can say it without downloading
    music. A piece not opened on this device yet has no key on its card.
 
+## Changed after the first try on a phone (29 Dec 2026)
+
+Dewi heard crackling on an Android phone. The likely causes were too much work for the phone, sound louder than full strength in a moved
+key, and levels that jumped. The sound of a version in its own key is meant to stay the same, and `e2e/exact-sound.spec.ts` still guards it.
+
+1. **One pair of buses for left and right, not two gains, a splitter and a merger for each note.** A note adds its share to a middle bus and
+   a side bus, and one merger makes left and right of them. A note is unplugged when it has ended.
+2. **A ceiling at the very end** (`ceiling.ts`). Up to 0.95 it changes nothing. Above that it bends, and never passes 1. The limiter's points
+   were worked out for the written key, so in another key the notes can add up to more. It is a `WaveShaper` and not a compressor,
+   because a compressor adds a delay and colours the sound that has to stay the same.
+3. **Levels glide** (`gain-line.ts`). A change of level while sound is playing takes 20 ms. Playback from the start follows the points exactly.
+   Stopping fades the notes that ring instead of cutting them.
+4. **A phone or tablet gets a bigger sound buffer** (`latencyHint: 'balanced'`), a laptop keeps the smallest. The cost is a slightly
+   later sound for a key you press. The metronome has its own sound and keeps the smallest buffer.
+5. **The app says when the sound stuttered**, where the browser counts it (`AudioContext.playbackStats`): a short line by the piano's
+   small print and on the version's card, and `dewidebug sound stutter` in the log. Where the browser does not count it, nothing is shown.
+
 ## Consequences
 
 - `recording` stays in the schema and in old files, and a track that a version names is still not counted as a backing track. The app no longer plays it.

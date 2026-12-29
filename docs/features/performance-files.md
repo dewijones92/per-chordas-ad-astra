@@ -35,17 +35,22 @@ sound is made in.
 The piano samples are mono and play at full strength on both sides, and `level` counts on that. A program that turns mono into stereo
 may make each side quieter by the square root of two; its level is then that much too high.
 
+The limiter's points fit the key the music was written in. In another key the notes can add up to more than full strength, so the last thing
+the sound passes is a ceiling: nothing changes up to 0.95, and above that it bends and never passes 1 (`ceiling.ts`).
+
 ## Where you hear it
 
 - **🎧 Listen** plays the list as it is, in the key the version is set to, and its card says which kind it is: 🎯 every note exactly as
   recorded, 🎼 a performance made from the written notes, or 🎹 played straight from the score when there is no list.
 - **Play-along** with 🧑‍🎹 Like a person takes the loudness, the ringing and the small time differences from it, and keeps the
   score's own time ([Play-along](play-along.md)).
+- If the sound stuttered while a version played, its card says how often, in browsers that count it (`stutter.ts`).
 - A file that cannot be read is no error for the reader. The score is played instead, and a `dewidebug` line says why.
 
 Files: `packages/shared/src/performance-file.ts`, `apps/web/src/music/performance-file.ts` (reads and renders), `piano-graph.ts` and
-`sound-desk.ts` (the sound), `match-performance.ts` (the score's notes and the list's), `listen.ts`,
+`sound-desk.ts` (the sound), `gain-line.ts` (levels that glide), `ceiling.ts`, `match-performance.ts` (the score's notes and the list's), `listen.ts`,
 `apps/web/public/piano/levels.json` and `room.wav`.
 
-Tests: `apps/web/test/performance-file.test.ts`, `piano-graph.test.ts`, `listen.test.ts`, `like-a-person.test.ts`,
+Tests: `apps/web/test/performance-file.test.ts`, `piano-graph.test.ts`, `gain-line.test.ts`, `ceiling.test.ts`, `stutter.test.tsx`,
+`listen.test.ts`, `like-a-person.test.ts`,
 `e2e/exact-sound.spec.ts` and `e2e/versions.spec.ts`. The two files in `packages/fixtures/audio` are invented music and its recording.
