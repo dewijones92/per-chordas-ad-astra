@@ -85,7 +85,7 @@ async function openEveryTool(
   await tools(page).evaluate((sheet) => {
     for (const section of sheet.querySelectorAll('details')) section.open = true;
   });
-  await expect(tools(page).locator('.file-list')).toBeVisible();
+  await expect(tools(page).locator('.file-list:not(.version-list)')).toBeVisible();
   await expect(tools(page).locator('details:not([open])')).toHaveCount(0);
 }
 
