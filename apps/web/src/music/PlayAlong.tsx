@@ -3504,7 +3504,7 @@ export function PlayAlong({
       </div>
       <div className="playalong-bar playalong-settings" data-testid="playalong-piece-row">
         <span className="playalong-field" data-testid="playalong-transpose">
-          <span>{strings.playAlong.key}</span>
+          <span className="playalong-label">{strings.playAlong.key}</span>
           <button
             type="button"
             className="btn small icon"
@@ -3585,7 +3585,7 @@ export function PlayAlong({
         />
         {fileCheck && <FileCheckLine check={fileCheck} />}
         <span className="playalong-field" data-testid="playalong-export">
-          <span>{strings.playAlong.export}</span>
+          <span className="playalong-label">{strings.playAlong.export}</span>
           <button
             type="button"
             className="btn small ghost"

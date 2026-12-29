@@ -305,6 +305,10 @@ kbd {
     min-width: 40px;
   }
 
+  .btn {
+    flex-shrink: 0;
+  }
+
   .nav-link {
     display: inline-flex;
     align-items: center;

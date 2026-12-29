@@ -434,6 +434,23 @@ html:not([data-layout='desktop']) .piece-body {
   html[data-layout='phone'] .playalong-essentials {
     flex: 1 0 100%;
   }
+
+  html[data-layout='phone'] .piece-bar {
+    gap: 6px 4px;
+    padding-inline: 4px;
+  }
+
+  html[data-layout='phone'] .piece-bar .piece-views {
+    display: contents;
+  }
+
+  html[data-layout='phone'] .piece-bar > .btn,
+  html[data-layout='phone'] .piece-views > .btn,
+  html[data-layout='phone'] .piece-bar-play > .btn {
+    flex: 1 0 auto;
+    padding-inline: 2px;
+    font-size: 13px;
+  }
 }
 
 @media (orientation: landscape) {
@@ -497,6 +514,13 @@ html[data-layout='phone'] .dock-sheet {
   flex-wrap: wrap;
   padding: 8px 12px;
   border-bottom: 2px solid var(--line);
+}
+
+.dock-piece .score-tabs .btn {
+  flex-shrink: 1;
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
 }
 
 .dock-piece .piece-source-line {
