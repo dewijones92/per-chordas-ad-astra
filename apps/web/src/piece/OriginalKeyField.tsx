@@ -4,7 +4,7 @@ import { keyName, normaliseFifths } from '../music/keys.ts';
 import { strings, tips, units } from '../strings.ts';
 import type { Patcher } from './DraftFields.tsx';
 
-const FIFTHS = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
+const FIFTHS = [-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
 const KEYS: readonly PieceKey[] = [false, true].flatMap((minor) =>
   FIFTHS.map((fifths) => ({ fifths, minor })),
 );

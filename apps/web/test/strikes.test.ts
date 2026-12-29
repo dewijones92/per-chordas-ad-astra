@@ -73,6 +73,19 @@ describe('the most notes that sound at once', () => {
     const old = voice({ start: -20 });
     expect(voiceToDrop([...crowd(MAX_VOICES), old], 1)).toBe(old);
   });
+
+  it('drops another one for every note of a chord', () => {
+    const sounding = crowd(MAX_VOICES);
+    const dropped = [1, 2, 3].map(() => {
+      const least = voiceToDrop(sounding, 1);
+      if (least) least.givesWay = true;
+      sounding.push(voice({ start: 1 }));
+      return least;
+    });
+    expect(new Set(dropped).size).toBe(3);
+    expect(dropped).not.toContain(null);
+    expect(sounding.filter((one) => !one.givesWay)).toHaveLength(MAX_VOICES);
+  });
 });
 
 describe('the level of a whole piece', () => {

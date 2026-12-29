@@ -11,20 +11,13 @@ export function parsePerformanceFile(bytes: Uint8Array): PerformanceFile {
   return PerformanceFile.parse(JSON.parse(new TextDecoder().decode(bytes)));
 }
 
+function strikeOf([start, end, pitch, velocity]: PerformanceFile['notes'][number]): PerfNote {
+  return { pitch, start: onTheGrid(start), end, velocity, staff: 0, bar: 0, grace: false };
+}
+
 export function performanceOfFile(file: PerformanceFile): Performance {
-  const notes = file.notes
-    .map(
-      ([start, end, pitch, velocity]): PerfNote => ({
-        pitch,
-        start: onTheGrid(start),
-        end,
-        velocity,
-        staff: 0,
-        bar: 0,
-        grace: false,
-      }),
-    )
-    .sort((a, b) => a.start - b.start || a.pitch - b.pitch);
+  const notes = file.notes.map(strikeOf);
+  notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
   const pitches = notes.map((n) => n.pitch);
   return {
     title: file.title,

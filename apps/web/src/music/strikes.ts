@@ -21,6 +21,7 @@ export interface Sounding {
   end: number;
   release: number;
   stopAt: number;
+  givesWay?: boolean;
 }
 
 export const MAX_VOICES = 64;
@@ -67,7 +68,7 @@ function stillHeard(voice: Sounding, at: number): number {
 }
 
 export function voiceToDrop<T extends Sounding>(voices: Iterable<T>, at: number): T | null {
-  const alive = [...voices].filter((voice) => voice.stopAt > at);
+  const alive = [...voices].filter((voice) => voice.stopAt > at && !voice.givesWay);
   if (alive.length < MAX_VOICES) return null;
   return alive.reduce((least, voice) =>
     stillHeard(voice, at) < stillHeard(least, at) ? voice : least,

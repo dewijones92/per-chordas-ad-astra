@@ -63,7 +63,11 @@ async function readWrittenKey(pieceId: string, file: string): Promise<void> {
   try {
     noteWrittenKey(pieceId, file, readScore(await api.readFile(pieceId, file)).score);
   } catch (error) {
-    console.info('dewidebug written key could not be read', { pieceId, file, error: String(error) });
+    console.info('dewidebug written key could not be read', {
+      pieceId,
+      file,
+      error: String(error),
+    });
     asked.delete(id);
     if (knownWrittenKey(pieceId, file) === undefined) setKey(id, null);
   }

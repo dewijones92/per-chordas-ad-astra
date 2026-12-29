@@ -956,7 +956,10 @@ export class PianoPlayer {
     const desk = this.desk;
     if (!desk) return null;
     const crowded = voiceToDrop(owner, start);
-    if (crowded) fadeOut(crowded, start, SILENCE_SECONDS);
+    if (crowded) {
+      crowded.givesWay = true;
+      fadeOut(crowded, start, SILENCE_SECONDS);
+    }
     const voice = desk.piano.strike(pitch, velocity, start, end);
     owner.add(voice);
     voice.source.onended = () => {
