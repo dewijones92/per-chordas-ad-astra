@@ -36,6 +36,13 @@ describe('the key you play and where it came from', () => {
     expect(shiftFor('learning', major(1), E_MINOR)).toBe(5);
   });
 
+  it('says a version put back across half an octave is in the original key', () => {
+    const F_SHARP = major(6);
+    expect(told(C, -6, F_SHARP)).toEqual(['F♯ major', 'F♯ major', 0, true]);
+    expect(told(F_SHARP, -6, C)).toEqual(['C major', 'C major', 0, true]);
+    expect(told(F_SHARP, 0, C)).toEqual(['F♯ major', 'C major', -6, true]);
+  });
+
   it('knows an octave apart is still a move', () => {
     expect(told(C, 12, C)).toEqual(['C major', 'C major', 12, true]);
   });

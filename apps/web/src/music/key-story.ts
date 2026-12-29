@@ -14,6 +14,7 @@ export interface KeyStory {
 }
 
 const OCTAVE = 12;
+const HALFWAY = 6;
 const FIFTH = 7;
 const A = 9;
 
@@ -22,7 +23,7 @@ function tonicOf(key: PieceKey): number {
 }
 
 function nearestShift(from: number, to: number): number {
-  return ((((to - from) % OCTAVE) + OCTAVE + 6) % OCTAVE) - 6;
+  return ((((to - from) % OCTAVE) + OCTAVE + HALFWAY) % OCTAVE) - HALFWAY;
 }
 
 export function writtenKeyOf(score: Pick<ScoreModel, 'format' | 'keys'>): WrittenKey | null {
@@ -52,10 +53,12 @@ export function keyStory(
 ): KeyStory {
   const own = inTheModeOf(written, original);
   const from = original ?? own;
+  const nearest = nearestShift(tonicOf(from), tonicOf(own));
+  const isHalfwayBack = nearest === -HALFWAY && transpose < 0;
   return {
     played: playedKey(written, transpose, original),
     from,
-    keysMoved: nearestShift(tonicOf(from), tonicOf(own)) + transpose,
+    keysMoved: (isHalfwayBack ? HALFWAY : nearest) + transpose,
     isOriginalKnown: original !== undefined,
   };
 }
