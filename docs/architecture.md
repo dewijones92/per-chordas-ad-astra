@@ -58,6 +58,9 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | The folder tree, worked out from the pieces (ADR 0061)       | `packages/shared/src/folders.ts`                                                |
 | The key a version is in, and the words for it (ADR 0062)     | `apps/web/src/music/key-story.ts`                                               |
 | Which check of a version is shown first (ADR 0061)           | `apps/web/src/piece/version-checks.ts`                                          |
+| Shape and limits of a recorded sound problem (ADR 0063)      | `packages/shared/src/problem-report.ts`                                         |
+| What is taken out of a log line before it is sent (ADR 0063) | `packages/shared/src/problem-text.ts`                                           |
+| Which sounds are open, and which players sound               | `apps/web/src/sound/open-sounds.ts`                                             |
 
 ## Server
 
@@ -75,6 +78,7 @@ pushing → clean | push-failed`. It also asks GitHub for commits made elsewhere
 - `find/`: Find a score (ADR 0026). `mutopia.ts` and `commons.ts` normalise each site's answer (pure), `polite-fetch.ts` is
   the only code that fetches (origin list, spacing, size caps), `service.ts` searches, previews and imports through
   `DataRepo`, `ttl-cache.ts` remembers answers; `create.ts` wires the origins from `FIND_*` settings.
+- `reports/report-sink.ts`: hands a recording of a sound problem to Totum's report box on the Pi (ADR 0063).
 - `app.ts`: `/healthz` (open), trusted-network guard, `/api/*`, SPA with immutable hashed assets. `http/serve-file.ts`
   serves uploaded files with byte ranges, `nosniff` and a CSP `sandbox` (ADR 0006).
 
@@ -90,6 +94,8 @@ pushing → clean | push-failed`. It also asks GitHub for commits made elsewhere
   `PlayAlong` sends its play button to the bar at the bottom (ADR 0059).
 - `pwa/`: `sw.ts` (wiring only) starts `app-worker.ts`, whose rules are in `worker-rules.ts` (pure); `register.ts`, `new-version.ts` and
   `install-app.ts` are the page's side. `sw.ts` shares no module with the page; the build stops if it does (ADR 0060).
+- `sound/open-sounds.ts` opens every `AudioContext` and knows every player that sounds. `problem/` measures them while a sound problem is
+  recorded, keeps the console's last lines, and keeps a report until it is sent (ADR 0063).
 - `library/`: `folder-route.ts` turns a folder into an address and back, `Folders.tsx` draws the folder cards and the way back
   (ADR 0061).
 - `piece/ChooseVersion.tsx`: the question at `/piece/:id/versions`, with a way to carry on and `KeySwitch.tsx`. It and the piece's own

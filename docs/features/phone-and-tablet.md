@@ -19,7 +19,8 @@ screen. Why it is built this way: [ADR 0059](../adr/0059-phone-tablet-and-laptop
 - The top of the tools is one row that stays: ❌ Close and whether everything is saved. Distraction-free is the first thing below it.
 - Every button, link and label has room for its own words, in both languages. A full row wraps; it never squeezes a button.
 - Play-along works a little further ahead than on a laptop, so that the sound does not crackle, and says so when it stuttered
-  ([ADR 0062](../adr/0062-the-app-plays-every-version-live.md)).
+  ([ADR 0062](../adr/0062-the-app-plays-every-version-live.md)). If it crackles all the same, 🐞 Record a sound problem in 🧰 Tools shows an
+  agent why ([Recording a sound problem](problem-reports.md)).
 - On a phone the zoom buttons are in 🧰 Tools too, so that they do not cover notes.
 - A phone shows the score or the notes. A tablet also has Both: one above the other when upright, side by side on its side.
 - Turning the device stops nothing.
