@@ -91,6 +91,24 @@ describe('listening to a version', () => {
     expect(listen.now().position).toBeCloseTo(position, 2);
   });
 
+  it('glides to a softer level when the key is moved while it plays, and back again', async () => {
+    const listen = await playing();
+    runUntil(OPENED_AT + 0.5);
+    const movedAt = audio.clock.now + START_LEAD;
+    listen.setTranspose(5);
+    const levels = audio.gains.map((g) => ({
+      sets: vi.mocked(g.gain.setValueAtTime).mock.calls,
+      lines: vi.mocked(g.gain.linearRampToValueAtTime).mock.calls,
+    }));
+    const softer = levels.find(({ lines }) => lines.some(([level]) => level === 0.8));
+    expect(softer?.sets).toEqual([[1, OPENED_AT + START_LEAD]]);
+    expect(softer?.lines.map(([level]) => level)).toEqual([1, 0.8]);
+    expect(softer?.lines[1]?.[1]).toBeCloseTo(movedAt, 9);
+    listen.setTranspose(0);
+    expect(softer?.lines.at(-1)?.[0]).toBe(1);
+    listen.stop();
+  });
+
   it('is back at the start when the music has ended', async () => {
     const listen = await playing();
     runUntil(OPENED_AT + 4.2);

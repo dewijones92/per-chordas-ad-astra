@@ -160,6 +160,23 @@ describe('one struck key', () => {
     expect(sets).toEqual([[0.4, 3]]);
   });
 
+  it.each([
+    [0, [1, 0.5]],
+    [5, [0.8, 0.4]],
+    [-1, [0.8, 0.4]],
+  ])('moved by %i keys follows the level over time at the right share', (transpose, levels) => {
+    const limiter = [
+      [0, 1],
+      [2, 0.5],
+    ] as const;
+    const desk = makeExactDesk(new AudioContext(), samples, { room: 0.2, level: 1, limiter });
+    desk.follow(0, 3, transpose);
+    const sets = audio.gains.flatMap((g) => vi.mocked(g.gain.setValueAtTime).mock.calls);
+    const lines = audio.gains.flatMap((g) => vi.mocked(g.gain.linearRampToValueAtTime).mock.calls);
+    expect(sets).toEqual([[levels[0], 3]]);
+    expect(lines).toEqual([[levels[1], 5]]);
+  });
+
   it('can be silenced early, and one that has not started is never heard', () => {
     const { strike } = graph();
     const sounding = strike(60, 80, 1, null);

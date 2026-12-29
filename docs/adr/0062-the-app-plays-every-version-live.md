@@ -33,7 +33,7 @@ said in words which key a version was in. Dewi is a beginner at the piano and le
 5. **Only the sound changes.** `soundStart` and `soundEnd` sit beside the written `start` and `end`. The falling notes, the notation and
    all judging use the written ones.
 6. **The limiter's points are followed only when they fit**: every note plays, at full speed, with no loop and no click. Otherwise the
-   level is fixed at 80% of the lowest point, which leaves room.
+   level is fixed at 80% of the lowest point, which leaves room. In another key they are followed at 80% (see below).
 7. **A piece with several versions opens on a question**, "Which one do you want to play?", at its own address
    (`/piece/:id/versions`). It is a page and not a pop-up, so Back, reload and a link work, and there is room for a card for each version. "▶️
    Carry on with …" is the first row. Practise today, Continue, the log and resume still go straight to the music. A piece with one version
@@ -52,13 +52,16 @@ key, and levels that jumped. The sound of a version in its own key is meant to s
 1. **One pair of buses for left and right, not two gains, a splitter and a merger for each note.** A note adds its share to a middle bus and
    a side bus, and one merger makes left and right of them. A note is unplugged when it has ended.
 2. **A ceiling at the very end** (`ceiling.ts`). Up to 0.95 it changes nothing. Above that it bends, and never passes 1. The limiter's points
-   were worked out for the written key, so in another key the notes can add up to more. It is a `WaveShaper` and not a compressor,
+   were worked out for the written key. Measured on a real performance: 0.86 to 0.90 at its loudest in that key, and 1.28 when moved by 5
+   semitones, over full strength at 9 moments. It is a `WaveShaper` and not a compressor,
    because a compressor adds a delay and colours the sound that has to stay the same.
-3. **Levels glide** (`gain-line.ts`). A change of level while sound is playing takes 20 ms. Playback from the start follows the points exactly.
+3. **In another key the whole is played at 0.8 of the limiter's points**, so that the ceiling has only the last few hundredths to bend, not 28%.
+   In the written key at full speed nothing is turned down.
+4. **Levels glide** (`gain-line.ts`). A change of level while sound is playing takes 20 ms, also when the key is changed. Playback from the start follows the points exactly.
    Stopping fades the notes that ring instead of cutting them.
-4. **A phone or tablet gets a bigger sound buffer** (`latencyHint: 'balanced'`), a laptop keeps the smallest. The cost is a slightly
+5. **A phone or tablet gets a bigger sound buffer** (`latencyHint: 'balanced'`), a laptop keeps the smallest. The cost is a slightly
    later sound for a key you press. The metronome has its own sound and keeps the smallest buffer.
-5. **The app says when the sound stuttered**, where the browser counts it (`AudioContext.playbackStats`): a short line by the piano's
+6. **The app says when the sound stuttered**, where the browser counts it (`AudioContext.playbackStats`): a short line by the piano's
    small print and on the version's card, and `dewidebug sound stutter` in the log. Where the browser does not count it, nothing is shown.
 
 ## Consequences

@@ -228,7 +228,8 @@ Each heading is a suite; each bullet is something it covers.
 - `apps/web/test/piano-graph.test.ts` also adds up a note's way to each ear (`test/support/wired-audio.ts`) and counts the nodes a note
   makes, which go when it ends
 - `apps/web/test/ceiling.test.ts`: nothing changes up to 0.95, and nothing passes 1
-- `apps/web/test/gain-line.test.ts`: a level that changes while sound plays glides, and playback from the start is exact
+- `apps/web/test/gain-line.test.ts`: a level that changes while sound plays glides, and playback from the start is exact; in another
+  key the level is 0.8 of the same line, and in the written key it is untouched (also `piano-graph.test.ts` and `listen.test.ts`)
 - `apps/web/test/player-sound.test.ts`, `stutter.test.tsx`: the sound buffer on each kind of screen, live notes that fade, and a stutter that is
   counted, logged and said, or nothing at all where the browser does not count
 - `apps/web/test/expressive-playing.test.ts`: the pedal down, changed, up, repeated and jumped over, a key struck again, rolled chords, the
