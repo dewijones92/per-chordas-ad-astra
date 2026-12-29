@@ -380,7 +380,7 @@ export const strings = {
         : `🗑️ Delete “${title}”, with everything saved on it? This cannot be undone.`,
     deletePiece: '🗑️ Delete piece',
   },
-  keys: {
+  musicKeys: {
     name: (key: string) => `🎵 ${key}`,
     reading: '⏳ Finding out which key this is in…',
     unknown: '🤷 This file does not say which key it is in',
@@ -1122,7 +1122,7 @@ export const tips = {
     fingerDraws: 'Draw with a finger; when this is off, a finger scrolls, pinches and turns pages',
     remove: (name: string) => `Remove ${name}`,
   },
-  keys: {
+  musicKeys: {
     line: 'The key you will see, play and hear, and the key it came from',
     choose: 'Key of every version of this piece',
     learning:

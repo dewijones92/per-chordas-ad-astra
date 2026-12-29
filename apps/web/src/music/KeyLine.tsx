@@ -7,10 +7,10 @@ const nameOf = (key: PieceKey): string => keyName(key.fifths, key.minor);
 
 function keyText(written: PieceKey, transpose: number, original: PieceKey | undefined): string {
   const { played, from, keysMoved, isOriginalKnown } = keyStory(written, transpose, original);
-  if (keysMoved !== 0) return strings.keys.moved(nameOf(played), nameOf(from), keysMoved);
+  if (keysMoved !== 0) return strings.musicKeys.moved(nameOf(played), nameOf(from), keysMoved);
   return isOriginalKnown
-    ? strings.keys.original(nameOf(played))
-    : strings.keys.written(nameOf(played));
+    ? strings.musicKeys.original(nameOf(played))
+    : strings.musicKeys.written(nameOf(played));
 }
 
 export function KeyLine({
@@ -24,19 +24,19 @@ export function KeyLine({
 }) {
   return (
     <div className="key-line" data-testid="key-line">
-      <p className="key-line-key" title={tips.keys.line}>
-        {written === undefined && strings.keys.reading}
-        {written === null && strings.keys.unknown}
+      <p className="key-line-key" title={tips.musicKeys.line}>
+        {written === undefined && strings.musicKeys.reading}
+        {written === null && strings.musicKeys.unknown}
         {written && keyText(written, transpose, original)}
       </p>
       {transpose !== 0 && (
         <p className="small-print" data-testid="key-line-fingers">
-          {strings.keys.fingers}
+          {strings.musicKeys.fingers}
         </p>
       )}
       {written?.changes && (
         <p className="small-print" data-testid="key-line-changes">
-          {strings.keys.changes}
+          {strings.musicKeys.changes}
         </p>
       )}
     </div>

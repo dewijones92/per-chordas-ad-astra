@@ -72,8 +72,8 @@ it('says every key in words, and moves all the versions in one go', async () => 
   render(<ChooseVersion piece={piece} lastOpened={null} {...on} />);
   await waitFor(() => {
     expect(screen.getAllByTestId('key-line').map((line) => line.textContent)).toEqual([
-      strings.keys.moved('C major', 'A major', 3),
-      strings.keys.original('A major'),
+      strings.musicKeys.moved('C major', 'A major', 3),
+      strings.musicKeys.original('A major'),
     ]);
   });
   const choice = (name: string) =>

@@ -16,8 +16,8 @@ const valueOf = ({ fifths, minor }: PieceKey): string =>
 export function OriginalKeyField({ piece, onPatch }: { piece: Piece; onPatch: Patcher }) {
   const [error, setError] = useState<string | null>(null);
   return (
-    <label className="field" title={tips.keys.original}>
-      {strings.keys.originalLabel}
+    <label className="field" title={tips.musicKeys.original}>
+      {strings.musicKeys.originalLabel}
       <select
         className="input"
         value={piece.originalKey ? valueOf(piece.originalKey) : NOT_SAID}
@@ -30,10 +30,10 @@ export function OriginalKeyField({ piece, onPatch }: { piece: Piece; onPatch: Pa
           });
         }}
       >
-        <option value={NOT_SAID}>{strings.keys.notSaid}</option>
+        <option value={NOT_SAID}>{strings.musicKeys.notSaid}</option>
         {KEYS.map((key) => (
           <option key={valueOf(key)} value={valueOf(key)}>
-            {strings.keys.name(keyName(key.fifths, key.minor))}
+            {strings.musicKeys.name(keyName(key.fifths, key.minor))}
           </option>
         ))}
       </select>

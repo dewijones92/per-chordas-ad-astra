@@ -331,7 +331,7 @@ function PieceCard({
           )}
           {key && (
             <span title={tips.library.key} data-testid="piece-card-key">
-              {strings.keys.name(keyName(key.fifths, key.minor))}
+              {strings.musicKeys.name(keyName(key.fifths, key.minor))}
             </span>
           )}
           {piece.scores.length > 0 && (
