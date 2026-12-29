@@ -7,9 +7,13 @@ import {
   staffName,
   TPQ,
   uniqueStaffNames,
+  velocityForPercent,
   type DynamicMark,
   type Jump,
   type KeyMark,
+  type PedalMark,
+  type PedalMove,
+  type Roll,
   type ScoreMeasure,
   type ScoreModel,
   type ScoreNote,
@@ -31,6 +35,8 @@ export const STEP_SEMITONES: Readonly<Record<string, number>> = {
   A: 9,
   B: 11,
 };
+
+const HALF_PEDAL_PERCENT = 50;
 
 interface MeasureFacts {
   nominal: number;
@@ -70,6 +76,40 @@ function frettedOf(note: Element): { fretted?: Fretted } {
   return {};
 }
 
+function rollOf(note: Element): { roll?: Roll } {
+  const sign = childrenNamed(note, 'notations')
+    .map((n) => child(n, 'arpeggiate'))
+    .find((a) => a !== null);
+  if (!sign) return {};
+  return { roll: sign.getAttribute('direction') === 'down' ? 'down' : 'up' };
+}
+
+function dynamicsOf(note: Element): number | null {
+  const percent = Number(note.getAttribute('dynamics') ?? Number.NaN);
+  return Number.isFinite(percent) && percent >= 0 ? percent : null;
+}
+
+const PEDAL_MOVES: Readonly<Record<string, PedalMove>> = {
+  start: 'change',
+  resume: 'down',
+  change: 'change',
+  stop: 'up',
+  discontinue: 'up',
+};
+
+function pedalSigns(direction: Element): PedalMove[] {
+  return childrenNamed(direction, 'direction-type')
+    .flatMap((type) => childrenNamed(type, 'pedal'))
+    .flatMap((pedal) => PEDAL_MOVES[pedal.getAttribute('type') ?? ''] ?? []);
+}
+
+function damperMove(sound: Element): PedalMove | null {
+  const damper = sound.getAttribute('damper-pedal');
+  if (damper === null) return null;
+  if (damper === 'yes') return 'down';
+  return Number(damper) >= HALF_PEDAL_PERCENT ? 'down' : 'up';
+}
+
 function tuningOf(attributes: Element): number[] {
   for (const details of childrenNamed(attributes, 'staff-details')) {
     const strings = childrenNamed(details, 'staff-tuning')
@@ -97,6 +137,8 @@ interface PendingNote {
   grace: boolean;
   finger?: Finger;
   fretted?: Fretted;
+  velocity?: number;
+  roll?: Roll;
 }
 
 interface Pending<T> {
@@ -174,6 +216,7 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
   const pendingNotes: PendingNote[] = [];
   const pendingTempos: Pending<number>[] = [];
   const pendingDynamics: Pending<{ part: number; velocity: number }>[] = [];
+  const pendingPedals: Pending<{ part: number; move: PedalMove }>[] = [];
   const pendingKeys: Pending<{ fifths: number; minor: boolean }>[] = [];
   const seen = { pitched: false };
 
@@ -221,7 +264,15 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
       let lastStart = 0;
       const toTicks = (d: number) => (d / divisions) * TPQ;
 
-      const readSound = (sound: Element, offset = 0) => {
+      const movePedal = (move: PedalMove, offset: number) => {
+        pendingPedals.push({
+          measure: mIndex,
+          rel: cursor + offset,
+          value: { part: partIndex, move },
+        });
+      };
+
+      const readSound = (sound: Element, offset = 0, pedalWritten = false) => {
         const tempo = Number(sound.getAttribute('tempo'));
         if (Number.isFinite(tempo) && tempo > 0) {
           pendingTempos.push({ measure: mIndex, rel: cursor + offset, value: tempo });
@@ -231,9 +282,11 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
           pendingDynamics.push({
             measure: mIndex,
             rel: cursor,
-            value: { part: partIndex, velocity: Math.max(1, Math.min(127, Math.round(dyn * 0.9))) },
+            value: { part: partIndex, velocity: velocityForPercent(dyn) },
           });
         }
+        const damper = pedalWritten ? null : damperMove(sound);
+        if (damper !== null) movePedal(damper, offset);
         if (partIndex !== 0) return;
         const segno = sound.getAttribute('segno');
         if (segno !== null) f.markers.push(`segno:${segno}`);
@@ -295,8 +348,8 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
             const tieForward = childrenNamed(el, 'tie').some(
               (t) => t.getAttribute('type') === 'start',
             );
-            const silent = el.getAttribute('dynamics') === '0';
-            if (pitchEl && child(el, 'cue') === null && !silent) {
+            const percent = dynamicsOf(el);
+            if (pitchEl && child(el, 'cue') === null && percent !== 0) {
               seen.pitched = true;
               const step = STEP_SEMITONES[childText(pitchEl, 'step').toUpperCase()] ?? 0;
               const octave = childNumber(pitchEl, 'octave') ?? 4;
@@ -312,6 +365,8 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
                 grace,
                 ...fingerOf(el, guitarPart),
                 ...frettedOf(el),
+                ...(percent === null ? {} : { velocity: velocityForPercent(percent) }),
+                ...rollOf(el),
               };
               if (grace) pendingGrace.push(note);
               else {
@@ -348,7 +403,9 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
           case 'direction': {
             const sounds = childrenNamed(el, 'sound');
             const offset = toTicks(childNumber(el, 'offset') ?? 0);
-            for (const sound of sounds) readSound(sound, offset);
+            const signs = pedalSigns(el);
+            for (const move of signs) movePedal(move, offset);
+            for (const sound of sounds) readSound(sound, offset, signs.length > 0);
             if (partIndex === 0 && sounds.length === 0) {
               for (const w of Array.from(el.getElementsByTagName('words'))) {
                 const meaning = wordsJump(text(w));
@@ -471,6 +528,8 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
     grace: n.grace,
     ...(n.finger ? { finger: n.finger } : {}),
     ...(n.fretted ? { fretted: n.fretted } : {}),
+    ...(n.velocity === undefined ? {} : { velocity: n.velocity }),
+    ...(n.roll ? { roll: n.roll } : {}),
   }));
   if (sources) {
     for (const [i, pending] of pendingNotes.entries()) {
@@ -480,6 +539,11 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
   }
   const tempos: TempoMark[] = pendingTempos.map((t) => ({ tick: at(t), bpm: t.value }));
   const dynamics: DynamicMark[] = pendingDynamics.map((d) => ({ tick: at(d), ...d.value }));
+  const pedals: PedalMark[] = pendingPedals.map((p) => ({
+    tick: at(p),
+    measure: p.measure,
+    ...p.value,
+  }));
   const keys: KeyMark[] = pendingKeys.map((k) => ({ tick: at(k), ...k.value }));
   if (tempos.length === 0) warnings.push('No tempo marking; playing at 120 bpm');
   uniqueStaffNames(staves);
@@ -496,6 +560,7 @@ export function parseMusicXml(doc: Document, sources?: Map<ScoreNote, Element>):
     notes: notes.sort((a, b) => a.tick - b.tick || a.pitch - b.pitch),
     tempos: firstPerTick(tempos),
     dynamics: dynamics.sort((a, b) => a.tick - b.tick),
+    pedals,
     keys: firstPerTick(keys),
     notation: null,
     warnings,

@@ -7,6 +7,7 @@ import {
   TPQ,
   uniqueStaffNames,
   type KeyMark,
+  type PedalMark,
   type ScoreMeasure,
   type ScoreModel,
   type ScoreNote,
@@ -16,6 +17,8 @@ import {
 } from './model.ts';
 
 const PERCUSSION_CHANNEL = 9;
+const DAMPER_CONTROLLER = 64;
+const PEDAL_DOWN_FROM = 64;
 const MAX_BARS = 5000;
 const MAX_TIME_EXPONENT = 6;
 const TRACK_NAME_PLACEHOLDER = /^track\s*\d+$/i;
@@ -28,10 +31,17 @@ interface RawNote {
   velocity: number;
 }
 
+interface RawPedal {
+  channel: number;
+  tick: number;
+  down: boolean;
+}
+
 interface RawTrack {
   index: number;
   name: string;
   notes: RawNote[];
+  pedals: RawPedal[];
   programs: Map<number, number>;
   endTick: number;
 }
@@ -102,7 +112,14 @@ function readTrack(
     return slice;
   };
 
-  const track: RawTrack = { index, name: '', notes: [], programs: new Map(), endTick: 0 };
+  const track: RawTrack = {
+    index,
+    name: '',
+    notes: [],
+    pedals: [],
+    programs: new Map(),
+    endTick: 0,
+  };
   const open = new Map<number, RawNote[]>();
   let tick = 0;
   let status = 0;
@@ -164,6 +181,8 @@ function readTrack(
       open.set(key, [...(open.get(key) ?? []), note]);
       track.notes.push(note);
     } else if (kind === 0x8 || kind === 0x9) switchOff(channel, d1);
+    else if (kind === 0xb && d1 === DAMPER_CONTROLLER)
+      track.pedals.push({ channel, tick, down: d2 >= PEDAL_DOWN_FROM });
     else if (kind === 0xc && !track.programs.has(channel)) track.programs.set(channel, d1);
   }
   track.endTick = tick;
@@ -190,6 +209,21 @@ function toUnits(tracks: RawTrack[], format: number): Unit[] {
     } else units.push({ name: track.name, notes, program: programOf(channels) });
   }
   return units;
+}
+
+function pedalOfPart(units: readonly Unit[], pedals: readonly RawPedal[]): RawPedal[] {
+  const channels = new Set(units.flatMap((u) => u.notes.map((n) => n.channel)));
+  const held = new Set<number>();
+  const moves: RawPedal[] = [];
+  for (const pedal of pedals) {
+    if (!channels.has(pedal.channel)) continue;
+    const wasDown = held.size > 0;
+    if (pedal.down) held.add(pedal.channel);
+    else held.delete(pedal.channel);
+    const isDown = held.size > 0;
+    if (isDown !== wasDown) moves.push(pedal);
+  }
+  return moves;
 }
 
 function average(notes: readonly RawNote[]): number {
@@ -321,16 +355,19 @@ export function readMidi(data: Uint8Array): ScoreModel {
 
   const notes: ScoreNote[] = [];
   let cursor = 0;
+  const measureAt = (at: number): number => {
+    while (cursor > 0 && (measures[cursor]?.tick ?? 0) > at) cursor -= 1;
+    while (cursor + 1 < measures.length && (measures[cursor + 1]?.tick ?? Infinity) <= at) {
+      cursor += 1;
+    }
+    return cursor;
+  };
   staffUnits.forEach((unit, staff) => {
     for (const n of unit.notes) {
       const start = tick(n.start);
-      while (cursor > 0 && (measures[cursor]?.tick ?? 0) > start) cursor -= 1;
-      while (cursor + 1 < measures.length && (measures[cursor + 1]?.tick ?? Infinity) <= start) {
-        cursor += 1;
-      }
       notes.push({
         staff,
-        measure: cursor,
+        measure: measureAt(start),
         pitch: n.pitch,
         tick: start,
         ticks: Math.max(1, tick(n.end) - start),
@@ -341,6 +378,17 @@ export function readMidi(data: Uint8Array): ScoreModel {
     }
   });
   notes.sort((a, b) => a.tick - b.tick || a.pitch - b.pitch);
+
+  const rawPedals = tracks.flatMap((t) => t.pedals).sort((a, b) => a.tick - b.tick);
+  const pedals: PedalMark[] = parts.flatMap((part, index) => {
+    const mine = staffUnits.filter((_, staff) => part.staves.includes(staff));
+    return pedalOfPart(mine, rawPedals).map((p) => ({
+      tick: tick(p.tick),
+      measure: measureAt(tick(p.tick)),
+      part: index,
+      move: p.down ? ('down' as const) : ('up' as const),
+    }));
+  });
 
   const tempos: TempoMark[] = lastPerTick(marks.tempos.map((t) => ({ ...t, tick: tick(t.tick) })));
   const keys: KeyMark[] = lastPerTick(marks.keys.map((k) => ({ ...k, tick: tick(k.tick) })));
@@ -357,6 +405,7 @@ export function readMidi(data: Uint8Array): ScoreModel {
     ),
     bars: measures.length,
     notes: notes.length,
+    pedals: pedals.length,
     tempos: tempos.length,
     keys: keys.length,
     timeSignatures: times.length,
@@ -374,6 +423,7 @@ export function readMidi(data: Uint8Array): ScoreModel {
     notes,
     tempos,
     dynamics: [],
+    pedals,
     keys,
     notation: null,
     warnings,

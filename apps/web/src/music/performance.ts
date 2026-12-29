@@ -6,7 +6,9 @@ import {
   type ScoreNote,
   type ScoreStaff,
 } from './model.ts';
+import { pedalledUntil, pedalSpans, stopWhenStruckAgain, type PlayedMeasure } from './pedal.ts';
 import { unroll } from './unroll.ts';
+import { INNER_NOTE_SHARE, LEFT_HAND_SHARE, tuneOf, voicedParts } from './voicing.ts';
 import { grooveForMeter, TWELFTHS_PER_BEAT } from '../drums/grooves.ts';
 import { countInBeats, countInBeatSeconds, type CountInPlan } from '../metronome/count-in.ts';
 import type { CountIn, Groove } from '@pcaa/shared';
@@ -15,6 +17,8 @@ export interface PerfNote {
   pitch: number;
   start: number;
   end: number;
+  soundStart?: number;
+  soundEnd?: number;
   staff: number;
   velocity: number;
   bar: number;
@@ -66,6 +70,41 @@ interface TempoSegment {
 }
 
 const TIE_EPSILON = 1e-6;
+const SHORTEST_NOTE_SECONDS = 0.03;
+const ROLL_STEP_SECONDS = 0.06;
+const ROLL_LONGEST_SHARE = 0.5;
+
+interface RawNote {
+  pitch: number;
+  staff: number;
+  velocity: number;
+  bar: number;
+  grace: boolean;
+  source: ScoreNote;
+  startTick: number;
+  endTick: number;
+  soundEndTick: number;
+  tie: boolean;
+}
+
+function rollChords(notes: readonly PerfNote[], partOf: ReadonlyMap<number, number>): void {
+  const chords = new Map<string, PerfNote[]>();
+  for (const n of notes) {
+    if (!n.source?.roll) continue;
+    const key = `${String(partOf.get(n.staff) ?? -1)}:${n.start.toFixed(4)}`;
+    chords.set(key, [...(chords.get(key) ?? []), n]);
+  }
+  for (const chord of chords.values()) {
+    if (chord.length < 2) continue;
+    const shortest = Math.min(...chord.map((n) => n.end - n.start));
+    const step = Math.min(ROLL_STEP_SECONDS, (shortest * ROLL_LONGEST_SHARE) / (chord.length - 1));
+    const isDownward = chord.every((n) => n.source?.roll === 'down');
+    const order = [...chord].sort((a, b) => (isDownward ? b.pitch - a.pitch : a.pitch - b.pitch));
+    order.forEach((n, i) => {
+      if (i > 0) n.soundStart = n.start + i * step;
+    });
+  }
+}
 
 function latestAt<T extends { tick: number }>(items: readonly T[], tick: number): T | undefined {
   let found: T | undefined;
@@ -93,12 +132,7 @@ export function buildPerformance(score: ScoreModel): Performance {
   }
 
   const tempoEvents: { tick: number; bpm: number }[] = [];
-  const rawNotes: (Omit<PerfNote, 'start' | 'end' | 'source'> & {
-    source: ScoreNote;
-    startTick: number;
-    endTick: number;
-    tie: boolean;
-  })[] = [];
+  const rawNotes: RawNote[] = [];
   const barTicks: { measure: number; number: number; start: number; end: number; beat: number }[] =
     [];
 
@@ -127,6 +161,7 @@ export function buildPerformance(score: ScoreModel): Performance {
         grace: n.grace,
         startTick: n.tick + shift,
         endTick: n.tick + shift + n.ticks,
+        soundEndTick: 0,
         tie: n.tieForward,
         source: n,
       });
@@ -142,8 +177,8 @@ export function buildPerformance(score: ScoreModel): Performance {
   });
 
   rawNotes.sort((a, b) => a.startTick - b.startTick || a.pitch - b.pitch);
-  const merged: typeof rawNotes = [];
-  const openTies = new Map<string, (typeof rawNotes)[number][]>();
+  const merged: RawNote[] = [];
+  const openTies = new Map<string, RawNote[]>();
   for (const n of rawNotes) {
     const key = `${String(n.staff)}:${String(n.pitch)}`;
     const open = (openTies.get(key) ?? []).filter((h) => h.endTick >= n.startTick - 1);
@@ -157,6 +192,31 @@ export function buildPerformance(score: ScoreModel): Performance {
     merged.push(n);
     openTies.set(key, n.tie ? [...open, n] : open);
   }
+
+  const playedMeasures: PlayedMeasure[] = barTicks.map((b) => ({
+    measure: b.measure,
+    start: b.start,
+    end: b.end,
+    written: score.measures[b.measure]?.tick ?? 0,
+  }));
+  for (const n of merged) n.soundEndTick = n.endTick;
+  const voiced = voicedParts(score);
+  score.parts.forEach((part, index) => {
+    const mine = merged.filter((n) => partOf.get(n.staff) === index);
+    const spans = pedalSpans(
+      score.pedals.filter((p) => p.part === index),
+      playedMeasures,
+    );
+    for (const n of mine) n.soundEndTick = pedalledUntil(spans, n.startTick, n.endTick);
+    stopWhenStruckAgain(mine);
+    if (!voiced.has(part)) return;
+    const tune = tuneOf(mine.filter((n) => n.staff === part.staves[0]));
+    for (const n of mine) {
+      if (tune.has(n)) continue;
+      const share = n.staff === part.staves[0] ? INNER_NOTE_SHARE : LEFT_HAND_SHARE;
+      n.velocity = Math.max(1, Math.round(n.velocity * share));
+    }
+  });
 
   const segments: TempoSegment[] = [];
   for (const e of tempoEvents.sort((a, b) => a.tick - b.tick)) {
@@ -180,16 +240,22 @@ export function buildPerformance(score: ScoreModel): Performance {
     return seg.seconds + ((tick - seg.tick) / TPQ) * (60 / seg.bpm);
   };
 
-  const notes: PerfNote[] = merged.map((n) => ({
-    pitch: n.pitch,
-    staff: n.staff,
-    velocity: n.velocity,
-    bar: n.bar,
-    grace: n.grace,
-    source: n.source,
-    start: Math.max(0, toSeconds(n.startTick)),
-    end: Math.max(toSeconds(n.startTick) + 0.03, toSeconds(n.endTick)),
-  }));
+  const notes: PerfNote[] = merged.map((n) => {
+    const from = toSeconds(n.startTick);
+    const until = (tick: number) => Math.max(from + SHORTEST_NOTE_SECONDS, toSeconds(tick));
+    return {
+      pitch: n.pitch,
+      staff: n.staff,
+      velocity: n.velocity,
+      bar: n.bar,
+      grace: n.grace,
+      source: n.source,
+      start: Math.max(0, from),
+      end: until(n.endTick),
+      ...(n.soundEndTick === n.endTick ? {} : { soundEnd: until(n.soundEndTick) }),
+    };
+  });
+  rollChords(notes, partOf);
   notes.sort((a, b) => a.start - b.start || a.pitch - b.pitch);
   const bars: PerfBar[] = barTicks.map((b) => ({
     measure: b.measure,

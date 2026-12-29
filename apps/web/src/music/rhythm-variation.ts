@@ -205,7 +205,17 @@ export function varyRhythm(perf: Performance, variation: RhythmVariation): Rhyth
       ? perf.notes
       : perf.notes.map((n) => {
           const start = warp(n.start);
-          return { ...n, start, end: Math.max(warp(n.end), start + MIN_NOTE_SECONDS) };
+          const soundStart =
+            n.soundStart === undefined ? undefined : start + (n.soundStart - n.start);
+          const soundEnd = n.soundEnd === undefined ? undefined : warp(n.soundEnd);
+          const shortest = (soundStart ?? start) + MIN_NOTE_SECONDS;
+          return {
+            ...n,
+            start,
+            end: Math.max(warp(n.end), start + MIN_NOTE_SECONDS),
+            ...(soundStart === undefined ? {} : { soundStart }),
+            ...(soundEnd === undefined ? {} : { soundEnd: Math.max(soundEnd, shortest) }),
+          };
         });
   const result: RhythmVariationResult = {
     perf: pairs.length === 0 ? perf : { ...perf, notes },

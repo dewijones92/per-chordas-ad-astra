@@ -121,6 +121,28 @@ describe('MuseScore oddities', () => {
     expect(score.notes.map((n) => n.pitch)).toEqual([72]);
   });
 
+  it('lets notes ring under a pedal line until it ends (MuseScore 3-5)', () => {
+    const line = (body: string) => `<Spanner type="Pedal">${body}</Spanner>`;
+    const score = parseScoreText(
+      file(
+        '4.50',
+        bar(`${line('<Pedal/><next/>')}${chord(72)}`) +
+          bar(chord(76)) +
+          bar(`${line('<prev/>')}${chord(79)}`),
+      ),
+    );
+    expect(score.pedals.map((p) => [p.tick, p.move])).toEqual([
+      [0, 'change'],
+      [3840, 'up'],
+    ]);
+    const rings = buildPerformance(score).notes.map((n) => [n.pitch, n.end, n.soundEnd ?? n.end]);
+    expect(rings).toEqual([
+      [72, 2, 4],
+      [76, 4, 4],
+      [79, 6, 6],
+    ]);
+  });
+
   it('plays a two-note tremolo as two halves of the bar, not two whole notes (MuseScore 3-5)', () => {
     const score = parseScoreText(
       file(

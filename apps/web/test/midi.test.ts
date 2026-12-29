@@ -147,6 +147,36 @@ describe('MIDI reader: bytes', () => {
     expect(readMidi(smf(0, DIV, [track])).notes.map((n) => n.pitch)).toEqual([62]);
   });
 
+  it('reads the sustain pedal of a part, and lets its notes ring until the pedal lifts', () => {
+    const controller = (delta: number, number: number, value: number) => [
+      ...vlq(delta),
+      0xb0,
+      number,
+      value,
+    ];
+    const track = [
+      ...controller(0, 64, 127),
+      ...controller(0, 11, 90),
+      ...noteOn(0, 0, 60),
+      ...noteOff(96, 0, 60),
+      ...controller(48, 64, 100),
+      ...controller(48, 64, 0),
+      ...noteOn(0, 0, 62),
+      ...noteOff(96, 0, 62),
+      ...END,
+    ];
+    const score = readMidi(smf(0, DIV, [track]));
+    expect(score.pedals).toEqual([
+      { tick: 0, measure: 0, part: 0, move: 'down' },
+      { tick: 192 * SCALE, measure: 0, part: 0, move: 'up' },
+    ]);
+    const sounds = buildPerformance(score).notes.map((n) => [n.end, n.soundEnd ?? n.end]);
+    expect(sounds).toEqual([
+      [0.5, 1],
+      [1.5, 1.5],
+    ]);
+  });
+
   it('skips system exclusive messages, other meta events and controllers', () => {
     const track = [
       0x00,
