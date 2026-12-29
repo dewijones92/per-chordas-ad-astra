@@ -27,6 +27,7 @@ export interface PianoGraph {
   setRoom: (room: Room) => void;
 }
 
+export const NODES_PER_VOICE = 3;
 const MIDDLE_KEY = 60;
 const KEYS_PER_SIDE = 60;
 const WIDEST = 0.35;

@@ -1,0 +1,67 @@
+import type { SoundName } from '@pcaa/shared';
+
+export interface PlayerFacts {
+  sound: SoundName;
+  pieceId: string;
+  version: string;
+  playing: boolean;
+  position: number;
+  speed: number;
+  transpose: number;
+  voices: number;
+  nodes: number;
+}
+
+export interface PumpMeter {
+  begin(): void;
+  tick(): void;
+  scheduled(secondsAhead: number): void;
+}
+
+export interface MeasuredPlayer {
+  meter: PumpMeter | null;
+  facts(): PlayerFacts;
+  output(): AudioNode | null;
+}
+
+export interface OpenSound {
+  sound: SoundName;
+  ctx: AudioContext;
+}
+
+type PlayerWatcher = (player: MeasuredPlayer) => void;
+
+let opened: OpenSound[] = [];
+const players = new Set<MeasuredPlayer>();
+const watchers = new Set<PlayerWatcher>();
+
+export function openSounds(): readonly OpenSound[] {
+  opened = opened.filter(({ ctx }) => ctx.state !== 'closed');
+  return opened;
+}
+
+export function openSound(sound: SoundName, options?: AudioContextOptions): AudioContext {
+  const ctx = new AudioContext(options);
+  opened = [...openSounds(), { sound, ctx }];
+  return ctx;
+}
+
+export function playerSounds(player: MeasuredPlayer): void {
+  if (players.has(player)) return;
+  players.add(player);
+  for (const watcher of watchers) watcher(player);
+}
+
+export function playerGone(player: MeasuredPlayer): void {
+  players.delete(player);
+}
+
+export const soundingPlayers = (): ReadonlySet<MeasuredPlayer> => players;
+
+export function watchPlayers(watcher: PlayerWatcher): () => void {
+  watchers.add(watcher);
+  for (const player of players) watcher(player);
+  return () => {
+    watchers.delete(watcher);
+  };
+}

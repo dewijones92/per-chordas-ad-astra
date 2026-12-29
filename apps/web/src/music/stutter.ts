@@ -5,13 +5,32 @@ interface Underruns {
 
 export const LOOK_EVERY_SECONDS = 3;
 
-export function underrunsOf(ctx: object): Underruns | null {
+const COUNTED = [
+  'underrunEvents',
+  'underrunDuration',
+  'totalDuration',
+  'averageLatency',
+  'minimumLatency',
+  'maximumLatency',
+] as const;
+
+export type PlaybackNumbers = Partial<Record<(typeof COUNTED)[number], number>>;
+
+export function playbackNumbersOf(ctx: object): PlaybackNumbers | null {
   if (!('playbackStats' in ctx)) return null;
   const stats: unknown = ctx.playbackStats;
   if (typeof stats !== 'object' || stats === null) return null;
-  if (!('underrunEvents' in stats) || !('underrunDuration' in stats)) return null;
-  const { underrunEvents: events, underrunDuration: seconds } = stats;
-  return typeof events === 'number' && typeof seconds === 'number' ? { events, seconds } : null;
+  const numbers: PlaybackNumbers = {};
+  for (const name of COUNTED) {
+    const value: unknown = Reflect.get(stats, name);
+    if (typeof value === 'number' && Number.isFinite(value)) numbers[name] = value;
+  }
+  return numbers;
+}
+
+export function underrunsOf(ctx: object): Underruns | null {
+  const { underrunEvents: events, underrunDuration: seconds } = playbackNumbersOf(ctx) ?? {};
+  return events === undefined || seconds === undefined ? null : { events, seconds };
 }
 
 export class StutterWatch {

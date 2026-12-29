@@ -1248,9 +1248,11 @@ export function PlayAlong({
         });
       }
     };
-    const instance = new PianoPlayer(scorePerf, onEvent);
+    const instance = new PianoPlayer(scorePerf, onEvent, {
+      about: { sound: 'play-along', pieceId, version: music.file },
+    });
     return instance;
-  }, [scorePerf, updatePrefs, recorder, sessionBridge, onStutter]);
+  }, [scorePerf, updatePrefs, recorder, sessionBridge, onStutter, pieceId, music.file]);
 
   useEffect(() => {
     if (!player || !scorePerf) return;

@@ -2,6 +2,7 @@ import { playChime, playClick } from './click.ts';
 import { countInClicks, type CountInPlan, type CountInPlayback } from './count-in.ts';
 import { drumHits, hitSeconds } from '../drums/grooves.ts';
 import { playDrum } from '../drums/voices.ts';
+import { openSound } from '../sound/open-sounds.ts';
 import { DRONE_RAMP_SECONDS, startDrone, type DroneVoice } from '../tuner/drone.ts';
 import { tickSounds, TickScheduler, type MetronomeSettings, type Tick } from './scheduler.ts';
 
@@ -32,7 +33,7 @@ export class MetronomeEngine {
   }
 
   async start(settings: MetronomeSettings): Promise<void> {
-    this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
+    this.ctx ??= openSound('metronome', { latencyHint: 'interactive' });
     if (this.ctx.state !== 'running') await this.ctx.resume();
     this.scheduler = new TickScheduler(settings, this.ctx.currentTime + START_DELAY_SEC);
     this.settings = settings;
@@ -57,7 +58,7 @@ export class MetronomeEngine {
   }
 
   async unlock(): Promise<void> {
-    this.ctx ??= new AudioContext({ latencyHint: 'interactive' });
+    this.ctx ??= openSound('metronome', { latencyHint: 'interactive' });
     if (this.ctx.state !== 'running') await this.ctx.resume();
     console.info('dewidebug audio unlocked for the chime', { state: this.ctx.state });
   }

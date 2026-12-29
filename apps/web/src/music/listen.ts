@@ -5,6 +5,7 @@ import { performanceOfFile, WRITTEN_RATE } from './performance-file.ts';
 import type { Performance } from './performance.ts';
 import { PianoPlayer, type PlayerEvent } from './player.ts';
 import { readPerformance, readPlayedNotes } from './read-performance.ts';
+import { openSound } from '../sound/open-sounds.ts';
 
 export type Plays = PerformanceOrigin | 'score';
 
@@ -27,7 +28,7 @@ let sharedCtx: AudioContext | null = null;
 let players = 0;
 
 function wakeSound(): AudioContext {
-  sharedCtx ??= new AudioContext({ latencyHint: 'playback', sampleRate: WRITTEN_RATE });
+  sharedCtx ??= openSound('listen', { latencyHint: 'playback', sampleRate: WRITTEN_RATE });
   sharedCtx.resume().catch((error: unknown) => {
     console.warn('dewidebug listen could not wake the sound', { error: String(error) });
   });
@@ -146,7 +147,12 @@ export class Listening {
       (event) => {
         if (request === this.request) this.heard(request, event);
       },
-      { ctx, wholePiano: true, ...(played && { exact: played }) },
+      {
+        ctx,
+        wholePiano: true,
+        about: { sound: 'listen', pieceId: this.pieceId, version: this.version.file },
+        ...(played && { exact: played }),
+      },
     );
     players += 1;
     this.player = player;
