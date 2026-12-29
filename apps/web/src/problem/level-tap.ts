@@ -9,6 +9,11 @@ export interface Level {
   ceilingReached: number;
 }
 
+export const louder = (one: Level, other: Level): Level => ({
+  loudest: Math.max(one.loudest, other.loudest),
+  ceilingReached: one.ceilingReached + other.ceilingReached,
+});
+
 export function levelOf(samples: Float32Array, blockLength: number): Level {
   let loudest = 0;
   let ceilingReached = 0;
@@ -51,12 +56,8 @@ export class LevelTap {
     this.lookedAt = currentTime;
     for (const side of this.sides) {
       side.getFloatTimeDomainData(this.heard);
-      const { loudest, ceilingReached } = levelOf(
-        this.heard.subarray(HELD_SAMPLES - fresh),
-        this.blockLength,
-      );
-      this.level.loudest = Math.max(this.level.loudest, loudest);
-      this.level.ceilingReached += ceilingReached;
+      const heard = levelOf(this.heard.subarray(HELD_SAMPLES - fresh), this.blockLength);
+      this.level = louder(this.level, heard);
     }
   }
 

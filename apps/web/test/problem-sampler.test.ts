@@ -255,6 +255,67 @@ describe('measuring once a second', () => {
     playerGone(late);
   });
 
+  it('hears a player from the moment it sounds, and up to the moment it stops', () => {
+    let time = 0;
+    const out = outputOf(0.99, () => time);
+    const player = playerWith(() => out.node);
+    const { samples, sampler, pass } = run();
+    sampler.start();
+    playerSounds(player);
+    expect(out.connect).toHaveBeenCalledExactlyOnceWith(out.splitter);
+    time = 0.4;
+    pass(1000);
+    expect(samples[1]?.players[0]).toMatchObject({ loudest: 0.99, ceilingReached: 80 });
+    time = 0.65;
+    sampler.stop();
+    playerGone(player);
+    expect(samples[2]?.players[0]).toMatchObject({ loudest: 0.99, ceilingReached: 50 });
+  });
+
+  it('still says what a player did just before it left', () => {
+    let time = 0;
+    const out = outputOf(0.99, () => time);
+    const player = playerWith(() => out.node);
+    playerSounds(player);
+    const { samples, sampler, pass } = run();
+    sampler.start();
+    pass(500);
+    time = 0.1;
+    player.meter?.scheduled(-0.02);
+    playerGone(player);
+    expect(player.meter).toBeNull();
+    pass(1500);
+    sampler.stop();
+    expect(samples.map(({ players }) => players.length)).toEqual([1, 1, 0, 0]);
+    expect(samples[1]?.players[0]).toMatchObject({
+      notesInThePast: 1,
+      leastAheadMs: -20,
+      loudest: 0.99,
+      ceilingReached: 20,
+    });
+  });
+
+  it('keeps how loud it was when a player changes to another output', () => {
+    let time = 0;
+    const loud = outputOf(0.99, () => time);
+    const soft = outputOf(0.1, () => time);
+    let output = loud.node;
+    const player = playerWith(() => output);
+    playerSounds(player);
+    const { samples, sampler, pass } = run();
+    sampler.start();
+    time = 0.4;
+    output = soft.node;
+    pass(500);
+    time = 0.9;
+    pass(500);
+    sampler.stop();
+    playerGone(player);
+    expect(loud.disconnect).toHaveBeenCalledOnce();
+    expect(samples[1]?.players[0]).toMatchObject({ loudest: 0.99, ceilingReached: 80 });
+    expect(samples[2]?.players[0]).toMatchObject({ loudest: 0, ceilingReached: 0 });
+  });
+
   it('goes on when a player has unplugged its sound before it was let go', () => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     const out = outputOf(0.5);

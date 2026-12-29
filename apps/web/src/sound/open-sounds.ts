@@ -30,7 +30,10 @@ export interface OpenSound {
   ctx: AudioContext;
 }
 
-type PlayerWatcher = (player: MeasuredPlayer) => void;
+export interface PlayerWatcher {
+  sounds(player: MeasuredPlayer): void;
+  gone(player: MeasuredPlayer): void;
+}
 
 let opened: OpenSound[] = [];
 let howMany = 0;
@@ -52,18 +55,19 @@ export function openSound(sound: SoundName, options?: AudioContextOptions): Audi
 export function playerSounds(player: MeasuredPlayer): void {
   if (players.has(player)) return;
   players.add(player);
-  for (const watcher of watchers) watcher(player);
+  for (const watcher of watchers) watcher.sounds(player);
 }
 
 export function playerGone(player: MeasuredPlayer): void {
-  players.delete(player);
+  if (!players.delete(player)) return;
+  for (const watcher of watchers) watcher.gone(player);
 }
 
 export const soundingPlayers = (): ReadonlySet<MeasuredPlayer> => players;
 
 export function watchPlayers(watcher: PlayerWatcher): () => void {
   watchers.add(watcher);
-  for (const player of players) watcher(player);
+  for (const player of players) watcher.sounds(player);
   return () => {
     watchers.delete(watcher);
   };
