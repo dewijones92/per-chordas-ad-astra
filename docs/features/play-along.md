@@ -209,6 +209,8 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   [performance file](performance-files.md). Without one, a piano part on two staves gets a touch worked out by the app, the same every
   time: the tune above the rest, a swell over four bars, hands and chords a hair apart, and the pedal. What the file says itself wins: loudness on
   single notes, dynamics, pedal. The tempo, the falling notes and all judging are the same in both. 💾 Exports use the written notes.
+- **When the sound stuttered** (29 Dec 2026), a line by the piano's small print says how often since you pressed Play, in browsers that
+  count it. A phone or tablet uses a bigger sound buffer than a laptop to prevent it, so a pressed key sounds slightly later there.
 - **The key in words** at the top: which key it is in, and where it was moved from. On a phone the remark about finger
   numbers is only on the version's card, so the notes keep the room.
 - **Local time signatures** (one staff showing, say, 18/16 stretched over another's 3/4, as in Goldberg
@@ -530,7 +532,7 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
 Files: `apps/web/src/music/*` (`mscx.ts`, `musicxml.ts` and `load.ts` read files into one model;
 `unroll.ts` decides the play order; `performance.ts` turns bars into seconds; `transport.ts` schedules;
 `player.ts` plays samples; `falling.ts` draws; `PlayAlong.tsx`, `BarStrip.tsx`; `loop-ribbons.ts`; `rhythm-variation.ts`;
-`like-a-person.ts`, `match-performance.ts` and `human-touch.ts` decide how the notes sound), `tools/build-piano-samples.sh`,
+`like-a-person.ts`, `match-performance.ts` and `human-touch.ts` decide how the notes sound; `stutter.ts` notices a stutter), `tools/build-piano-samples.sh`,
 `apps/web/public/piano/`, `DataRepo.addMusic`.
 
 Tests: `apps/web/test/music-parse.test.ts` (one waltz in six encodings gives identical notes),
@@ -538,7 +540,7 @@ Tests: `apps/web/test/music-parse.test.ts` (one waltz in six encodings gives ide
 MuseScore's repeat orders, and the Nocturne MIDI), `apps/server/test/data-repo.test.ts`,
 `e2e/play-along.spec.ts`, `e2e/midi.spec.ts`, `e2e/loop-ribbons.spec.ts` and `loop-ribbons.test.ts` (ribbons),
 `e2e/rhythm-variation.spec.ts` and `rhythm-variation.test.ts` (rhythm variation), `expressive-playing.test.ts` and
-`like-a-person.test.ts` (how the notes sound).
+`like-a-person.test.ts` (how the notes sound), `player-sound.test.ts` and `stutter.test.tsx` (the buffer, the fades and the stutter line).
 
 Known gaps: a MIDI file's hand split is decided by the app, as for guitar scores, because MIDI does not say
 which hand plays what beyond its track order; MIDI has no notation, key spelling or ties, so notes that were tied

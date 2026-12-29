@@ -126,6 +126,14 @@ With no `DATA_REMOTE` it keeps a local-only git repo (dev mode).
   Play, longer than the 180 ms Rhythm window at half speed, so an e2e that presses the target at position 0 straight
   after Play loses it on a slow runner (CI, 4 Dec 2026). Start such tests with `startAfterCountIn`; and wait for
   anything that appears above the bar strip (an error line) before dragging on it.
+- **A `min-width` on a flex button lets it shrink below its own words**, because it replaces the automatic minimum. The 40 px for fingers did
+  that to every full row on a phone. `.btn` no longer shrinks on a touch screen; one whose text may wrap says `flex-shrink: 1`. (29 Dec 2026.)
+- **A layout test that asks "is it inside the window?" misses squeezed controls.** `crampedControls` in `e2e/support/touch.ts` finds words that spill
+  and controls that overlap. Run it over a whole sheet, not the top of it. (29 Dec 2026.)
+- **Setting an `AudioParam` in the middle of sound clicks.** Glide to the new value over a few milliseconds (`gain-line.ts`), and remember that
+  `cancelScheduledValues` in the middle of a ramp also jumps. (29 Dec 2026.)
+- **A phone cannot do a laptop's sound work.** Nodes for each note add up with 64 notes ringing, and the smallest buffer leaves no slack. Put what
+  notes share on one bus. (29 Dec 2026.)
 - **Never nest repo gate writes.** `CoreRepo.locked()` takes `gate.write`, which waits while an exclusive section (a
   commit or rebase) is waiting, and an exclusive section waits for every writer. A `locked()` inside another `locked()`
   therefore hangs the server for ever if a commit asks for the gate between the two. Do one lock, release it, then take
