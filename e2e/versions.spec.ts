@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { makeMusicXml, makeToneWav, PIANO_WALTZ } from '../packages/fixtures/src/index.ts';
 import { Piece } from '../packages/shared/src/index.ts';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { commitOnGitHub, eventuallyInRemote, openLibrary, settledBox } from './support/helpers.ts';
+import { commitOnGitHub, eventuallyInRemote, openLibrary } from './support/helpers.ts';
 import { outsideTheWindow } from './support/touch.ts';
 import { strings } from '../apps/web/src/strings.ts';
 
@@ -214,7 +214,6 @@ test('the question which one to play says each key in words, and one press moves
   await expect(lines).toHaveCount(3);
   for (const line of await lines.all())
     await expect(line).toContainText(strings.musicKeys.original('G major'));
-  await settledBox(page);
   await page.screenshot({ path: 'evidence/choose-version-laptop.png' });
 
   const saves: string[] = [];

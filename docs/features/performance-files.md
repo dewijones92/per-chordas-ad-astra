@@ -32,6 +32,9 @@ It is a JSON file in the piece's `music` folder, named by `performance` on the v
 The pedal is already worked in: a note held by the pedal has a later end. Starts are rounded to the 44,100 steps in a second that the
 sound is made in.
 
+The piano samples are mono and play at full strength on both sides, and `level` counts on that. A program that turns mono into stereo
+may make each side quieter by the square root of two; its level is then that much too high.
+
 ## Where you hear it
 
 - **🎧 Listen** plays the list as it is, in the key the version is set to, and its card says which kind it is: 🎯 every note exactly as

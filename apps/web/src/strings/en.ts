@@ -388,8 +388,7 @@ export const strings = {
     written: (key: string) => `🎵 ${key} · the key it is written in`,
     moved: (key: string, from: string, keys: number) =>
       `🎵 ${key} · moved from ${from} (${String(Math.abs(keys))} ${Math.abs(keys) === 1 ? 'key' : 'keys'} ${keys > 0 ? 'higher' : 'lower'} on the piano, counting the black ones)`,
-    fingers:
-      '☝️ The finger numbers were chosen for the key it is written in, so some may fit less well here.',
+    fingers: '☝️ The finger numbers were chosen for the written key, so some may fit less well.',
     changes: '🔀 The key changes in the middle, so expect a few more black keys there.',
     choose: '🎵 Which key would you like?',
     learning: '🎹 Learning key (C major / A minor)',
@@ -531,18 +530,20 @@ export const strings = {
     playStyles: { person: '🧑‍🎹 Like a person', written: '🤖 Exactly as written' },
     playedBy: {
       performance: (matched: number, notes: number) =>
-        `🎯 Now: played from this version's own list of key presses (${String(matched)} of ${String(notes)} notes), so each note is as loud and rings as long as in the performance.`,
+        `🎯 From its own key presses: ${String(matched)} of ${String(notes)} notes`,
       app: (swell: boolean, pedal: boolean) =>
-        `💡 Now: this version has no list of key presses, so the app works out the human touch itself: the tune is brought out${swell ? ', phrases swell and fade' : ''}${pedal ? ' and the pedal is added' : ', with the pedal from the file'}.`,
-      file: '📄 Now: the file itself says how loud each note is, so the app plays it that way and adds nothing.',
-      'no-piano':
-        '🎼 Now: no piano part with two staves here, so nothing is added and it plays as written.',
-      plain:
-        '🤖 Now: only what the score says, with no human touch. Both hands are as loud as each other unless the score says otherwise.',
+        `💡 By the app: tune brought out${swell ? ', swells' : ''}${pedal ? ', pedal' : ''}`,
+      file: '📄 As loud as the file says',
+      'no-piano': '🎼 As written: no two-staff piano part',
+      plain: '🤖 Only what the score says',
     },
     playStyleHelp: [
-      '🧑‍🎹 Like a person: loud and soft notes, chords that are not perfectly together, and the pedal. If the version comes with a list of key presses, that list is used. If not, the app works it out.',
-      '🤖 Exactly as written: every note exactly on time, as loud as the score says. Handy when you want to hear the plain notes.',
+      '🧑‍🎹 Like a person: loud and soft notes, chords that are not perfectly together, and the pedal.',
+      '🎯 From its own key presses: this version comes with a list of every key press, so each note is as loud and rings as long as in the performance.',
+      '💡 By the app: there is no such list, so the app works out the human touch itself. The tune is brought out, phrases swell and fade, and the pedal is added, unless the file has its own.',
+      '📄 As loud as the file says: the file already says how loud each note is, so the app plays it that way and adds nothing.',
+      '🎼 As written: there is no piano part with two staves here, so nothing is added.',
+      '🤖 Exactly as written: every note exactly on time, and both hands as loud as each other unless the score says otherwise. Handy when you want to hear the plain notes.',
       '✅ What you see, the speed, the click and how your playing is marked are the same in both.',
     ],
     tails: '🔔 Ringing tails',

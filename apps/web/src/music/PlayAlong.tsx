@@ -3480,6 +3480,22 @@ export function PlayAlong({
             {strings.playAlong.variationNoBest}
           </span>
         )}
+        <Choice
+          label={strings.playAlong.playStyle}
+          title={tips.playAlong.playStyle}
+          value={prefs.playStyle}
+          options={PLAY_STYLES.map((style) => ({
+            value: style,
+            label: strings.playAlong.playStyles[style],
+            tip: tips.playAlong.playStyles[style],
+          }))}
+          testId="playalong-play-style"
+          help={strings.playAlong.playStyleHelp}
+          note={interpreted && playedByLine(interpreted.played)}
+          onChange={(playStyle) => {
+            updatePrefs((p) => ({ ...p, playStyle }));
+          }}
+        />
         {!folded && shuffleLine}
       </div>
       <div className="playalong-bar playalong-settings" data-testid="playalong-piece-row">
@@ -3561,22 +3577,6 @@ export function PlayAlong({
           }
           onChange={(next) => {
             updatePrefs((p) => ({ ...p, playOn: next === 'auto' ? null : next }));
-          }}
-        />
-        <Choice
-          label={strings.playAlong.playStyle}
-          title={tips.playAlong.playStyle}
-          value={prefs.playStyle}
-          options={PLAY_STYLES.map((style) => ({
-            value: style,
-            label: strings.playAlong.playStyles[style],
-            tip: tips.playAlong.playStyles[style],
-          }))}
-          testId="playalong-play-style"
-          help={strings.playAlong.playStyleHelp}
-          note={interpreted && playedByLine(interpreted.played)}
-          onChange={(playStyle) => {
-            updatePrefs((p) => ({ ...p, playStyle }));
           }}
         />
         {fileCheck && <FileCheckLine check={fileCheck} />}

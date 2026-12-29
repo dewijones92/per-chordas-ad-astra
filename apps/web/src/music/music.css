@@ -144,6 +144,17 @@
   font-size: 13px;
 }
 
+.playalong-key-line .key-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+}
+
+html[data-layout='phone'] .playalong-key-line .small-print {
+  display: none;
+}
+
 .playalong-key {
   display: inline-flex;
   align-items: baseline;
