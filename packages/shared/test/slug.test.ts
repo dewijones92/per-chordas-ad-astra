@@ -20,6 +20,7 @@ describe('slugs and file names', () => {
     expect(safeFileName('.mp3', new Set())).toBe('file.mp3');
     expect(() => safeFileName('noextension', new Set())).toThrow();
     expect(() => safeFileName('evil.exe', new Set())).toThrow();
+    expect(() => safeFileName('x.performance.json', new Set())).toThrow();
   });
 });
 
