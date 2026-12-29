@@ -151,7 +151,7 @@
   column-gap: 12px;
 }
 
-html[data-layout='phone'] .playalong-key-line .small-print {
+html[data-layout='phone'] .playalong-key-line .key-line-fingers {
   display: none;
 }
 

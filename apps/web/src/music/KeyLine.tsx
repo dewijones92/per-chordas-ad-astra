@@ -30,7 +30,7 @@ export function KeyLine({
         {written && keyText(written, transpose, original)}
       </p>
       {transpose !== 0 && (
-        <p className="small-print" data-testid="key-line-fingers">
+        <p className="small-print key-line-fingers" data-testid="key-line-fingers">
           {strings.musicKeys.fingers}
         </p>
       )}
