@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { safeLine } from './problem-text.ts';
+import { MAX_RAW_LINE_CHARS, safeLine } from './problem-text.ts';
 
 export const PROBLEM_APP = 'per-chordas-ad-astra';
 export const PROBLEM_KIND = 'piano-recording';
@@ -11,9 +11,7 @@ export const MAX_PROBLEM_SAMPLES = 1_200;
 export const MAX_PROBLEM_MARKS = 500;
 export const MAX_SOUNDS_AT_ONCE = 8;
 
-const MAX_SENT_CHARS = 20_000;
-
-const Line = z.string().max(MAX_SENT_CHARS).transform(safeLine);
+const Line = z.string().max(MAX_RAW_LINE_CHARS).transform(safeLine);
 const Moment = z.iso.datetime();
 const Count = z.int().min(0);
 

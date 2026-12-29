@@ -81,7 +81,7 @@ export function reportOf(recorded: Recorded): ProblemReport {
     startedOn: safeLine(recorded.startedOn),
     marks: marks.slice(0, MAX_PROBLEM_MARKS),
     droppedEvents: recorded.droppedEvents + events.length - kept.length,
-    facts,
+    facts: { ...facts, userAgent: safeLine(facts.userAgent) },
     events: kept.map((event) => ({ ...event, message: safeLine(event.message) })),
     samples: samples.slice(0, MAX_PROBLEM_SAMPLES),
   };
