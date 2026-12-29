@@ -527,7 +527,7 @@ export const strings = {
       '✨ Auto: Guitar when a part in the file is named guitar, otherwise Piano.',
     ],
     playStyle: '🎭 How it plays',
-    playStyles: { person: '🧑‍🎹 Like a person', written: '🤖 As written' },
+    playStyles: { person: '🧑‍🎹 Like a person', written: '🤖 Plain' },
     playedBy: {
       performance: (matched: number, notes: number) =>
         `🎯 Own key presses: ${String(matched)} of ${String(notes)}`,
@@ -543,7 +543,7 @@ export const strings = {
       '💡 By the app: there is no such list, so the app works out the human touch itself. The tune is brought out, phrases swell and fade, and the pedal is added, unless the file has its own.',
       '📄 As loud as the file says: the file already says how loud each note is, so the app plays it that way and adds nothing.',
       '🎼 No two-staff piano part: there is no piano part with two staves here, so nothing is added.',
-      '🤖 As written: every note exactly on time, and both hands as loud as each other unless the score says otherwise. Handy when you want to hear the plain notes.',
+      '🤖 Plain: only what the score says. Every note exactly on time, and both hands as loud as each other unless the score says otherwise. Handy when you want to hear the plain notes.',
       '✅ What you see, the speed, the click and how your playing is marked are the same in both.',
     ],
     tails: '🔔 Ringing tails',
