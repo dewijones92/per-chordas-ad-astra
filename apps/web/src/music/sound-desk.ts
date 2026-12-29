@@ -16,10 +16,12 @@ export interface SoundDesk {
   clicks: AudioNode;
   piano: PianoGraph;
   follow: (from: number, at: number) => void;
+  steady: (at: number) => void;
   unplug: () => void;
 }
 
 const MASTER = 0.8;
+const STEADY_SHARE = 0.8;
 const ROOM = 0.2;
 const LIMIT_FROM_DB = -4;
 const LIMIT_RATIO = 20;
@@ -39,6 +41,7 @@ export function makeExactDesk(
 ): SoundDesk {
   const piano = makePianoGraph(ctx, samples, sound);
   const limiter = ctx.createGain();
+  const lowest = sound.limiter.reduce((least, [, gain]) => Math.min(least, gain), 1);
   limiter.gain.value = 1;
   piano.out.connect(limiter);
   limiter.connect(ctx.destination);
@@ -47,6 +50,10 @@ export function makeExactDesk(
     piano,
     follow: (from, at) => {
       followGain(limiter.gain, sound.limiter, from, at);
+    },
+    steady: (at) => {
+      limiter.gain.cancelScheduledValues(at);
+      limiter.gain.setValueAtTime(lowest * STEADY_SHARE, at);
     },
     unplug: () => {
       limiter.disconnect();
@@ -75,6 +82,7 @@ export function makeSoundDesk(
     clicks: master,
     piano,
     follow: () => undefined,
+    steady: () => undefined,
     unplug: () => {
       limiter.disconnect();
     },

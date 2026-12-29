@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseScoreText } from '../src/music/load.ts';
 import { pedalSpans, stopWhenStruckAgain } from '../src/music/pedal.ts';
 import { buildPerformance } from '../src/music/performance.ts';
+import { interpret } from '../src/music/like-a-person.ts';
 import { tuneOf } from '../src/music/voicing.ts';
 
 const pedal = (type: string) =>
@@ -103,29 +104,36 @@ describe('how loud each note is', () => {
     expect(velocities).toHaveLength(3);
   });
 
-  const TWO_HANDS = (attributes = '') =>
+  const TWO_HANDS = (left = '', right = '') =>
     bar(
-      `${SETUP.replace('</time>', '</time><staves>2</staves>')}${note('C', 5, 4, '', attributes)}${note('G', 5, 4, '<chord/>', attributes)}<backup><duration>4</duration></backup>${note('C', 3, 4, '', attributes).replace('<staff>1', '<staff>2')}`,
+      `${SETUP.replace('</time>', '</time><staves>2</staves>')}${note('C', 5, 4, '', right)}${note('G', 5, 4, '<chord/>', right)}<backup><duration>4</duration></backup>${note('C', 3, 4, '', left).replace('<staff>1', '<staff>2')}`,
     );
+  const loudness = (style: 'person' | 'written', ...attributes: string[]) => {
+    const twoHands = score(TWO_HANDS(...attributes));
+    const { perf } = interpret(twoHands, buildPerformance(twoHands), null, style);
+    expect(perf.notes.map((n) => n.pitch)).toEqual([48, 72, 79]);
+    return perf.notes.map((n) => n.velocity);
+  };
 
   it('brings out the top of the right hand when the file says nothing about single notes', () => {
-    const [left, inner, tune] = played(TWO_HANDS());
-    const top = tune?.velocity ?? 0;
-    expect([left?.pitch, inner?.pitch, tune?.pitch]).toEqual([48, 72, 79]);
-    expect(top).toBeGreaterThan(40);
-    expect(inner?.velocity).toBe(Math.round(top * 0.85));
-    expect(left?.velocity).toBe(Math.round(top * 0.82));
+    const [left = 0, inner = 0, tune = 0] = loudness('person');
+    expect(tune).toBeGreaterThan(40);
+    expect(inner).toBeLessThan(tune * 0.85);
+    expect(left).toBeLessThan(tune * 0.85);
   });
 
   it('leaves the loudness alone when the file gives it note by note', () => {
-    const [left, inner, tune] = played(TWO_HANDS(' dynamics="80"'));
-    expect([left, inner, tune].map((n) => n?.velocity)).toEqual([72, 72, 72]);
+    expect(loudness('person', ' dynamics="50"', ' dynamics="80"')).toEqual([45, 72, 72]);
+  });
+
+  it('is the same for every note when the music is to be played exactly as written', () => {
+    expect(new Set(loudness('written')).size).toBe(1);
   });
 
   it('does not take a lower note under a held one for the tune', () => {
-    const held = { pitch: 84, startTick: 0, endTick: 960 };
-    const under = { pitch: 76, startTick: 480, endTick: 960 };
-    const next = { pitch: 74, startTick: 960, endTick: 1440 };
+    const held = { pitch: 84, start: 0, end: 2 };
+    const under = { pitch: 76, start: 1, end: 2 };
+    const next = { pitch: 74, start: 2, end: 3 };
     expect([...tuneOf([held, under, next])]).toEqual([held, next]);
   });
 });

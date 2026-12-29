@@ -8,7 +8,6 @@ import {
 } from './model.ts';
 import { pedalledUntil, pedalSpans, stopWhenStruckAgain, type PlayedMeasure } from './pedal.ts';
 import { unroll } from './unroll.ts';
-import { INNER_NOTE_SHARE, LEFT_HAND_SHARE, tuneOf, voicedParts } from './voicing.ts';
 import { grooveForMeter, TWELFTHS_PER_BEAT } from '../drums/grooves.ts';
 import { countInBeats, countInBeatSeconds, type CountInPlan } from '../metronome/count-in.ts';
 import type { CountIn, Groove } from '@pcaa/shared';
@@ -200,8 +199,7 @@ export function buildPerformance(score: ScoreModel): Performance {
     written: score.measures[b.measure]?.tick ?? 0,
   }));
   for (const n of merged) n.soundEndTick = n.endTick;
-  const voiced = voicedParts(score);
-  score.parts.forEach((part, index) => {
+  score.parts.forEach((_, index) => {
     const mine = merged.filter((n) => partOf.get(n.staff) === index);
     const spans = pedalSpans(
       score.pedals.filter((p) => p.part === index),
@@ -209,13 +207,6 @@ export function buildPerformance(score: ScoreModel): Performance {
     );
     for (const n of mine) n.soundEndTick = pedalledUntil(spans, n.startTick, n.endTick);
     stopWhenStruckAgain(mine);
-    if (!voiced.has(part)) return;
-    const tune = tuneOf(mine.filter((n) => n.staff === part.staves[0]));
-    for (const n of mine) {
-      if (tune.has(n)) continue;
-      const share = n.staff === part.staves[0] ? INNER_NOTE_SHARE : LEFT_HAND_SHARE;
-      n.velocity = Math.max(1, Math.round(n.velocity * share));
-    }
   });
 
   const segments: TempoSegment[] = [];

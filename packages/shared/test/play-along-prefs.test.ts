@@ -66,6 +66,13 @@ describe('play-along preferences', () => {
     expect(PlayAlongPrefs.safeParse({ ...older, rhythmVariation: 'swing' }).success).toBe(false);
   });
 
+  it('read from before the way of playing as like a person, keep a choice, and refuse another', () => {
+    expect(PlayAlongPrefs.parse(older).playStyle).toBe('person');
+    expect(DEFAULT_PLAY_ALONG.playStyle).toBe('person');
+    expect(PlayAlongPrefs.parse({ ...older, playStyle: 'written' }).playStyle).toBe('written');
+    expect(PlayAlongPrefs.safeParse({ ...older, playStyle: 'robot' }).success).toBe(false);
+  });
+
   it('read from before the fixed step as a share of the current speed, and keep fixed when chosen', () => {
     expect(PlayAlongPrefs.parse(older).rampMode).toBe('relative');
     expect(PlayAlongPrefs.parse({ ...older, ramp: true, rampStep: 0.05 }).rampMode).toBe(
