@@ -136,6 +136,7 @@ export function grandStaff(score: ScoreModel, hands: ReadonlyMap<string, Hand | 
       return hand === null ? [] : [{ ...n, staff: HAND_STAFF[hand] }];
     }),
     dynamics: score.dynamics.map((d) => ({ ...d, part: 0 })),
+    pedals: score.pedals.map((p) => ({ ...p, part: 0 })),
     notation: {
       ...notation,
       events,

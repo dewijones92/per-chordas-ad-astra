@@ -17,6 +17,7 @@ import {
   type TimeMark,
   type Jump,
   type KeyMark,
+  type PedalMark,
   type ScoreMeasure,
   type ScoreModel,
   type ScoreNote,
@@ -402,6 +403,8 @@ export function parseMscx(doc: Document): ScoreModel {
   const notes: ScoreNote[] = [];
   const tempos: TempoMark[] = [];
   const dynamics: DynamicMark[] = [];
+  const pedals: PedalMark[] = [];
+  const openPedals = new Set<string>();
   const keys: KeyMark[] = [];
   const voltas: Volta[] = [];
   const repeats: PendingRepeat[] = [];
@@ -512,6 +515,10 @@ export function parseMscx(doc: Document): ScoreModel {
             slurStart = false;
             slurStop = false;
           }
+        };
+
+        const movePedal = (move: PedalMark['move']) => {
+          pedals.push({ tick: measure.tick + cursor, measure: measure.index, part, move });
         };
 
         const tupletScale = (id: string): number => {
@@ -666,8 +673,14 @@ export function parseMscx(doc: Document): ScoreModel {
               if (vid !== null) openVoltas.set(vid, { start: measure.index, endings });
               break;
             }
+            case 'Pedal': {
+              movePedal('change');
+              openPedals.add(el.getAttribute('id') ?? '');
+              break;
+            }
             case 'endSpanner': {
               const vid = el.getAttribute('id') ?? '';
+              if (openPedals.delete(vid)) movePedal('up');
               const open = openVoltas.get(vid);
               if (open) {
                 openVoltas.delete(vid);
@@ -690,6 +703,11 @@ export function parseMscx(doc: Document): ScoreModel {
               if (el.getAttribute('type') === 'Slur') {
                 if (child(el, 'next')) slurStart = true;
                 else if (child(el, 'prev')) slurStop = true;
+                break;
+              }
+              if (el.getAttribute('type') === 'Pedal') {
+                if (child(el, 'next')) movePedal('change');
+                else if (child(el, 'prev')) movePedal('up');
                 break;
               }
               if (el.getAttribute('type') !== 'Volta' || !child(el, 'next')) break;
@@ -804,6 +822,7 @@ export function parseMscx(doc: Document): ScoreModel {
     notes: notes.sort((a, b) => a.tick - b.tick || a.pitch - b.pitch),
     tempos: firstPerTick(tempos),
     dynamics: dynamics.sort((a, b) => a.tick - b.tick),
+    pedals,
     keys: firstPerTick(keys),
     notation: {
       events: events.sort((a, b) => a.staff - b.staff || a.tick - b.tick),

@@ -7,6 +7,8 @@ import {
 export interface Timed {
   start: number;
   end: number;
+  soundStart?: number;
+  soundEnd?: number;
 }
 
 export interface Loop {
@@ -268,11 +270,14 @@ export class Transport<T extends Timed = Timed> {
         if (!note || note.start >= songTo - 1e-9) break;
         this.cursor += 1;
         if (note.start < songFrom - 1e-9 || !include(note)) continue;
-        const end = loop ? Math.min(note.end, loop.end) : note.end;
+        const from = note.soundStart ?? note.start;
+        const to = note.soundEnd ?? note.end;
+        if (loop && from >= loop.end) continue;
+        const end = loop ? Math.min(to, loop.end) : to;
         out.push({
           note,
-          when: anchor.ctx + (note.start - anchor.song) / anchor.speed,
-          duration: Math.max(0.02, (end - note.start) / anchor.speed),
+          when: anchor.ctx + (from - anchor.song) / anchor.speed,
+          duration: Math.max(0.02, (end - from) / anchor.speed),
         });
       }
       if (wraps) {

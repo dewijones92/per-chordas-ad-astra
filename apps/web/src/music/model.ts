@@ -73,6 +73,8 @@ export interface Volta {
   endings: number[];
 }
 
+export type Roll = 'up' | 'down';
+
 export interface ScoreNote {
   staff: number;
   measure: number;
@@ -84,6 +86,7 @@ export interface ScoreNote {
   finger?: Finger;
   fretted?: Fretted;
   velocity?: number;
+  roll?: Roll;
 }
 
 export interface TempoMark {
@@ -95,6 +98,15 @@ export interface DynamicMark {
   tick: number;
   part: number;
   velocity: number;
+}
+
+export type PedalMove = 'down' | 'up' | 'change';
+
+export interface PedalMark {
+  tick: number;
+  measure: number;
+  part: number;
+  move: PedalMove;
 }
 
 export interface KeyMark {
@@ -117,6 +129,7 @@ export interface ScoreModel {
   notes: ScoreNote[];
   tempos: TempoMark[];
   dynamics: DynamicMark[];
+  pedals: PedalMark[];
   keys: KeyMark[];
   notation: Notation | null;
   warnings: string[];
@@ -150,6 +163,12 @@ const DYNAMIC_VELOCITY: Readonly<Record<string, number>> = {
   rf: 112,
   fz: 112,
 };
+
+const PERCENT_VELOCITY = 0.9;
+
+export function velocityForPercent(percent: number): number {
+  return Math.max(1, Math.min(127, Math.round(percent * PERCENT_VELOCITY)));
+}
 
 export function velocityForDynamic(name: string): number | null {
   return DYNAMIC_VELOCITY[name.trim().toLowerCase()] ?? null;
