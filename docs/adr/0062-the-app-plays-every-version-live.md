@@ -52,10 +52,10 @@ key, and levels that jumped. The sound of a version in its own key is meant to s
 1. **One pair of buses for left and right, not two gains, a splitter and a merger for each note.** A note adds its share to a middle bus and
    a side bus, and one merger makes left and right of them. A note is unplugged when it has ended.
 2. **A ceiling at the very end** (`ceiling.ts`). Up to 0.95 it changes nothing. Above that it bends, and never passes 1. The limiter's points
-   were worked out for the written key. Measured on a real performance: 0.86 to 0.90 at its loudest in that key, and 1.28 when moved by 5
-   semitones, over full strength at 9 moments. It is a `WaveShaper` and not a compressor,
+   were worked out for the written key. Measured on 10 versions in a moved key: none passed 0.90 in its own key, and 7 went over
+   full strength in the new one, the loudest at 1.33. It is a `WaveShaper` and not a compressor,
    because a compressor adds a delay and colours the sound that has to stay the same.
-3. **In another key the whole is played at 0.8 of the limiter's points**, so that the ceiling has only the last few hundredths to bend, not 28%.
+3. **In another key the whole is played at 0.8 of the limiter's points**, so that the loudest is 1.06 and the ceiling bends at most about 6%.
    In the written key at full speed nothing is turned down.
 4. **Levels glide** (`gain-line.ts`). A change of level while sound is playing takes 20 ms, also when the key is changed. Playback from the start follows the points exactly.
    Stopping fades the notes that ring instead of cutting them.
