@@ -24,6 +24,9 @@ import {
   type Loop,
   Piece,
   PracticeSession,
+  PROBLEM_KEY_HEADER,
+  ProblemReceipt,
+  ProblemReportsState,
   ScoreRef,
   SettingsFile,
   Setlists,
@@ -43,10 +46,9 @@ import type { RemovalReads } from '../piece/file-removal.ts';
 import { createStaticApi, freshRemovalReads } from '../storage/static-backend.ts';
 import { saves } from '../sync/saves.ts';
 import { ApiError, AuthExpiredError, ChangedApiError } from './errors.ts';
+import { IS_STATIC_MODE } from './mode.ts';
 
-export { ApiError, AuthExpiredError };
-
-export const IS_STATIC_MODE = import.meta.env['VITE_STORAGE_MODE'] === 'static';
+export { ApiError, AuthExpiredError, IS_STATIC_MODE };
 
 export function checkAuthResponse(path: string, res: Response): void {
   const contentType = res.headers.get('content-type')?.toLowerCase() ?? '';
@@ -350,6 +352,19 @@ const httpApi = {
     ),
   health: () => request('/healthz', Health),
 };
+
+const PROBLEM_TIMEOUT_MS = 60_000;
+
+export const askForReportBox = (): Promise<ProblemReportsState> =>
+  request('/api/problem-reports', ProblemReportsState);
+
+export const sendProblemReport = (key: string, body: string): Promise<ProblemReceipt> =>
+  request('/api/problem-reports', ProblemReceipt, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', [PROBLEM_KEY_HEADER]: key },
+    body,
+    signal: AbortSignal.timeout(PROBLEM_TIMEOUT_MS),
+  });
 
 export type ApiClient = typeof httpApi;
 

@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Performance } from '../src/music/performance.ts';
+import { soundingPlayers } from '../src/sound/open-sounds.ts';
 import { PianoPlayer } from '../src/music/player.ts';
 import { followDevice } from '../src/ui/layout.ts';
-import { installFakeAudio, ONE_KEY_PIANO, type FakeAudio } from './fake-audio.ts';
+import {
+  deskParts,
+  installFakeAudio,
+  ONE_KEY_PIANO,
+  PUMP_MS,
+  type FakeAudio,
+} from './fake-audio.ts';
 import { fakeScreen, type FakeScreen } from './support/screen.ts';
 
 const SILENT: Performance = {
@@ -45,6 +52,31 @@ describe('the sound of the play-along', () => {
     expect(audio.opened).toEqual([{ latencyHint: wanted }]);
     player.dispose();
     stopFollowing();
+  });
+
+  it('says what it is doing to whoever measures it, from its first sound until it is gone', async () => {
+    const about = { sound: 'listen', pieceId: 'waltz', version: 'a.musicxml' } as const;
+    const note = { pitch: 60, start: 0, end: 1, staff: 0, velocity: 80, bar: 0, grace: false };
+    const player = new PianoPlayer({ ...SILENT, notes: [note] }, vi.fn(), { about });
+    expect(soundingPlayers().has(player)).toBe(false);
+    expect(player.output()).toBeNull();
+    await player.prepare();
+    expect(soundingPlayers().has(player)).toBe(true);
+    const last = player.output();
+    expect(last && vi.mocked(last.connect).mock.calls).toEqual([[deskParts.destination]]);
+    expect(player.facts()).toMatchObject({ ...about, playing: false, voices: 0, nodes: 0 });
+
+    const meter = { begin: vi.fn(), tick: vi.fn(), scheduled: vi.fn() };
+    player.meter = meter;
+    await player.play();
+    audio.handle.pump?.();
+    expect(meter.begin).toHaveBeenCalledOnce();
+    expect(meter.tick).toHaveBeenCalledWith(PUMP_MS);
+    expect(meter.scheduled).toHaveBeenCalledOnce();
+    expect(meter.scheduled.mock.calls[0]?.[0]).toBeGreaterThan(0);
+    expect(player.facts()).toMatchObject({ playing: true, voices: 1, nodes: 3 });
+    player.dispose();
+    expect(soundingPlayers().has(player)).toBe(false);
   });
 
   it('fades the keys you hold when they are silenced, and never cuts them off', async () => {

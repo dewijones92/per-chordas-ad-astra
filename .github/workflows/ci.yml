@@ -49,6 +49,13 @@ jobs:
         uses: dewijones92/semel-scriptum-ubique-valet/evidence@main
         with:
           reports: reports
+      - if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures
+          path: evidence
+          if-no-files-found: ignore
+          retention-days: 14
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:

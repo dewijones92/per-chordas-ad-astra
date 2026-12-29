@@ -84,7 +84,7 @@ export function makeSoundDesk(
   ceiling.output.connect(ctx.destination);
   return {
     clicks: master,
-    output: limiter,
+    output: ceiling.output,
     piano,
     follow: () => undefined,
     steady: () => undefined,

@@ -17,6 +17,7 @@ export const PROBLEM_REPORT = {
   facts: {
     userAgent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/143.0.0.0 Mobile',
     brave: true,
+    model: 'not supported',
     layout: 'phone',
     installed: true,
     language: 'en-GB',
@@ -40,6 +41,7 @@ export const PROBLEM_REPORT = {
       sounds: [
         {
           sound: 'listen',
+          opened: 1,
           state: 'running',
           sampleRate: 44_100,
           baseLatencyMs: 20,

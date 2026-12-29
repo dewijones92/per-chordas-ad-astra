@@ -1,0 +1,96 @@
+.problem-start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.problem-start p,
+.problem-float p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dock-sheet > .problem-start {
+  padding: 10px 16px;
+  border-bottom: 2px solid var(--line);
+}
+
+.problem-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--sun-wash);
+  font-weight: 700;
+}
+
+.problem-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.problem-float {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  left: calc(16px + env(safe-area-inset-left));
+  z-index: 35;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  max-width: min(400px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  box-shadow: var(--pop);
+  font-weight: 800;
+}
+
+.problem-float > .problem-buttons {
+  justify-content: space-between;
+}
+
+.problem-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.problem-mark {
+  min-height: 48px;
+  font-size: 17px;
+}
+
+.shell:has(.problem-float) .new-version {
+  display: none;
+}
+
+.shell:has(.problem-float) .tools-page,
+.shell:has(.problem-float) .choose-version {
+  padding-bottom: 220px;
+}
+
+html:not([data-layout='desktop']) .shell:has(.piece-main) .problem-float {
+  top: calc(148px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+html:not([data-layout='desktop']) .shell:has(.choose-version) .problem-float {
+  bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
+html:not([data-layout='desktop']) .shell:has(.timed-float) .problem-float {
+  top: calc(64px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+@media (orientation: landscape) {
+  html[data-layout='phone'] .shell:has(.piece-main) .problem-float {
+    top: calc(56px + env(safe-area-inset-top));
+  }
+}

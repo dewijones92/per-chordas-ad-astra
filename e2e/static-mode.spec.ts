@@ -62,6 +62,11 @@ test('static build runs with zero backend under a GitHub Pages subpath and persi
   page.on('response', (res) => {
     if (res.status() >= 400) failedRequests.push(`${String(res.status())} ${res.url()}`);
   });
+  const askedServer: string[] = [];
+  page.on('request', (req) => {
+    const { pathname } = new URL(req.url());
+    if (req.method() !== 'GET' || pathname.includes('/api/')) askedServer.push(req.url());
+  });
 
   try {
     await page.goto(url);
@@ -77,6 +82,10 @@ test('static build runs with zero backend under a GitHub Pages subpath and persi
       'href',
       `${BASE_PATH}privacy.html`,
     );
+    await page.goto(`${url}#/tools`);
+    await expect(page.getByRole('heading', { name: strings.tools.title })).toBeVisible();
+    await expect(page.getByTestId('problem-start')).toHaveCount(0);
+    await page.locator('.brand').click();
     const privacy = await page.request.get(`${url}privacy.html`);
     expect(privacy.status()).toBe(200);
     const privacyText = await privacy.text();
@@ -109,6 +118,9 @@ test('static build runs with zero backend under a GitHub Pages subpath and persi
     await expect(page.getByTestId('playalong-play')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('.score-frame canvas').first()).toBeVisible({ timeout: 15_000 });
 
+    await expect(page.getByTestId('dock-playalong')).toBeAttached();
+    await expect(page.getByTestId('problem-start')).toHaveCount(0);
+    expect(askedServer).toEqual([]);
     expect(failedRequests).toEqual([]);
   } finally {
     await closeServer(server);

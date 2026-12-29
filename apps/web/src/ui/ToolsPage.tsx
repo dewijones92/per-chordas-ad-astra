@@ -2,6 +2,7 @@ import { MetronomePanel } from '../metronome/MetronomePanel.tsx';
 import { useSpaceForMetronome } from '../metronome/MetronomeProvider.tsx';
 import { TunerPanel } from '../tuner/TunerPanel.tsx';
 import '../piece/piece.css';
+import { RecordProblem } from '../problem/RecordProblem.tsx';
 import { InstallApp } from '../pwa/InstallApp.tsx';
 import { strings } from '../strings.ts';
 import { LibraryCard } from './LibraryCard.tsx';
@@ -22,6 +23,7 @@ export function ToolsPage() {
       </section>
       <LibraryCard />
       <InstallApp hint />
+      <RecordProblem />
     </div>
   );
 }

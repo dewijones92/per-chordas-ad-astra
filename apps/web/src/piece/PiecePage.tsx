@@ -42,6 +42,7 @@ import { useSessionBridge } from '../practice/session-bridge.ts';
 import { SessionCard } from '../practice/TimedSession.tsx';
 import { bestBpmByDay } from '../practice/stats.ts';
 import { formatMinutes } from '../practice/timer.ts';
+import { RecordProblem } from '../problem/RecordProblem.tsx';
 import type { PDFPageProxy } from '../score/pdf.ts';
 import { ScoreViewer, type ScoreViewerHandle, type ViewMode } from '../score/ScoreViewer.tsx';
 import { TurnByBarsRun, type PageBarsMap } from '../score/turn-by-bars.ts';
@@ -1221,6 +1222,13 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
             )}
             {small && <div ref={setViewSlot} className="dock-view row" />}
             <div ref={setPlayBarSlot} className="dock-playbar" data-testid="dock-playbar" />
+            {small && (
+              <RecordProblem
+                onStart={() => {
+                  closeTools('a recording started');
+                }}
+              />
+            )}
             <SessionCard variant="dock" />
             <NextTimeNotes pieceId={current.id} />
             <Section title={strings.common.metronome} testId="dock-metronome">
@@ -1310,6 +1318,7 @@ export function PiecePage({ id, versions = false }: { id: string; versions?: boo
                 <LearnKeyToggle on={learnKey} onChange={setLearnKey} />
               </div>
               <StutterLine times={stutters} testId="playalong-stutter" />
+              {!small && <RecordProblem />}
               <p className="muted small-print">
                 {names.pianoCredit}{' '}
                 <a

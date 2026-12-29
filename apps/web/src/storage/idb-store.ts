@@ -259,7 +259,9 @@ export class IndexedDbFileStore implements FileStore {
   }
 }
 
-export function createBrowserLocalStore(): FileStore & { exportEntries(): Promise<StoredEntry[]> } {
-  if (typeof indexedDB !== 'undefined') return new IndexedDbFileStore();
+export function createBrowserLocalStore(
+  dbName = DB_NAME,
+): FileStore & { exportEntries(): Promise<StoredEntry[]> } {
+  if (typeof indexedDB !== 'undefined') return new IndexedDbFileStore(dbName);
   return new MemoryFileStore();
 }

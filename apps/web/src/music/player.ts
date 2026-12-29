@@ -748,7 +748,7 @@ export class PianoPlayer implements MeasuredPlayer {
     const tick = () => {
       const ctx = this.ctx;
       if (!ctx) return;
-      this.meter?.tick();
+      this.meter?.tick(PUMP_MS);
       this.stutter.look(ctx);
       const position = this.transport.songAt(ctx.currentTime);
       this.deliverDue(ctx.currentTime, 'pump');

@@ -9,6 +9,7 @@ import { MetronomeProvider } from './metronome/MetronomeProvider.tsx';
 import { MiniMetronome } from './metronome/MiniMetronome.tsx';
 import { VERSIONS_ROUTE } from './piece/piece-href.ts';
 import { PiecePage } from './piece/PiecePage.tsx';
+import { ProblemFloat } from './problem/ProblemFloat.tsx';
 import { NewVersion } from './pwa/NewVersion.tsx';
 import { LogPage } from './practice/LogPage.tsx';
 import {
@@ -175,6 +176,7 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
           </main>
           <SessionFloat />
           <NewVersion />
+          {!IS_STATIC_MODE && <ProblemFloat />}
           <DistractionFreeEndsOffPiece />
         </div>
       </TimedSessionProvider>
