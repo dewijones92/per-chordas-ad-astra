@@ -13,6 +13,8 @@ export interface Waiting {
   sending: boolean;
 }
 
+const draftOf = (key: string): string => `${key}-draft`;
+
 const NOBODY: Waiting = { keys: [], why: null, sending: false };
 const TRY_LATER = new Set([401, 404, 408, 425, 429]);
 
@@ -28,6 +30,7 @@ export class ReportQueue {
   private readonly loose = new Map<string, string>();
   private readonly receipts = new Map<string, string>();
   private draft: string | null = null;
+  private drafting: Promise<unknown> = Promise.resolve();
   private last: Promise<void> = Promise.resolve();
 
   constructor(
@@ -49,12 +52,14 @@ export class ReportQueue {
   }
 
   async keepDraft(key: string, body: string): Promise<void> {
-    this.draft = key;
-    await this.write(key, body);
+    this.draft = draftOf(key);
+    this.drafting = this.write(this.draft, body);
+    await this.drafting;
   }
 
   async keep(key: string, body: string): Promise<void> {
     await this.write(key, body);
+    await this.dropDraft(key);
     this.draft = null;
     const kept = await this.kept();
     for (const old of kept.slice(0, Math.max(0, kept.length - MAX_KEPT))) {
@@ -83,7 +88,15 @@ export class ReportQueue {
 
   private async takeOverHeld(): Promise<void> {
     const held = heldFromLastTime();
-    if (held && (await this.write(held.key, held.body))) letGoOfHeld(held.key);
+    if (!held) return;
+    const isStored = await this.write(held.key, held.body);
+    await this.dropDraft(held.key);
+    if (isStored) letGoOfHeld(held.key);
+  }
+
+  private async dropDraft(key: string): Promise<void> {
+    await this.drafting;
+    await this.forget(draftOf(key));
   }
 
   private async pass(): Promise<void> {

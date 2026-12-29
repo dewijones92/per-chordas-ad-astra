@@ -168,7 +168,8 @@ describe('measuring once a second', () => {
     pass(1000);
     sampler.stop();
     expect(ctx.state).toBe('running');
-    expect(samples[0]).toMatchObject({
+    expect(samples.map(({ atMs }) => atMs)).toEqual([0, 1000, 1000]);
+    expect(samples[1]).toMatchObject({
       atMs: 1000,
       longTasks: NOT_SUPPORTED,
       longFrames: { count: 2, longestMs: 60 },
@@ -193,14 +194,29 @@ describe('measuring once a second', () => {
     Object.assign(ctx, { playbackStats: { underrunEvents: 3, underrunDuration: 0.1 } });
     const { samples, sampler, pass } = run();
     sampler.start();
+    ctx.currentTime += 1;
     pass(1000);
-    ctx.currentTime = 0.9;
+    ctx.currentTime += 0.9;
     pass(1000);
     ctx.state = 'suspended';
     pass(1000);
     sampler.stop();
-    expect(samples.map(({ sounds }) => sounds[0]?.clockBehindMs)).toEqual([0, 100, null, null]);
+    expect(samples.map(({ sounds }) => sounds[0]?.clockBehindMs)).toEqual([0, 0, 100, null, null]);
     expect(samples[0]?.sounds[0]?.playback).toEqual({ underrunEvents: 3, underrunDuration: 0.1 });
+  });
+
+  it('knows the count of dropouts from before the button, so that the first second counts too', () => {
+    openSound('listen');
+    const playbackStats = { underrunEvents: 5, underrunDuration: 0.1 };
+    Object.assign(made[0] ?? {}, { playbackStats });
+    const { samples, sampler, pass } = run();
+    sampler.start();
+    playbackStats.underrunEvents = 8;
+    pass(1000);
+    sampler.stop();
+    const counted = samples.map(({ sounds }) => sounds[0]?.playback);
+    expect(counted[0]).toMatchObject({ underrunEvents: 5 });
+    expect(counted[1]).toMatchObject({ underrunEvents: 8 });
   });
 
   it('measures a player only while recording, one that starts later too, and lets go of it', () => {
@@ -218,9 +234,9 @@ describe('measuring once a second', () => {
     time = 0.5;
     late.meter?.scheduled(0.05);
     pass(500);
-    expect(samples[0]?.players).toHaveLength(2);
-    expect(samples[0]?.players[0]).toMatchObject({ loudest: null, ceilingReached: null });
-    expect(samples[0]?.players[1]).toMatchObject({
+    expect(samples[1]?.players).toHaveLength(2);
+    expect(samples[1]?.players[0]).toMatchObject({ loudest: null, ceilingReached: null });
+    expect(samples[1]?.players[1]).toMatchObject({
       pieceId: 'waltz',
       position: 1.23,
       voices: 4,
@@ -232,7 +248,7 @@ describe('measuring once a second', () => {
     playerGone(early);
     pass(1000);
     expect(early.meter).toBeNull();
-    expect(samples[1]?.players).toHaveLength(1);
+    expect(samples[2]?.players).toHaveLength(1);
     sampler.stop();
     expect(late.meter).toBeNull();
     expect(out.disconnect).toHaveBeenCalledOnce();
@@ -252,7 +268,7 @@ describe('measuring once a second', () => {
     pass(1000);
     playerGone(player);
     pass(2000);
-    expect(samples.map(({ players }) => players.length)).toEqual([1, 0, 0]);
+    expect(samples.map(({ players }) => players.length)).toEqual([1, 1, 0, 0]);
     expect(out.splitter.disconnect).toHaveBeenCalledOnce();
     sampler.stop();
   });
@@ -266,7 +282,7 @@ describe('measuring once a second', () => {
     pass(1000);
     sampler.stop();
     playerGone(player);
-    expect(samples[0]?.players[0]).toMatchObject({ loudest: null, notesScheduled: 0 });
+    expect(samples[1]?.players[0]).toMatchObject({ loudest: null, notesScheduled: 0 });
     expect(console.warn).toHaveBeenCalledOnce();
   });
 });

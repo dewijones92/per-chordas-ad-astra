@@ -53,6 +53,7 @@ export class Sampler {
     this.unwatch = watchPlayers((player) => {
       this.follow(player);
     });
+    this.sample();
     this.timer = setInterval(() => {
       this.look();
     }, LOOK_EVERY_MS);

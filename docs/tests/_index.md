@@ -241,7 +241,7 @@ Each heading is a suite; each bullet is something it covers.
     loudness from beside the signal, and players let go when the recording stops
   - `apps/web/test/problem-page.test.ts`: how often the page was stuck and by what, failed promises, and what the device tells about itself
   - `apps/web/test/problem-queue.test.ts`, `problem-recorder.test.tsx`: kept before it is sent, the same key again, a sign-in page is a
-    failure, the limit of 10 minutes, a closed or hidden page, too big means the oldest lines go
+    failure, the limit of 10 minutes, a closed or hidden page, another tab that sends the draft, too big means the oldest lines go
 - `apps/web/test/expressive-playing.test.ts`: the pedal down, changed, up, repeated and jumped over, a key struck again, rolled chords, the
   loudness of single notes, and that none of it moves a written time
 - `apps/web/test/like-a-person.test.ts`: a performance's notes paired with the score's, its slow drift taken out and the hands left apart,

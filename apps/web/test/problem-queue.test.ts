@@ -89,6 +89,40 @@ describe('keeping a recording until the server has it', () => {
     expect(queue.now().keys).not.toContain('piano-0');
   });
 
+  it('has the whole recording arrive, also when another tab sent the draft while it still ran', async () => {
+    const store = new MemoryFileStore();
+    const box = new Map<string, string>();
+    const send = (key: string, body: string) => {
+      if (!box.has(key)) box.set(key, body);
+      return receipt(key);
+    };
+    const recording = new ReportQueue(store, send);
+    await recording.keepDraft('piano-a', 'half');
+    await new ReportQueue(store, send).sendAll();
+    expect([...box.values()]).toEqual(['half']);
+    await recording.keep('piano-a', 'whole');
+    await recording.sendAll();
+    expect([...box.values()]).toEqual(['half', 'whole']);
+    expect(await store.list([])).toEqual([]);
+  });
+
+  it('drops the draft once the whole recording is written down, also one still being written', async () => {
+    const store = new MemoryFileStore();
+    const send = vi.fn(receipt);
+    const queue = new ReportQueue(store, send);
+    const drafting = queue.keepDraft('piano-a', 'half');
+    await queue.keep('piano-a', 'whole');
+    await drafting;
+    expect(await store.list([])).toEqual(['piano-a']);
+    await queue.keepDraft('piano-b', 'half');
+    expect(queue.keepAtTheLastMoment('piano-b', 'whole b')).toBe(true);
+    await new ReportQueue(store, send).sendAll();
+    expect(send.mock.calls).toEqual([
+      ['piano-a', 'whole'],
+      ['piano-b', 'whole b'],
+    ]);
+  });
+
   it('does not send the draft of a recording that still runs, but does after a new start', async () => {
     const store = new MemoryFileStore();
     const send = vi.fn(receipt);
@@ -97,7 +131,7 @@ describe('keeping a recording until the server has it', () => {
     await queue.sendAll();
     expect(send).not.toHaveBeenCalled();
     await new ReportQueue(store, send).sendAll();
-    expect(send).toHaveBeenCalledExactlyOnceWith('piano-a', 'half');
+    expect(send).toHaveBeenCalledExactlyOnceWith('piano-a-draft', 'half');
   });
 
   it('takes over what a closing page held in the quick storage, and lets go once it is stored', async () => {
