@@ -211,7 +211,8 @@ describe('what is written about a piece and its versions', () => {
     const originalKey = { fifths: 3, minor: false };
     expect((await repo.updatePiece(id, { originalKey })).originalKey).toEqual(originalKey);
     expect((await repo.updatePiece(id, { pinned: true })).originalKey).toEqual(originalKey);
-    expect(await repo.updatePiece(id, { originalKey: null })).not.toHaveProperty('originalKey');
+    await repo.updatePiece(id, { originalKey: null });
+    expect(await repo.getPiece(id)).not.toHaveProperty('originalKey');
   });
 
   it('describes one version and leaves the others, its checks and its key alone', async () => {
