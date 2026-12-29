@@ -1,12 +1,14 @@
 ---
 title: Library, search, tags and setlists
 status: shipped
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Library
 
-- Piece cards with title, artist, tags, counts of scores and tracks, and target tempo.
+- Piece cards with title, artist, tags, target tempo and counts in words: `🎹 4 versions`, `📄 1 score`, `🎧 2 tracks` (a track that is
+  only a version's own recording is not counted). When every version is in one key and this device has opened the piece, the card says
+  it: `🎵 C major`.
 - **New piece** dialog: title, artist, comma-separated tags, optional PDF, optional MuseScore / MusicXML / MIDI file
   for Play-along. Picking a music file fills an empty title and artist from it. Creates and opens the piece;
   with music and no PDF it opens in Play-along. A failed upload keeps the created piece and does not upload
@@ -47,11 +49,22 @@ IMSLP ✏️ Edit`); a file without one goes by the piece's. The commit says whi
   library looks as before. Set it on the piece page, under 🏷 About, folder, tags & setlists: pick one, type a new one, or
   ✖️ No folder. A folder is gone when its last piece leaves it. The piece page's library button goes back to the piece's folder.
 - **💬 About a piece**: a description of up to 2000 characters, typed in the same place, opened with 💬 beside the title.
-- **🎹 Version cards** (piece page, Play-along section, ADR 0061): each music file has a card with its name, its key change, how
-  hard it is (🌱 🟢 🟡 🔴), what it is like, 🎧 Listen when it has a recording, and its checks: how many, the day of the last, the
-  latest note, and every check that is ⚠️ Still open. 📋 opens the rest. ✏️ changes the description and the level. Checks and
-  the choice of recording are written in the data repo, not in the app. One recording sounds at a time, and it stops for
-  Play-along, for the looper and when the page is left. A file with none of this is a plain line, as before.
+- **🎹 Which one do you want to play?** (29 Dec 2026, ADR [0062](../adr/0062-the-app-plays-every-version-live.md)): a piece with two or
+  more versions opens on this question, with a card for each. ▶️ Carry on with … is first once you have played one. **🎼 Versions**, beside
+  the view buttons, leads back to it, and so does the browser's Back. Practise today, Continue and links in the log go straight to the
+  music. A piece with one version opens as before.
+- **🎹 Version cards** (on that page, and in the piece's Play-along section, ADR 0061): each music file has a card with its name, how hard
+  it is (🌱 🟢 🟡 🔴), what it is like, its key, 🎹 Open the notes, 🎧 Listen, and its checks: how many and the day of the last, which opens
+  them all, and every check that is ⚠️ Still open. ✏️ changes the description and the level. Checks are written in the data repo, not in
+  the app.
+- **🎧 Listen** works for every version, with no recording. The app plays it on its own piano, from the version's
+  [performance file](performance-files.md) or else from the score, and the card says which. One version sounds at a time, and it stops
+  for Play-along, for the looper and when the page is left. ❓ How does this work? explains it in a few lines.
+- **🎵 Keys in words**: each card, and the line at the top of Play-along, says the key a version is in now and where it came from:
+  `C major · moved from G major (5 keys higher on the piano, counting the black ones)`. Below it: finger numbers were chosen
+  for the written key, and whether the key changes on the way. **🎹 Learning key (C major / A minor)** and **🎼 Original key** move all
+  versions in one press and one save. **🎼 Original key** under 🏷 About, folder, tags & setlists says which key the composer
+  wrote it in; without it the app says "the key it is written in". A note that would leave the keyboard moves by an octave.
 - **Search** (`/` focuses it): MiniSearch over title, artist, tags, notes, folder and descriptions (the piece's and its versions'), with prefix matching and
   small typos forgiven; title matches rank first.
 - **Tag chips**: a piece must have every selected tag.
@@ -137,4 +150,5 @@ Tests: `packages/shared/test/source.test.ts`, `apps/web/test/rating-line.test.ts
 `apps/web/test/find-view.test.ts`, `e2e/find.spec.ts`, `apps/web/test/timed-session.test.ts`,
 `apps/web/test/timed-session-provider.test.tsx`, `apps/web/test/chime.test.ts`, `e2e/timed-session.spec.ts`,
 `packages/shared/test/warm-up.test.ts`, `e2e/warm-up.spec.ts`, `apps/web/test/next-time.test.ts`, `e2e/next-time.spec.ts`,
-`packages/shared/test/folders.test.ts`, `apps/server/test/piece-versions.test.ts`, `e2e/folders.spec.ts`, `e2e/versions.spec.ts`.
+`packages/shared/test/folders.test.ts`, `apps/server/test/piece-versions.test.ts`, `e2e/folders.spec.ts`, `e2e/versions.spec.ts`,
+`apps/web/test/choose-version.test.tsx`, `apps/web/test/key-story.test.ts`.

@@ -1,7 +1,7 @@
 ---
 title: Play-along (MuseScore, MusicXML and MIDI, falling notes, transpose, loop)
 status: shipped
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Play-along
@@ -203,6 +203,13 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   started they run to completion. Until then the first play uses the nearest loudness that is in, and the small
   print says `🎹 Piano ready · the fuller sound loads when you pause`; it shows `⏳ Piano 30/90` only while the
   rest really are loading.
+- **🎭 How it plays** (29 Dec 2026, [ADR 0062](../adr/0062-the-app-plays-every-version-live.md)), in the row with the key:
+  **🧑‍🎹 Like a person** (to begin with) or **🤖 Exactly as written**, remembered with the other settings, with a sentence that says what is
+  playing now and why. Like a person takes each note's loudness, ringing and small time differences from the version's
+  [performance file](performance-files.md). Without one, a piano part on two staves gets a touch worked out by the app, the same every
+  time: the tune above the rest, a swell over four bars, hands and chords a hair apart, and the pedal. What the file says itself wins: loudness on
+  single notes, dynamics, pedal. The tempo, the falling notes and all judging are the same in both. 💾 Exports use the written notes.
+- **The key in words** at the top: which key it is in, and where it was moved from.
 - **Local time signatures** (one staff showing, say, 18/16 stretched over another's 3/4, as in Goldberg
   variation 26) play at the real bar length, with the stretched staff's notes scaled.
 - **Play order**: repeats, first and second endings, D.C., D.S., al Fine, al Coda and section breaks are
@@ -521,19 +528,21 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
 
 Files: `apps/web/src/music/*` (`mscx.ts`, `musicxml.ts` and `load.ts` read files into one model;
 `unroll.ts` decides the play order; `performance.ts` turns bars into seconds; `transport.ts` schedules;
-`player.ts` plays samples; `falling.ts` draws; `PlayAlong.tsx`, `BarStrip.tsx`; `loop-ribbons.ts`; `rhythm-variation.ts`), `tools/build-piano-samples.sh`,
+`player.ts` plays samples; `falling.ts` draws; `PlayAlong.tsx`, `BarStrip.tsx`; `loop-ribbons.ts`; `rhythm-variation.ts`;
+`like-a-person.ts`, `match-performance.ts` and `human-touch.ts` decide how the notes sound), `tools/build-piano-samples.sh`,
 `apps/web/public/piano/`, `DataRepo.addMusic`.
 
 Tests: `apps/web/test/music-parse.test.ts` (one waltz in six encodings gives identical notes),
 `midi.test.ts` (the MIDI reader), `music-play.test.ts`, `music-corpus.test.ts` (opt-in, real files and
 MuseScore's repeat orders, and the Nocturne MIDI), `apps/server/test/data-repo.test.ts`,
 `e2e/play-along.spec.ts`, `e2e/midi.spec.ts`, `e2e/loop-ribbons.spec.ts` and `loop-ribbons.test.ts` (ribbons),
-`e2e/rhythm-variation.spec.ts` and `rhythm-variation.test.ts` (rhythm variation).
+`e2e/rhythm-variation.spec.ts` and `rhythm-variation.test.ts` (rhythm variation), `expressive-playing.test.ts` and
+`like-a-person.test.ts` (how the notes sound).
 
 Known gaps: a MIDI file's hand split is decided by the app, as for guitar scores, because MIDI does not say
 which hand plays what beyond its track order; MIDI has no notation, key spelling or ties, so notes that were tied
 in the source arrive as one long note or as two notes, as the file wrote them; lyrics, articulations and dynamics marks are not in the notation yet; ottava
-lines, swing, pedal and grace-note timing are approximate; two of MuseScore's 69 repeat cases (a jump into
+lines and swing are not played, staccato and accents are not heard, and grace-note timing is approximate; two of MuseScore's 69 repeat cases (a jump into
 an ending that has its own repeats) differ.
 
 - **🎮 Rhythm mode & always-on MIDI** (22 Nov 2026): MIDI keyboards now connect as soon as Play-along opens — even

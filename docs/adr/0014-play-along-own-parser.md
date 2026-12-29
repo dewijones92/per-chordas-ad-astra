@@ -2,7 +2,7 @@
 title: Play-along reads MuseScore, MusicXML and MIDI with our own parsers, plays a sampled piano
 status: accepted
 date: 2026-10-24
-updated: 2026-12-11
+updated: 2026-12-29
 ---
 
 # 0014 · Our own score reader, MuseScore's repeat tests as the oracle, Salamander piano
@@ -77,6 +77,9 @@ MuseScore writes today.
   (a key pressed as Play is getting ready, two keys at once) used to run the whole preparation again and
   announce the samples and decide about the other layers once more; now it returns the first call's promise, and a
   failed preparation is forgotten so the next call tries again.
+  29 Dec 2026 ([ADR 0062](0062-the-app-plays-every-version-live.md)): the pedal, loudness written on single notes and rolled chords are
+  read from MuseScore, MusicXML and MIDI files. They change what is heard (`soundStart`, `soundEnd`), never what is drawn or judged. Each
+  key now has its own level, a place from left to right and a little room.
 - **Drawing**: a 2D canvas, showing 1–20 s ahead (🔭 Look ahead, 3 s by default; labels a fixed 12 px whatever the zoom, 4 Nov 2026). WebGPU was considered; a few hundred rectangles a frame do not need it, and it
   is unreliable on Dewi's WSL.
 - **Scheduling**: the audio clock is the truth. A pure `Transport` maps audio time to song time through
@@ -88,7 +91,7 @@ MuseScore writes today.
 ## Consequences
 
 - MuseScore features that only change appearance are ignored; ones that change playback but are not yet
-  read (ottava lines, swing, pedal, articulations) play as written.
+  read (ottava lines, swing, articulations) play as written.
 - Notation is not drawn from the file. If that is wanted, an engraver (for example Verovio, LGPL) would
   need MusicXML; MuseScore files would first need converting.
 - Export (24 Oct 2026) stays inside the same rule: the transposed MusicXML is a DOM respelling of the
