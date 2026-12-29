@@ -50,6 +50,7 @@ const goesWithFile: Readonly<Record<Removable, { its: (n: number) => string; any
         : `its place as the recording of ${String(n)} versions`,
     any: 'versions it is the recording of',
   },
+  performance: { its: () => 'its note-by-note performance', any: 'note-by-note performance' },
   source: { its: () => 'its source link', any: 'source link' },
 };
 
@@ -256,6 +257,9 @@ export const strings = {
     folder: (name: string) => `📁 ${name}`,
     folderPieces: (n: number) => `🎼 ${String(n)} ${n === 1 ? 'piece' : 'pieces'}`,
     folderEmpty: '📭 There is nothing in this folder.',
+    versions: (n: number) => `🎹 ${String(n)} ${n === 1 ? 'version' : 'versions'}`,
+    scores: (n: number) => `📄 ${String(n)} ${n === 1 ? 'score' : 'scores'}`,
+    tracks: (n: number) => `🎧 ${String(n)} ${n === 1 ? 'track' : 'tracks'}`,
     notPractised: '🌱 Not practised yet',
     added: (ago: string) => `🆕 Added ${ago}`,
     edited: (ago: string) => `✏️ Edited ${ago}`,
@@ -383,10 +387,32 @@ export const strings = {
       middle: '🟡 Middle',
       hard: '🔴 Hard',
     },
+    all: '🎼 Versions',
+    choose: '🎼 Which version would you like?',
+    open: '🎹 Open the notes',
+    openScore: '📄 Open the score',
     listen: '🎧 Listen',
     stopListening: '⏸️ Stop listening',
-    recordingLoading: '⏳ Loading the recording…',
-    recordingFailed: '❌ The recording could not be played. Press Listen to try again.',
+    listenLoading: '⏳ Getting the notes ready…',
+    pianoLoading: (loaded: number, total: number) =>
+      `⏳ Loading the piano… ${String(loaded)} of ${String(total)}`,
+    listenFailed: '❌ This version could not be played. Press Listen to try again.',
+    playsAsking: '⏳ Checking how it will be played…',
+    plays: {
+      original: '🎯 Plays every note exactly as recorded',
+      'from-score': '🎼 Performance made from the written notes',
+      score: '🎹 Played straight from the score',
+    },
+    how: {
+      title: '❓ How does this work?',
+      list: '📝 Many versions come with a list of key presses. It says when each key goes down, how hard it is pressed and how long it rings.',
+      piano:
+        '🎹 When you press Listen, the app plays that list on its own piano, which is built from recordings of single notes on a real one.',
+      score:
+        '🎼 If a version has no list, the app reads the written notes and works out how to play them.',
+      stored:
+        '💡 So no recording of the music is kept here. The app plays it for you each time, a bit like a self-playing piano reading its paper roll.',
+    },
     aboutLabel: '💬 What this version is like',
     levelLabel: '🎚️ How hard it is',
     noLevel: '➖ Not said',
@@ -396,9 +422,7 @@ export const strings = {
     saveFailed: (why: string) => `❌ Not saved: ${why}`,
     checks: (n: number, day: string) =>
       `🔍 ${String(n)} ${n === 1 ? 'check' : 'checks'} · last ${day}`,
-    latest: (note: string) => `📝 ${note}`,
     stillOpen: (note: string) => `⚠️ Still open: ${note}`,
-    allChecks: '📋 Who checked it, and what they found',
     results: {
       passed: '✅ Passed',
       fixed: '🛠️ Found and fixed',
@@ -986,7 +1010,8 @@ export const tips = {
     unpin: (title: string) => `Unpin ${title}`,
     pinTitle: 'Pin to the top',
     unpinTitle: 'Unpin',
-    scores: 'Scores',
+    versions: 'Versions you can hear and play along with',
+    scores: 'PDF scores',
     tracks: 'Backing tracks',
     target: 'Target tempo',
     moveUp: 'Move up',
@@ -1060,8 +1085,19 @@ export const tips = {
   versions: {
     open: 'Open this version in Play-along',
     edit: 'Say what this version is like and how hard it is',
-    listen: 'Plays the recording of this version',
-    seek: 'Place in the recording',
+    all: 'All the versions of this piece, to pick another one',
+    choose: 'Versions of this piece',
+    openScore: 'Shows the PDF pages',
+    listen: 'The app plays this version on its own piano',
+    plays: {
+      original:
+        'This version has a list of every key press in the recorded performance: when, how hard and how long it rings. The app plays that list on its own piano',
+      'from-score':
+        'The timing, loudness and pedal were worked out from the written notes and kept as a list of key presses. The app plays that list on its own piano',
+      score:
+        'This version has no list of key presses, so the app reads the written notes and works out the loudness and pedal itself',
+    },
+    seek: 'Place in the music',
     form: 'What this version is like',
     aboutPlaceholder: 'The tune in the right hand, no big stretches',
   },

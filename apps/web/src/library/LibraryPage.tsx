@@ -16,6 +16,8 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api } from '../api/client.ts';
+import { cardHref } from '../piece/piece-href.ts';
+import { backingTracks } from '../piece/version-checks.ts';
 import { formatMinutes } from '../practice/timer.ts';
 import { InstallApp } from '../pwa/InstallApp.tsx';
 import {
@@ -295,6 +297,7 @@ function PieceCard({
 }) {
   const context = sortContext(sort, piece, stats, now);
   const stars = piece.source?.rating?.stars ?? null;
+  const tracks = backingTracks(piece).length;
   return (
     <li className={`piece-card card${piece.pinned ? ' pinned' : ''}`} data-testid="piece-card">
       <button
@@ -307,7 +310,7 @@ function PieceCard({
       >
         {piece.pinned ? '★' : '☆'}
       </button>
-      <Link href={`/piece/${piece.id}`} className="piece-link">
+      <Link href={cardHref(piece)} className="piece-link">
         <h3>{piece.title}</h3>
         {piece.artist && <p className="muted">{piece.artist}</p>}
         {folder !== null && (
@@ -316,11 +319,20 @@ function PieceCard({
           </p>
         )}
         <div className="row piece-meta">
-          {piece.scores.length > 0 && (
-            <span title={tips.library.scores}>📄 {piece.scores.length}</span>
+          {piece.music.length > 0 && (
+            <span title={tips.library.versions} data-testid="piece-card-versions">
+              {strings.library.versions(piece.music.length)}
+            </span>
           )}
-          {piece.tracks.length > 0 && (
-            <span title={tips.library.tracks}>🎧 {piece.tracks.length}</span>
+          {piece.scores.length > 0 && (
+            <span title={tips.library.scores} data-testid="piece-card-scores">
+              {strings.library.scores(piece.scores.length)}
+            </span>
+          )}
+          {tracks > 0 && (
+            <span title={tips.library.tracks} data-testid="piece-card-tracks">
+              {strings.library.tracks(tracks)}
+            </span>
           )}
           {piece.targetBpm !== null && (
             <span title={tips.library.target}>🎯 {piece.targetBpm}</span>
@@ -520,7 +532,7 @@ export function LibraryPage() {
       folder,
       chosen: chosen?.id ?? null,
     });
-    if (chosen) navigate(`/piece/${chosen.id}`);
+    if (chosen) navigate(cardHref(chosen));
   };
 
   return (

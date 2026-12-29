@@ -50,9 +50,10 @@ export function useDistractionFreeKeys(closeFirst: () => boolean = () => false):
 
 export function DistractionFreeEndsOffPiece() {
   const [onPiece] = useRoute('/piece/:id');
+  const on = useDistractionFree();
   useEffect(() => {
-    if (!onPiece) distractionFree.leave('the piece was left');
-  }, [onPiece]);
+    if (!onPiece && on) distractionFree.leave('the piece was left');
+  }, [onPiece, on]);
   return null;
 }
 

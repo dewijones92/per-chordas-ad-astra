@@ -188,6 +188,7 @@ li:nth-child(4n + 4) > .folder-card {
 }
 
 .piece-meta {
+  flex-wrap: wrap;
   font-weight: 800;
   font-size: 14px;
 }

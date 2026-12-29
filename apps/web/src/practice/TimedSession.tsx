@@ -510,7 +510,7 @@ export function SessionCard({ variant }: { variant: 'dock' | 'float' }) {
 }
 
 export function SessionFloat() {
-  const [onPiece] = useRoute('/piece/:id');
+  const [onPiece] = useRoute('/piece/:id/*?');
   if (onPiece) return null;
   return <SessionCard variant="float" />;
 }
