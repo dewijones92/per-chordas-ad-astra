@@ -44,6 +44,8 @@ export function renderPerformance(
   const desk = makeExactDesk(ctx, samples, file);
   desk.piano.setRoom(room);
   desk.follow(0, 0);
-  for (const { pitch, velocity, start, end } of performanceOfFile(file).notes)
-    desk.piano.strike(pitch, velocity, start, end);
+  for (const { pitch, velocity, start, end } of performanceOfFile(file).notes) {
+    const { source, unplug } = desk.piano.strike(pitch, velocity, start, end);
+    source.onended = unplug;
+  }
 }

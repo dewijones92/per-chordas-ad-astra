@@ -12,6 +12,7 @@ export interface Voice extends Sounding {
   source: AudioScheduledSourceNode;
   gain: GainNode;
   peak: number;
+  unplug: () => void;
 }
 
 export interface Room {
@@ -73,41 +74,47 @@ export function makePianoGraph(
   settings: { room: number; level: number },
 ): PianoGraph {
   const out = ctx.createGain();
-  const dry = ctx.createGain();
   const wet = ctx.createGain();
   const room = ctx.createConvolver();
-  const sides = new Map<number, GainNode>();
+  const middle = ctx.createGain();
+  const side = ctx.createGain();
+  const lessOnTheLeft = ctx.createGain();
+  const both = ctx.createChannelMerger(2);
   out.gain.value = settings.level;
-  dry.gain.value = 1;
   wet.gain.value = 0;
+  middle.gain.value = 1;
+  side.gain.value = 1;
+  lessOnTheLeft.gain.value = -1;
+  for (const mono of [middle, side]) {
+    mono.channelCount = 1;
+    mono.channelCountMode = 'explicit';
+  }
   room.normalize = false;
-  dry.connect(out);
-  dry.connect(room);
+  middle.connect(both, 0, 0);
+  middle.connect(both, 0, 1);
+  side.connect(lessOnTheLeft);
+  lessOnTheLeft.connect(both, 0, 0);
+  side.connect(both, 0, 1);
+  both.connect(out);
+  both.connect(room);
   room.connect(wet);
   wet.connect(out);
 
-  const sideBus = (pitch: number): GainNode => {
-    const side = sideOf(pitch);
-    const known = sides.get(side);
-    if (known) return known;
-    const bus = ctx.createGain();
-    const split = ctx.createChannelSplitter(2);
-    const left = ctx.createGain();
-    const right = ctx.createGain();
-    const join = ctx.createChannelMerger(2);
-    bus.gain.value = 1;
-    bus.channelCount = 2;
-    bus.channelCountMode = 'explicit';
-    left.gain.value = 1 - side * SIDE_SHARE;
-    right.gain.value = 1 + side * SIDE_SHARE;
-    bus.connect(split);
-    split.connect(left, 0);
-    split.connect(right, 1);
-    left.connect(join, 0, 0);
-    right.connect(join, 0, 1);
-    join.connect(dry);
-    sides.set(side, bus);
-    return bus;
+  const place = (gain: GainNode, pitch: number): (() => void) => {
+    gain.connect(middle);
+    const share = sideOf(pitch) * SIDE_SHARE;
+    if (share === 0)
+      return () => {
+        gain.disconnect();
+      };
+    const toTheSide = ctx.createGain();
+    toTheSide.gain.value = share;
+    gain.connect(toTheSide);
+    toTheSide.connect(side);
+    return () => {
+      gain.disconnect();
+      toTheSide.disconnect();
+    };
   };
 
   const sampled = (pitch: number, velocity: number) => {
@@ -144,7 +151,7 @@ export function makePianoGraph(
 
   const strike: PianoGraph['strike'] = (pitch, velocity, start, end) => {
     const gain = ctx.createGain();
-    gain.connect(sideBus(pitch));
+    const unplug = place(gain, pitch);
     const found = sampled(pitch, velocity);
     if (found) found.source.connect(gain);
     const { source, peak } = found ?? synth(pitch, velocity, start, gain);
@@ -161,6 +168,7 @@ export function makePianoGraph(
       end: start + sounds - release,
       release,
       stopAt: start + sounds,
+      unplug,
     };
     gain.gain.setValueAtTime(peak, start);
     if (end !== null) fadeFrom(gain.gain, peak, voice.end, release);
@@ -177,31 +185,4 @@ export function makePianoGraph(
       wet.gain.value = roomGain(settings.room, heard, ctx.sampleRate);
     },
   };
-}
-
-export type GainPoint = readonly [seconds: number, gain: number];
-
-function gainAt(points: readonly GainPoint[], seconds: number): number {
-  const next = points.findIndex(([at]) => at > seconds);
-  const before = points[next - 1];
-  const after = points[next];
-  if (!before || !after) return 1;
-  const share = (seconds - before[0]) / (after[0] - before[0]);
-  return before[1] + (after[1] - before[1]) * share;
-}
-
-export function followGain(
-  param: AudioParam,
-  points: readonly GainPoint[],
-  from: number,
-  at: number,
-): void {
-  param.cancelScheduledValues(at);
-  param.setValueAtTime(gainAt(points, from), at);
-  points.forEach(([seconds, gain], i) => {
-    if (seconds <= from) return;
-    const when = at + seconds - from;
-    if (i === 0) param.setValueAtTime(gain, when);
-    else param.linearRampToValueAtTime(gain, when);
-  });
 }

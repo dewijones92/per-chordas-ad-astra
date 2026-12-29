@@ -1,3 +1,4 @@
+import { CEILING_KNEE, makeCeiling } from '../../src/music/ceiling.ts';
 import {
   parsePerformanceFile,
   renderPerformance,
@@ -11,7 +12,19 @@ interface Sameness {
   offsetMs: number;
 }
 
+interface Measured {
+  sides: Sameness[];
+  musicSeconds: number;
+  renderSeconds: number;
+}
+
+interface CeilingHeard {
+  mostChangedBelow: number;
+  loudest: number;
+}
+
 const FARTHEST_SECONDS = 0.005;
+const LOUDEST_TRIED = 3;
 
 async function fetchBytes(url: string): Promise<ArrayBuffer> {
   const response = await fetch(url);
@@ -48,10 +61,7 @@ function bestMatch(mine: Float32Array, wanted: Float32Array): Sameness {
   return best;
 }
 
-async function measureExactSound(
-  performanceUrl: string,
-  referenceUrl: string,
-): Promise<Sameness[]> {
+async function measureExactSound(performanceUrl: string, referenceUrl: string): Promise<Measured> {
   const file = parsePerformanceFile(new Uint8Array(await fetchBytes(performanceUrl)));
   const ctx = new OfflineAudioContext(2, Math.ceil(file.seconds * WRITTEN_RATE), WRITTEN_RATE);
   const reference = await ctx.decodeAudioData(await fetchBytes(referenceUrl));
@@ -61,8 +71,39 @@ async function measureExactSound(
     ...manifest.layers.map((layer) => loadLayer(ctx, manifest, layer.name)),
   ]);
   renderPerformance(ctx, pianoSamples, room, file);
+  const started = performance.now();
   const mine = await ctx.startRendering();
-  return [0, 1].map((side) => bestMatch(mine.getChannelData(side), reference.getChannelData(side)));
+  return {
+    sides: [0, 1].map((side) =>
+      bestMatch(mine.getChannelData(side), reference.getChannelData(side)),
+    ),
+    musicSeconds: file.seconds,
+    renderSeconds: (performance.now() - started) / 1000,
+  };
 }
 
-Object.assign(globalThis, { measureExactSound });
+async function measureCeiling(): Promise<CeilingHeard> {
+  const ctx = new OfflineAudioContext(1, WRITTEN_RATE, WRITTEN_RATE);
+  const given = ctx.createBuffer(1, WRITTEN_RATE, WRITTEN_RATE);
+  const levels = given.getChannelData(0);
+  for (let i = 0; i < levels.length; i++)
+    levels[i] = LOUDEST_TRIED * Math.sin(i) * (i / levels.length);
+  const source = ctx.createBufferSource();
+  const ceiling = makeCeiling(ctx);
+  source.buffer = given;
+  source.connect(ceiling.input);
+  ceiling.output.connect(ctx.destination);
+  source.start();
+  const heard = (await ctx.startRendering()).getChannelData(0);
+  let mostChangedBelow = 0;
+  let loudest = 0;
+  levels.forEach((level, i) => {
+    const now = heard[i] ?? Number.NaN;
+    loudest = Math.max(loudest, Math.abs(now));
+    if (Math.abs(level) <= CEILING_KNEE)
+      mostChangedBelow = Math.max(mostChangedBelow, Math.abs(now - level));
+  });
+  return { mostChangedBelow, loudest };
+}
+
+Object.assign(globalThis, { measureExactSound, measureCeiling });

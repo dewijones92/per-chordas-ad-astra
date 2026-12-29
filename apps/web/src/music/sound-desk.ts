@@ -1,10 +1,6 @@
-import {
-  followGain,
-  makePianoGraph,
-  type GainPoint,
-  type PianoGraph,
-  type PianoSamples,
-} from './piano-graph.ts';
+import { makeCeiling } from './ceiling.ts';
+import { GainLine, type GainPoint } from './gain-line.ts';
+import { makePianoGraph, type PianoGraph, type PianoSamples } from './piano-graph.ts';
 
 export interface ExactSound {
   room: number;
@@ -41,22 +37,24 @@ export function makeExactDesk(
 ): SoundDesk {
   const piano = makePianoGraph(ctx, samples, sound);
   const limiter = ctx.createGain();
+  const line = new GainLine(limiter.gain);
+  const ceiling = makeCeiling(ctx);
   const lowest = sound.limiter.reduce((least, [, gain]) => Math.min(least, gain), 1);
   limiter.gain.value = 1;
   piano.out.connect(limiter);
-  limiter.connect(ctx.destination);
+  limiter.connect(ceiling.input);
+  ceiling.output.connect(ctx.destination);
   return {
     clicks: limiter,
     piano,
     follow: (from, at) => {
-      followGain(limiter.gain, sound.limiter, from, at);
+      line.follow(sound.limiter, from, at, ctx.currentTime);
     },
     steady: (at) => {
-      limiter.gain.cancelScheduledValues(at);
-      limiter.gain.setValueAtTime(lowest * STEADY_SHARE, at);
+      line.hold(lowest * STEADY_SHARE, at, ctx.currentTime);
     },
     unplug: () => {
-      limiter.disconnect();
+      ceiling.output.disconnect();
     },
   };
 }
