@@ -99,9 +99,10 @@ export class Listening {
   }
 
   readonly stop = (): void => {
+    const position = this.player?.position() ?? this.state.position;
+    this.player?.pause();
     this.request += 1;
     listenGone(this.stop);
-    const position = this.player?.position() ?? this.state.position;
     this.dropPlayer(ROOM_FADES_MS);
     if (this.state.phase !== 'failed') this.show({ phase: 'idle', position });
   };

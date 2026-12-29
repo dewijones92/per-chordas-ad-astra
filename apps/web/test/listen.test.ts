@@ -127,6 +127,15 @@ describe('listening to a version', () => {
     listen.stop();
   });
 
+  it('still says how often the sound stuttered when it was stopped within seconds', async () => {
+    const listen = await playing();
+    audio.playbackStats.underrunEvents = 2;
+    audio.playbackStats.underrunDuration = 0.1;
+    runUntil(OPENED_AT + 1);
+    listen.stop();
+    expect(listen.now()).toMatchObject({ phase: 'idle', stutters: 2 });
+  });
+
   it('plays nothing when it was stopped while it was getting ready', async () => {
     const listen = await listening();
     listen.start();
