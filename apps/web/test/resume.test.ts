@@ -341,6 +341,8 @@ describe('resume store', () => {
       lastPath: path === null ? null : { path, at: 1 },
     });
     expect(shouldResumeTo('/', at('/piece/romanza'))).toBe('/piece/romanza');
+    expect(shouldResumeTo('/', at('/piece/romanza/versions'))).toBe('/piece/romanza/versions');
+    expect(shouldResumeTo('/', at('/piece/romanza/elsewhere'))).toBeNull();
     expect(shouldResumeTo('/', at('/log'))).toBe('/log');
     expect(shouldResumeTo('/log', at('/piece/romanza'))).toBeNull();
     expect(shouldResumeTo('/', at('/'))).toBeNull();

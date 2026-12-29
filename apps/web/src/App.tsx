@@ -7,6 +7,7 @@ import { LibraryPage } from './library/LibraryPage.tsx';
 import { KeysHelp } from './ui/KeysHelp.tsx';
 import { MetronomeProvider } from './metronome/MetronomeProvider.tsx';
 import { MiniMetronome } from './metronome/MiniMetronome.tsx';
+import { VERSIONS_ROUTE } from './piece/piece-href.ts';
 import { PiecePage } from './piece/PiecePage.tsx';
 import { NewVersion } from './pwa/NewVersion.tsx';
 import { LogPage } from './practice/LogPage.tsx';
@@ -50,9 +51,9 @@ function NavLink({ href, children }: { href: string; children: React.ReactNode }
   );
 }
 
-function PieceRoute({ id }: { id: string }) {
+function PieceRoute({ id, versions = false }: { id: string; versions?: boolean }) {
   const opened = useSessionOpenNonce();
-  return <PiecePage key={`${id}:${String(opened)}`} id={id} />;
+  return <PiecePage key={`${id}:${String(opened)}`} id={id} versions={versions} />;
 }
 
 function useResumeReady(storageVersion: number): boolean {
@@ -154,6 +155,9 @@ function AppShell({ storageVersion }: { storageVersion: number }) {
                   <LibraryPage />
                 </Route>
                 <Route path="/piece/:id">{(params) => <PieceRoute id={params.id} />}</Route>
+                <Route path={VERSIONS_ROUTE}>
+                  {(params) => <PieceRoute id={params.id} versions />}
+                </Route>
                 <Route path="/log">
                   <LogPage />
                 </Route>

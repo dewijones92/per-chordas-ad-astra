@@ -1,22 +1,25 @@
+import { makeMusicXml, PIANO_WALTZ } from '@pcaa/fixtures';
 import { Piece, versionOf } from '@pcaa/shared';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as Client from '../src/api/client.ts';
 import { ChangedApiError } from '../src/api/errors.ts';
+import { installFakeAudio, ONE_KEY_PIANO, servePiano } from './fake-audio.ts';
 
 const patchPiece = vi.hoisted(() => vi.fn());
 const getPiece = vi.hoisted(() => vi.fn());
+const readFile = vi.hoisted(() => vi.fn());
 
 vi.mock('../src/api/client.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof Client>()),
   api: {
     patchPiece,
     getPiece,
-    resolveFileUrl: vi.fn((id: string, file: string) => Promise.resolve(`/files/${id}/${file}`)),
+    readFile,
   },
 }));
 
-import { pauseRecording } from '../src/piece/version-recording.ts';
+import { stopListening, whenListeningStarts } from '../src/music/one-at-a-time.ts';
 import { VersionCards } from '../src/piece/VersionCards.tsx';
 import { strings } from '../src/strings.ts';
 
@@ -40,7 +43,7 @@ const piece = Piece.parse({
         { on: '2026-12-28', by: 'Notes', kind: 'program', result: 'passed', note: 'Bars add up' },
       ],
     },
-    { file: 'full.mxl', name: 'Full version', recording: 'full.mp3' },
+    { file: 'full.mxl', name: 'Full version', performance: 'full.performance.json' },
     { file: 'plain.mxl', name: 'Plain version' },
   ],
   createdAt: '2026-10-07T12:00:00.000Z',
@@ -76,7 +79,7 @@ describe('the version cards', () => {
   beforeEach(() => {
     vi.spyOn(console, 'info').mockImplementation(() => undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    readFile.mockRejectedValue(new Error('no such file'));
     patchPiece.mockResolvedValue(piece);
     getPiece.mockResolvedValue(theirs);
   });
@@ -84,6 +87,7 @@ describe('the version cards', () => {
     vi.restoreAllMocks();
     patchPiece.mockReset();
     getPiece.mockReset();
+    readFile.mockReset();
     onOpen.mockReset();
     onSaved.mockReset();
   });
@@ -97,20 +101,21 @@ describe('the version cards', () => {
     expect(easy.getByTestId('version-checks-summary')).toHaveTextContent(
       strings.versions.checks(2, '28 Dec 2026'),
     );
-    expect(easy.getByTestId('version-latest-note')).toHaveTextContent('Bars add up');
     const open = easy.getByTestId('version-open-check');
     expect(open).toHaveTextContent(strings.versions.stillOpen('Bar 9 is muddy'));
     expect(open.closest('details')).toBeNull();
     expect(easy.getAllByTestId('version-check')).toHaveLength(2);
   });
 
-  it('leave a version without any of that as a plain line that still opens', async () => {
+  it('leave a version without any of that plain, and it still opens and plays', async () => {
     show();
     const plain = card('Plain version');
-    for (const id of ['version-level', 'version-about', 'version-checks', 'version-listen'])
+    for (const id of ['version-level', 'version-about', 'version-checks'])
       expect(plain.queryByTestId(id)).toBeNull();
+    expect(plain.getByTestId('version-listen')).toHaveTextContent(strings.versions.listen);
     await press(plain.getByText('Plain version'));
-    expect(onOpen).toHaveBeenCalledWith('plain.mxl');
+    await press(plain.getByTestId('version-open'));
+    expect(onOpen.mock.calls).toEqual([['plain.mxl'], ['plain.mxl']]);
   });
 
   it('save only what was changed in the form, with the text it started from', async () => {
@@ -187,57 +192,94 @@ describe('the version cards', () => {
     expect(plain.getByTestId('version-about-input')).toHaveValue('Typed');
   });
 
-  describe('with a recording', () => {
-    let played: string[];
-    let paused: string[];
-    const phase = (name: string) => card(name).getByTestId('version-listen').dataset['phase'];
+  describe('and their Listen button', () => {
+    const listen = (name: string) => card(name).getByTestId('version-listen');
+    const phase = (name: string) => listen(name).dataset['phase'];
+    const plays = (name: string) => card(name).getByTestId('version-plays');
+    const score = new TextEncoder().encode(makeMusicXml(PIANO_WALTZ));
+    const performance = new TextEncoder().encode(
+      JSON.stringify({
+        format: 'pcaa-performance',
+        version: 1,
+        title: 'Waltz',
+        origin: 'original',
+        piano: 'salamander-v3',
+        seconds: 65,
+        room: 0.2,
+        level: 1,
+        limiter: [],
+        columns: ['start', 'end', 'pitch', 'velocity'],
+        notes: [[1, 62.5, 60, 80]],
+      }),
+    );
+    const isPhase = (name: string, wanted: string) =>
+      waitFor(() => {
+        expect(phase(name)).toBe(wanted);
+      });
 
     beforeEach(() => {
-      played = [];
-      paused = [];
-      const nameOf = (audio: HTMLMediaElement) => audio.getAttribute('src') ?? '';
-      vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
-        this: HTMLMediaElement,
-      ) {
-        played.push(nameOf(this));
-        this.dispatchEvent(new Event('playing'));
-        return Promise.resolve();
+      installFakeAudio(1);
+      readFile.mockImplementation((_id: string, file: string) =>
+        Promise.resolve(file.endsWith('.json') ? performance : score),
+      );
+    });
+    afterEach(() => {
+      stopListening('the test is over');
+      vi.unstubAllGlobals();
+    });
+
+    it('say what will be heard, and fall back to the score when the performance is unusable', async () => {
+      const { unmount } = show();
+      await waitFor(() => {
+        expect(plays('Full version')).toHaveTextContent(strings.versions.plays.original);
       });
-      vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (
-        this: HTMLMediaElement,
-      ) {
-        paused.push(nameOf(this));
+      expect(plays('Easy version')).toHaveTextContent(strings.versions.plays.score);
+      unmount();
+      readFile.mockResolvedValue(new TextEncoder().encode('{"notes":[]}'));
+      show();
+      await waitFor(() => {
+        expect(plays('Full version')).toHaveTextContent(strings.versions.plays.score);
       });
+    });
+
+    it('say so when the piano cannot be fetched, and play when asked again', async () => {
+      show();
+      await press(listen('Easy version'));
+      await isPhase('Easy version', 'failed');
+      expect(card('Easy version').getByTestId('version-listen-failed')).toBeInTheDocument();
+
+      servePiano(ONE_KEY_PIANO);
+      await press(listen('Easy version'));
+      await isPhase('Easy version', 'playing');
+      expect(card('Easy version').queryByTestId('version-listen-failed')).toBeNull();
     });
 
     it('play one at a time, and stop when something else asks or the page is left', async () => {
+      servePiano(ONE_KEY_PIANO);
+      const others = vi.fn();
+      const forget = whenListeningStarts(others);
       const { unmount } = show();
-      await press(card('Easy version').getByTestId('version-listen'));
-      expect(played).toEqual(['/files/waltz/easy.mp3']);
-      expect(phase('Easy version')).toBe('playing');
+      await press(listen('Full version'));
+      await isPhase('Full version', 'playing');
+      expect(others).toHaveBeenCalledTimes(1);
+      expect(card('Full version').getByTestId('version-time')).toHaveTextContent('1:05');
 
-      await press(card('Full version').getByTestId('version-listen'));
-      expect(paused).toContain('/files/waltz/easy.mp3');
-      expect(phase('Easy version')).toBe('idle');
-      expect(phase('Full version')).toBe('playing');
+      await press(listen('Easy version'));
+      expect(phase('Full version')).toBe('idle');
+      await isPhase('Easy version', 'playing');
 
       act(() => {
-        pauseRecording('the play-along started');
+        stopListening('the play-along started');
       });
-      expect(phase('Full version')).toBe('idle');
+      expect(phase('Easy version')).toBe('idle');
 
-      await press(card('Full version').getByTestId('version-listen'));
-      paused = [];
+      await press(listen('Easy version'));
+      await isPhase('Easy version', 'playing');
       unmount();
-      expect(paused).toContain('/files/waltz/full.mp3');
-    });
-
-    it('say so when the recording cannot be played', async () => {
-      vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('no such file'));
-      show();
-      await press(card('Easy version').getByTestId('version-listen'));
-      expect(card('Easy version').getByTestId('version-recording-failed')).toBeInTheDocument();
-      expect(phase('Easy version')).toBe('failed');
+      vi.mocked(console.info).mockClear();
+      stopListening('nothing is left to stop');
+      expect(console.info).not.toHaveBeenCalled();
+      forget();
     });
   });
 });

@@ -556,7 +556,7 @@ export function savedTimer(pieceId: string): TimerSpot | null {
 export function shouldResumeTo(currentPath: string, state: ResumeState): string | null {
   const last = state.lastPath?.path;
   if (currentPath !== '/' || !last || last === '/') return null;
-  return /^\/(piece\/[a-z0-9-]+|log|tools)$/.test(last) ? last : null;
+  return /^\/(piece\/[a-z0-9-]+(\/versions)?|log|tools)$/.test(last) ? last : null;
 }
 
 export const scoreKey = (pieceId: string, file: string): string => `${pieceId}/${file}`;

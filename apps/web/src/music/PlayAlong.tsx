@@ -75,7 +75,6 @@ import {
   type DrawingSurface,
 } from '../annotate/use-drawing.ts';
 import { defaultToolState, type ToolState } from '../annotate/tools.ts';
-import { pauseRecording } from '../piece/version-recording.ts';
 import { pinchedLookAhead } from '../score/pinch.ts';
 import { usePinch } from '../score/use-pinch.ts';
 import { useRememberedZoom } from '../score/use-remembered-zoom.ts';
@@ -156,7 +155,7 @@ import { coldTryOf, coldVerdict, passCleanFor } from './cold-try.ts';
 import { checkFile } from './file-check.ts';
 import { FileCheckLine } from './FileCheckLine.tsx';
 import { ResizeHandle } from './ResizeHandle.tsx';
-import { readScore } from './load.ts';
+import { stopListening, whenListeningStarts } from './one-at-a-time.ts';
 import { instrumentFor, noteKey, type ScoreNote } from './model.ts';
 import {
   assignHands,
@@ -183,7 +182,8 @@ import { DRAW_MIN_ZOOM, Notation } from './Notation.tsx';
 import { NO_FINGERS, staveSourceXml, withUserFingers } from './stave-fingers.ts';
 import { toMusicXml } from './to-musicxml.ts';
 import { download, exportName, performanceToMidi, transposeMusicXml } from './export.ts';
-import { barAt, buildPerformance, type Performance, type PerfNote } from './performance.ts';
+import { barAt, type Performance, type PerfNote } from './performance.ts';
+import { readPerformance } from './read-performance.ts';
 import { PianoPlayer, type PlayerEvent } from './player.ts';
 import { varyRhythm } from './rhythm-variation.ts';
 import { TakeRecorder, type Take, type TakeNote } from './take.ts';
@@ -245,25 +245,7 @@ function loopLabelText(perf: Performance, loop: LoopRange | null): string {
 }
 
 function usePerformance(pieceId: string, file: string) {
-  return useAsync(async () => {
-    const bytes = await api.readFile(pieceId, file);
-    const started = window.performance.now();
-    const { score, text } = readScore(bytes);
-    const perf = buildPerformance(score);
-    console.info('dewidebug play-along parsed', {
-      file,
-      format: score.format,
-      version: score.version,
-      staves: score.staves.map((s) => s.name),
-      bars: score.measures.length,
-      played: perf.bars.length,
-      notes: perf.notes.length,
-      seconds: Math.round(perf.duration),
-      ms: Math.round(window.performance.now() - started),
-      warnings: perf.warnings,
-    });
-    return { perf, score, text };
-  }, `music:${pieceId}/${file}`);
+  return useAsync(() => readPerformance(pieceId, file), `music:${pieceId}/${file}`);
 }
 
 function FallingCanvas({
@@ -1206,7 +1188,7 @@ export function PlayAlong({
     const onEvent = (event: PlayerEvent) => {
       if (event.kind === 'state') {
         setPlaying(event.playing);
-        if (event.playing) pauseRecording('the play-along started');
+        if (event.playing) stopListening('the play-along started');
         setReplaying(event.playing && instance.replayingTake);
         if (!event.playing) sessionBridge.playbackStopped();
       }
@@ -1822,6 +1804,7 @@ export function PlayAlong({
       player.pause();
       updatePrefs((p) => ({ ...p, position: player.position() }));
     } else {
+      stopListening('the play-along is starting');
       setDrawMode(false);
       waitBeforePlay();
       cleanGate.setFloor(player.speed);
@@ -1853,6 +1836,13 @@ export function PlayAlong({
         },
       }),
     [sessionBridge],
+  );
+  useEffect(
+    () =>
+      whenListeningStarts(() => {
+        sessionProbe.current.pause();
+      }),
+    [],
   );
 
   const toggleRecord = useCallback(

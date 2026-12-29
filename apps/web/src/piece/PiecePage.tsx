@@ -78,6 +78,7 @@ import { MovableSlot, useMovableHost } from '../ui/Movable.tsx';
 import { useStayAwake } from '../ui/stay-awake.ts';
 import { useAsync } from '../ui/use-async.ts';
 import './piece.css';
+import { ChooseVersion } from './ChooseVersion.tsx';
 import {
   AboutField,
   FolderField,
@@ -97,6 +98,7 @@ import {
 } from './bookmark-status.ts';
 import { readRemovalFacts, REMOVAL_IDLE, runRemoval, type RemovalStatus } from './file-removal.ts';
 import { holdsSpotData, spotLinkOf } from './hard-spots.ts';
+import { hasChoice, pieceHref, versionsHref } from './piece-href.ts';
 import { shownView, viewToKeep } from './piece-view.ts';
 import { SpotControls } from './SpotControls.tsx';
 import { TurnByBarsControl } from './TurnByBarsControl.tsx';
@@ -666,13 +668,13 @@ function UploadButton({
   );
 }
 
-export function PiecePage({ id }: { id: string }) {
+export function PiecePage({ id, versions = false }: { id: string; versions?: boolean }) {
   const [, navigate] = useLocation();
   const piece = useAsync(
     () =>
       api.getPiece(id).catch((error: unknown) => {
         if (error instanceof ApiError && error.status === 404) {
-          const resumed = takeResumedTo(`/piece/${id}`);
+          const resumed = takeResumedTo(versions ? versionsHref(id) : pieceHref(id));
           console.info('dewidebug piece is gone; forgetting its place', { id, resumed });
           void forgetDeadPiece(id);
           if (resumed) navigate('/', { replace: true });
@@ -866,6 +868,14 @@ export function PiecePage({ id }: { id: string }) {
     sessionBridge.itemGone(`/piece/${id}`);
   }, [itemGone, failed, spotGone, bitFileGone, id, sessionBridge]);
 
+  const choosing = versions && current !== undefined && hasChoice(current);
+  const nothingToChoose = versions && current !== undefined && !hasChoice(current);
+  useEffect(() => {
+    if (!nothingToChoose) return;
+    console.info('dewidebug piece has no versions to choose from; opening it', { id });
+    navigate(pieceHref(id), { replace: true });
+  }, [nothingToChoose, navigate, id]);
+
   if (failed) {
     return (
       <div className="piece-missing">
@@ -909,13 +919,18 @@ export function PiecePage({ id }: { id: string }) {
         : (wantedView?.mode ?? 'split');
   const viewMode = shownView(wantedMode, layout);
   const notesFocus =
-    distractionFree || (!small && (viewMode === 'score' ? scoreFocus : playAlongFocus));
+    !choosing &&
+    (distractionFree || (!small && (viewMode === 'score' ? scoreFocus : playAlongFocus)));
   const headInDock = small || notesFocus;
   const chooseView = (mode: PieceView, file: string | null) => {
     const kept = viewToKeep(mode, savedPieceView(id)?.mode ?? null, layout);
     console.info('dewidebug piece view chosen', { id, mode, file, kept });
     setChosenView({ mode, file });
     rememberPieceView(id, kept, file);
+    if (versions) navigate(pieceHref(id));
+  };
+  const openVersion = (file: string) => {
+    chooseView(wantedMode === 'score' ? (scoreFile ? 'split' : 'notes') : wantedMode, file);
   };
   const transposeMusic = (file: string, semitones: number) => {
     const music = current.music.map((m) => (m.file === file ? { ...m, transpose: semitones } : m));
@@ -934,18 +949,18 @@ export function PiecePage({ id }: { id: string }) {
         key={view}
         type="button"
         className="btn small"
-        aria-pressed={viewMode === view}
+        aria-pressed={!choosing && viewMode === view}
         data-piece-view={view}
         title={tips.piece.views[view]}
         onClick={() => {
-          if (small && view === viewMode) return;
+          if (small && !choosing && view === viewMode) return;
           chooseView(view, musicRef.file);
         }}
       >
         {strings.piece.views[view]}
       </button>
     ));
-  const musicChoice = musicRef && current.music.length > 1 && (
+  const musicChoice = musicRef && hasChoice(current) && !choosing && (
     <select
       className="input mini"
       aria-label={tips.piece.musicFile}
@@ -964,10 +979,24 @@ export function PiecePage({ id }: { id: string }) {
   const viewSwitch = musicRef && (
     <div className="row piece-views" role="group" aria-label={tips.piece.viewGroup}>
       {viewButtons}
+      {hasChoice(current) && (
+        <button
+          type="button"
+          className="btn small"
+          aria-pressed={choosing}
+          title={tips.versions.all}
+          data-testid="piece-versions"
+          onClick={() => {
+            if (!choosing) navigate(versionsHref(id));
+          }}
+        >
+          {strings.versions.all}
+        </button>
+      )}
       {!small && musicChoice}
     </div>
   );
-  const scoreTabs = current.scores.length > 1 && (
+  const scoreTabs = current.scores.length > 1 && !choosing && (
     <div className="row score-tabs" role="tablist">
       {current.scores.map((s) => (
         <button
@@ -1009,7 +1038,7 @@ export function PiecePage({ id }: { id: string }) {
         </div>
         {!small && scoreTabs}
         {!headInDock && viewSwitch}
-        {!headInDock && <DistractionFreeButton />}
+        {!headInDock && !choosing && <DistractionFreeButton />}
       </header>
       {createPortal(
         <>
@@ -1037,70 +1066,84 @@ export function PiecePage({ id }: { id: string }) {
       )}
 
       <div className="piece-body">
-        <div className={`piece-main view-${viewMode}`}>
-          {viewMode !== 'notes' &&
-            (scoreFile ? (
-              <ScoreArea
-                key={scoreFile}
-                piece={current}
-                file={scoreFile}
-                onPiece={(next) => {
-                  setData(() => next);
-                }}
-                openSpot={spotFile === scoreFile ? (linkedSpot?.spot ?? null) : null}
-                onSpotOpened={spotOpened}
-                focus={viewMode === 'score' && !distractionFree && !small ? scoreFocus : null}
-                onFocus={chooseScoreFocus}
-                turnRun={turnRun}
-                turnOn={turnOn}
-                viewSlot={viewSlot}
-              />
-            ) : (
-              <div className="no-score">
-                <div className="card empty-state">
-                  <h2>{strings.piece.addScore}</h2>
-                  <p>{strings.piece.addScoreHint}</p>
-                  <UploadButton
-                    label={strings.piece.uploadPdf}
-                    picks="score"
-                    testId="upload-score-empty"
-                    onFile={async (f) => {
-                      await api.uploadScore(current.id, f);
-                      piece.reload();
-                    }}
-                  />
+        {choosing ? (
+          <ChooseVersion
+            piece={current}
+            onOpen={openVersion}
+            onOpenScore={(file) => {
+              setScoreFile(file);
+              chooseView('score', musicRef?.file ?? null);
+            }}
+            onSaved={(next) => {
+              setData(() => next);
+            }}
+          />
+        ) : (
+          <div className={`piece-main view-${viewMode}`}>
+            {viewMode !== 'notes' &&
+              (scoreFile ? (
+                <ScoreArea
+                  key={scoreFile}
+                  piece={current}
+                  file={scoreFile}
+                  onPiece={(next) => {
+                    setData(() => next);
+                  }}
+                  openSpot={spotFile === scoreFile ? (linkedSpot?.spot ?? null) : null}
+                  onSpotOpened={spotOpened}
+                  focus={viewMode === 'score' && !distractionFree && !small ? scoreFocus : null}
+                  onFocus={chooseScoreFocus}
+                  turnRun={turnRun}
+                  turnOn={turnOn}
+                  viewSlot={viewSlot}
+                />
+              ) : (
+                <div className="no-score">
+                  <div className="card empty-state">
+                    <h2>{strings.piece.addScore}</h2>
+                    <p>{strings.piece.addScoreHint}</p>
+                    <UploadButton
+                      label={strings.piece.uploadPdf}
+                      picks="score"
+                      testId="upload-score-empty"
+                      onFile={async (f) => {
+                        await api.uploadScore(current.id, f);
+                        piece.reload();
+                      }}
+                    />
+                  </div>
                 </div>
-              </div>
-            ))}
-          {viewMode !== 'score' && musicRef && (
-            <PlayAlong
-              key={musicRef.file}
-              pieceId={current.id}
-              music={musicRef}
-              practice={playAlongPractice}
-              onPracticeFlushed={recordPlayAlongSession}
-              onTranspose={(semitones) => {
-                transposeMusic(musicRef.file, semitones);
-              }}
-              openBit={linkedBit?.bit ?? null}
-              controlsSlot={playBarSlot}
-              essentialsSlot={essentialsSlot}
-              onCompactChange={setPlayAlongFocus}
-              distractionFree={distractionFree}
-              scoreBeside={viewMode === 'split'}
-              onBitOpened={() => {
-                console.info('dewidebug piece opened on a hard bit; keeping the view', {
-                  id,
-                  file: musicRef.file,
-                  mode: viewMode,
-                });
-                chooseView(wantedMode, musicRef.file);
-                setLinkedBit(null);
-                navigate(`/piece/${id}`, { replace: true });
-              }}
-            />
-          )}
-        </div>
+              ))}
+            {viewMode !== 'score' && musicRef && (
+              <PlayAlong
+                key={musicRef.file}
+                pieceId={current.id}
+                music={musicRef}
+                practice={playAlongPractice}
+                onPracticeFlushed={recordPlayAlongSession}
+                onTranspose={(semitones) => {
+                  transposeMusic(musicRef.file, semitones);
+                }}
+                openBit={linkedBit?.bit ?? null}
+                controlsSlot={playBarSlot}
+                essentialsSlot={essentialsSlot}
+                onCompactChange={setPlayAlongFocus}
+                distractionFree={distractionFree}
+                scoreBeside={viewMode === 'split'}
+                onBitOpened={() => {
+                  console.info('dewidebug piece opened on a hard bit; keeping the view', {
+                    id,
+                    file: musicRef.file,
+                    mode: viewMode,
+                  });
+                  chooseView(wantedMode, musicRef.file);
+                  setLinkedBit(null);
+                  navigate(`/piece/${id}`, { replace: true });
+                }}
+              />
+            )}
+          </div>
+        )}
 
         <FocusBody on={notesFocus} />
         <div className="distraction-free-side">
@@ -1139,7 +1182,7 @@ export function PiecePage({ id }: { id: string }) {
                   </>
                 )}
                 <SyncPill testId="sync-pill-docked" />
-                <DistractionFreeButton />
+                {!choosing && <DistractionFreeButton />}
               </div>
             )}
             {small && (
@@ -1155,7 +1198,7 @@ export function PiecePage({ id }: { id: string }) {
             <NextTimeNotes pieceId={current.id} />
             <Section title={strings.common.metronome} testId="dock-metronome">
               <MetronomePanel compact />
-              {scoreFile && viewMode !== 'notes' && (
+              {scoreFile && viewMode !== 'notes' && !choosing && (
                 <TurnByBarsControl on={turnOn} onChange={chooseTurn} run={turnRun} />
               )}
               {current.targetBpm !== null && (
@@ -1208,7 +1251,7 @@ export function PiecePage({ id }: { id: string }) {
               {current.music.length === 0 && (
                 <p className="muted">{strings.piece.playAlongEmpty}</p>
               )}
-              {current.music.length > 0 && (
+              {current.music.length > 0 && !choosing && (
                 <VersionCards
                   piece={current}
                   openFile={viewMode === 'score' ? null : (musicRef?.file ?? null)}

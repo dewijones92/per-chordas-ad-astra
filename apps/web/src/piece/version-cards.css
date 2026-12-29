@@ -14,12 +14,6 @@
   overflow-wrap: anywhere;
 }
 
-.version-card.version-plain {
-  padding: 0;
-  border-color: transparent;
-  box-shadow: none;
-}
-
 .version-card p {
   margin: 0;
 }
@@ -58,11 +52,23 @@
   white-space: pre-wrap;
 }
 
-.version-recording {
+.version-actions {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.version-listen {
+  flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.version-plays {
+  flex: 1 1 100%;
+  color: var(--ink-soft);
+  font-weight: 700;
 }
 
 .version-seek {
@@ -73,32 +79,28 @@
 .version-checks {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 2px dashed var(--line);
-  font-size: 14px;
-}
-
-.version-checks-summary {
-  font-weight: 800;
+  gap: 4px;
+  font-size: 13px;
 }
 
 .version-open-check {
-  padding: 6px 10px;
+  padding: 2px 8px;
   border: 2px solid var(--ink);
   border-radius: var(--radius-sm);
   background: var(--coral-wash);
   font-weight: 700;
 }
 
-.dock-section .version-card .version-all-checks > summary {
+.version-card details.version-all-checks > summary {
   display: flex;
   align-items: center;
-  padding: 2px 0;
+  padding: 4px 0;
   border-bottom: 0;
   background: transparent;
   color: var(--violet);
   font-weight: 800;
+  text-decoration: underline;
+  cursor: pointer;
 }
 
 .version-all-checks ol {
@@ -132,4 +134,65 @@
   border: 2px dashed var(--ink);
   border-radius: var(--radius-sm);
   background: var(--violet-wash);
+}
+
+.choose-version {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.choose-version h2 {
+  margin: 0;
+}
+
+.choose-version .version-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 14px;
+}
+
+.choose-version .version-card {
+  padding: 12px 14px 14px;
+  background: var(--panel);
+}
+
+.choose-version .version-name,
+.version-score-name {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.choose-version .version-check {
+  background: var(--bg);
+}
+
+.version-how {
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+  background: var(--violet-wash);
+}
+
+.version-how > summary {
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.version-how p {
+  margin: 8px 0 0;
+}
+
+html[data-layout='phone'] .choose-version {
+  gap: 10px;
+  padding: 10px 12px;
+}
+
+html[data-layout='phone'] .choose-version .version-card {
+  gap: 6px;
+  padding: 8px 10px 10px;
 }

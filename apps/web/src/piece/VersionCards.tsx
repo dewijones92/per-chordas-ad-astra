@@ -1,9 +1,9 @@
 import type { Check, FileName, MusicRef, Piece } from '@pcaa/shared';
 import { useState } from 'react';
 import { strings, tips, units } from '../strings.ts';
-import { checksAtAGlance, recordingTrack } from './version-checks.ts';
+import { checksAtAGlance } from './version-checks.ts';
 import { VersionForm } from './VersionForm.tsx';
-import { VersionRecording } from './VersionRecording.tsx';
+import { VersionListen } from './VersionListen.tsx';
 import './version-cards.css';
 
 function CheckLine({ check }: { check: Check }) {
@@ -24,19 +24,15 @@ function VersionChecks({ checks }: { checks: readonly Check[] }) {
   if (glance === null) return null;
   return (
     <div className="version-checks" data-testid="version-checks">
-      <p className="version-checks-summary" data-testid="version-checks-summary">
-        {strings.versions.checks(glance.all.length, units.source.day(glance.lastOn))}
-      </p>
-      {glance.latest && (
-        <p data-testid="version-latest-note">{strings.versions.latest(glance.latest.note)}</p>
-      )}
       {glance.open.map((check, i) => (
         <p key={i} className="version-open-check" data-testid="version-open-check">
           {strings.versions.stillOpen(check.note)}
         </p>
       ))}
       <details className="version-all-checks">
-        <summary data-testid="version-all-checks">{strings.versions.allChecks}</summary>
+        <summary data-testid="version-checks-summary">
+          {strings.versions.checks(glance.all.length, units.source.day(glance.lastOn))}
+        </summary>
         <ol>
           {glance.all.map((check, i) => (
             <CheckLine key={i} check={check} />
@@ -62,19 +58,8 @@ function VersionCard({
 }) {
   const [editing, setEditing] = useState(false);
   const { about, level, checks = [], transpose } = version;
-  const recording = recordingTrack(piece, version);
-  const isPlain =
-    !editing &&
-    about === undefined &&
-    level === undefined &&
-    recording === null &&
-    checks.length === 0;
   return (
-    <li
-      className={`version-card${isPlain ? ' version-plain' : ''}`}
-      data-testid="version-card"
-      data-file={version.file}
-    >
+    <li className="version-card" data-testid="version-card" data-file={version.file}>
       <div className="row version-head">
         <span aria-hidden="true">🎹</span>
         <button
@@ -128,9 +113,18 @@ function VersionCard({
           </p>
         )
       )}
-      {recording && (
-        <VersionRecording key={recording.file} pieceId={piece.id} file={recording.file} />
-      )}
+      <div className="row version-actions">
+        <button
+          type="button"
+          className="btn sun"
+          title={tips.versions.open}
+          data-testid="version-open"
+          onClick={onOpen}
+        >
+          {strings.versions.open}
+        </button>
+        <VersionListen key={version.performance ?? ''} pieceId={piece.id} version={version} />
+      </div>
       <VersionChecks checks={checks} />
     </li>
   );
