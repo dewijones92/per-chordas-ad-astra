@@ -1,3 +1,4 @@
+import { onThePiano } from './keys.ts';
 import { gainFor } from './samples.ts';
 import type { Performance } from './performance.ts';
 import type { Scheduled, Timed } from './transport.ts';
@@ -36,16 +37,17 @@ const COUNTED_SECONDS = 1.5;
 const LOWEST_LEVEL = 0.55;
 const HIGHEST_LEVEL = 1.6;
 
-export function strikesOf(scheduled: readonly Scheduled<Playable>[]): Strike[] {
+export function strikesOf(scheduled: readonly Scheduled<Playable>[], transpose = 0): Strike[] {
   const strikes: Strike[] = [];
   for (const { note, when, duration } of scheduled) {
+    const pitch = onThePiano(note.pitch + transpose);
     const same = strikes.find(
-      (s) => s.pitch === note.pitch && Math.abs(s.when - when) < SAME_MOMENT_SECONDS,
+      (s) => s.pitch === pitch && Math.abs(s.when - when) < SAME_MOMENT_SECONDS,
     );
     if (same) {
       same.velocity = Math.max(same.velocity, note.velocity);
       same.duration = Math.max(same.duration, duration);
-    } else strikes.push({ pitch: note.pitch, velocity: note.velocity, when, duration });
+    } else strikes.push({ pitch, velocity: note.velocity, when, duration });
   }
   return strikes;
 }

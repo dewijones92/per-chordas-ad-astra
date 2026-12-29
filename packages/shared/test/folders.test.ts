@@ -53,6 +53,7 @@ describe('what a piece can say about its folder and its versions', () => {
       }),
       folder: 'Guitar to piano/Tárrega',
       about: 'A slow waltz.',
+      originalKey: { fifths: 3, minor: false },
     };
     expect(JSON.parse(JSON.stringify(Piece.parse(full)))).toEqual(full);
   });
@@ -64,6 +65,13 @@ describe('what a piece can say about its folder and its versions', () => {
     expect(folder('x'.repeat(60)).success).toBe(true);
     for (const bad of ['', ' ', 'a//b', '/a', 'a/', 'a/b/c/d', 'x'.repeat(61)])
       expect(folder(bad).success, bad).toBe(false);
+  });
+
+  it('refuses an original key with more sharps or flats than there are', () => {
+    const key = (originalKey: unknown) => Piece.safeParse({ ...oldPiece, originalKey }).success;
+    expect(key({ fifths: -7, minor: true })).toBe(true);
+    expect(key({ fifths: 8, minor: false })).toBe(false);
+    expect(key({ fifths: 1 })).toBe(false);
   });
 
   it('refuses a level, a check or a recording it does not know', () => {

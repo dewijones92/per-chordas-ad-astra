@@ -1,19 +1,10 @@
+import type { PieceKey } from '@pcaa/shared';
 import { api } from '../api/client.ts';
+import { shiftFor } from './key-story.ts';
 import { readScore } from './load.ts';
 
-export interface WrittenKey {
-  fifths: number;
-  minor: boolean;
-}
-
-const OCTAVE = 12;
-const FIFTH = 7;
-const A = 9;
-
-export function learnKeyShift(key: WrittenKey): number {
-  const tonic = (((key.fifths * FIFTH + (key.minor ? A : 0)) % OCTAVE) + OCTAVE) % OCTAVE;
-  const target = key.minor ? A : 0;
-  return ((((target - tonic) % OCTAVE) + OCTAVE + 6) % OCTAVE) - 6;
+export function learnKeyShift(key: PieceKey): number {
+  return shiftFor('learning', key, undefined);
 }
 
 export async function startInLearnKey(
@@ -21,7 +12,7 @@ export async function startInLearnKey(
   file: string,
   bytes: Uint8Array,
 ): Promise<number> {
-  let key: WrittenKey;
+  let key: PieceKey;
   try {
     const { score } = readScore(bytes);
     key = score.keys[0] ?? { fifths: 0, minor: false };

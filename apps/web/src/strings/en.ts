@@ -380,6 +380,25 @@ export const strings = {
         : `🗑️ Delete “${title}”, with everything saved on it? This cannot be undone.`,
     deletePiece: '🗑️ Delete piece',
   },
+  keys: {
+    name: (key: string) => `🎵 ${key}`,
+    reading: '⏳ Finding out which key this is in…',
+    unknown: '🤷 This file does not say which key it is in',
+    original: (key: string) => `🎵 ${key} · the original key`,
+    written: (key: string) => `🎵 ${key} · the key it is written in`,
+    moved: (key: string, from: string, keys: number) =>
+      `🎵 ${key} · moved from ${from} (${String(Math.abs(keys))} ${Math.abs(keys) === 1 ? 'key' : 'keys'} ${keys > 0 ? 'higher' : 'lower'} on the piano, counting the black ones)`,
+    fingers:
+      '☝️ The finger numbers were chosen for the key it is written in, so some may fit less well here.',
+    changes: '🔀 The key changes in the middle, so expect a few more black keys there.',
+    choose: '🎵 Which key would you like?',
+    learning: '🎹 Learning key (C major / A minor)',
+    originalKey: '🎼 Original key',
+    asWritten: '🎼 The key it is written in',
+    alreadyEasy: '🎵 This is already in the learning key: C major or A minor, nearly all white keys.',
+    originalLabel: '🎼 Original key (the one the composer wrote it in)',
+    notSaid: '➖ Not said',
+  },
   versions: {
     levels: {
       first: '🌱 First steps',
@@ -388,7 +407,8 @@ export const strings = {
       hard: '🔴 Hard',
     },
     all: '🎼 Versions',
-    choose: '🎼 Which version would you like?',
+    choose: '🎹 Which one do you want to play?',
+    carryOn: (name: string) => `▶️ Carry on with “${name}”`,
     open: '🎹 Open the notes',
     openScore: '📄 Open the score',
     listen: '🎧 Listen',
@@ -1011,6 +1031,7 @@ export const tips = {
     pinTitle: 'Pin to the top',
     unpinTitle: 'Unpin',
     versions: 'Versions you can hear and play along with',
+    key: 'The key all the versions are in now',
     scores: 'PDF scores',
     tracks: 'Backing tracks',
     target: 'Target tempo',
@@ -1082,11 +1103,22 @@ export const tips = {
     fingerDraws: 'Draw with a finger; when this is off, a finger scrolls, pinches and turns pages',
     remove: (name: string) => `Remove ${name}`,
   },
+  keys: {
+    line: 'The key you will see, play and hear, and the key it came from',
+    choose: 'Key of every version of this piece',
+    learning:
+      'Moves every version by the shortest way to C major, or to A minor when the piece is in a minor key. Those use the white keys most',
+    originalKey: 'Moves every version to the key the composer wrote the piece in',
+    asWritten: 'Shows and plays every version in the key its own file is written in',
+    original:
+      'With this filled in, every version can say how far it was moved from the key the composer chose',
+  },
   versions: {
     open: 'Open this version in Play-along',
     edit: 'Say what this version is like and how hard it is',
     all: 'All the versions of this piece, to pick another one',
     choose: 'Versions of this piece',
+    carryOn: 'Goes back to where you were in this piece',
     openScore: 'Shows the PDF pages',
     listen: 'The app plays this version on its own piano',
     plays: {

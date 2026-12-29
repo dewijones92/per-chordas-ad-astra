@@ -16,6 +16,9 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'wouter';
 import { api } from '../api/client.ts';
+import { sharedKey } from '../music/key-story.ts';
+import { keyName } from '../music/keys.ts';
+import { useWrittenKeys } from '../music/written-keys.ts';
 import { cardHref } from '../piece/piece-href.ts';
 import { backingTracks } from '../piece/version-checks.ts';
 import { formatMinutes } from '../practice/timer.ts';
@@ -298,6 +301,8 @@ function PieceCard({
   const context = sortContext(sort, piece, stats, now);
   const stars = piece.source?.rating?.stars ?? null;
   const tracks = backingTracks(piece).length;
+  const written = useWrittenKeys(piece.id, piece.music, false);
+  const key = sharedKey(piece.music, written, piece.originalKey);
   return (
     <li className={`piece-card card${piece.pinned ? ' pinned' : ''}`} data-testid="piece-card">
       <button
@@ -322,6 +327,11 @@ function PieceCard({
           {piece.music.length > 0 && (
             <span title={tips.library.versions} data-testid="piece-card-versions">
               {strings.library.versions(piece.music.length)}
+            </span>
+          )}
+          {key && (
+            <span title={tips.library.key} data-testid="piece-card-key">
+              {strings.keys.name(keyName(key.fifths, key.minor))}
             </span>
           )}
           {piece.scores.length > 0 && (

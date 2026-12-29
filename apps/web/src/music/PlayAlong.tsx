@@ -46,6 +46,7 @@ import {
   type LoopedSpans,
   type MusicRef,
   type NewPracticeSession,
+  type PieceKey,
   type PlayAlongPrefs,
   type TroubleBars,
 } from '@pcaa/shared';
@@ -117,6 +118,8 @@ import {
   noteAt,
   type FallingView,
 } from './falling.ts';
+import { writtenKeyOf } from './key-story.ts';
+import { KeyLine } from './KeyLine.tsx';
 import { capoFor, fitRange, keyName, noteName, signedSemitones, transposeFifths } from './keys.ts';
 import { BarStrip, CELL_WIDTH } from './BarStrip.tsx';
 import { growProgress, isWhole } from './grow-loop.ts';
@@ -759,6 +762,7 @@ export function PlayAlong({
   onCompactChange,
   scoreBeside = false,
   distractionFree = false,
+  originalKey,
 }: {
   pieceId: string;
   music: MusicRef;
@@ -772,6 +776,7 @@ export function PlayAlong({
   onCompactChange?: (compact: boolean) => void;
   scoreBeside?: boolean;
   distractionFree?: boolean;
+  originalKey?: PieceKey | undefined;
 }) {
   const loaded = usePerformance(pieceId, music.file);
   const basePerf = loaded.data?.perf;
@@ -3827,6 +3832,13 @@ export function PlayAlong({
         else releaseScore('click on the play-along');
       }}
     >
+      <div className="playalong-key-line distraction-free-part">
+        <KeyLine
+          written={loaded.data ? writtenKeyOf(loaded.data.score) : undefined}
+          transpose={transpose}
+          original={originalKey}
+        />
+      </div>
       {essentialsOut &&
         createPortal(
           <>

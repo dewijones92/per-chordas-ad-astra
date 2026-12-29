@@ -3,11 +3,13 @@ import { api } from '../api/client.ts';
 import { readScore } from './load.ts';
 import { parsePerformanceFile } from './performance-file.ts';
 import { buildPerformance } from './performance.ts';
+import { noteWrittenKey } from './written-keys.ts';
 
 export async function readPerformance(pieceId: string, file: string) {
   const bytes = await api.readFile(pieceId, file);
   const started = window.performance.now();
   const { score, text } = readScore(bytes);
+  noteWrittenKey(pieceId, file, score);
   const perf = buildPerformance(score);
   console.info('dewidebug play-along parsed', {
     file,

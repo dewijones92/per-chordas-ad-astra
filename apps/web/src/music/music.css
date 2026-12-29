@@ -127,6 +127,23 @@
   padding: 16px;
 }
 
+.key-line p {
+  margin: 0;
+}
+
+.key-line-key {
+  font-weight: 800;
+}
+
+.version-card .key-line-key {
+  min-height: 3em;
+}
+
+.playalong-key-line {
+  padding: 2px 12px;
+  font-size: 13px;
+}
+
 .playalong-key {
   display: inline-flex;
   align-items: baseline;

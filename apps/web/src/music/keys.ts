@@ -35,6 +35,12 @@ const MINOR_BY_FIFTHS = [
 export const LOWEST_PIANO_KEY = 21;
 export const HIGHEST_PIANO_KEY = 108;
 
+export function onThePiano(pitch: number): number {
+  const octavesUp = Math.max(0, Math.ceil((LOWEST_PIANO_KEY - pitch) / 12));
+  const octavesDown = Math.max(0, Math.ceil((pitch - HIGHEST_PIANO_KEY) / 12));
+  return pitch + 12 * (octavesUp - octavesDown);
+}
+
 export function isBlackKey(pitch: number): boolean {
   return [1, 3, 6, 8, 10].includes(((pitch % 12) + 12) % 12);
 }

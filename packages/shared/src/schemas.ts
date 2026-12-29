@@ -164,6 +164,9 @@ export const PageNumber = z.int().min(1).max(9999);
 export const PageBars = z.record(z.string().regex(/^[1-9]\d{0,3}$/), PageBarsCount);
 export type PageBars = z.infer<typeof PageBars>;
 
+export const PieceKey = z.object({ fifths: z.int().min(-7).max(7), minor: z.boolean() });
+export type PieceKey = z.infer<typeof PieceKey>;
+
 export const Piece = z.object({
   id: Slug,
   title: z.string().trim().min(1).max(200),
@@ -180,6 +183,7 @@ export const Piece = z.object({
   source: PieceSource.optional(),
   folder: FolderPath.optional(),
   about: About.optional(),
+  originalKey: PieceKey.optional(),
   createdAt: isoTimestamp,
   updatedAt: isoTimestamp,
 });
@@ -202,6 +206,7 @@ export const TransposeFile = z.object({
   transpose: z.int().min(-MAX_TRANSPOSE).max(MAX_TRANSPOSE),
 });
 export type TransposeFile = z.infer<typeof TransposeFile>;
+const MAX_TRANSPOSED_TOGETHER = 100;
 
 export const FileSourceEdit = z.object({ file: FileName, source: SourceEdit.nullable() });
 export type FileSourceEdit = z.infer<typeof FileSourceEdit>;
@@ -241,7 +246,9 @@ export const PiecePatch = z
     scores: z.array(ScoreRef),
     tracks: z.array(TrackRef),
     music: z.array(MusicRef),
+    originalKey: PieceKey.nullable(),
     transposeFile: TransposeFile,
+    transposeFiles: z.array(TransposeFile).min(1).max(MAX_TRANSPOSED_TOGETHER),
     describeFile: DescribeFile,
     pinned: z.boolean(),
     source: SourceEdit.nullable(),
