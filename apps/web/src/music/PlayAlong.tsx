@@ -776,6 +776,7 @@ export function PlayAlong({
   controlsSlot = null,
   essentialsSlot = null,
   onCompactChange,
+  onStutter,
   scoreBeside = false,
   distractionFree = false,
   originalKey,
@@ -790,6 +791,7 @@ export function PlayAlong({
   controlsSlot?: HTMLElement | null;
   essentialsSlot?: HTMLElement | null;
   onCompactChange?: (compact: boolean) => void;
+  onStutter?: (times: number) => void;
   scoreBeside?: boolean;
   distractionFree?: boolean;
   originalKey?: PieceKey | undefined;
@@ -1232,6 +1234,7 @@ export function PlayAlong({
                 : null,
         );
       }
+      if (event.kind === 'stutter') onStutter?.(event.times);
       if (event.kind === 'ended') {
         console.info('dewidebug play-along ended; back to the start');
       }
@@ -1247,7 +1250,7 @@ export function PlayAlong({
     };
     const instance = new PianoPlayer(scorePerf, onEvent);
     return instance;
-  }, [scorePerf, updatePrefs, recorder, sessionBridge]);
+  }, [scorePerf, updatePrefs, recorder, sessionBridge, onStutter]);
 
   useEffect(() => {
     if (!player || !scorePerf) return;
@@ -1257,9 +1260,10 @@ export function PlayAlong({
     return () => {
       const at = player.position();
       player.dispose();
+      onStutter?.(0);
       rememberPlayAlong(key, { ...savedPlayAlong(key), position: at });
     };
-  }, [player, scorePerf, key]);
+  }, [player, scorePerf, key, onStutter]);
 
   useEffect(() => {
     if (!player || !perf) return;

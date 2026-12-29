@@ -64,7 +64,7 @@ function subscribe(watcher: () => void): () => void {
   };
 }
 
-const layoutNow = (): Layout => device.layout;
+export const layoutNow = (): Layout => device.layout;
 const touchNow = (): boolean => device.touch;
 const handheldNow = (): boolean => device.handheld;
 

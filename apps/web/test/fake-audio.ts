@@ -38,6 +38,8 @@ export interface FakeAudio {
   gains: FakeGain[];
   fetched: string[];
   sampleStarts: number[];
+  opened: (AudioContextOptions | undefined)[];
+  playbackStats: { underrunEvents: number; underrunDuration: number };
 }
 
 const param = () => ({ value: 0 });
@@ -106,12 +108,15 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
   const gains: FakeGain[] = [];
   const fetched: string[] = [];
   const sampleStarts: number[] = [];
+  const opened: FakeAudio['opened'] = [];
+  const playbackStats = { underrunEvents: 0, underrunDuration: 0 };
   vi.stubGlobal(
     'AudioContext',
     class {
       state = 'running';
-      constructor() {
-        Object.assign(this, deskParts);
+      constructor(options?: AudioContextOptions) {
+        opened.push(options);
+        Object.assign(this, deskParts, { playbackStats });
       }
       get currentTime() {
         return clock.now;
@@ -171,5 +176,15 @@ export function installFakeAudio(startAt: number, sampleManifest?: object): Fake
     handle.pump = fn;
     return 1;
   }) as typeof window.setInterval);
-  return { clock, handle, starts, oscillators, gains, fetched, sampleStarts };
+  return {
+    clock,
+    handle,
+    starts,
+    oscillators,
+    gains,
+    fetched,
+    sampleStarts,
+    opened,
+    playbackStats,
+  };
 }

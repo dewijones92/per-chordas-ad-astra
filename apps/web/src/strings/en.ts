@@ -85,6 +85,8 @@ export const strings = {
     delete: '🗑️ Delete',
     metronome: '⏱️ Metronome',
     practiceLog: '📝 Practice log',
+    stuttered: (times: number) =>
+      `⚠️ The sound stuttered ${times === 1 ? 'once' : `${String(times)} times`}`,
   },
   fileCheck: {
     label: '🔎 File check',

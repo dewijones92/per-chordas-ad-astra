@@ -65,7 +65,8 @@
   gap: 8px;
 }
 
-.version-plays {
+.version-plays,
+.version-listen .stutter-line {
   flex: 1 1 100%;
   color: var(--ink-soft);
   font-weight: 700;

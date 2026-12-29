@@ -2,13 +2,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { formatTime } from '../looper/loop-math.ts';
 import { Listening, type Listened } from '../music/listen.ts';
 import { stopListening } from '../music/one-at-a-time.ts';
+import { StutterLine } from '../music/StutterLine.tsx';
 import { strings, tips } from '../strings.ts';
 import { useStayAwake } from '../ui/stay-awake.ts';
 
 export function VersionListen({ pieceId, version }: { pieceId: string; version: Listened }) {
   const [listening] = useState(() => new Listening(pieceId, version));
   const { transpose } = version;
-  const { phase, position, length, piano, plays } = useSyncExternalStore(
+  const { phase, position, length, piano, plays, stutters } = useSyncExternalStore(
     listening.watch,
     listening.now,
   );
@@ -77,6 +78,7 @@ export function VersionListen({ pieceId, version }: { pieceId: string; version: 
       >
         {plays === null ? strings.versions.playsAsking : strings.versions.plays[plays]}
       </span>
+      <StutterLine times={stutters} testId="version-stutter" />
     </div>
   );
 }

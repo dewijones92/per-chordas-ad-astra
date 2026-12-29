@@ -97,6 +97,18 @@ describe('listening to a version', () => {
     expect(listen.now()).toMatchObject({ phase: 'idle', position: 0 });
   });
 
+  it('knows how often the sound stuttered, and forgets that when it starts again', async () => {
+    const listen = await playing();
+    audio.playbackStats.underrunEvents = 2;
+    audio.playbackStats.underrunDuration = 0.1;
+    runUntil(OPENED_AT + 3.2);
+    expect(listen.now().stutters).toBe(2);
+    listen.stop();
+    listen.start();
+    expect(listen.now().stutters).toBe(0);
+    listen.stop();
+  });
+
   it('plays nothing when it was stopped while it was getting ready', async () => {
     const listen = await listening();
     listen.start();
