@@ -203,13 +203,14 @@ B4 in bar 5 of 'Nocturne' (a.mscz)`); the move shows at once, then `⏳ Saving t
   started they run to completion. Until then the first play uses the nearest loudness that is in, and the small
   print says `🎹 Piano ready · the fuller sound loads when you pause`; it shows `⏳ Piano 30/90` only while the
   rest really are loading.
-- **🎭 How it plays** (29 Dec 2026, [ADR 0062](../adr/0062-the-app-plays-every-version-live.md)), in the row with the key:
-  **🧑‍🎹 Like a person** (to begin with) or **🤖 Exactly as written**, remembered with the other settings, with a sentence that says what is
-  playing now and why. Like a person takes each note's loudness, ringing and small time differences from the version's
+- **🎭 How it plays** (29 Dec 2026, [ADR 0062](../adr/0062-the-app-plays-every-version-live.md)), in the row with the hard bits:
+  **🧑‍🎹 Like a person** (to begin with) or **🤖 Exactly as written**, remembered with the other settings, with a few words that say what is
+  playing now and the whole story under ❓. Like a person takes each note's loudness, ringing and small time differences from the version's
   [performance file](performance-files.md). Without one, a piano part on two staves gets a touch worked out by the app, the same every
   time: the tune above the rest, a swell over four bars, hands and chords a hair apart, and the pedal. What the file says itself wins: loudness on
   single notes, dynamics, pedal. The tempo, the falling notes and all judging are the same in both. 💾 Exports use the written notes.
-- **The key in words** at the top: which key it is in, and where it was moved from.
+- **The key in words** at the top: which key it is in, and where it was moved from. On a phone the remark about finger
+  numbers is only on the version's card, so the notes keep the room.
 - **Local time signatures** (one staff showing, say, 18/16 stretched over another's 3/4, as in Goldberg
   variation 26) play at the real bar length, with the stretched staff's notes scaled.
 - **Play order**: repeats, first and second endings, D.C., D.S., al Fine, al Coda and section breaks are
