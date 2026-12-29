@@ -124,6 +124,7 @@ export const MusicRef = z.object({
   about: About.optional(),
   level: Level.optional(),
   recording: FileName.optional(),
+  performance: FileName.optional(),
   checks: z.array(Check).max(MAX_CHECKS).optional(),
 });
 export type MusicRef = z.infer<typeof MusicRef>;

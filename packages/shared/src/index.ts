@@ -11,6 +11,7 @@ export * from './files.ts';
 export * from './find.ts';
 export * from './find-commons.ts';
 export * from './source.ts';
+export * from './performance-file.ts';
 export * from './today.ts';
 export * from './folders.ts';
 export * from './annotation-changes.ts';

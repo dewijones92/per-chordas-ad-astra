@@ -264,6 +264,7 @@ function keepMusicFacts(
       about: editedOr(sent?.about, kept?.about),
       level: editedOr(sent?.level, kept?.level),
       recording: kept?.recording,
+      performance: kept?.performance,
       checks: kept?.checks,
     };
   });
@@ -654,6 +655,7 @@ export class CoreRepo {
         await this.store.remove(['pieces', id, 'annotations', `${file}.falling.json`]);
       }
       if (kind === 'music') {
+        await this.dropPerformance(piece, file);
         await this.dropNoteOverlay(id, FINGERING_FILE, file);
         await this.dropNoteOverlay(id, HANDS_FILE, file);
         const bits = await this.readHardBits(id, FRESH);
@@ -683,6 +685,23 @@ export class CoreRepo {
     });
   }
 
+  private async dropPerformance(piece: Piece, version: FileName): Promise<void> {
+    const performance = piece.music.find((m) => m.file === version)?.performance;
+    if (performance === undefined || kindOfFile(performance) !== null) return;
+    if (piece.music.some((m) => m.file !== version && m.performance === performance)) return;
+    await this.store.remove(['pieces', piece.id, 'music', performance]);
+    this.log.info(
+      { id: piece.id, version, performance },
+      'dewidebug repo performance removed with its version',
+    );
+  }
+
+  async readableParts(id: Slug, file: FileName): Promise<readonly string[]> {
+    const piece = await this.getPiece(id);
+    if (piece.music.some((m) => m.performance === file)) return ['pieces', id, 'music', file];
+    return this.fileParts(id, file);
+  }
+
   async fileParts(id: Slug, file: FileName): Promise<readonly string[]> {
     const piece = await this.getPiece(id);
     const kind = kindOf(file);
@@ -691,7 +710,7 @@ export class CoreRepo {
   }
 
   async readFileBytes(id: Slug, file: FileName): Promise<Uint8Array> {
-    const parts = await this.fileParts(id, file);
+    const parts = await this.readableParts(id, file);
     const bytes = await this.store.readBytes(parts);
     if (bytes === null) throw new NotFoundError(file);
     return bytes;

@@ -119,12 +119,19 @@ describe('the question before a file is removed', () => {
     const described = Piece.parse({
       ...piece,
       music: [
-        { file: 'full.mscz', name: 'Full', level: 'hard', recording: 'bare.wav' },
+        {
+          file: 'full.mscz',
+          name: 'Full',
+          level: 'hard',
+          recording: 'bare.wav',
+          performance: 'full.performance.json',
+        },
         { file: 'bare.mscz', name: 'Bare' },
       ],
     });
     const using = { ...reads, getPiece: () => Promise.resolve(described) };
     expect(await asked('full.mscz', using)).toContain('what is written about it');
+    expect(await asked('full.mscz', using)).toContain('its note-by-note performance');
     expect(await asked('bare.mscz', using)).not.toContain('what is written about it');
     expect(await asked('bare.wav', using)).toBe(
       '🗑️ Remove “bare.wav” and its place as the recording of 1 version? It stays in the GitHub history.',
