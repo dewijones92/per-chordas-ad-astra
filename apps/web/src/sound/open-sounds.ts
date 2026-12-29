@@ -14,7 +14,7 @@ export interface PlayerFacts {
 
 export interface PumpMeter {
   begin(): void;
-  tick(): void;
+  tick(everyMs: number): void;
   scheduled(secondsAhead: number): void;
 }
 
@@ -26,12 +26,14 @@ export interface MeasuredPlayer {
 
 export interface OpenSound {
   sound: SoundName;
+  number: number;
   ctx: AudioContext;
 }
 
 type PlayerWatcher = (player: MeasuredPlayer) => void;
 
 let opened: OpenSound[] = [];
+let howMany = 0;
 const players = new Set<MeasuredPlayer>();
 const watchers = new Set<PlayerWatcher>();
 
@@ -42,7 +44,8 @@ export function openSounds(): readonly OpenSound[] {
 
 export function openSound(sound: SoundName, options?: AudioContextOptions): AudioContext {
   const ctx = new AudioContext(options);
-  opened = [...openSounds(), { sound, ctx }];
+  howMany += 1;
+  opened = [...openSounds(), { sound, number: howMany, ctx }];
   return ctx;
 }
 

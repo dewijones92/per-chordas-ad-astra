@@ -141,6 +141,7 @@ const EXACT: ReadonlyMap<string, string> = new Map([
   ['the notation engine failed to load', '五線譜繪製程式無法載入'],
   ['the audio context is not available', '瀏覽器的音效系統無法使用'],
   ['Failed to fetch', '連不上網路或伺服器'],
+  ['signal timed out', '等太久了，伺服器沒有回應'],
   ['NetworkError when attempting to fetch resource.', '連不上網路或伺服器'],
   ['Load failed', '連不上網路或伺服器'],
   ['Permission denied', '沒有取得權限'],

@@ -29,9 +29,9 @@ describe('a problem report', () => {
   it('holds only so many lines', () => {
     const events = Array.from({ length: MAX_PROBLEM_EVENTS + 1 }, () => event('one'));
     expect(ProblemReport.safeParse({ ...PROBLEM_REPORT, events }).success).toBe(false);
-    expect(
-      ProblemReport.safeParse({ ...PROBLEM_REPORT, events: events.slice(1) }).success,
-    ).toBe(true);
+    expect(ProblemReport.safeParse({ ...PROBLEM_REPORT, events: events.slice(1) }).success).toBe(
+      true,
+    );
   });
 
   it('cleans and shortens each line when it is read, and a second time changes nothing', () => {
@@ -45,7 +45,12 @@ describe('a problem report', () => {
 
   it('is known by a key that no Totum report can have', () => {
     expect(ProblemReportKey.safeParse('piano-20261229T100000Z-0f8fad5b').success).toBe(true);
-    for (const wrong of ['20261229T100000Z', 'piano-', 'piano-a/../../b', `piano-${'a'.repeat(90)}`])
+    for (const wrong of [
+      '20261229T100000Z',
+      'piano-',
+      'piano-a/../../b',
+      `piano-${'a'.repeat(90)}`,
+    ])
       expect(ProblemReportKey.safeParse(wrong).success).toBe(false);
   });
 });

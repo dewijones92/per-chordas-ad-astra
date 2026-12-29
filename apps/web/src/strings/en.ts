@@ -911,6 +911,32 @@ export const strings = {
     reload: '🔄 Reload',
     later: '⏰ Later',
   },
+  problem: {
+    start: '🐞 Record a sound problem',
+    collects: (minutes: number) =>
+      `💡 Press it, then play until the sound goes wrong. It writes down the app’s own log and measurements of the sound, for ${String(minutes)} minutes at most, and sends them to the agent who looks after the app. It records no sound and never uses the microphone.`,
+    running: '🔴 A recording is running. Its buttons float over every page.',
+    recording: (time: string) => `🔴 Recording ${time}`,
+    mark: '💥 It crackled now',
+    marked: (times: number) => `💥 It crackled now ×${String(times)}`,
+    stop: '⏹️ Stop and send',
+    sending: '⏳ Sending the recording…',
+    sent: (id: string) => `✅ Sent. This is report ${id}; tell the agent that number.`,
+    atTheLimit: (minutes: number) => `⏱️ It stopped by itself after ${String(minutes)} minutes.`,
+    kept: '📴 Not sent yet, but safe: it is kept on this device and goes by itself when it can.',
+    waiting: (n: number) =>
+      n === 1
+        ? '📴 1 recording of a problem is waiting on this device. It goes by itself when it can.'
+        : `📴 ${String(n)} recordings of problems are waiting on this device. They go by themselves when they can.`,
+    why: (message: string) => `⚠️ ${message}`,
+    sendAgain: '📤 Send again',
+    throwAway: '🗑️ Throw away',
+    throwAwayConfirm: (n: number) =>
+      n === 1
+        ? '🗑️ Throw away the recording that is waiting? Nobody will see it.'
+        : `🗑️ Throw away the ${String(n)} recordings that are waiting? Nobody will see them.`,
+    close: '👌 Close',
+  },
   libraryZip: {
     title: '📦 Your library',
     download: '📦 Download my library',
@@ -1080,6 +1106,16 @@ export const tips = {
     install: 'Put the app on this device',
     reload: 'Loads the new version; what you saved stays',
     later: 'Hides this; the new version comes the next time the app opens',
+  },
+  problem: {
+    bar: 'Recording a sound problem',
+    start:
+      'Starts writing down what the app and its sound do, so that an agent can see why it crackled',
+    mark: 'Press it the moment you hear a crackle; press it as often as it happens',
+    stop: 'Stops, and sends the log and the measurements',
+    sendAgain: 'Tries to send what is waiting now',
+    throwAway: 'Deletes what is waiting on this device, without sending it',
+    close: 'Hides this message',
   },
   piece: {
     layoutGroup: 'Page layout',

@@ -1,7 +1,12 @@
 import { render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StutterLine } from '../src/music/StutterLine.tsx';
-import { LOOK_EVERY_SECONDS, StutterWatch, underrunsOf } from '../src/music/stutter.ts';
+import {
+  LOOK_EVERY_SECONDS,
+  playbackNumbersOf,
+  StutterWatch,
+  underrunsOf,
+} from '../src/music/stutter.ts';
 import { strings } from '../src/strings.ts';
 
 const contextWith = (stats?: unknown) => ({
@@ -29,6 +34,15 @@ describe('noticing that the sound stuttered', () => {
     ctx.currentTime = 60;
     watch.look(asContext(ctx), true);
     expect(onStutter).not.toHaveBeenCalled();
+  });
+
+  it('takes the numbers it knows from what the browser counts, and nothing else', () => {
+    expect(playbackNumbersOf(contextWith())).toBeNull();
+    const stats = { underrunEvents: 1, averageLatency: 0.02, totalDuration: Infinity, other: 5 };
+    expect(playbackNumbersOf(contextWith(stats))).toEqual({
+      underrunEvents: 1,
+      averageLatency: 0.02,
+    });
   });
 
   it('counts only what happened while the music played, and says so at most every few seconds', () => {

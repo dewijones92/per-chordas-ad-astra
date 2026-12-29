@@ -17,7 +17,8 @@ const Line = z.string().max(MAX_SENT_CHARS).transform(safeLine);
 const Moment = z.iso.datetime();
 const Count = z.int().min(0);
 
-const orNotSupported = <T extends z.ZodType>(value: T) => z.union([value, z.literal(NOT_SUPPORTED)]);
+const orNotSupported = <T extends z.ZodType>(value: T) =>
+  z.union([value, z.literal(NOT_SUPPORTED)]);
 
 export const ProblemEvent = z.object({
   at: Moment,
@@ -32,6 +33,7 @@ export type SoundName = z.infer<typeof SoundName>;
 
 export const SoundSample = z.object({
   sound: SoundName,
+  opened: Count,
   state: z.string().max(20),
   sampleRate: z.number(),
   baseLatencyMs: orNotSupported(z.number()),
@@ -80,6 +82,7 @@ export type ProblemSample = z.infer<typeof ProblemSample>;
 export const ProblemDevice = z.object({
   userAgent: Line,
   brave: z.boolean(),
+  model: orNotSupported(z.string().max(80)),
   layout: z.string().max(20),
   installed: z.boolean(),
   language: z.string().max(40),

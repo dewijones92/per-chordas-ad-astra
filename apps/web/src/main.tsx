@@ -1,3 +1,4 @@
+import './problem/hear-from-the-start.ts';
 import '@fontsource-variable/fredoka';
 import '@fontsource-variable/nunito';
 import { StrictMode } from 'react';

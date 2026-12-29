@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startFindStub } from './find-stub.ts';
+import { startReportStub } from './report-stub.ts';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const run = join(root, 'e2e', '.tmp', 'run');
@@ -13,6 +14,10 @@ execFileSync('git', ['init', '-q', '--bare', '-b', 'main', join(run, 'remote.git
 const stub = await startFindStub();
 writeFileSync(join(run, 'find-stub-origin.txt'), stub.origin);
 console.info('dewidebug e2e find stand-in site listening', stub.origin);
+
+const reports = await startReportStub();
+writeFileSync(join(run, 'report-stub-origin.txt'), reports.origin);
+console.info('dewidebug e2e report stand-in listening', reports.origin);
 
 const child = spawn(process.execPath, [join(root, 'apps', 'server', 'dist', 'server.mjs')], {
   stdio: 'inherit',
@@ -33,16 +38,21 @@ const child = spawn(process.execPath, [join(root, 'apps', 'server', 'dist', 'ser
     FIND_COMMONS_API: `${stub.origin}/w/api.php`,
     FIND_COMMONS_FILE_ORIGIN: stub.origin,
     FIND_MIN_GAP_MS: '0',
+    REPORTS_URL: reports.origin,
     LOG_LEVEL: 'info',
   },
 });
-const stop = () => {
+const closeStandIns = () => {
   stub.server.close();
+  reports.server.close();
+};
+const stop = () => {
+  closeStandIns();
   child.kill('SIGTERM');
 };
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);
 child.on('exit', (code) => {
-  stub.server.close();
+  closeStandIns();
   process.exit(code ?? 0);
 });

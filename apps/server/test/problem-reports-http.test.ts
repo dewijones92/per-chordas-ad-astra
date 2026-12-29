@@ -14,7 +14,8 @@ const KEY = 'piano-20261229T100000Z-0f8fad5b';
 const EMAIL = 'some.one@example.com';
 const SINK = 'http://report-box.test:9140';
 
-const stored = () => new Response(JSON.stringify({ id: '20261229T100013-1a2b3c4d' }), { status: 202 });
+const stored = () =>
+  new Response(JSON.stringify({ id: '20261229T100013-1a2b3c4d' }), { status: 202 });
 
 describe('handing a problem report to the report box', () => {
   let cleanup: () => Promise<void>;

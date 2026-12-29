@@ -50,7 +50,10 @@ export class ReportSink {
     const answer = await this.post(packed, key);
     if (answer.status !== 202) {
       await answer.body?.cancel();
-      log.warn({ key, status: answer.status }, 'dewidebug problem report refused by the report box');
+      log.warn(
+        { key, status: answer.status },
+        'dewidebug problem report refused by the report box',
+      );
       if (ASK_LATER.has(answer.status))
         throw new ReportSinkError(503, 'The report box is full or busy; try again later');
       throw new ReportSinkError(502, 'The report box did not take the recording');
