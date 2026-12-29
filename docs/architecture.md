@@ -1,6 +1,6 @@
 ---
 title: Architecture
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Architecture
@@ -45,6 +45,8 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | Which piece a Practise-today item key belongs to             | `packages/shared/src/resume.ts` (`todayKeyIsPiece`, ADR 0047)                   |
 | Where a piece came from: site names, link and number parsing | `packages/shared/src/source.ts` (ADR 0028)                                      |
 | Piano samples and their licence                              | `apps/web/public/piano/manifest.json` (built by `tools/build-piano-samples.sh`) |
+| How loud each piano sample is, and the room                  | `apps/web/public/piano/levels.json` and `room.wav` (ADR 0062)                   |
+| What a performance file holds                                | `packages/shared/src/performance-file.ts` (ADR 0062)                            |
 | Annotation tool sizes, colours, keys                         | `apps/web/src/annotate/tools.ts`                                                |
 | Design tokens                                                | `apps/web/src/styles/global.css` `:root`                                        |
 | Every word on screen, English and Mandarin                   | `apps/web/src/strings/` (read through `apps/web/src/strings.ts`, ADR 0058)      |
@@ -54,6 +56,7 @@ browser (React SPA) ──▶ CoreRepo ──▶ IndexedDbFileStore (default)
 | What the service worker answers and keeps                    | `apps/web/src/pwa/worker-rules.ts` (ADR 0060)                                   |
 | The star of the app, in the header and in every icon         | `apps/web/public/favicon.svg` (icons built by `tools/build-icons.mjs`)          |
 | The folder tree, worked out from the pieces (ADR 0061)       | `packages/shared/src/folders.ts`                                                |
+| The key a version is in, and the words for it (ADR 0062)     | `apps/web/src/music/key-story.ts`                                               |
 | Which check of a version is shown first (ADR 0061)           | `apps/web/src/piece/version-checks.ts`                                          |
 
 ## Server
@@ -89,9 +92,9 @@ pushing → clean | push-failed`. It also asks GitHub for commits made elsewhere
   `install-app.ts` are the page's side. `sw.ts` shares no module with the page; the build stops if it does (ADR 0060).
 - `library/`: `folder-route.ts` turns a folder into an address and back, `Folders.tsx` draws the folder cards and the way back
   (ADR 0061).
-- `piece/VersionCards.tsx`: a card for each music file, with its edit form (`VersionForm.tsx`) and its recording
-  (`VersionRecording.tsx`). `version-recording.ts` is the one place that knows which recording sounds, so the play-along and the
-  looper can stop it (ADR 0061).
+- `piece/ChooseVersion.tsx`: the question at `/piece/:id/versions`, with a way to carry on and `KeySwitch.tsx`. It and the piece's own
+  Play-along section show the same `VersionCards.tsx`: a card for each music file, with its edit form (`VersionForm.tsx`), its key
+  (`music/KeyLine.tsx`) and 🎧 Listen (`VersionListen.tsx`, ADR 0062).
 - `library/FindScore.tsx`: the 🔍 Find a score panel in the New piece dialog; `find-view.ts` holds its pure text.
 - `piece/ladder.ts` (pure) builds a hard spot's tempo-ladder settings on the speed trainer; `piece/SpotLadder.tsx`
   is its control and `MetronomeProvider` runs it as an unsaved override (ADR 0044).
@@ -110,7 +113,10 @@ pushing → clean | push-failed`. It also asks GitHub for commits made elsewhere
   `musicxml.ts` and `midi.ts` (Standard MIDI Files) fill one `ScoreModel`; `unroll.ts` decides the bar order; `performance.ts` turns it into
   notes in seconds; `transport.ts` (pure) schedules against the audio clock; `player.ts` plays the
   Salamander samples; `falling.ts` draws the notes and keyboard; `PlayAlong.tsx` and `BarStrip.tsx` are
-  the panel. Loop ribbons (ADR 0034): `loop-ribbons.ts` (pure: written identity, crediting a round, lane packing, hit
+  the panel. The piano (ADR 0062): `piano-samples.ts` loads it, `piano-graph.ts` sounds one key, `sound-desk.ts` sets level and limiter,
+  `strikes.ts` (pure) decides lengths and which note gives way. `like-a-person.ts` chooses how the notes are played: `match-performance.ts`
+  pairs them with a performance file, `human-touch.ts` works it out, and neither changes a written time. `listen.ts` plays a version for its
+  card, and `one-at-a-time.ts` is the one place that knows what is sounding, so the play-along and the looper can stop it. Loop ribbons (ADR 0034): `loop-ribbons.ts` (pure: written identity, crediting a round, lane packing, hit
   tests) feeds the ribbon row `BarStrip.tsx` draws under the bar cells. Rhythm variations (ADR 0037):
   `rhythm-variation.ts` (pure, cached per performance) re-times pairs of equal notes inside a beat and returns a
   performance sharing the written bars, clicks and length; `PlayAlong.tsx` feeds it to everything that reads notes and

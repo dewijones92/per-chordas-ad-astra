@@ -1,6 +1,6 @@
 ---
 title: Testing strategy and coverage map
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # Tests
@@ -47,6 +47,7 @@ Each heading is a suite; each bullet is something it covers.
 ### `apps/server/test/piece-versions.test.ts` (ADR 0061)
 
 - a piece's folder and description and a version's level, recording and checks survive every other kind of edit, also a whole `music` list from an older page, and are not written until used
+- several versions are transposed in one save and an unknown file changes none; the composer's key is kept until it is cleared (ADR 0062)
 - one version is described at a time; a description or folder typed over a newer one is refused with what is stored; a removed track is dropped as a recording
 
 ### `packages/shared/test/folders.test.ts` (ADR 0061)
@@ -214,9 +215,22 @@ Each heading is a suite; each bullet is something it covers.
 
 ### `apps/web/test/version-checks.test.ts` and `version-cards.test.tsx` (ADR 0061)
 
-- checks newest first; the last day, the latest note and every open one; a recording that is not there is ignored
+- checks newest first; the last day and every open one; a track that is a version's recording is not a backing track
 - a card says it all, a plain file stays plain; the form sends only what changed, asks when the text was changed elsewhere and keeps what was typed when a save fails
-- recordings play one at a time and stop when something else starts or the page is left; one that cannot be played says so
+- every version has 🎧 Listen; they play one at a time and stop when something else starts or the page is left; one that cannot be played says so
+
+### The app plays every version (29 Dec 2026, ADR 0062)
+
+- `apps/web/test/performance-file.test.ts`, `piano-graph.test.ts`, `strikes.test.ts`: what a performance file may hold, starts on the 44.1 kHz
+  grid, the level of each key and layer, the fade, the level followed over time, octaves at the ends of the keyboard, which note gives way
+- `apps/web/test/listen.test.ts`: every key starts exactly where the list says, a jump lands on a whole sample, the end leads back to the
+  start, a stop while getting ready plays nothing; which address a library card opens
+- `apps/web/test/expressive-playing.test.ts`: the pedal down, changed, up, repeated and jumped over, a key struck again, rolled chords, the
+  loudness of single notes, and that none of it moves a written time
+- `apps/web/test/like-a-person.test.ts`: a performance's notes paired with the score's, its slow drift taken out and the hands left apart,
+  a note nobody played, a list for other music; the app's own touch: the same every time, written times unchanged, what the file says wins, piano only
+- `apps/web/test/key-story.test.ts`, `choose-version.test.tsx`: the key in words, the learning key and back, a key the versions share,
+  the question with its way to carry on, one save for all versions
 
 ### `apps/web/test/settings-store.test.ts`
 
@@ -764,9 +778,17 @@ answer arrives.
 
 ### `versions.spec.ts` (ADR 0061)
 
-- a piece committed straight to the stand-in for GitHub is picked up without a save (`commitOnGitHub` in `e2e/support/helpers.ts`); its cards show level, description, checks and recordings, an open check without a press; recordings play one at a time and stop for the play-along
+- a piece committed straight to the stand-in for GitHub is picked up without a save (`commitOnGitHub` in `e2e/support/helpers.ts`); its cards show level, description and checks, an open check without a press; every version can be heard without a recording, one at a time, and Listen and the play-along stop each other
+- Play-along says it plays like a person and from what, and remembers 🤖 Exactly as written (ADR 0062)
+- the question which one to play says each key in words; one press moves every version to the learning key in one save
 - a version's description and level are changed; its checks and recording stay
+- on a phone the library card counts in words and opens the question; a version is heard, opened and left again for the choice, which offers to carry on
 - on a phone the cards fit the tools sheet and work by finger
+
+### `exact-sound.spec.ts` (ADR 0062)
+
+- an invented performance file rendered through the app's own graph in the browser against a recording of it: on each channel a correlation of at least 0.99 and a
+  loudness within 0.5 dB, after a constant offset of at most 5 ms; the numbers are in the log. The page's code is `apps/web/test/support/exact-sound-page.ts`
 
 ### `hard-spots.spec.ts`
 
@@ -1100,6 +1122,7 @@ what a worker fetches.
 - play-along preferences from before chord names read as off and keep their other fields
 - from before the hands read as showing them, and off stays off
 - from before the fretboard read as showing it, off stays off, and a value that is not yes or no is refused
+- from before the way of playing read as like a person, a choice is kept, another word is refused
 - from before the fixed speed-up step read as a share of the current speed, and fixed stays fixed
 - from before the clean-pass gate read as off, 90%, one in a row and hold, with what was chosen kept and out-of-range values refused
 - from before grow the loop read as off, one bar and from the start, with what was chosen kept and an unknown step or direction refused

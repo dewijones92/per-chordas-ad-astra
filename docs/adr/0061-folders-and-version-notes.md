@@ -2,7 +2,7 @@
 title: Pieces have folders and versions say what they are, and commits made on GitHub are picked up
 status: accepted
 date: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # 0061 · Folders, version notes and quiet pulls
@@ -23,9 +23,11 @@ the data repo from outside the app, where the Pi only noticed them when some sav
    Practise today and Continue also look everywhere, and show at the top level only. 🎲 Pick for me picks from the open folder and
    everything below it.
 4. **A version's facts sit on its line in `music`**: `about`, `level`, `recording` (a file in the same piece's `tracks`) and `checks`. All
-   are optional, so an older file reads as it did and nothing is written until one is used.
+   are optional, so an older file reads as it did and nothing is written until one is used. Since 29 Dec 2026 the app plays every version
+   itself, so `recording` is no longer played; `performance` is the field that matters ([ADR 0062](0062-the-app-plays-every-version-live.md)).
 5. **Checks are read-only in the app.** They record what a program, an agent or a person found, so they are written where that work is
-   done. A check that is still `open` is always in sight, never only behind the press that shows the rest.
+   done. A check that is still `open` is always in sight, never only behind the press that shows the rest. The rest is one line, how
+   many and the day of the last, that opens.
 6. **The app changes one version at a time**, with `describeFile` ([ADR 0041](0041-one-item-at-a-time-saves.md)). The store keeps its own
    facts when a whole `music` list is sent, so a page opened earlier cannot wipe them. `about`, like the piece's own `folder` and `about`,
    is refused when it changed elsewhere ([ADR 0057](0057-a-stale-save-is-refused.md)); for `level`, one choice of five, the last one wins.
