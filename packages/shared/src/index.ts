@@ -20,3 +20,5 @@ export * from './store/file-store.ts';
 export * from './store/person.ts';
 export * from './store/core-repo.ts';
 export * from './store/library-zip.ts';
+export * from './problem-text.ts';
+export * from './problem-report.ts';

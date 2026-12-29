@@ -36,6 +36,7 @@ const Env = z.object({
   FIND_COMMONS_FILE_ORIGIN: z.url().default('https://upload.wikimedia.org'),
   FIND_MIN_GAP_MS: z.coerce.number().int().min(0).max(60_000).default(1_000),
   FIND_TIMEOUT_MS: z.coerce.number().int().min(100).max(120_000).default(20_000),
+  REPORTS_URL: z.union([z.literal(''), z.url()]).default(''),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 
