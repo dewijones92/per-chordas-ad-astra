@@ -7,8 +7,8 @@ import {
   sideOf,
   type PianoSamples,
 } from '../src/music/piano-graph.ts';
-import { limiterMakeup } from '../src/music/sound-desk.ts';
-import { fakeBuffer, installFakeAudio, ONE_KEY_PIANO } from './fake-audio.ts';
+import { limiterMakeup, makeExactDesk } from '../src/music/sound-desk.ts';
+import { fakeBuffer, installFakeAudio, ONE_KEY_PIANO, type FakeAudio } from './fake-audio.ts';
 
 const samples: PianoSamples = {
   manifest: () => ONE_KEY_PIANO,
@@ -79,8 +79,10 @@ describe('the level over time that comes with a performance', () => {
 });
 
 describe('one struck key', () => {
+  let audio: FakeAudio;
+
   beforeEach(() => {
-    installFakeAudio(0);
+    audio = installFakeAudio(0);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -112,6 +114,16 @@ describe('one struck key', () => {
     const { strike } = graph({ ...samples, buffer: () => undefined });
     const { source } = strike(69, 80, 1, 2) as { source: AudioScheduledSourceNode };
     expect((source as OscillatorNode).frequency.value).toBe(440);
+  });
+
+  it('has a fixed level with room to spare when the level over time does not fit', () => {
+    const limiter = [
+      [1, 1],
+      [2, 0.5],
+    ] as const;
+    makeExactDesk(new AudioContext(), samples, { room: 0.2, level: 1, limiter }).steady(3);
+    const sets = audio.gains.flatMap((g) => vi.mocked(g.gain.setValueAtTime).mock.calls);
+    expect(sets).toEqual([[0.4, 3]]);
   });
 
   it('can be silenced early, and one that has not started is never heard', () => {

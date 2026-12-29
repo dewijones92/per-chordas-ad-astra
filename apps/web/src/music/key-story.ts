@@ -17,11 +17,11 @@ const OCTAVE = 12;
 const FIFTH = 7;
 const A = 9;
 
-export function tonicOf(key: PieceKey): number {
+function tonicOf(key: PieceKey): number {
   return (((key.fifths * FIFTH + (key.minor ? A : 0)) % OCTAVE) + OCTAVE) % OCTAVE;
 }
 
-export function nearestShift(from: number, to: number): number {
+function nearestShift(from: number, to: number): number {
   return ((((to - from) % OCTAVE) + OCTAVE + 6) % OCTAVE) - 6;
 }
 
