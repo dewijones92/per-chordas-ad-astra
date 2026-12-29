@@ -173,7 +173,7 @@ export class DataRepo extends CoreRepo {
   }
 
   async filePath(id: Slug, file: FileName): Promise<string> {
-    const parts = await this.fileParts(id, file);
+    const parts = await this.readableParts(id, file);
     return this.path(...parts);
   }
 }

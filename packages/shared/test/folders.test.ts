@@ -42,12 +42,13 @@ describe('what a piece can say about its folder and its versions', () => {
     expect(JSON.parse(JSON.stringify(Piece.parse(oldPiece)))).toEqual(oldPiece);
   });
 
-  it('keeps a folder, a description, a level, a recording and the checks', () => {
+  it('keeps a folder, a description, a level, a recording, a performance and the checks', () => {
     const full = {
       ...withMusic({
         about: 'The whole tune, no big stretches.',
         level: 'easy',
         recording: 'waltz.mp3',
+        performance: 'waltz.performance.json',
         checks: [check],
       }),
       folder: 'Guitar to piano/Tárrega',
@@ -69,6 +70,7 @@ describe('what a piece can say about its folder and its versions', () => {
     const ok = (over: Record<string, unknown>) => Piece.safeParse(withMusic(over)).success;
     expect(ok({ level: 'expert' })).toBe(false);
     expect(ok({ recording: '../x.mp3' })).toBe(false);
+    expect(ok({ performance: '../x.performance.json' })).toBe(false);
     expect(ok({ about: '' })).toBe(false);
     expect(ok({ checks: [{ ...check, on: '28 Dec' }] })).toBe(false);
     expect(ok({ checks: [{ ...check, kind: 'robot' }] })).toBe(false);

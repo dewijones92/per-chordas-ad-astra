@@ -22,6 +22,7 @@ export type Removable =
   | 'transpose'
   | 'described'
   | 'recordingOf'
+  | 'performance'
   | 'source';
 
 export type RemovalFacts = Partial<Record<Removable, number | null>>;
@@ -95,6 +96,7 @@ function onThePiece(piece: Piece, file: string): RemovalFacts {
     transpose: (music?.transpose ?? 0) === 0 ? 0 : 1,
     described: written.some((said) => said !== undefined) ? 1 : 0,
     recordingOf: piece.music.filter((version) => version.recording === file).length,
+    performance: music?.performance === undefined ? 0 : 1,
     source: ref?.source ? 1 : 0,
   };
 }

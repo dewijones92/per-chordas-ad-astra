@@ -162,6 +162,20 @@ describe('the library zip', () => {
     expect(unzipLibrary(zipLibrary(mine))).toEqual(mine);
   });
 
+  it('carries the performance of a version, whoever takes a copy', () => {
+    const performance: StoredEntry = {
+      path: 'pieces/waltz/music/waltz.performance.json',
+      kind: 'text',
+      text: '{"format":"pcaa-performance"}\n',
+    };
+    for (const person of [owner, wife]) {
+      const copy = unzipLibrary(
+        zipLibrary(ownLibrary(person, [...repo, performance], emptyResume())),
+      );
+      expect(copy).toContainEqual(performance);
+    }
+  });
+
   it('reads a zip with the whole library in one folder, as GitHub downloads a repository', () => {
     const zip = zipSync({
       'per-chordas-ad-astra-data-main/pieces/waltz/piece.json': strToU8(JSON.stringify(piece)),

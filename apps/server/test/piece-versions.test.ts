@@ -10,6 +10,7 @@ const mp3 = new Blob([new TextEncoder().encode('ID3'), new Uint8Array(13)]);
 const easy = FileName.parse('easy.mxl');
 const full = FileName.parse('full.mxl');
 const recording = FileName.parse('easy.mp3');
+const playedBy = FileName.parse('easy.performance.json');
 const checks = [
   {
     on: '2026-12-27',
@@ -30,6 +31,7 @@ const easyFacts = {
   about: 'The whole tune, no big stretches.',
   level: 'easy' as const,
   recording,
+  performance: playedBy,
   checks,
 };
 
@@ -69,6 +71,7 @@ describe('what is written about a piece and its versions', () => {
       music: piece.music.map((m) => (m.file === easy ? { ...m, ...easyFacts } : m)),
     };
     await writeFile(pieceFile(), JSON.stringify(described));
+    await writeFile(join(dir, 'pieces', id, 'music', playedBy), '{"notes":[]}');
   });
   afterEach(async () => cleanup());
 
@@ -77,7 +80,7 @@ describe('what is written about a piece and its versions', () => {
     await repo.addMusic(plain.id, 'plain.mxl', zip);
     await repo.updatePiece(plain.id, { artist: 'Trad.' });
     const text = await readFile(join(dir, 'pieces', plain.id, 'piece.json'), 'utf8');
-    for (const field of ['folder', 'about', 'level', 'recording', 'checks'])
+    for (const field of ['folder', 'about', 'level', 'recording', 'performance', 'checks'])
       expect(text).not.toContain(`"${field}"`);
   });
 
@@ -125,6 +128,27 @@ describe('what is written about a piece and its versions', () => {
     const version = await easyVersion();
     expect(version).not.toHaveProperty('recording');
     expect(version).toMatchObject({ level: 'easy', checks });
+  });
+
+  it('hands out the performance of a version, but never as a version of its own', async () => {
+    const path = await repo.filePath(id, playedBy);
+    expect(path).toBe(join(dir, 'pieces', id, 'music', playedBy));
+    expect(await readFile(path, 'utf8')).toBe('{"notes":[]}');
+    expect((await repo.getPiece(id)).music.map((m) => m.file)).toEqual([easy, full]);
+    await expect(repo.removeFile(id, playedBy)).rejects.toThrow();
+    await expect(repo.getAnnotations(id, playedBy)).rejects.toThrow();
+    await expect(repo.filePath(id, FileName.parse('other.performance.json'))).rejects.toThrow();
+  });
+
+  it('removes the performance with its version, unless another version still plays it', async () => {
+    const piece = await repo.getPiece(id);
+    const shared = piece.music.map((m) => ({ ...m, performance: playedBy }));
+    await writeFile(pieceFile(), JSON.stringify({ ...piece, music: shared }));
+    await repo.removeFile(id, full);
+    const path = await repo.filePath(id, playedBy);
+    expect(await readFile(path, 'utf8')).toBe('{"notes":[]}');
+    await repo.removeFile(id, easy);
+    await expect(readFile(path, 'utf8')).rejects.toThrow();
   });
 
   it('moves a piece to another folder and out of any folder, and says so', async () => {
