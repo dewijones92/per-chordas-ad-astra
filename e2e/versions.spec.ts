@@ -213,7 +213,7 @@ test('the question which one to play says each key in words, and one press moves
   const lines = page.getByTestId('key-line');
   await expect(lines).toHaveCount(3);
   for (const line of await lines.all())
-    await expect(line).toContainText(strings.keys.original('G major'));
+    await expect(line).toContainText(strings.musicKeys.original('G major'));
   await settledBox(page);
   await page.screenshot({ path: 'evidence/choose-version-laptop.png' });
 
@@ -223,7 +223,7 @@ test('the question which one to play says each key in words, and one press moves
   });
   await page.locator('[data-key-choice="learning"]').click();
   for (const line of await lines.all())
-    await expect(line).toContainText(strings.keys.moved('C major', 'G major', 5));
+    await expect(line).toContainText(strings.musicKeys.moved('C major', 'G major', 5));
   const saved = Piece.parse(
     JSON.parse(
       await eventuallyInRemote('pieces/keyed-waltz/piece.json', (text) =>
@@ -238,7 +238,7 @@ test('the question which one to play says each key in words, and one press moves
   await expect(page).toHaveURL(/\/piece\/keyed-waltz$/);
   await expect(page.getByTestId('playalong-key')).toContainText('C major');
   await expect(page.getByTestId('playalong').getByTestId('key-line')).toContainText(
-    strings.keys.moved('C major', 'G major', 5),
+    strings.musicKeys.moved('C major', 'G major', 5),
   );
 });
 

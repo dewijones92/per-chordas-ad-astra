@@ -373,7 +373,7 @@ export const strings: Strings = {
         : `🗑️ 要刪除「${title}」，連同存在裡面的所有內容嗎？這個動作無法復原。`,
     deletePiece: '🗑️ 刪除曲目',
   },
-  keys: {
+  musicKeys: {
     name: (key) => `🎵 ${key}`,
     reading: '⏳ 正在找出這是什麼調…',
     unknown: '🤷 這個檔案沒有寫是什麼調',
@@ -1078,7 +1078,7 @@ export const tips: Tips = {
     fingerDraws: '用手指畫記；關閉時，手指用來捲動、縮放和翻頁',
     remove: (name) => `移除 ${name}`,
   },
-  keys: {
+  musicKeys: {
     line: '你會看到、彈到和聽到的調，以及它是從哪個調移過來的',
     choose: '這首曲目所有版本的調',
     learning: '把每個版本用最短的距離移到 C 大調；小調的曲子則移到 A 小調。這兩個調最常用白鍵',

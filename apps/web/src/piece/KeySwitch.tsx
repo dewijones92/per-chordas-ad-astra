@@ -28,21 +28,31 @@ export function KeySwitch({
   if (!isReading && isSame && isNow(learning))
     return (
       <p className="key-switch-same" data-testid="key-switch-same">
-        {strings.keys.alreadyEasy}
+        {strings.musicKeys.alreadyEasy}
       </p>
     );
   const choices = [
-    { choice: 'learning', moves: learning, label: strings.keys.learning, tip: tips.keys.learning },
+    {
+      choice: 'learning',
+      moves: learning,
+      label: strings.musicKeys.learning,
+      tip: tips.musicKeys.learning,
+    },
     {
       choice: 'original',
       moves: original,
-      label: originalKey ? strings.keys.originalKey : strings.keys.asWritten,
-      tip: originalKey ? tips.keys.originalKey : tips.keys.asWritten,
+      label: originalKey ? strings.musicKeys.originalKey : strings.musicKeys.asWritten,
+      tip: originalKey ? tips.musicKeys.originalKey : tips.musicKeys.asWritten,
     },
   ] as const;
   return (
-    <div className="key-switch" role="group" aria-label={tips.keys.choose} data-testid="key-switch">
-      <p>{strings.keys.choose}</p>
+    <div
+      className="key-switch"
+      role="group"
+      aria-label={tips.musicKeys.choose}
+      data-testid="key-switch"
+    >
+      <p>{strings.musicKeys.choose}</p>
       <div className="row key-switch-choices">
         {choices.map(({ choice, moves, label, tip }) => (
           <button

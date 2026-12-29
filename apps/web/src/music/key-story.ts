@@ -86,8 +86,6 @@ export function sharedKey(
   });
   const [first] = played;
   if (!first) return null;
-  const isShared = played.every(
-    (key) => key !== null && key.fifths === first.fifths && key.minor === first.minor,
-  );
+  const isShared = played.every((key) => key?.fifths === first.fifths && key.minor === first.minor);
   return isShared ? first : null;
 }
