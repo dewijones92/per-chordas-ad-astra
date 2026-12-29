@@ -35,8 +35,9 @@ sound is made in.
 The piano samples are mono and play at full strength on both sides, and `level` counts on that. A program that turns mono into stereo
 may make each side quieter by the square root of two; its level is then that much too high.
 
-The limiter's points fit the key the music was written in. In another key the notes can add up to more than full strength, so the last thing
-the sound passes is a ceiling: nothing changes up to 0.95, and above that it bends and never passes 1 (`ceiling.ts`).
+The limiter's points fit the key the music was written in. In another key the notes can add up to more: a real performance that peaks at 0.9
+reached 1.28 when it was moved by 5 semitones. So in another key the app follows the same points at 0.8 of their level, a little softer
+all the way through. The last thing the sound passes is a ceiling: nothing changes up to 0.95, and above that it bends and never passes 1 (`ceiling.ts`).
 
 ## Where you hear it
 

@@ -1,9 +1,9 @@
 export type GainPoint = readonly [seconds: number, gain: number];
 
-type Wanted = number | readonly GainPoint[];
+type LevelAt = (songSeconds: number) => number;
 
 interface Planned {
-  wanted: Wanted;
+  wanted: LevelAt;
   song: number;
   start: number;
   end: number;
@@ -21,21 +21,18 @@ function gainAt(points: readonly GainPoint[], seconds: number): number {
   return before[1] + (after[1] - before[1]) * share;
 }
 
-function levelOf(wanted: Wanted, seconds: number): number {
-  return typeof wanted === 'number' ? wanted : gainAt(wanted, seconds);
-}
-
 function drawTheRest(
   param: AudioParam,
   points: readonly GainPoint[],
   from: number,
   at: number,
+  share: number,
 ): void {
   points.forEach(([seconds, gain], i) => {
     if (seconds <= from) return;
     const when = at + seconds - from;
-    if (i === 0) param.setValueAtTime(gain, when);
-    else param.linearRampToValueAtTime(gain, when);
+    if (i === 0) param.setValueAtTime(gain * share, when);
+    else param.linearRampToValueAtTime(gain * share, when);
   });
 }
 
@@ -44,10 +41,11 @@ export function followGain(
   points: readonly GainPoint[],
   from: number,
   at: number,
+  share = 1,
 ): void {
   param.cancelScheduledValues(at);
-  param.setValueAtTime(gainAt(points, from), at);
-  drawTheRest(param, points, from, at);
+  param.setValueAtTime(gainAt(points, from) * share, at);
+  drawTheRest(param, points, from, at, share);
 }
 
 export class GainLine {
@@ -55,43 +53,45 @@ export class GainLine {
 
   constructor(private readonly param: AudioParam) {}
 
-  follow(points: readonly GainPoint[], from: number, at: number, now: number): void {
+  follow(points: readonly GainPoint[], from: number, at: number, now: number, share = 1): void {
+    const wanted: LevelAt = (seconds) => gainAt(points, seconds) * share;
     if (this.planned) {
-      const { song, end } = this.glide(points, from, at, now);
-      drawTheRest(this.param, points, song, end);
+      const { song, end } = this.glide(wanted, from, at, now);
+      drawTheRest(this.param, points, song, end, share);
       return;
     }
-    followGain(this.param, points, from, at);
-    this.planned = { wanted: points, song: from, start: at, end: at, leaving: 1 };
+    followGain(this.param, points, from, at, share);
+    this.planned = { wanted, song: from, start: at, end: at, leaving: 1 };
   }
 
   hold(level: number, at: number, now: number): void {
+    const wanted: LevelAt = () => level;
     if (this.planned) {
-      this.glide(level, 0, at, now);
+      this.glide(wanted, 0, at, now);
       return;
     }
     this.param.cancelScheduledValues(at);
     this.param.setValueAtTime(level, at);
-    this.planned = { wanted: level, song: 0, start: at, end: at, leaving: 1 };
+    this.planned = { wanted, song: 0, start: at, end: at, leaving: 1 };
   }
 
   levelAt(at: number): number {
     const { planned } = this;
     if (!planned) return 1;
     const { wanted, song, start, end, leaving } = planned;
-    if (at >= end) return levelOf(wanted, song + at - end);
+    if (at >= end) return wanted(song + at - end);
     if (at <= start) return leaving;
-    return leaving + ((levelOf(wanted, song) - leaving) * (at - start)) / (end - start);
+    return leaving + ((wanted(song) - leaving) * (at - start)) / (end - start);
   }
 
-  private glide(wanted: Wanted, from: number, at: number, now: number): Planned {
+  private glide(wanted: LevelAt, from: number, at: number, now: number): Planned {
     const start = Math.max(now, at - GLIDE_SECONDS);
     const end = Math.max(at, start + GLIDE_SECONDS);
     const song = from + end - at;
     const leaving = this.levelAt(start);
     this.param.cancelScheduledValues(start);
     this.param.linearRampToValueAtTime(leaving, start);
-    this.param.linearRampToValueAtTime(levelOf(wanted, song), end);
+    this.param.linearRampToValueAtTime(wanted(song), end);
     this.planned = { wanted, song, start, end, leaving };
     return this.planned;
   }

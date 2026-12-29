@@ -71,6 +71,26 @@ describe('the level of a performance while it is changed', () => {
     expect(biggestStep(heardAt, 11.3, 12)).toBeLessThan(BIGGEST_STEP);
   });
 
+  it('is a share of the whole line in another key, also before the first point and after the last', () => {
+    const { line, heardAt } = timeline();
+    line.follow(POINTS, 0, 10, 9.94, 0.8);
+    expect(heardAt(10.5)).toBeCloseTo(0.8, 9);
+    expect(heardAt(12)).toBeCloseTo(0.4, 9);
+    expect(heardAt(20)).toBeCloseTo(0.8, 9);
+  });
+
+  it('never steps when the key is changed while it plays, and is exact again when it is changed back', () => {
+    const { line, heardAt } = timeline();
+    line.follow(POINTS, 0, 10, 9.94);
+    line.follow(POINTS, 1.5, 11.56, 11.5, 0.8);
+    expect(heardAt(11.56)).toBeCloseTo(0.6, 9);
+    expect(heardAt(12.06)).toBeCloseTo(0.4, 9);
+    line.follow(POINTS, 2, 12.12, 12.06);
+    expect(heardAt(12.12)).toBeCloseTo(0.5, 9);
+    expect(heardAt(12.62)).toBeCloseTo(0.75, 9);
+    expect(biggestStep(heardAt, 11.4, 12.7)).toBeLessThan(BIGGEST_STEP);
+  });
+
   it('never steps when it is changed again in the middle of a glide', () => {
     const { line, heardAt } = timeline();
     line.follow(POINTS, 0, 10, 9.94);

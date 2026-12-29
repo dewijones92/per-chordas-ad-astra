@@ -535,7 +535,7 @@ export class PianoPlayer {
       !transport.loop &&
       !this.clickOn &&
       !this.replaying;
-    if (isWholePiece) desk.follow(transport.songAt(at), at);
+    if (isWholePiece) desk.follow(transport.songAt(at), at, this.transpose);
     else desk.steady(at);
   }
 

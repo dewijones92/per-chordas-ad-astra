@@ -11,13 +11,14 @@ export interface ExactSound {
 export interface SoundDesk {
   clicks: AudioNode;
   piano: PianoGraph;
-  follow: (from: number, at: number) => void;
+  follow: (from: number, at: number, transpose: number) => void;
   steady: (at: number) => void;
   unplug: () => void;
 }
 
 const MASTER = 0.8;
 const STEADY_SHARE = 0.8;
+const MOVED_KEY_SHARE = 0.8;
 const ROOM = 0.2;
 const LIMIT_FROM_DB = -4;
 const LIMIT_RATIO = 20;
@@ -47,8 +48,9 @@ export function makeExactDesk(
   return {
     clicks: limiter,
     piano,
-    follow: (from, at) => {
-      line.follow(sound.limiter, from, at, ctx.currentTime);
+    follow: (from, at, transpose) => {
+      const share = transpose === 0 ? 1 : MOVED_KEY_SHARE;
+      line.follow(sound.limiter, from, at, ctx.currentTime, share);
     },
     steady: (at) => {
       line.hold(lowest * STEADY_SHARE, at, ctx.currentTime);
