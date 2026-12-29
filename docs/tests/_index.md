@@ -779,7 +779,7 @@ answer arrives.
 ### `versions.spec.ts` (ADR 0061)
 
 - a piece committed straight to the stand-in for GitHub is picked up without a save (`commitOnGitHub` in `e2e/support/helpers.ts`); its cards show level, description and checks, an open check without a press; every version can be heard without a recording, one at a time, and Listen and the play-along stop each other
-- Play-along says it plays like a person and from what, and remembers 🤖 As written (ADR 0062)
+- Play-along says it plays like a person and from what, and remembers 🤖 Plain (ADR 0062)
 - the question which one to play says each key in words; one press moves every version to the learning key in one save
 - a version's description and level are changed; its checks and recording stay
 - on a phone the library card counts in words and opens the question; a version is heard, opened and left again for the choice, which offers to carry on

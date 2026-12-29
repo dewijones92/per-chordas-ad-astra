@@ -163,8 +163,11 @@ test('a piece put on GitHub by hand arrives with its versions and their checks, 
   await listen(full).click();
   await expect(listen(full)).toHaveAttribute('data-phase', 'playing', PIANO_IS_READY);
   await expect(listen(easy)).toHaveAttribute('data-phase', 'idle');
-  await listen(full).click();
+  await listen(plain).click();
+  await expect(listen(plain)).toHaveAttribute('data-phase', 'playing', PIANO_IS_READY);
   await expect(listen(full)).toHaveAttribute('data-phase', 'idle');
+  await listen(plain).click();
+  await expect(listen(plain)).toHaveAttribute('data-phase', 'idle');
 
   const play = page.getByTestId('playalong-play');
   await play.click();
@@ -177,7 +180,7 @@ test('a piece put on GitHub by hand arrives with its versions and their checks, 
   await expect(listen(easy)).toHaveAttribute('data-phase', 'idle');
 });
 
-test('Play-along says it plays like a person and from what, and remembers Exactly as written', async ({
+test('Play-along says it plays like a person and from what, and remembers Plain', async ({
   page,
 }) => {
   await putOnGitHub(page, 'human-waltz', 'Human Waltz');
