@@ -5,6 +5,18 @@ import { MemoryFileStore } from '../src/storage/idb-store.ts';
 
 const receipt = (key: string) => Promise.resolve({ id: `id-of-${key}` });
 
+function neverWrites(): MemoryFileStore {
+  const store = new MemoryFileStore();
+  vi.spyOn(store, 'writeText').mockReturnValue(new Promise(() => undefined));
+  return store;
+}
+
+function nothingFitsInTheQuickStorage(): void {
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('full');
+  });
+}
+
 beforeEach(() => {
   localStorage.clear();
   vi.spyOn(console, 'info').mockImplementation(() => undefined);
@@ -27,7 +39,7 @@ describe('keeping a recording until the server has it', () => {
     await queue.sendAll();
     expect(send).toHaveBeenCalledExactlyOnceWith('piano-a', 'body a');
     expect(queue.receiptFor('piano-a')).toBe('id-of-piano-a');
-    expect(queue.now()).toEqual({ keys: [], why: null, sending: false });
+    expect(queue.now()).toEqual({ keys: [], notStored: [], why: null, sending: false });
     expect(await store.list([])).toEqual([]);
   });
 
@@ -41,6 +53,7 @@ describe('keeping a recording until the server has it', () => {
     expect(send).toHaveBeenCalledOnce();
     expect(before.now()).toEqual({
       keys: ['piano-a', 'piano-b'],
+      notStored: [],
       why: 'Failed to fetch',
       sending: false,
     });
@@ -108,61 +121,107 @@ describe('keeping a recording until the server has it', () => {
 
   it('drops the draft once the whole recording is written down, also one still being written', async () => {
     const store = new MemoryFileStore();
-    const send = vi.fn(receipt);
-    const queue = new ReportQueue(store, send);
+    const queue = new ReportQueue(store, receipt);
     const drafting = queue.keepDraft('piano-a', 'half');
     await queue.keep('piano-a', 'whole');
     await drafting;
     expect(await store.list([])).toEqual(['piano-a']);
-    await queue.keepDraft('piano-b', 'half');
-    expect(queue.keepAtTheLastMoment('piano-b', 'whole b')).toBe(true);
-    await new ReportQueue(store, send).sendAll();
-    expect(send.mock.calls).toEqual([
-      ['piano-a', 'whole'],
-      ['piano-b', 'whole b'],
-    ]);
   });
 
   it('does not send the draft of a recording that still runs, but does after a new start', async () => {
     const store = new MemoryFileStore();
     const send = vi.fn(receipt);
     const queue = new ReportQueue(store, send);
+    await queue.keepDraft('piano-a', 'a third');
     await queue.keepDraft('piano-a', 'half');
     await queue.sendAll();
     expect(send).not.toHaveBeenCalled();
     await new ReportQueue(store, send).sendAll();
-    expect(send).toHaveBeenCalledExactlyOnceWith('piano-a-draft', 'half');
+    expect(send).toHaveBeenCalledExactlyOnceWith('piano-a-draft-0002', 'half');
+    expect(await store.list([])).toEqual([]);
   });
 
-  it('takes over what a closing page held in the quick storage, and lets go once it is stored', async () => {
+  it('keeps the newer draft when another tab is still sending the older one', async () => {
     const store = new MemoryFileStore();
-    expect(new ReportQueue(store, receipt).keepAtTheLastMoment('piano-a', 'body a')).toBe(true);
+    const recording = new ReportQueue(store, receipt);
+    await recording.keepDraft('piano-a', 'a third');
+    const send = vi.fn(async (key: string) => {
+      await recording.keepDraft('piano-a', 'half');
+      return receipt(key);
+    });
+    await new ReportQueue(store, send).sendAll();
+    expect(send).toHaveBeenCalledExactlyOnceWith('piano-a-draft-0001', 'a third');
+    expect(await store.readText(['piano-a-draft-0002'])).toBe('half');
+  });
+
+  it('keeps the draft when the whole recording can be written down nowhere, until that is sent', async () => {
+    const store = new MemoryFileStore();
+    let online = false;
+    const send = vi.fn((key: string) =>
+      online ? receipt(key) : Promise.reject(new TypeError('Failed to fetch')),
+    );
+    const queue = new ReportQueue(store, send);
+    await queue.keepDraft('piano-a', 'half');
+    vi.spyOn(store, 'writeText').mockRejectedValue(new Error('full'));
+    nothingFitsInTheQuickStorage();
+    await queue.keep('piano-a', 'whole');
+    await queue.sendAll();
+    expect(queue.now()).toMatchObject({ keys: ['piano-a'], notStored: ['piano-a'] });
+    expect(await store.list([])).toEqual(['piano-a-draft-0001']);
+    online = true;
+    await queue.sendAll();
+    expect(send).toHaveBeenLastCalledWith('piano-a', 'whole');
+    expect(queue.now()).toMatchObject({ keys: [], notStored: [] });
     expect(await store.list([])).toEqual([]);
+  });
+
+  it('has every recording arrive when the page goes away before it is written down', async () => {
+    for (const key of ['piano-a', 'piano-b'])
+      void new ReportQueue(neverWrites(), receipt).keep(key, `body of ${key}`);
+    const store = new MemoryFileStore();
     const later = new ReportQueue(store, () => Promise.reject(new TypeError('Failed to fetch')));
     await later.sendAll();
-    expect(await store.readText(['piano-a'])).toBe('body a');
+    expect(await store.list([])).toEqual(['piano-a', 'piano-b']);
     expect(localStorage).toHaveLength(0);
     const send = vi.fn(receipt);
     await new ReportQueue(store, send).sendAll();
-    expect(send).toHaveBeenCalledExactlyOnceWith('piano-a', 'body a');
+    expect(send.mock.calls).toEqual([
+      ['piano-a', 'body of piano-a'],
+      ['piano-b', 'body of piano-b'],
+    ]);
   });
 
-  it('says so when the quick storage is full, so that it is kept the usual way', () => {
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-      throw new Error('full');
-    });
-    const queue = new ReportQueue(new MemoryFileStore(), receipt);
-    expect(queue.keepAtTheLastMoment('piano-a', 'body a')).toBe(false);
+  it('keeps no more than the newest few when each page goes away too early', async () => {
+    const store = new MemoryFileStore();
+    const noNetwork = () => Promise.reject(new TypeError('Failed to fetch'));
+    for (let i = 0; i < MAX_KEPT + 2; i++) {
+      void new ReportQueue(neverWrites(), noNetwork).keep(`piano-${String(i)}`, 'x');
+      await new ReportQueue(store, noNetwork).sendAll();
+    }
+    const newest = Array.from({ length: MAX_KEPT }, (_, i) => `piano-${String(i + 2)}`);
+    expect(await store.list([])).toEqual(newest);
+    expect(localStorage).toHaveLength(0);
+  });
+
+  it('counts as stored what only the quick storage would take', async () => {
+    const queue = new ReportQueue(null, receipt);
+    await queue.keep('piano-a', 'body a');
+    expect(queue.now()).toMatchObject({ keys: ['piano-a'], notStored: [] });
+    const send = vi.fn(receipt);
+    await new ReportQueue(null, send).sendAll();
+    expect(send).toHaveBeenCalledExactlyOnceWith('piano-a', 'body a');
+    expect(localStorage).toHaveLength(0);
   });
 
   it('still sends when the browser will not keep anything', async () => {
     const no = () => Promise.reject(new Error('no storage'));
     const send = vi.fn(receipt);
+    nothingFitsInTheQuickStorage();
     const queue = new ReportQueue({ readText: no, writeText: no, remove: no, list: no }, send);
     await queue.keep('piano-a', 'body a');
-    expect(queue.now().keys).toEqual(['piano-a']);
+    expect(queue.now()).toMatchObject({ keys: ['piano-a'], notStored: ['piano-a'] });
     await queue.sendAll();
     expect(send).toHaveBeenCalledExactlyOnceWith('piano-a', 'body a');
-    expect(queue.now().keys).toEqual([]);
+    expect(queue.now()).toMatchObject({ keys: [], notStored: [] });
   });
 });

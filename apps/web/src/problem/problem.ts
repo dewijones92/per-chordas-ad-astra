@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react';
 import { askForReportBox, sendProblemReport } from '../api/client.ts';
-import { createBrowserLocalStore } from '../storage/idb-store.ts';
+import { IndexedDbFileStore } from '../storage/idb-store.ts';
 import { appLog } from './log-lines.ts';
 import { ProblemRecorder } from './recorder.ts';
 import { ReportBox } from './report-box.ts';
 import { ReportQueue } from './report-queue.ts';
+import { Retry } from './retry.ts';
 
 const REPORT_DB = 'pcaa-problem-reports-v1';
 const INSTALL_KEY = 'pcaa.report-device.v1';
@@ -23,9 +24,8 @@ function installId(): string {
   return fresh;
 }
 
-const queue = new ReportQueue(createBrowserLocalStore(REPORT_DB), (key, body) =>
-  sendProblemReport(key, body),
-);
+const store = typeof indexedDB === 'undefined' ? null : new IndexedDbFileStore(REPORT_DB);
+const queue = new ReportQueue(store, (key, body) => sendProblemReport(key, body));
 const box = new ReportBox(() => askForReportBox());
 
 export const recorder = new ProblemRecorder(appLog, queue, installId);
@@ -50,13 +50,20 @@ async function catchUp(): Promise<void> {
 export function followReportBox(): () => void {
   const off = new AbortController();
   const { signal } = off;
-  const look = () => {
-    if (document.visibilityState === 'visible') void catchUp();
+  const lookAgain = async () => {
+    if (document.visibilityState === 'visible') await catchUp();
   };
+  const look = () => {
+    void lookAgain();
+  };
+  const retry = new Retry(queue.now, lookAgain);
+  const unwatch = queue.watch(retry.follow);
   window.addEventListener('online', look, { signal });
   document.addEventListener('visibilitychange', look, { signal });
   void catchUp();
   return () => {
     off.abort();
+    unwatch();
+    retry.stop();
   };
 }

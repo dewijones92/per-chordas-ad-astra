@@ -1,33 +1,44 @@
-import { z } from 'zod';
-
-const LAST_MOMENT_KEY = 'pcaa.report-last-moment.v1';
 export const LAST_MOMENT_BYTES = 2 * 1024 * 1024;
+const PREFIX = 'pcaa.report-last-moment.v1.';
 
-const Held = z.object({ key: z.string(), body: z.string() });
-type Held = z.infer<typeof Held>;
-
-export function holdForNextStart(held: Held): boolean {
+export function holdForNextStart(key: string, body: string): boolean {
   try {
-    localStorage.setItem(LAST_MOMENT_KEY, JSON.stringify(held));
+    localStorage.setItem(`${PREFIX}${key}`, body);
     return true;
   } catch (error) {
     console.warn('dewidebug problem recording did not fit in the quick storage', {
-      key: held.key,
+      key,
       error: String(error),
     });
     return false;
   }
 }
 
-export function heldFromLastTime(): Held | null {
+export function heldKeys(): string[] {
   try {
-    const held = Held.safeParse(JSON.parse(localStorage.getItem(LAST_MOMENT_KEY) ?? 'null'));
-    return held.success ? held.data : null;
+    return Object.keys(localStorage)
+      .filter((name) => name.startsWith(PREFIX))
+      .map((name) => name.slice(PREFIX.length));
+  } catch {
+    return [];
+  }
+}
+
+export function heldBody(key: string): string | null {
+  try {
+    return localStorage.getItem(`${PREFIX}${key}`);
   } catch {
     return null;
   }
 }
 
 export function letGoOfHeld(key: string): void {
-  if (heldFromLastTime()?.key === key) localStorage.removeItem(LAST_MOMENT_KEY);
+  try {
+    localStorage.removeItem(`${PREFIX}${key}`);
+  } catch (error) {
+    console.warn('dewidebug problem recording could not be taken out of the quick storage', {
+      key,
+      error: String(error),
+    });
+  }
 }

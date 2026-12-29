@@ -62,11 +62,12 @@ function CloseMessage() {
   );
 }
 
-function KeptMessage() {
-  const { why } = useWaitingReports();
+function KeptMessage({ recording }: { recording: string }) {
+  const { why, notStored } = useWaitingReports();
+  const isStored = !notStored.includes(recording);
   return (
     <>
-      <p>{strings.problem.kept}</p>
+      <p>{isStored ? strings.problem.kept : strings.problem.notStored}</p>
       {why !== null && <p data-testid="problem-why">{strings.problem.why(why)}</p>}
       <div className="problem-buttons">
         <SendAgain />
@@ -109,7 +110,7 @@ export function ProblemFloat() {
           </div>
         </>
       )}
-      {state.kind === 'waiting' && <KeptMessage />}
+      {state.kind === 'waiting' && <KeptMessage recording={state.key} />}
     </div>
   );
 }
