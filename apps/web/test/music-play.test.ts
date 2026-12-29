@@ -23,7 +23,13 @@ import {
 } from '../src/music/keys.ts';
 import type { Jump, ScoreMeasure, Volta } from '../src/music/model.ts';
 import type { PerfNote } from '../src/music/performance.ts';
-import { chooseSample, gainFor, sampleFile, SampleManifest } from '../src/music/samples.ts';
+import {
+  chooseSample,
+  gainFor,
+  levelGain,
+  sampleFile,
+  SampleManifest,
+} from '../src/music/samples.ts';
 import {
   clampSpeed,
   type Loop,
@@ -151,6 +157,31 @@ describe('Transport', () => {
     expect(t.pump(10, 0.1, () => true).map((s) => [s.note.pitch, s.when])).toEqual([[60, start]]);
     expect(t.pump(10.1, 1.0, () => true).map((s) => s.note.pitch)).toEqual([62]);
     expect(t.songAt(start + 1.5)).toBeCloseTo(1.5);
+  });
+
+  it('sounds a pedalled note until the pedal lifts, but never past the end of a loop', () => {
+    const pedalled = [{ ...note(60, 0, 1), soundEnd: 3 }, note(62, 1, 2)];
+    const straight = new Transport(pedalled, 4);
+    straight.play(0);
+    expect(straight.pump(0, 5, () => true).map((s) => s.duration)).toEqual([3, 1]);
+    const looped = new Transport(pedalled, 4);
+    looped.setLoop({ start: 0, end: 2 }, 0);
+    looped.play(0);
+    expect(looped.pump(0, 1, () => true).map((s) => s.duration)).toEqual([2]);
+  });
+
+  it('starts a rolled note late, and leaves it out when a loop ends before it', () => {
+    const rolled = [{ ...note(64, 1.9, 3), soundStart: 2.02 }];
+    const start = START_LEAD_SECONDS;
+    const straight = new Transport(rolled, 4);
+    straight.play(0);
+    const [struck] = straight.pump(0, 3, () => true);
+    expect(struck?.when).toBeCloseTo(start + 2.02, 9);
+    expect(struck?.duration).toBeCloseTo(0.98, 9);
+    const looped = new Transport(rolled, 4);
+    looped.setLoop({ start: 0, end: 2 }, 0);
+    looped.play(0);
+    expect(looped.pump(0, 1.98, () => true)).toEqual([]);
   });
 
   it('halves the pace at half speed and keeps the place when the speed changes', () => {
@@ -665,9 +696,39 @@ describe('piano samples', () => {
   });
 
   it('makes louder notes louder without silencing quiet ones', () => {
-    expect(gainFor(1)).toBeGreaterThan(0.24);
-    expect(gainFor(127)).toBe(1);
-    expect(gainFor(40)).toBeLessThan(gainFor(100));
+    expect(gainFor(1)).toBeGreaterThan(0.04);
+    expect(gainFor(80)).toBe(1);
+    expect(gainFor(40)).toBeCloseTo(0.5 ** 1.7, 6);
+    expect(gainFor(127)).toBeLessThan(1.8);
+    const levels = [1, 20, 40, 60, 80, 100, 127].map(gainFor);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+  });
+
+  it('changes layer where the piano it was measured on does, louder keys eased first', () => {
+    const layerAt = (velocity: number) => chooseSample(manifest, 60, velocity).layer;
+    expect([1, 55.9, 56, 95, 106, 107, 127].map(layerAt)).toEqual([
+      'p',
+      'p',
+      'mf',
+      'mf',
+      'mf',
+      'f',
+      'f',
+    ]);
+  });
+
+  it('takes the lower recording when a key sits exactly between two', () => {
+    const wide = { ...manifest, pitches: [60, 62] };
+    expect(chooseSample(wide, 61, 80).pitch).toBe(60);
+  });
+
+  it('brings each key of each layer to the level written for it, and leaves the rest alone', () => {
+    const levels = { '60': { p: 6, mf: 0, f: -20 } };
+    expect(levelGain(levels, 60, 'p')).toBeCloseTo(1.995, 3);
+    expect(levelGain(levels, 60, 'mf')).toBe(1);
+    expect(levelGain(levels, 60, 'f')).toBeCloseTo(0.1, 9);
+    expect(levelGain(levels, 61, 'p')).toBe(1);
+    expect(levelGain(null, 60, 'p')).toBe(1);
   });
 });
 
