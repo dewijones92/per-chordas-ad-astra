@@ -231,7 +231,17 @@ Each heading is a suite; each bullet is something it covers.
 - `apps/web/test/gain-line.test.ts`: a level that changes while sound plays glides, and playback from the start is exact; in another
   key the level is 0.8 of the same line, and in the written key it is untouched (also `piano-graph.test.ts` and `listen.test.ts`)
 - `apps/web/test/player-sound.test.ts`, `stutter.test.tsx`: the sound buffer on each kind of screen, live notes that fade, a note's nodes that go when the browser says it has ended, and a stutter that is
-  counted, logged and said, or nothing at all where the browser does not count
+  counted, logged and said, or nothing at all where the browser does not count; a player says what it is doing to whoever measures it
+- Recording a sound problem ([ADR 0063](../adr/0063-recording-a-problem.md)):
+  - `packages/shared/test/problem-report.test.ts`: the shape and its bounds; sign-ins, tokens, email addresses and address queries are taken out
+  - `apps/server/test/problem-reports-http.test.ts`: passed on with the phone's key, the person key and never an email; another kind, a bad key
+    and one that is too big are refused; the report box down, slow, full or without a number is an error in words; off without `REPORTS_URL`
+  - `apps/web/test/problem-log.test.ts`: the console works as before, the oldest lines go first and are counted
+  - `apps/web/test/problem-sampler.test.ts`: `not supported` where a browser cannot tell, the sound's clock falling behind, a late timer,
+    loudness from beside the signal, and players let go when the recording stops
+  - `apps/web/test/problem-page.test.ts`: how often the page was stuck and by what, failed promises, and what the device tells about itself
+  - `apps/web/test/problem-queue.test.ts`, `problem-recorder.test.tsx`: kept before it is sent, the same key again, a sign-in page is a
+    failure, the limit of 10 minutes, a closed or hidden page, too big means the oldest lines go
 - `apps/web/test/expressive-playing.test.ts`: the pedal down, changed, up, repeated and jumped over, a key struck again, rolled chords, the
   loudness of single notes, and that none of it moves a written time
 - `apps/web/test/like-a-person.test.ts`: a performance's notes paired with the score's, its slow drift taken out and the hands left apart,
@@ -1059,6 +1069,21 @@ the browser itself decides what is a scroll (26 Dec 2026, ADR 0059).
 - phone and tablet: with every tool open, no button, link or label in the tools of a piece with a score and versions spills its words or
   lies over another, in both languages and with every folded section open; on the phone the bar at the bottom has two rows (`crampedControls`, `e2e/support/touch.ts`)
 - not covered: a real iPhone, iPad, Android device or stylus, and the back gesture (a unit test uses a fake `CloseWatcher`)
+
+### `problem-report.spec.ts`
+
+A stand-in report box (`support/report-stub.ts`) takes what the server passes on; it can be down, or take a report and lose its answer.
+
+- phone: from a piece's tools a recording starts, the score keeps its size and place, the bar covers neither the play button nor the bar strip
+  nor the bar at the bottom, stays while the page changes, and the report that arrives has the log from before, the measurements and the mark
+- a report box that is down: kept on the phone, through a new start too, and there once under one key, also after a lost answer
+- the page with all versions: Listen is measured, and the end of the list can be reached above the bar
+- phone, while a piece plays: the page is really held up for 400 ms, an error and a failed promise are left uncaught, and the page is left in the
+  middle of a recording. The report that arrives has all of it, without the token and the email address that were logged
+- a recording stopped without a network goes by itself when the network is back
+- `static-mode.spec.ts` shows that the public version has no button and asks no server
+- not covered: a real phone, a real crackle, a browser that counts dropouts, an app that Android ends while it is hidden, and the real report
+  box on the Pi
 
 ### `installed-app.spec.ts`
 

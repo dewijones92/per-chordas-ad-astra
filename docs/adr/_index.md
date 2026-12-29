@@ -68,6 +68,7 @@ updated: 2026-12-28
 | [0060](0060-installed-app-and-service-worker.md)            | The installed app: a service worker keeps the app's own files, never a sign-in page        | accepted           |
 | [0061](0061-folders-and-version-notes.md)                   | Folders are a text on a piece, versions carry notes and checks, GitHub commits are pulled  | accepted           |
 | [0062](0062-the-app-plays-every-version-live.md)            | The app plays every version itself, like a person; asks which one; says the key in words   | accepted           |
+| [0063](0063-recording-a-problem.md)                         | A recording of a sound problem goes from the phone to the agent, with no sound in it       | accepted           |
 
 Format: `NNNN-title.md` with frontmatter (`status`, `date`, `updated`). Change a decision by updating
 its ADR; reverse one by marking it `superseded by NNNN` and writing the new one, in the same commit as

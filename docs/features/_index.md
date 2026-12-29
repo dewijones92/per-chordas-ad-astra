@@ -20,3 +20,4 @@ updated: 2026-12-29
 | Performance files (sound without a recording) | shipped     | [performance-files.md](performance-files.md) |
 | English and Taiwanese Mandarin                | shipped     | [language.md](language.md)                   |
 | Phone, tablet and the installed app           | shipped     | [phone-and-tablet.md](phone-and-tablet.md)   |
+| Recording a sound problem                     | shipped     | [problem-reports.md](problem-reports.md)     |
