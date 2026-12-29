@@ -38,7 +38,8 @@ agents, on the same Raspberry Pi. The aim here: **one recording tells an agent w
    deletes it. It is tried again at the next start, when the network returns and when the page is looked at again, always with the same key, so
    that a lost answer never makes two reports. At most five are kept. A recording also stops by itself after 10 minutes. **A page that is left in the
    middle of a recording** writes it to `localStorage` instead, and the next start moves it to IndexedDB: a page that goes away does not wait
-   for IndexedDB, and in a browser test the recording was lost, now and then even with the save committed by hand.
+   for IndexedDB, and in a browser test the recording was lost, now and then even with the save committed by hand. **A hidden page keeps a draft**, in
+   case the phone closes it, under a key of its own: another tab may send that draft while the recording still runs, and the report box stores a key once.
 9. **Only the Pi version has it.** The GitHub Pages version has no server to send to. It never asks, never listens to the console and shows
    nothing. On the Pi the page asks the server whether there is a report box (`GET /api/problem-reports`) and shows nothing without one.
 

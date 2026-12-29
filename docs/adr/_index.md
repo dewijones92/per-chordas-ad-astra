@@ -1,6 +1,6 @@
 ---
 title: Architecture decision records
-updated: 2026-12-28
+updated: 2026-12-29
 ---
 
 # ADRs
