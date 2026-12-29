@@ -14,7 +14,7 @@ import {
   type Performance,
 } from './performance.ts';
 import { layerLoadDecision, layersStillToLoad, middleLayerName } from './layer-loading.ts';
-import { fadeOut, type Voice } from './piano-graph.ts';
+import { fadeOut, NODES_PER_VOICE, type Voice } from './piano-graph.ts';
 import { loadLayer, loadManifest, loadRoom, pianoSamples, samplesLoaded } from './piano-samples.ts';
 import type { SampleManifest } from './samples.ts';
 import { makeExactDesk, makeSoundDesk, type ExactSound, type SoundDesk } from './sound-desk.ts';
@@ -41,6 +41,14 @@ import {
   type Scheduled,
   type WrapDecision,
 } from './transport.ts';
+import {
+  openSound,
+  playerGone,
+  playerSounds,
+  type MeasuredPlayer,
+  type PlayerFacts,
+  type PumpMeter,
+} from '../sound/open-sounds.ts';
 import { layoutNow } from '../ui/layout.ts';
 
 const PUMP_MS = 25;
@@ -49,11 +57,15 @@ const BEAT_VOLUME = 0.8;
 const HOLD_SLACK_SECONDS = 1e-3;
 const SILENCE_SECONDS = 0.06;
 const DESK_FADES_MS = 200;
+const UNNAMED: PlayerAbout = { sound: 'play-along', pieceId: '', version: '' };
+
+export type PlayerAbout = Pick<PlayerFacts, 'sound' | 'pieceId' | 'version'>;
 
 export interface PlayerOptions {
   ctx?: AudioContext;
   wholePiano?: boolean;
   exact?: ExactSound;
+  about?: PlayerAbout;
 }
 
 export interface PlayGate {
@@ -94,13 +106,14 @@ function stopAll(nodes: Set<AudioScheduledSourceNode>, at: number): void {
 
 function wakeSound(): AudioContext {
   const latencyHint = layoutNow() === 'desktop' ? 'interactive' : 'balanced';
-  const ctx = new AudioContext({ latencyHint });
+  const ctx = openSound('play-along', { latencyHint });
   const { baseLatency, sampleRate } = ctx;
   console.info('dewidebug play-along sound opened', { latencyHint, baseLatency, sampleRate });
   return ctx;
 }
 
-export class PianoPlayer {
+export class PianoPlayer implements MeasuredPlayer {
+  meter: PumpMeter | null = null;
   private ctx: AudioContext | null;
   private desk: SoundDesk | null = null;
   private manifest: SampleManifest | null = null;
@@ -303,6 +316,7 @@ export class PianoPlayer {
     const ctx = this.ctx;
     this.desk ??= this.makeDesk(ctx);
     const desk = this.desk;
+    playerSounds(this);
     if (ctx.state === 'suspended') await ctx.resume();
     if (this.manifest) return;
     try {
@@ -692,7 +706,26 @@ export class PianoPlayer {
     if (this.transport.playing) this.moveTo(this.position());
   }
 
+  facts(): PlayerFacts {
+    const clicks = this.countInClicks.size + this.trackClicks.size;
+    const voices = this.voices.size + this.liveVoices.size;
+    return {
+      ...(this.options.about ?? UNNAMED),
+      playing: this.transport.playing,
+      position: this.position(),
+      speed: this.speedNow(),
+      transpose: this.transpose,
+      voices,
+      nodes: voices * NODES_PER_VOICE + clicks,
+    };
+  }
+
+  output(): AudioNode | null {
+    return this.desk?.output ?? null;
+  }
+
   dispose(): void {
+    playerGone(this);
     this.endReplay();
     this.stopPump();
     this.silence();
@@ -711,9 +744,11 @@ export class PianoPlayer {
   private startPump(): void {
     this.stopPump();
     if (this.ctx) this.stutter.begin(this.ctx);
+    this.meter?.begin();
     const tick = () => {
       const ctx = this.ctx;
       if (!ctx) return;
+      this.meter?.tick();
       this.stutter.look(ctx);
       const position = this.transport.songAt(ctx.currentTime);
       this.deliverDue(ctx.currentTime, 'pump');
@@ -878,6 +913,7 @@ export class PianoPlayer {
     const ctx = this.ctx;
     if (!ctx) return;
     for (const { pitch, velocity, when, duration } of strikesOf(scheduled, transpose)) {
+      this.meter?.scheduled(when - ctx.currentTime);
       const start = Math.max(when, ctx.currentTime);
       this.sound(pitch, velocity, start, start + duration, this.voices);
     }

@@ -10,6 +10,7 @@ export interface ExactSound {
 
 export interface SoundDesk {
   clicks: AudioNode;
+  output: AudioNode;
   piano: PianoGraph;
   follow: (from: number, at: number, transpose: number) => void;
   steady: (at: number) => void;
@@ -47,6 +48,7 @@ export function makeExactDesk(
   ceiling.output.connect(ctx.destination);
   return {
     clicks: limiter,
+    output: ceiling.output,
     piano,
     follow: (from, at, transpose) => {
       const share = transpose === 0 ? 1 : MOVED_KEY_SHARE;
@@ -82,6 +84,7 @@ export function makeSoundDesk(
   ceiling.output.connect(ctx.destination);
   return {
     clicks: master,
+    output: limiter,
     piano,
     follow: () => undefined,
     steady: () => undefined,

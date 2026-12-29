@@ -1,4 +1,5 @@
 import { PitchDetector } from 'pitchy';
+import { openSound } from '../sound/open-sounds.ts';
 import { openMicrophone } from './microphone.ts';
 
 export const FFT_SIZE = 4096;
@@ -28,7 +29,7 @@ export type OpenPitchStream = (label: string, handlers: PitchStreamHandlers) => 
 export const openPitchStream: OpenPitchStream = (label, handlers) =>
   openMicrophone(label, {
     onOpen: (stream) => {
-      const ctx = new AudioContext();
+      const ctx = openSound('tuner');
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = FFT_SIZE;
