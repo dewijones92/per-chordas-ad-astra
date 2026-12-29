@@ -56,8 +56,8 @@ export const deskParts = {
   sampleRate: FAKE_SAMPLE_RATE,
   destination: {},
   createBuffer: () => fakeBuffer(),
-  createChannelSplitter: () => ({ connect: vi.fn() }),
   createChannelMerger: () => ({ connect: vi.fn() }),
+  createWaveShaper: () => ({ curve: null, connect: vi.fn(), disconnect: vi.fn() }),
   createConvolver: () => ({ normalize: true, buffer: null, connect: vi.fn() }),
   createDynamicsCompressor: () => ({
     threshold: param(),

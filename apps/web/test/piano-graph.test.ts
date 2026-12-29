@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { followGain } from '../src/music/gain-line.ts';
 import {
   fadeOut,
-  followGain,
   makePianoGraph,
   roomGain,
   sideOf,
@@ -9,6 +9,7 @@ import {
 } from '../src/music/piano-graph.ts';
 import { limiterMakeup, makeExactDesk } from '../src/music/sound-desk.ts';
 import { fakeBuffer, installFakeAudio, ONE_KEY_PIANO, type FakeAudio } from './fake-audio.ts';
+import { wiredAudio } from './support/wired-audio.ts';
 
 const samples: PianoSamples = {
   manifest: () => ONE_KEY_PIANO,
@@ -39,6 +40,39 @@ describe('where a key sits and how much room it has', () => {
 
   it('takes back what the limiter adds on its own', () => {
     expect(limiterMakeup(-4, 20)).toBeCloseTo(1.3, 2);
+  });
+});
+
+describe('the nodes behind the keys', () => {
+  const played = () => {
+    const wired = wiredAudio();
+    const piano = makePianoGraph(wired.ctx, samples, { room: 0.2, level: 1 });
+    return { wired, piano };
+  };
+
+  it('give each key its own share of left and right, as far to a side as the key is', () => {
+    const { wired, piano } = played();
+    for (const pitch of [21, 48, 60, 66, 108]) {
+      const { gain } = piano.strike(pitch, 80, 1, 2);
+      const [left, right] = wired.sidesOf(gain);
+      expect(left).toBeCloseTo(1 - sideOf(pitch) * 0.5, 12);
+      expect(right).toBeCloseTo(1 + sideOf(pitch) * 0.5, 12);
+    }
+  });
+
+  it('go away with the keys: however many different ones were played, the same few are left', () => {
+    const { wired, piano } = played();
+    const atRest = wired.connected();
+    const strikeAll = (pitches: readonly number[]) =>
+      pitches.map((pitch) => piano.strike(pitch, 80, 1, 2));
+    const everyKey = Array.from({ length: 88 }, (_, i) => 21 + i);
+    const few = strikeAll([40, 60]);
+    expect(wired.connected()).toBeGreaterThan(atRest);
+    for (const voice of few) voice.unplug();
+    expect(wired.connected()).toBe(atRest);
+    for (const voice of strikeAll(everyKey)) voice.unplug();
+    expect(wired.connected()).toBe(atRest);
+    expect(atRest).toBeLessThan(10);
   });
 });
 

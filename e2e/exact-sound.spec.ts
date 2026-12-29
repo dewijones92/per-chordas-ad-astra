@@ -9,13 +9,18 @@ interface Sameness {
 }
 
 interface MeasuringPage {
-  measureExactSound: (performanceUrl: string, referenceUrl: string) => Promise<Sameness[]>;
+  measureExactSound: (
+    performanceUrl: string,
+    referenceUrl: string,
+  ) => Promise<{ sides: Sameness[]; musicSeconds: number; renderSeconds: number }>;
+  measureCeiling: () => Promise<{ mostChangedBelow: number; loudest: number }>;
 }
 
 const root = join(import.meta.dirname, '..');
 const bundle = join(root, 'e2e', '.tmp', 'exact-sound-page.js');
 const LEAST_CORRELATION = 0.99;
 const MOST_DB_APART = 0.5;
+const ROUNDING = 1e-5;
 
 test.beforeAll(() => {
   const entry = join(root, 'apps', 'web', 'test', 'support', 'exact-sound-page.ts');
@@ -46,16 +51,35 @@ test('the app plays a performance file with the very sound of the recording it w
   });
   await page.goto('/');
   await page.addScriptTag({ path: bundle });
-  const sides = await page.evaluate(() =>
+  const { sides, musicSeconds, renderSeconds } = await page.evaluate(() =>
     (globalThis as unknown as MeasuringPage).measureExactSound(
       '/exact-sound/invented.performance.json',
       '/exact-sound/invented-reference.flac',
     ),
   );
   console.info('dewidebug exact sound, left and right', sides);
+  console.info('dewidebug exact sound, what the graph costs', {
+    musicSeconds,
+    renderSeconds,
+    shareOfOneCore: renderSeconds / musicSeconds,
+  });
   expect(sides).toHaveLength(2);
   for (const { correlation, loudnessDb } of sides) {
     expect(correlation).toBeGreaterThanOrEqual(LEAST_CORRELATION);
     expect(Math.abs(loudnessDb)).toBeLessThanOrEqual(MOST_DB_APART);
   }
+});
+
+test('the ceiling at the end of the sound changes nothing below 0.95, adds no delay and never lets the sound clip', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await page.addScriptTag({ path: bundle });
+  const { mostChangedBelow, loudest } = await page.evaluate(() =>
+    (globalThis as unknown as MeasuringPage).measureCeiling(),
+  );
+  console.info('dewidebug ceiling', { mostChangedBelow, loudest });
+  expect(mostChangedBelow).toBeLessThan(ROUNDING);
+  expect(loudest).toBeGreaterThan(0.99);
+  expect(loudest).toBeLessThanOrEqual(1);
 });

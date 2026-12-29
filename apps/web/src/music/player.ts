@@ -867,7 +867,8 @@ export class PianoPlayer {
 
   private silenceLive(): void {
     const now = this.ctx?.currentTime ?? 0;
-    for (const voice of this.liveVoices) voice.source.stop(now);
+    for (const voice of this.liveVoices) fadeOut(voice, now, SILENCE_SECONDS);
+    this.liveVoices.clear();
     this.pendingKeys.clear();
     this.liveKeys.clear();
     this.sustainedKeys.clear();
@@ -964,7 +965,7 @@ export class PianoPlayer {
     owner.add(voice);
     voice.source.onended = () => {
       owner.delete(voice);
-      voice.gain.disconnect();
+      voice.unplug();
     };
     return voice;
   }
